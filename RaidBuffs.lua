@@ -175,8 +175,13 @@ end
 
 function RaidBuffs.Rows(p)
 	local roster = RaidBuffs.Roster()
-	if not (p and roster) then return {} end
-	local cfg = RaidBuffs.Settings(p)
+	if not roster then return {} end
+	-- without a preset: only with the setting, and the default choices for
+	-- the character (its class and roles)
+	local cfg
+	if p then cfg = RaidBuffs.Settings(p)
+	elseif ns.settings.raidNoPreset then cfg = RaidBuffs.Defaults(ns.ClassInfo())
+	else return {} end
 	local snap, now, rows = RaidBuffs.snapshot, GetTime(), {}
 	local function add(key, rec, state)
 		rec = rec or {}

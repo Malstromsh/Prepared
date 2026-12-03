@@ -231,6 +231,12 @@ function RUN()
 	f:Hide()
 	ns.TrackerUI.Refresh()
 	check(not tracker:IsShown() and not ShConsumsRebuff:IsShown(), "no preset: hidden once the settings close")
+	-- raid buffs without a preset (setting): shown for them, in a group
+	ns.settings.raidNoPreset = true
+	ns.TrackerUI.Refresh()
+	check(tracker:IsShown() == (#ns.RaidBuffs.Rows(nil) > 0), "no preset: shown only with raid buffs to list")
+	ns.settings.raidNoPreset = nil
+	ns.TrackerUI.Refresh()
 	f:Show()
 	ns.Presets.Active = Active
 	ns.TrackerUI.Refresh()

@@ -284,7 +284,7 @@ function TrackerUI.UpdateShown(p)
 	if p == nil then p = ns.Presets.Active() end
 	local want = true
 	local settingsOpen = ns.ConfigUI.SettingsOpen()
-	if ns.settings.hideNoPreset and not p and not settingsOpen then want = false end
+	if ns.settings.hideNoPreset and not p and not TrackerUI.raidOnly and not settingsOpen then want = false end
 	if TrackerUI.allUp and not settingsOpen then want = false end
 	if ns.settings.placement == "float" and ns.Look().hideInCombat and ns.InCombat() then want = false end
 	if want ~= (f:IsShown() and true or false) then f:SetShown(want) end
@@ -529,7 +529,9 @@ function TrackerUI.Refresh()
 	local due = false
 	for _, d in ipairs(rows) do if DUE_STATES[d.state] then due = true break end end
 	for _, d in ipairs(raid) do if DUE_STATES[d.state] then due = true break end end
-	TrackerUI.allUp = p ~= nil and look.onlyDue and not due
+	-- raid buffs without a preset (setting): the tracker shows for them
+	TrackerUI.raidOnly = not p and #raid > 0
+	TrackerUI.allUp = (p ~= nil or TrackerUI.raidOnly) and look.onlyDue and not due
 	if not TrackerUI.UpdateShown(p or false) or not f:IsVisible() then return end
 	local title, sub
 	if p then
@@ -552,7 +554,7 @@ function TrackerUI.Refresh()
 	end
 	-- "all buffs up" only with a preset
 	local icon = ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON
-	local empty = (not p and "nopreset") or ((#rows == 0 and #raid == 0) and "noitems") or "allup"
+	local empty = (not p and #raid == 0 and "nopreset") or ((#rows == 0 and #raid == 0) and "noitems") or "allup"
 	local h = Draw(f, title, sub, rows, raid, shopText, look, GetTime(), empty, icon)
 	if ns.RowClicks then ns.RowClicks.Update() end
 	-- the rebuff button docked under the tracker follows its height

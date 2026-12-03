@@ -67,6 +67,13 @@ function RUN()
 	check(not r.spirit, "Spirit turned off")
 	check(r.might.state == "missing" and r.kings.state == "active", "both expected with 2 paladins")
 	eq(r.wisdom.state, "notwanted", "Wisdom off the list: not wanted")
+	-- without a preset: nothing, unless the setting asks (default choices)
+	check(next(rowsByKey(nil)) == nil, "no preset: no raid buffs by default")
+	ns.settings.raidNoPreset = true
+	local np = rowsByKey(nil)
+	check(np.fort and np.kings and np.might, "no preset, setting on: the group's buffs and blessings")
+	ns.settings.raidNoPreset = nil
+
 	-- no paladin in the group: a blessing on the player is a bonus, no line
 	local saved = roster
 	roster = { { "DRUID", 1 }, { "PRIEST", 1 } }
