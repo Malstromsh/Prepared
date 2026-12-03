@@ -234,11 +234,15 @@ local function Alive(rec, now)
 end
 
 -- Seconds left under which a buff is due again: a share of its full
--- duration (settings.refreshShare: 12 = 1/12, 5 min of an hour, 1:15 of a
--- 15 min rum), an hour assumed when the duration is unknown.
+-- duration (settings.refreshShare: 12 = 1/12, 5 min of an hour), an hour
+-- assumed when the duration is unknown, and never under refreshMin
+-- (2 min by default: a 15 min rum is due with 2 min left, not 1:15),
+-- capped at half the duration.
 function Tracker.RefreshAt(rec)
 	local share = tonumber(ns.settings.refreshShare) or 12
-	return (rec and rec.duration or 3600) / share
+	local duration = rec and rec.duration or 3600
+	local floor = math.min(tonumber(ns.settings.refreshMin) or 120, duration / 2)
+	return math.max(duration / share, floor)
 end
 
 -- Row of one preset item:

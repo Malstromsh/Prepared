@@ -176,9 +176,14 @@ function RUN()
 	-- due again under a share of the buff's duration (1/12)
 	WOW.state.auras[1250986] = { expirationTime = WOW.now + 100, duration = 900 } -- 15 min buff, 1:40 left
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	ns.settings.refreshMin = 0
 	eq(ns.Tracker.Rows(default)[1].state, "active", "15 min buff: not due with 1:40 left")
 	WOW.Advance(40)
 	eq(ns.Tracker.Rows(default)[1].state, "low", "15 min buff: due under 1:15")
+	ns.settings.refreshMin = 120
+	WOW.state.auras[1250986] = { expirationTime = WOW.now + 110, duration = 900 }
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	eq(ns.Tracker.Rows(default)[1].state, "low", "15 min buff: due under the 2 min minimum")
 	WOW.state.auras[1250986] = { expirationTime = WOW.now + 250, duration = 3600 }
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
 	eq(ns.Tracker.Rows(default)[1].state, "low", "1 h buff: due under 5 min")

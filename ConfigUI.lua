@@ -849,11 +849,20 @@ local SHARES = {
 local SHARE_LABEL = { [20] = "1/20 of its duration", [12] = "1/12 of its duration", [6] = "1/6 of its duration",
 	[4] = "1/4 of its duration" }
 
+local MINIMUMS = { { 0, "no minimum" }, { 60, "1 min" }, { 120, "2 min" }, { 180, "3 min" }, { 300, "5 min" } }
+
 local function WarnMenu(_, root)
 	root:CreateTitle("Due again (orange, rebuff button) under")
 	for _, m in ipairs(SHARES) do
 		root:CreateRadio(m[2], function() return (ns.settings.refreshShare or 12) == m[1] end, function()
 			ns.settings.refreshShare = m[1]; ns.TrackerUI.Refresh(); ns.Rebuff.Refresh(); ConfigUI.RefreshOptions()
+		end)
+	end
+	root:CreateDivider()
+	root:CreateTitle("and at least")
+	for _, m in ipairs(MINIMUMS) do
+		root:CreateRadio(m[2], function() return (ns.settings.refreshMin or 120) == m[1] end, function()
+			ns.settings.refreshMin = m[1]; ns.TrackerUI.Refresh(); ns.Rebuff.Refresh(); ConfigUI.RefreshOptions()
 		end)
 	end
 end
@@ -913,7 +922,7 @@ function ConfigUI.CreateOptionsPage(f)
 		ConfigUI.RefreshOptions()
 	end)
 	o.lock:SetPoint("TOPLEFT", o.tracker, "TOPLEFT", 8, -40)
-	o.warn = W.DropButton(o.tracker, 180, WarnMenu)
+	o.warn = W.DropButton(o.tracker, 190, WarnMenu)
 	Row(o.tracker, o.tracker, "Refresh a buff under", o.warn, -76)
 
 	-- rebuff button
@@ -974,7 +983,9 @@ function ConfigUI.RefreshOptions()
 	o.placement:SetText(s.placement == "float" and "Floating" or "Beside the character sheet")
 	o.lock:SetChecked(s.trackerLocked)
 	o.lock:SetEnabled(s.placement == "float")
-	o.warn:SetText(SHARE_LABEL[s.refreshShare or 12] or ("1/" .. (s.refreshShare or 12)))
+	local minimum = s.refreshMin or 120
+	o.warn:SetText((SHARE_LABEL[s.refreshShare or 12] or ("1/" .. (s.refreshShare or 12)))
+		.. (minimum > 0 and (", min " .. math.floor(minimum / 60) .. " min") or ""))
 	o.rebuff:SetChecked(s.rebuffShown ~= false)
 	o.rebuffPlace:SetText(s.rebuffPlacement == "sheet" and "With the character sheet" or "Free")
 	o.rebuffLock:SetChecked(s.rebuffLocked)

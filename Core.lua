@@ -21,6 +21,7 @@ ns.SCHEMA = 1
 ns.DEFAULT_SETTINGS = {
 	placement = "sheet", -- "sheet" (beside the character sheet), "float" or "both"
 	refreshShare = 12,   -- a buff is due again under 1/12 of its duration (orange, rebuff button)
+	refreshMin = 120,    -- ... and never with less than this many seconds left
 	trackerLocked = false,
 	rebuffShown = true,  -- the one-button rebuff
 	rebuffLocked = false,
