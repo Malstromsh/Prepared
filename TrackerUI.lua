@@ -124,6 +124,30 @@ function TrackerUI.Create()
 	return f
 end
 
+-- How far the character sheet's side tabs stick out of its right edge
+-- (Forever puts them along that edge), so the docked tracker sits beyond.
+local TABS_FALLBACK = 60
+function TrackerUI.SideTabsWidth()
+	local right = tonumber(CharacterFrame:GetRight())
+	if not right then return TABS_FALLBACK end
+	local width, any = 0, false
+	local tabs = {}
+	for _, tab in ipairs(CharacterFrame.Tabs or {}) do tabs[#tabs + 1] = tab end
+	for i = 1, 12 do
+		local tab = _G["CharacterFrameTab" .. i]
+		if tab then tabs[#tabs + 1] = tab end
+	end
+	for _, tab in ipairs(tabs) do
+		local tabRight = tab.IsShown and tab:IsShown() and tonumber(tab:GetRight())
+		if tabRight then
+			any = true
+			width = math.max(width, tabRight - right)
+		end
+	end
+	if not any then return TABS_FALLBACK end
+	return width
+end
+
 -- Docked: child of the character sheet, at its right. Floating: free.
 function TrackerUI.Place()
 	local f = TrackerUI.frame
@@ -132,7 +156,8 @@ function TrackerUI.Place()
 	if ns.settings.placement == "sheet" and CharacterFrame then
 		f:SetParent(CharacterFrame)
 		f:SetFrameStrata(CharacterFrame:GetFrameStrata() or "MEDIUM")
-		f:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", 2, -2)
+		local ok, tabs = pcall(TrackerUI.SideTabsWidth)
+		f:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", (ok and tabs or TABS_FALLBACK) + 4, -2)
 		f:Show()
 	else
 		f:SetParent(UIParent)
@@ -212,7 +237,12 @@ function TrackerUI.OnLogin()
 	ns.Stock.Listen(TrackerUI.Refresh)
 	ns.On("GET_ITEM_INFO_RECEIVED", ns.Debounce(0.3, TrackerUI.Refresh))
 	if CharacterFrame and CharacterFrame.HookScript then
-		CharacterFrame:HookScript("OnShow", function() ns.Tracker.Snapshot(); TrackerUI.Refresh() end)
+		CharacterFrame:HookScript("OnShow", function()
+			-- the tabs have their final place once the sheet is laid out
+			C_Timer.After(0, function() if ns.settings.placement == "sheet" then TrackerUI.Place() end end)
+			ns.Tracker.Snapshot()
+			TrackerUI.Refresh()
+		end)
 	end
 end
 ns.RegisterModule(TrackerUI)
