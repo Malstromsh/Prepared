@@ -138,6 +138,7 @@ end
 -------------------------------------------------------------------------------
 local SIZE, HEADER = 40, 14
 local WAIT_ICON = "Interface\\Icons\\INV_Misc_PocketWatch_01"
+local PLACEHOLDER_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 
 local function ItemCooldown(id)
 	local fn = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
@@ -459,7 +460,8 @@ function Rebuff.UpdateVisibility()
 	local f = Rebuff.frame
 	if not f or ns.InCombat() then return end
 	local action, why = Rebuff.Next()
-	local show = ns.settings.rebuffShown ~= false and (action ~= nil or why == "eating")
+	-- with the Settings tab open: shown anyway (a placeholder), to see it
+	local show = ns.settings.rebuffShown ~= false and (action ~= nil or why == "eating" or ns.ConfigUI.SettingsOpen())
 	if show and ns.settings.rebuffPlacement == "tracker" then
 		local tracker = ns.TrackerUI and ns.TrackerUI.frame
 		show = tracker and tracker:IsVisible() or false
@@ -484,6 +486,12 @@ function Rebuff.Refresh()
 		if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
 		b.count:SetText("")
 		b.label:SetText(W.Color("999999", "eating"))
+	else
+		-- nothing to press, shown for the Settings tab: a placeholder
+		b.icon:SetTexture(PLACEHOLDER_ICON)
+		if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
+		b.count:SetText("")
+		b.label:SetText(W.Color("999999", "nothing due"))
 	end
 	local afterId = ns.Look().rebuffPreview and Rebuff.AfterNext(action)
 	local f = Rebuff.frame

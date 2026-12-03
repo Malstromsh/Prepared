@@ -1,16 +1,15 @@
 -- ShConsums - ConfigUI
--- Preset editor. Header: the selected preset and its state. Left panel: the
--- presets of the character's class (priority order). Right: activation, and
--- the consumables to keep up and to carry in a panel. Footer: shopping.
--- Second tab: options.
+-- Preset editor. Header: the selected preset (its title opens the menu of
+-- the class's presets, in priority order), its state, auto and force.
+-- Body: activation, raid buffs, and the consumables to keep up with the
+-- count to keep in the bags. Footer: shopping. Second tab: settings.
 local _, ns = ...
 local W = ns.Widgets
 
-local ConfigUI = { name = "ConfigUI", listButtons = {}, itemRows = {} }
+local ConfigUI = { name = "ConfigUI", itemRows = {} }
 ns.ConfigUI = ConfigUI
 
 local WIDTH, HEIGHT = 720, 540
-local LEFT_W, LIST_ROWS, LIST_ROW_H = 200, 11, 34
 local HEADER_H, FOOTER_H = 44, 30 -- header band under the title bar, footer band
 local ITEM_ROW_H = 30
 local GOLD, GREY, ORANGE, RED, GREEN = "ffd100", "999999", "ff9933", "ff4040", "66dd66"
@@ -282,9 +281,10 @@ local function WowSimsMenu(_, root)
 end
 
 -------------------------------------------------------------------------------
--- Left column: preset list. Each row: auto checkbox and force button; left
--- click selects, right click opens the actions, dragging reorders (the
--- first automatic preset whose conditions match wins).
+-- Presets of the class: a menu under the header's title (the selected
+-- preset). Radio per preset with its state, then new, and the selected
+-- preset's actions. Their order is the priority: the first automatic
+-- preset whose conditions match wins.
 -------------------------------------------------------------------------------
 local function DeletePreset(p)
 	local function doDelete()
@@ -304,120 +304,50 @@ local function DeletePreset(p)
 	end
 end
 
-local function PresetMenu(owner, root)
-	local p = ns.Presets.Get(owner.presetId)
+local function NewPreset()
+	W.Prompt("Name of the new preset", "New preset", function(name) Select(ns.Presets.New(name).id) end)
+end
+
+-- "active", "forced", "auto: raid instance", "manual only"
+local function PresetState(q, active, how)
+	if q == active then return how == "forced" and W.Color(ORANGE, "forced") or W.Color(GREEN, "active") end
+	if not q.auto then return W.Color(GREY, "manual only") end
+	return W.Color(GREY, ns.Context.DescribeCond(q.cond))
+end
+
+local function PresetsMenu(_, root)
+	local mine = ns.Presets.Mine()
+	local active, how = ns.Presets.Active()
+	root:CreateTitle("Presets - " .. (UnitClass("player") or ""))
+	for _, q in ipairs(mine) do
+		local id = q.id
+		root:CreateRadio(q.name .. "   " .. PresetState(q, active, how),
+			function() return ConfigUI.selected == id end, function() Select(id) end)
+	end
+	if #mine == 0 then root:CreateTitle(W.Color(GREY, "none yet")) end
+	root:CreateButton("New preset...", NewPreset)
+	local p = Selected()
 	if not p then return end
-	root:CreateTitle(p.name)
-	local forced = ns.char.forced == p.id
-	root:CreateButton(forced and "Stop forcing (back to automatic)" or "Force this preset", function()
-		ns.Presets.Force(not forced and p.id or nil)
-	end)
-	root:CreateCheckbox("Activate automatically", function() return p.auto end,
-		function() p.auto = not p.auto; ns.Presets.Changed() end)
 	root:CreateDivider()
-	root:CreateButton("Rename", function()
+	root:CreateTitle(p.name)
+	root:CreateButton("Rename...", function()
 		W.Prompt("Rename the preset", p.name, function(name) p.name = name; ns.Presets.Changed() end)
 	end)
 	root:CreateButton("Duplicate", function() Select(ns.Presets.New(p.name .. " (copy)", p).id) end)
-	root:CreateButton("Preparation checklist", function() ns.Prep.Show(p.id) end)
-	root:CreateDivider()
-	root:CreateButton(W.Color(RED, "Delete"), function() DeletePreset(p) end)
-end
-
--- Row under the cursor while dragging a preset.
-local function RowUnderMouse()
-	for _, b in ipairs(ConfigUI.listButtons) do
-		if b:IsShown() and b:IsMouseOver() then return b end
+	if #mine > 1 then
+		-- the order is the priority between automatic presets
+		local up = root:CreateButton("Move up (checked first)", function() ns.Presets.Move(p.id, -1) end)
+		local down = root:CreateButton("Move down", function() ns.Presets.Move(p.id, 1) end)
+		if mine[1] == p and up.SetEnabled then up:SetEnabled(false) end
+		if mine[#mine] == p and down.SetEnabled then down:SetEnabled(false) end
 	end
-end
-
-local function CreateListButton(parent, i)
-	local b = CreateFrame("Button", nil, parent)
-	b:SetSize((parent:GetWidth() or LEFT_W), LIST_ROW_H - 2)
-	b:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(i - 1) * LIST_ROW_H)
-	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	b:RegisterForDrag("LeftButton")
-	b.bg = b:CreateTexture(nil, "BACKGROUND")
-	b.bg:SetAllPoints()
-	b.bg:SetColorTexture(1, 1, 1, 0.06)
-	b.activeBar = b:CreateTexture(nil, "ARTWORK")
-	b.activeBar:SetPoint("TOPLEFT")
-	b.activeBar:SetPoint("BOTTOMLEFT")
-	b.activeBar:SetWidth(3)
-	b.activeBar:SetColorTexture(0.4, 0.87, 0.4, 1)
-	b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-
-	b.force = W.ToggleButton(b, "Force", "Forced", 52, 18)
-	b.force:SetPoint("RIGHT", b, "RIGHT", -2, 0)
-	b.force:SetScript("OnClick", function(self)
-		local id = self:GetParent().presetId
-		ns.Presets.Force(ns.char.forced ~= id and id or nil)
-	end)
-	b.force:SetScript("OnEnter", function(self)
-		local forced = ns.char.forced == self:GetParent().presetId
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(forced and "Forced" or "Force")
-		GameTooltip:AddLine(forced and "Click to go back to the automatic preset."
-			or "Use this preset everywhere until you click again.", 1, 1, 1, true)
-		GameTooltip:Show()
-	end)
-	b.force:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	b.auto = CreateFrame("CheckButton", nil, b, "UICheckButtonTemplate")
-	b.auto:SetSize(22, 22)
-	b.auto:SetPoint("RIGHT", b.force, "LEFT", -2, 0)
-	b.auto:SetScript("OnClick", function(self)
-		local p = ns.Presets.Get(self:GetParent().presetId)
-		if p then p.auto = self:GetChecked() and true or false; ns.Presets.Changed() end
-	end)
-	b.auto:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText("Automatic")
-		GameTooltip:AddLine("Activates by itself where its conditions match. Unticked: only when forced.", 1, 1, 1, true)
-		GameTooltip:Show()
-	end)
-	b.auto:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
-	b.name = W.Text(b, "GameFontNormal")
-	b.name:SetPoint("TOPLEFT", 8, -4)
-	b.name:SetPoint("RIGHT", b.auto, "LEFT", -2, 0)
-	b.name:SetJustifyH("LEFT")
-	if b.name.SetWordWrap then b.name:SetWordWrap(false) end
-	b.cond = W.Text(b, "GameFontDisableSmall")
-	b.cond:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -2)
-	b.cond:SetPoint("RIGHT", b.auto, "LEFT", -2, 0)
-	b.cond:SetJustifyH("LEFT")
-	if b.cond.SetWordWrap then b.cond:SetWordWrap(false) end
-
-	b:SetScript("OnClick", function(self, button)
-		if button == "RightButton" then W.OpenMenu(self, PresetMenu) else Select(self.presetId) end
-	end)
-	b:SetScript("OnEnter", function(self)
-		local p = ns.Presets.Get(self.presetId)
-		if not p then return end
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(p.name)
-		GameTooltip:AddLine(p.auto and ("Automatic: " .. ns.Context.DescribeCond(p.cond)) or "Manual only", 1, 1, 1, true)
-		GameTooltip:AddLine("Right-click: rename, duplicate, delete...", 0.6, 0.6, 0.6)
-		GameTooltip:AddLine("Drag onto another preset to reorder: the first automatic preset that matches wins.", 0.6, 0.6, 0.6, true)
-		GameTooltip:Show()
-	end)
-	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	b:SetScript("OnDragStart", function(self)
-		ConfigUI.dragId = self.presetId
-		ConfigUI.frame.dropLine:Show()
-	end)
-	b:SetScript("OnDragStop", function()
-		local id = ConfigUI.dragId
-		ConfigUI.dragId = nil
-		ConfigUI.frame.dropLine:Hide()
-		local target = RowUnderMouse()
-		if id and target and target.presetId ~= id then ns.Presets.MoveTo(id, target.presetId) end
-	end)
-	return b
+	root:CreateButton("Preparation checklist", function() ns.Prep.Show(p.id) end)
+	root:CreateButton(W.Color(RED, "Delete..."), function() DeletePreset(p) end)
 end
 
 -------------------------------------------------------------------------------
--- Right side: consumable rows
+-- Consumable rows: in use, icon, name and stats, count to keep in the bags
+-- (-/+ by stack, Shift: by one), weapon hand, remove.
 -------------------------------------------------------------------------------
 local function SaveWant(box)
 	local p, row = Selected(), box:GetParent()
@@ -429,13 +359,56 @@ local function SaveWant(box)
 	ns.Presets.Changed()
 end
 
+-- Next or previous multiple of the stack (by one with Shift).
+function ConfigUI.StepWant(want, stack, dir, single)
+	want, stack = want or 0, math.max(1, stack or 1)
+	if single then return math.max(0, math.min(999, want + dir)) end
+	local n
+	if dir > 0 then n = (math.floor(want / stack) + 1) * stack
+	elseif want % stack ~= 0 then n = math.floor(want / stack) * stack
+	else n = want - stack end
+	return math.max(0, math.min(999, n))
+end
+
+local function WantTooltip(self)
+	local row = self.row or self:GetParent()
+	local stack = row.id and ns.Presets.StackSize(row.id)
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	GameTooltip:SetText("Keep in bags")
+	GameTooltip:AddLine("How many to have on you. The checklist and the shopping line count what is missing "
+		.. "(from the bank, to buy or craft).", 1, 1, 1, true)
+	if stack then GameTooltip:AddLine("Stack: " .. stack, 0.7, 0.7, 0.7) end
+	GameTooltip:AddLine("- / +: a stack less or more. Shift: one by one.", 0.6, 0.6, 0.6, true)
+	GameTooltip:Show()
+end
+
+local function StepButton(row, text, dir)
+	local b = W.Button(row, text, 20, 20)
+	b.row = row
+	b:SetScript("OnClick", function()
+		local p = Selected()
+		local e = p and row.index and p.items[row.index]
+		if not e then return end
+		e.want = ConfigUI.StepWant(e.want, ns.Presets.StackSize(e.id), dir, IsShiftKeyDown())
+		e.stackPending = nil
+		ns.Presets.Changed()
+	end)
+	b:SetScript("OnEnter", WantTooltip)
+	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	return b
+end
+
+-- from the right edge: remove 0-22, hand 26-62, + 68-88, count 94-128, - 134-154
+local KEEP_CENTER = 111 -- the count's middle, from the right edge of a row
+local NAME_RIGHT = 160
+
 local function CreateItemRow(parent, i)
 	local row = CreateFrame("Frame", nil, parent)
 	row:SetSize(parent:GetWidth() or 470, ITEM_ROW_H)
 	row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(i - 1) * ITEM_ROW_H)
 	row.hover = CreateFrame("Frame", nil, row)
 	row.hover:SetPoint("TOPLEFT", row, "TOPLEFT", 26, 0)
-	row.hover:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -150, 0)
+	row.hover:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -NAME_RIGHT, 0)
 	row.hover:EnableMouse(true)
 	row.hover:SetScript("OnEnter", function(self)
 		local d = self:GetParent().id
@@ -467,11 +440,11 @@ local function CreateItemRow(parent, i)
 	row.icon:SetPoint("LEFT", 26, 0)
 	row.name = W.Text(row, "GameFontHighlight")
 	row.name:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 6, 0)
-	row.name:SetPoint("RIGHT", row, "RIGHT", -150, 0)
+	row.name:SetPoint("RIGHT", row, "RIGHT", -NAME_RIGHT, 0)
 	row.name:SetJustifyH("LEFT")
 	row.info = W.Text(row, "GameFontDisableSmall")
 	row.info:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -1)
-	row.info:SetPoint("RIGHT", row, "RIGHT", -150, 0)
+	row.info:SetPoint("RIGHT", row, "RIGHT", -NAME_RIGHT, 0)
 	row.info:SetJustifyH("LEFT")
 	if row.info.SetWordWrap then row.info:SetWordWrap(false) end
 	row.remove = ns.Skin.Track("close", CreateFrame("Button", nil, row, "UIPanelCloseButton"))
@@ -482,7 +455,7 @@ local function CreateItemRow(parent, i)
 		if p and index then ns.Presets.RemoveItem(p, index) end
 	end)
 	row.slot = W.Button(row, "MH", 36, 20)
-	row.slot:SetPoint("RIGHT", row.remove, "LEFT", -4, 0)
+	row.slot:SetPoint("RIGHT", row, "RIGHT", -26, 0)
 	row.slot:SetScript("OnClick", function(self)
 		local p, index = Selected(), self:GetParent().index
 		local e = p and index and p.items[index]
@@ -494,17 +467,22 @@ local function CreateItemRow(parent, i)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Weapon: main hand / off hand"); GameTooltip:Show()
 	end)
 	row.slot:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	row.plus = StepButton(row, "+", 1)
+	row.plus:SetPoint("RIGHT", row, "RIGHT", -68, 0)
 	row.want = ns.Skin.Track("editbox", CreateFrame("EditBox", nil, row, "InputBoxTemplate"))
-	row.want:SetSize(32, 20)
-	row.want:SetPoint("RIGHT", row.slot, "LEFT", -8, 0)
+	row.want:SetSize(30, 20)
+	row.want:SetPoint("RIGHT", row, "RIGHT", -96, 0)
+	row.want:SetJustifyH("CENTER")
 	row.want:SetAutoFocus(false)
 	row.want:SetNumeric(true)
 	row.want:SetMaxLetters(3)
 	row.want:SetScript("OnEnterPressed", SaveWant)
 	row.want:SetScript("OnEditFocusLost", SaveWant)
 	row.want:SetScript("OnEscapePressed", function(self) self:ClearFocus(); ConfigUI.Refresh() end)
-	row.wantLabel = W.Text(row, "GameFontDisableSmall", "carry")
-	row.wantLabel:SetPoint("RIGHT", row.want, "LEFT", -6, 0)
+	row.want:SetScript("OnEnter", WantTooltip)
+	row.want:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	row.minus = StepButton(row, "-", -1)
+	row.minus:SetPoint("RIGHT", row, "RIGHT", -134, 0)
 	return row
 end
 
@@ -603,7 +581,8 @@ function ConfigUI.Create()
 	if f.SetTitle then f:SetTitle(ns.DISPLAY_NAME) end
 	table.insert(UISpecialFrames, "ShConsumsConfig")
 	f:Hide()
-	f:SetScript("OnShow", function() ConfigUI.Refresh() end)
+	f:SetScript("OnShow", function() ConfigUI.Refresh(); ConfigUI.SettingsShownChanged() end)
+	f:SetScript("OnHide", function() ConfigUI.SettingsShownChanged() end)
 	f.header = CreateHeader(f)
 
 	-- pages, switched by the tabs under the window
@@ -627,49 +606,73 @@ function ConfigUI.Create()
 	f.Tabs = f.tabs
 	if PanelTemplates_SetNumTabs then pcall(PanelTemplates_SetNumTabs, f, #f.tabs) end
 
-	-- header: the selected preset and its state; where the character is
-	f.hTitle = W.Text(page, "GameFontNormalLarge")
-	f.hTitle:SetPoint("TOPLEFT", f.header, "TOPLEFT", 12, -6)
-	f.hTitle:SetWidth(360)
+	-- header: the selected preset (click: the presets menu) and its state;
+	-- where the character is; auto and force for the selected preset
+	f.presetBtn = CreateFrame("Button", nil, page)
+	f.presetBtn:SetPoint("TOPLEFT", f.header, "TOPLEFT", 6, -2)
+	f.presetBtn:SetHeight(HEADER_H - 4)
+	f.presetBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	f.presetBtn:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	f.presetBtn:SetScript("OnClick", function(self) W.OpenMenu(self, PresetsMenu) end)
+	f.presetBtn:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+		GameTooltip:SetText("Presets")
+		GameTooltip:AddLine("Click: switch preset, new, rename, duplicate, order, delete.", 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	f.presetBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	f.hTitle = W.Text(f.presetBtn, "GameFontNormalLarge")
+	f.hTitle:SetPoint("TOPLEFT", f.presetBtn, "TOPLEFT", 6, -4)
 	f.hTitle:SetJustifyH("LEFT")
-	f.hSub = W.Text(page, "GameFontHighlightSmall")
+	if f.hTitle.SetWordWrap then f.hTitle:SetWordWrap(false) end
+	f.hArrow = f.presetBtn:CreateTexture(nil, "ARTWORK")
+	f.hArrow:SetSize(18, 18)
+	f.hArrow:SetPoint("LEFT", f.hTitle, "RIGHT", 4, -1)
+	f.hArrow:SetTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up")
+	f.hSub = W.Text(f.presetBtn, "GameFontHighlightSmall")
 	f.hSub:SetPoint("TOPLEFT", f.hTitle, "BOTTOMLEFT", 0, -3)
-	f.hSub:SetWidth(360)
 	f.hSub:SetJustifyH("LEFT")
+
+	f.force = W.ToggleButton(page, "Force", "Forced", 60, 20)
+	f.force:SetPoint("RIGHT", f.header, "RIGHT", -10, 0)
+	f.force:SetScript("OnClick", function()
+		local p = Selected()
+		if p then ns.Presets.Force(ns.char.forced ~= p.id and p.id or nil) end
+	end)
+	f.force:SetScript("OnEnter", function(self)
+		local p = Selected()
+		local forced = p and ns.char.forced == p.id
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+		GameTooltip:SetText(forced and "Forced" or "Force")
+		GameTooltip:AddLine(forced and "Click to go back to the automatic preset."
+			or "Use this preset everywhere until you click again.", 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	f.force:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	f.auto = W.Check(page, "Auto", function(checked)
+		local p = Selected()
+		if p then p.auto = checked; ns.Presets.Changed() end
+	end)
+	f.auto:SetPoint("RIGHT", f.force, "LEFT", -44, 0)
+	f.auto:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+		GameTooltip:SetText("Automatic")
+		GameTooltip:AddLine("Activates by itself where its conditions match (Activation below). "
+			.. "Unticked: only when forced.", 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	f.auto:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.context = W.Text(page, "GameFontDisableSmall")
-	f.context:SetPoint("TOPRIGHT", f.header, "TOPRIGHT", -12, -8)
-	f.context:SetWidth(300)
+	f.context:SetPoint("RIGHT", f.auto, "LEFT", -14, 0)
+	f.context:SetWidth(250)
 	f.context:SetJustifyH("RIGHT")
 
-	-- left: the presets of the class, in a panel
-	f.listPanel = W.Panel(page)
-	f.listPanel:SetPoint("TOPLEFT", page, "TOPLEFT", 10, BODY_TOP)
-	f.listPanel:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 10, BODY_BOTTOM)
-	f.listPanel:SetWidth(LEFT_W)
-	f.list = CreateFrame("Frame", nil, f.listPanel)
-	f.list:SetPoint("TOPLEFT", f.listPanel, "TOPLEFT", 5, -5)
-	f.list:SetSize(LEFT_W - 10, LIST_ROWS * LIST_ROW_H)
-	f.dropLine = f.list:CreateTexture(nil, "OVERLAY")
-	f.dropLine:SetHeight(2)
-	f.dropLine:SetColorTexture(1, 0.82, 0, 1)
-	f.dropLine:Hide()
-	f.list:SetScript("OnUpdate", function()
-		if not ConfigUI.dragId then return end
-		local target = RowUnderMouse()
-		if target then
-			f.dropLine:ClearAllPoints()
-			f.dropLine:SetPoint("TOPLEFT", target, "TOPLEFT", 0, 1)
-			f.dropLine:SetPoint("TOPRIGHT", target, "TOPRIGHT", 0, 1)
-		end
-	end)
-	f.new = W.Button(f.listPanel, "New preset", LEFT_W - 10, 22)
-	f.new:SetPoint("BOTTOMLEFT", f.listPanel, "BOTTOMLEFT", 5, 6)
-	f.new:SetScript("OnClick", function()
-		W.Prompt("Name of the new preset", "New preset", function(name) Select(ns.Presets.New(name).id) end)
-	end)
+	f.new = W.Button(page, "New preset", 140, 24)
+	f.new:SetPoint("CENTER", page, "CENTER", 0, -24)
+	f.new:SetScript("OnClick", NewPreset)
 
 	-- right: activation, then the consumables in a panel
-	local x = 10 + LEFT_W + 12
+	local x = 12
 	f.actLabel = W.Text(page, "GameFontNormal", "Activation")
 	f.actLabel:SetPoint("TOPLEFT", page, "TOPLEFT", x, BODY_TOP - 4)
 	f.activation = W.DropButton(page, 290, ActivationMenu)
@@ -725,8 +728,11 @@ function ConfigUI.Create()
 	f.drop:SetScript("OnClick", DropCursorItem)
 	f.empty = W.Text(f.content, "GameFontDisable", "No consumable yet: Add consumable, or start from WoWSims.")
 	f.empty:SetPoint("TOPLEFT", 4, -6)
-	f.none = W.Text(page, "GameFontDisable", "Create a preset with New preset.")
-	f.none:SetPoint("CENTER", page, "CENTER", LEFT_W / 2, 0)
+	f.none = W.Text(page, "GameFontDisable", "No preset yet for your class.")
+	f.none:SetPoint("BOTTOM", f.new, "TOP", 0, 10)
+	-- column header over the counts
+	f.keepHeader = W.Text(page, "GameFontDisableSmall", "keep in bags")
+	f.keepHeader:SetPoint("BOTTOM", f.itemsPanel, "TOPRIGHT", -(28 + KEEP_CENTER), 3)
 
 	-- footer: the selected preset's shopping
 	f.footer = CreateFooter(page)
@@ -776,7 +782,6 @@ function ConfigUI.CreateResizeGrip(f)
 		f:StopMovingOrSizing()
 		f:SetWidth(WIDTH)
 		ns.settings.configHeight = math.floor((tonumber(f:GetHeight()) or HEIGHT) + 0.5)
-		if ConfigUI.page == 1 then ConfigUI.Refresh() end
 	end)
 	grip:SetScript("OnClick", function()
 		ns.settings.configHeight = nil
@@ -790,9 +795,21 @@ function ConfigUI.CreateResizeGrip(f)
 		GameTooltip:Show()
 	end)
 	grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	-- only the presets page depends on the height (the settings page
-	-- scrolls): nothing to redraw there while sizing
-	f:HookScript("OnSizeChanged", function() if f.isSizing and ConfigUI.page == 1 then ConfigUI.Refresh() end end)
+
+end
+
+-- While the Settings tab is open, the tracker and the rebuff button show
+-- even when they would hide, so their place and look can be seen.
+function ConfigUI.SettingsOpen()
+	local f = ConfigUI.frame
+	return f and f:IsShown() and ConfigUI.page == 2 or false
+end
+
+function ConfigUI.SettingsShownChanged()
+	if ConfigUI.settingsWasOpen == ConfigUI.SettingsOpen() then return end
+	ConfigUI.settingsWasOpen = ConfigUI.SettingsOpen()
+	if ns.TrackerUI then ns.TrackerUI.Refresh() end
+	if ns.Rebuff then ns.Rebuff.Place(); ns.Rebuff.Refresh() end
 end
 
 function ConfigUI.SelectPage(i)
@@ -808,6 +825,7 @@ function ConfigUI.SelectPage(i)
 		if S and S.SetTabSelection and tab.skinned then pcall(S.SetTabSelection, tab, j == i) end
 	end
 	ConfigUI.Refresh()
+	ConfigUI.SettingsShownChanged()
 end
 
 -- "12/20 ready, 3 in bank, 5 to get"
@@ -821,7 +839,7 @@ local function ShoppingText(p)
 			if r.toGet > 0 or r.ask > 0 then get = get + 1 end
 		end
 	end
-	if total == 0 then return W.Color(GREY, "set the carry counts") end
+	if total == 0 then return W.Color(GREY, "set how many to keep in bags") end
 	local parts = { W.Color(ready == total and GREEN or "ffffff", ready .. "/" .. total .. " ready") }
 	if bank > 0 then parts[#parts + 1] = W.Color(ORANGE, bank .. " in bank") end
 	if get > 0 then parts[#parts + 1] = W.Color(RED, get .. " to get") end
@@ -846,53 +864,39 @@ function ConfigUI.Refresh()
 		ConfigUI.selected = active and active.id or (mine[1] and mine[1].id) or nil
 	end
 	local active, how = ns.Presets.Active()
-	-- as many presets as the panel's height allows (the window resizes)
-	local panelH = tonumber(f.listPanel:GetHeight())
-	local maxRows = panelH and math.max(1, math.floor((panelH - 40) / LIST_ROW_H)) or LIST_ROWS
-	f.list:SetHeight(maxRows * LIST_ROW_H)
-	for i = 1, math.max(#mine, #ConfigUI.listButtons) do
-		local b = ConfigUI.listButtons[i]
-		local q = mine[i]
-		if q and i <= maxRows then
-			b = b or CreateListButton(f.list, i)
-			ConfigUI.listButtons[i] = b
-			b.presetId = q.id
-			local isActive, forced = q == active, ns.char.forced == q.id
-			b.name:SetText(q.auto and q.name or W.Color(GREY, q.name))
-			local cond = q.auto and ns.Context.DescribeCond(q.cond) or "manual only"
-			if isActive then cond = W.Color(forced and ORANGE or GREEN, forced and "forced" or "active") .. " - " .. cond end
-			b.cond:SetText(cond)
-			b.activeBar:SetShown(isActive)
-			b.auto:SetChecked(q.auto)
-			b.force:SetOn(forced)
-			b.bg:SetColorTexture(1, 0.82, 0, q.id == ConfigUI.selected and 0.18 or 0.04)
-			b:Show()
-		elseif b then
-			b:Hide()
-		end
-	end
 	f.context:SetText("Here: " .. ns.Context.Describe() .. "\nActive: "
 		.. (active and (active.name .. (how == "forced" and " (forced)" or "")) or "none"))
 
 	local p = Selected()
 	local hasPreset = p ~= nil
 	for _, w in ipairs({ f.actLabel, f.activation, f.actStatus, f.raidLabel, f.raid, f.itemsTitle, f.add, f.wowsims, f.itemBox, f.itemAdd,
-		f.itemsPanel, f.footer }) do
+		f.itemsPanel, f.footer, f.auto, f.force, f.keepHeader }) do
 		w:SetShown(hasPreset)
 	end
 	f.none:SetShown(not hasPreset)
+	f.new:SetShown(not hasPreset)
+	local function Title(text)
+		f.hTitle:SetText(text)
+		local w = math.min(tonumber(f.hTitle:GetStringWidth()) or 200, 300)
+		f.hTitle:SetWidth(w)
+		f.presetBtn:SetWidth(math.max(w, tonumber(f.hSub:GetStringWidth()) or 0) + 34)
+	end
 	if not p then
-		f.hTitle:SetText("Presets - " .. (UnitClass("player") or ""))
 		f.hSub:SetText(W.Color(GREY, "no preset yet"))
+		Title("Presets - " .. (UnitClass("player") or ""))
 		return
 	end
 
-	f.hTitle:SetText(p.name)
 	local state
+	local mine = ns.Presets.Mine()
+	local others = #mine > 1 and W.Color(GREY, "  -  " .. #mine .. " presets") or ""
 	if p == active then state = how == "forced" and W.Color(ORANGE, "Active (forced)") or W.Color(GREEN, "Active")
-	elseif not p.auto then state = W.Color(GREY, "Manual only: force it in the list to use it")
+	elseif not p.auto then state = W.Color(GREY, "Manual only: Force to use it")
 	else state = W.Color(GREY, "Not active here") end
-	f.hSub:SetText(state)
+	f.hSub:SetText(state .. others)
+	Title(p.name)
+	f.auto:SetChecked(p.auto)
+	f.force:SetOn(ns.char.forced == p.id)
 	f.activation:SetText(ActivationText(p))
 	f.raid:SetText(RaidText(p))
 	if p.auto then

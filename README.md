@@ -4,7 +4,9 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
 (windows, chat, options, key bindings); the folder and the addon list keep ShConsums.
 
 - **Presets**: a list of consumables (flasks, elixirs, food, weapon stones and oils, scrolls, potions...)
-  with how many to carry. A preset activates by itself when its condition matches (group type,
+  with how many to keep in the bags (-/+ by stack, Shift by one). The editor's title is the selected
+  preset: clicking it opens the class's presets (switch, new, rename, duplicate, order, delete);
+  Auto and Force sit beside it. A preset activates by itself when its condition matches (group type,
   instance type, raid size, places); the first matching preset in the list wins. A preset can also
   be manual only, and any preset can be forced (`/cons force <name>`, `/cons auto`).
 - **Tracker**: the active preset's consumables with the time left, beside the character sheet or
@@ -15,9 +17,9 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
   each time it is opened; opening it also prints what to take).
 - **Preparation checklist** (`/cons prep`, or the shopping line of the tracker): for the preset being
   prepared, or every preset combined, each consumable with the count in the bags against the count to
-  carry and what is left: take from the bank or get. It follows the bags live.
+  keep and what is left: take from the bank or get. It follows the bags live.
 - **WoWSims setups**: "From WoWSims" adds to a preset the consumables the simulator sets up for a spec
-  or build of the class, with a default count to carry per kind, to adjust.
+  or build of the class, with a default count to keep per kind, to adjust.
 - **Rebuff button** (and key binding, set in the Settings tab or Key Bindings > AddOns > Consumables): one press per consumable,
   out of combat, in order: the instant buffs that would cancel a meal (scrolls, rums, chili, Jujus),
   weapon stones and oils (standing), the Well Fed food, then flasks and elixirs while eating. A
@@ -36,6 +38,8 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
   character sheet when docked, title, raid buffs, "only what needs a refresh", hidden in combat when
   floating, compact mode (icons and times in a grid), shopping line in capital cities only; rebuff button size, side of the tracker it sits on, header, and a small icon of the
   consumable after the next one.
+- While the Settings tab is open, the tracker and the rebuff button show even when they would hide
+  (no preset, nothing due), the button with a placeholder, to see where they sit.
 - **Style** (Settings tab): classic by default; with EllesmereUI installed, its look can dress the
   windows, tracker and rebuff button (through its public skinning API, EllesmereUI.RegisterSkin).
 - The editor window resizes vertically (grip in the bottom right corner; right-click: default height).

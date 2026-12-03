@@ -28,7 +28,8 @@ function RUN()
 	-- rename from the right-click menu (the dialog is accepted as is in the tests)
 	local renamePrompt = nil
 	ns.Widgets.Prompt = function(text, default, onAccept) renamePrompt = text; onAccept("Raid feral") end
-	ns.ConfigUI.listButtons[1]:Click("RightButton")
+	check(not f.new:IsShown() and f.auto:IsShown(), "preset controls in the header")
+	f.presetBtn:Click()
 	WOW.MenuClick("Rename")
 	eq(p.name, "Raid feral", "renamed")
 	WOW.Advance(1)
@@ -107,13 +108,12 @@ function RUN()
 	f.itemAdd:Click()
 	eq(p.items[3].id, 777777, "item added from a link")
 
-	-- force from the list
-	local b1 = ns.ConfigUI.listButtons[1]
-	b1.force:Click()
+	-- force from the header
+	f.force:Click()
 	local active, how = ns.Presets.Active()
-	check(active == p and how == "forced", "forced from the list")
+	check(active == p and how == "forced", "forced from the header")
 	WOW.Advance(1)
-	check(b1.force.text:find("Forced"), "force button shows it")
+	check(f.force.text:find("Forced") and f.hSub.text:find("forced"), "force button shows it")
 	CharacterFrame:Show()
 	ns.TrackerUI.Refresh()
 	eq(tracker.title.text, "Raid feral", "tracker title")
@@ -131,13 +131,28 @@ function RUN()
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1.5)
 	check(r1.right.text:find("9:5%d"), "time left shown: " .. tostring(r1.right.text))
 
-	-- auto checkbox in the list
-	b1.auto:SetChecked(false); b1.auto:Click()
-	check(p.auto == false, "manual only from the list")
-	b1.auto:SetChecked(true); b1.auto:Click()
+	-- auto checkbox in the header
+	f.auto:SetChecked(false); f.auto:Click()
+	check(p.auto == false, "manual only from the header")
+	f.auto:SetChecked(true); f.auto:Click()
 
-	-- right-click actions: duplicate
-	b1:Click("RightButton")
+	-- keep in bags: -/+ by stack, Shift by one
+	local row1 = ns.ConfigUI.itemRows[1]
+	local e1 = p.items[1]
+	WOW.items[e1.id] = WOW.items[e1.id] or { name = "x" }
+	WOW.items[e1.id].stack = 20
+	e1.want = 20
+	row1.plus:Click()
+	eq(e1.want, 40, "+ : a stack more")
+	WOW.shift = true; row1.minus:Click(); WOW.shift = false
+	eq(e1.want, 39, "Shift - : one less")
+	row1.minus:Click()
+	eq(e1.want, 20, "- : down to the stack below")
+	eq(ns.ConfigUI.StepWant(0, 20, -1), 0, "never below zero")
+	check(row1.wantLabel == nil and f.keepHeader.text == "keep in bags", "one column header, no label per line")
+
+	-- presets menu actions: duplicate
+	f.presetBtn:Click()
 	WOW.MenuClick("Duplicate")
 	local mine = ns.Presets.Mine()
 	eq(#mine, 2, "duplicated")
@@ -145,13 +160,14 @@ function RUN()
 	eq(#mine[1].items, #p.items, "copy has the items")
 	WOW.Advance(1)
 
-	-- drag the original above its copy
-	local rows = ns.ConfigUI.listButtons
-	for _, b in ipairs(rows) do b.IsMouseOver = function() return false end end
-	rows[2].scripts.OnDragStart(rows[2])
-	rows[1].IsMouseOver = function() return true end
-	rows[2].scripts.OnDragStop(rows[2])
-	eq(ns.Presets.Mine()[1], p, "reordered by drag and drop")
+	-- the copy is selected; move the original back above it
+	f.presetBtn:Click()
+	check(WOW.MenuEntry("Raid feral   ") ~= nil and WOW.MenuEntry("Raid feral (copy)") ~= nil, "both presets in the menu")
+	WOW.MenuClick("Raid feral   ")
+	eq(ns.ConfigUI.selected, p.id, "switched from the menu")
+	f.presetBtn:Click()
+	WOW.MenuClick("Move up")
+	eq(ns.Presets.Mine()[1], p, "reordered from the menu")
 
 	-- options tab
 	f.tabs[2]:Click()
@@ -176,11 +192,11 @@ function RUN()
 	check(o.bindKey.text:find("Not bound"), "key binding shown")
 	f.tabs[1]:Click()
 
-	-- delete from the right-click menu
+	-- delete from the presets menu
 	WOW.Advance(1)
-	rows[1]:Click("RightButton")
+	f.presetBtn:Click()
 	WOW.MenuClick("Delete")
-	rows[1]:Click("RightButton")
+	f.presetBtn:Click()
 	WOW.MenuClick("Delete")
 	eq(#ns.Presets.Mine(), 0, "deleted")
 	WOW.Advance(1)

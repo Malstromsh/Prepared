@@ -31,7 +31,7 @@ local function CreateRow(parent, i)
 		if d.state == "missing" then lines[#lines + 1] = { "Not active", 1, 0.25, 0.25 } end
 		if d.state == "other" then lines[#lines + 1] = { "Another enchant is on this weapon", 1, 0.6, 0.2 } end
 		if d.entry.slot then lines[#lines + 1] = { d.entry.slot == "oh" and "Off hand" or "Main hand", 0.7, 0.7, 0.7 } end
-		lines[#lines + 1] = { string.format("In bags: %d, in bank: %d, carry: %d", d.bags, ns.Stock.Bank(d.id), d.entry.want or 0), 0.7, 0.7, 0.7 }
+		lines[#lines + 1] = { string.format("In bags: %d (keep %d), in bank: %d", d.bags, d.entry.want or 0, ns.Stock.Bank(d.id)), 0.7, 0.7, 0.7 }
 		W.ItemTooltip(self, d.via or d.id, lines)
 	end)
 	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -228,7 +228,7 @@ function TrackerUI.UpdateShown(p)
 	if not f then return false end
 	if p == nil then p = ns.Presets.Active() end
 	local want = true
-	if ns.settings.hideNoPreset and not p then want = false end
+	if ns.settings.hideNoPreset and not p and not ns.ConfigUI.SettingsOpen() then want = false end
 	if ns.settings.placement == "float" and ns.Look().hideInCombat and ns.InCombat() then want = false end
 	if want ~= (f:IsShown() and true or false) then f:SetShown(want) end
 	return want
