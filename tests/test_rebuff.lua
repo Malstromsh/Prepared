@@ -161,6 +161,16 @@ function RUN()
 	ns.settings.placement = "float"; ns.TrackerUI.Place()
 	CharacterFrame:Hide(); ns.Rebuff.Refresh()
 	check(frame:IsShown(), "floating tracker: button shown without the sheet")
+	-- dragging the tracker: the button follows every frame
+	local tr = ShConsumsTracker
+	local placed = 0
+	local place = ns.Rebuff.Place
+	ns.Rebuff.Place = function() placed = placed + 1 end
+	tr.scripts.OnDragStart(tr)
+	tr.scripts.OnUpdate(tr, 0.016); tr.scripts.OnUpdate(tr, 0.016)
+	check(placed >= 2, "placed while dragging")
+	tr.scripts.OnDragStop(tr)
+	ns.Rebuff.Place = place
 	ns.settings.placement = "sheet"; ns.TrackerUI.Place()
 	ns.settings.rebuffPlacement = "free"
 

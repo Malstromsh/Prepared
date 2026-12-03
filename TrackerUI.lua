@@ -139,10 +139,16 @@ function TrackerUI.Create()
 	f:EnableMouse(true)
 	f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", function(self)
-		if ns.settings.placement == "float" and not ns.settings.trackerLocked then self:StartMoving() end
+		if ns.settings.placement == "float" and not ns.settings.trackerLocked then
+			self:StartMoving()
+			self.dragging = true
+			-- the line buttons would stay behind: hidden until the drop
+			if ns.RowClicks and ns.RowClicks.frame and not ns.InCombat() then ns.RowClicks.frame:Hide() end
+		end
 	end)
 	f:SetScript("OnDragStop", function(self)
 		self:StopMovingOrSizing()
+		self.dragging = false
 		local point, _, rel, x, y = self:GetPoint(1)
 		ns.settings.trackerPos = { point, rel, x, y }
 		if ns.RowClicks then ns.RowClicks.Update() end
@@ -151,7 +157,9 @@ function TrackerUI.Create()
 
 	-- refresh the timers every second while shown
 	local elapsed = 0
-	f:SetScript("OnUpdate", function(_, dt)
+	f:SetScript("OnUpdate", function(self, dt)
+		-- while dragged, the rebuff button placed under it follows every frame
+		if self.dragging and ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
 		elapsed = elapsed + (dt or 0)
 		if elapsed < 1 then return end
 		elapsed = 0
