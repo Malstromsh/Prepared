@@ -163,8 +163,7 @@ function TrackerUI.Create()
 	f:SetScript("OnDragStop", function(self)
 		self:StopMovingOrSizing()
 		self.dragging = false
-		local point, _, rel, x, y = self:GetPoint(1)
-		ns.settings.trackerPos = { point, rel, x, y }
+		TrackerUI.SavePosition()
 		if ns.RowClicks then ns.RowClicks.Update() end
 		if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
 	end)
@@ -221,6 +220,24 @@ function TrackerUI.SideTabsWidth()
 end
 
 -- Docked: child of the character sheet, at its right. Floating: free.
+-- The floating tracker's place, by the edge that stays when its height
+-- changes (Settings: grows downward, the top stays; upward, the bottom
+-- stays). In the frame's own units, as its anchor offsets are.
+function TrackerUI.SavePosition()
+	local f = TrackerUI.frame
+	if not f or ns.settings.placement ~= "float" then return end
+	local left, top, bottom = f:GetLeft(), f:GetTop(), f:GetBottom()
+	if not (left and top and bottom) then return end
+	if ns.Look().grow == "up" then
+		ns.settings.trackerPos = { "BOTTOMLEFT", "BOTTOMLEFT", left, bottom }
+	else
+		ns.settings.trackerPos = { "TOPLEFT", "BOTTOMLEFT", left, top }
+	end
+	f:ClearAllPoints()
+	local pos = ns.settings.trackerPos
+	f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+end
+
 function TrackerUI.Place()
 	local f = TrackerUI.frame
 	if not f then return end
@@ -565,6 +582,12 @@ end
 function TrackerUI.OnLogin()
 	TrackerUI.Create()
 	TrackerUI.Refresh()
+	-- a place saved by another anchor (older versions: by its centre) is
+	-- held by the chosen edge from now on, once laid out
+	C_Timer.After(1, function()
+		local pos, want = ns.settings.trackerPos, ns.Look().grow == "up" and "BOTTOMLEFT" or "TOPLEFT"
+		if pos and pos[1] ~= want and not ns.InCombat() then TrackerUI.SavePosition() end
+	end)
 	ns.Tracker.Listen(TrackerUI.Refresh)
 	ns.Presets.Listen(TrackerUI.Refresh)
 	ns.Stock.Listen(TrackerUI.Refresh)

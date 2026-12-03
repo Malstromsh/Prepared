@@ -35,6 +35,7 @@ ns.LOOK_DEFAULTS = {
 	scale = 1, width = 214, side = "right", -- side of the character sheet when docked
 	showTitle = true, showRaid = true, onlyDue = false, hideInCombat = false,
 	compact = false,        -- icons and times in a grid, no names
+	grow = "down",          -- floating tracker: the edge that stays when its height changes
 	shopCapitalOnly = true, -- the shopping line only in capital cities
 	rebuffSize = 40, rebuffAnchor = "below", rebuffHeader = true, rebuffPreview = true,
 }

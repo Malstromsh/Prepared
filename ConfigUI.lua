@@ -1505,6 +1505,16 @@ function ConfigUI.CreateSettingsPage(f)
 		ConfigUI.RefreshSettings()
 	end))
 	o.hideInCombat = s:Check(Look(s.panel, "Hide the floating tracker in combat", "hideInCombat"))
+	o.grow = W.DropButton(s.panel, DROP_W, function(_, root)
+		for _, c in ipairs({ { "down", "Downward (the top stays)" }, { "up", "Upward (the bottom stays)" } }) do
+			root:CreateRadio(c[2], function() return ns.Look().grow == c[1] end, function()
+				ns.Look().grow = c[1]
+				ns.TrackerUI.SavePosition() -- same place on screen, held by the other edge
+				ConfigUI.RefreshSettings()
+			end)
+		end
+	end)
+	s:Row("Floating tracker grows", o.grow)
 	o.hideNoPreset = s:Check(W.Check(s.panel, "Hide the tracker and the rebuff button when no preset is active", function(checked)
 		ns.settings.hideNoPreset = checked or nil
 		ns.TrackerUI.Refresh()
@@ -1525,9 +1535,9 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Row("Width", o.width)
 	o.showTitle = s:Check(Look(s.panel, "Show the title (preset name, settings button)", "showTitle"))
 	o.showRaid = s:Check(Look(s.panel, "Show the raid buffs", "showRaid"))
-	o.onlyDue = s:Check(Look(s.panel, "Only what needs a refresh (hidden when all is up)", "onlyDue"))
-	o.compact = s:Check(Look(s.panel, "Compact: icons and times only", "compact"))
-	o.shopCapital = s:Check(Look(s.panel, "Shopping line in capital cities only", "shopCapitalOnly"))
+	o.onlyDue = s:Check(Look(s.panel, "Show only what needs a refresh (hides when all is up)", "onlyDue"))
+	o.compact = s:Check(Look(s.panel, "Use the compact layout (icons and times only)", "compact"))
+	o.shopCapital = s:Check(Look(s.panel, "Show the shopping line in capital cities only", "shopCapitalOnly"))
 	o.trackerHelp = s:Help("The active preset's consumables with their time left, and the raid buffs in a group.",
 		"Beside the character sheet (shown with it) or floating anywhere. A missing consumable stays greyed "
 		.. "with the count in your bags; click a line to use it out of combat.",
@@ -1646,6 +1656,8 @@ function ConfigUI.RefreshSettings()
 	o.lock:SetEnabled(s.placement == "float")
 	o.hideInCombat:SetChecked(look.hideInCombat)
 	o.hideInCombat:SetEnabled(s.placement == "float")
+	o.grow:SetText(look.grow == "up" and "Upward (the bottom stays)" or "Downward (the top stays)")
+	o.grow:SetEnabled(s.placement == "float")
 	o.hideNoPreset:SetChecked(s.hideNoPreset)
 	local minimum = s.refreshMin or 120
 	o.warn:SetText((SHARE_LABEL[s.refreshShare or 12] or ("1/" .. (s.refreshShare or 12)))

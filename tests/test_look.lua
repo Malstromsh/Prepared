@@ -50,6 +50,22 @@ function RUN()
 	look.showRaid = true
 	look.onlyDue = false
 
+	-- floating: held by its top (grows downward) or its bottom
+	ns.settings.placement = "float"
+	ns.TrackerUI.Place()
+	tracker.GetLeft = function() return 100 end
+	tracker.GetTop = function() return 500 end
+	tracker.GetBottom = function() return 380 end
+	ns.TrackerUI.SavePosition()
+	check(ns.settings.trackerPos[1] == "TOPLEFT" and ns.settings.trackerPos[4] == 500, "grows downward: the top stays")
+	look.grow = "up"
+	ns.TrackerUI.SavePosition()
+	check(ns.settings.trackerPos[1] == "BOTTOMLEFT" and ns.settings.trackerPos[4] == 380, "grows upward: the bottom stays")
+	look.grow = "down"
+	tracker.GetLeft, tracker.GetTop, tracker.GetBottom = nil, nil, nil
+	ns.settings.placement = "sheet"
+	ns.TrackerUI.Place()
+
 	-- no title
 	look.showTitle = false
 	ns.TrackerUI.ApplyLook()
