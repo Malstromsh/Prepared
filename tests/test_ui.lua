@@ -160,6 +160,21 @@ function RUN()
 	f.scroll.scripts.OnMouseWheel(f.scroll, 5)
 	eq(f.scroll.scrollTarget, 0, "never above the top")
 
+	-- drag a line onto another to move it
+	local firstId, secondId = p.items[1].id, p.items[2].id
+	local rowsUI = ns.ConfigUI.itemRows
+	f.scroll.IsMouseOver = function() return true end
+	for _, r in ipairs(rowsUI) do r.IsMouseOver = function() return false end end
+	rowsUI[1].hover.scripts.OnDragStart(rowsUI[1].hover)
+	rowsUI[2].IsMouseOver = function() return true end
+	f.content.scripts.OnUpdate(f.content, 0)
+	check(f.itemDropLine:IsShown() and f.itemDropLine.point[1]:find("^BOTTOM"), "drop line under the target")
+	rowsUI[1].hover.scripts.OnDragStop(rowsUI[1].hover)
+	check(p.items[1].id == secondId and p.items[2].id == firstId, "moved down")
+	WOW.Advance(1)
+	for _, r in ipairs(rowsUI) do r.IsMouseOver = function() return false end end
+	f.scroll.IsMouseOver = function() return false end
+
 	-- keep in bags: -/+ by stack, Shift by one
 	local e1 = p.items[1]
 	WOW.items[e1.id] = WOW.items[e1.id] or { name = "x" }

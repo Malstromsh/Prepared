@@ -4,7 +4,8 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
 (windows, chat, options, key bindings); the folder and the addon list keep ShConsums.
 
 - **Presets**: a list of consumables (flasks, elixirs, food, weapon stones and oils, scrolls, potions...)
-  with how many to keep in the bags (-/+ by stack, Shift by one). The editor's title is the selected
+  with how many to keep in the bags (-/+ by stack, Shift by one), in the order of the tracker (drag a
+  line to move it). The editor's title is the selected
   preset: clicking it opens the class's presets (switch, new, rename, duplicate, order, delete);
   Auto and Force sit beside it. A preset activates by itself when its condition matches (group type,
   instance type, raid size, places); the first matching preset in the list wins. A preset can also

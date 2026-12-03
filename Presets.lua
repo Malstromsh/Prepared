@@ -225,6 +225,15 @@ function Presets.RemoveItem(p, index)
 	Presets.Changed()
 end
 
+-- Moves an item to another place in the list (the tracker shows them in
+-- this order).
+function Presets.MoveItem(p, from, to)
+	local n = #p.items
+	if not (p.items[from] and to >= 1 and to <= n) or from == to then return end
+	table.insert(p.items, to, table.remove(p.items, from))
+	Presets.Changed()
+end
+
 -- [index] = { names of the other items of the preset it does not stack with }
 function Presets.Conflicts(p)
 	local out = {}

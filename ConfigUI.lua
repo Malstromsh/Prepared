@@ -359,12 +359,34 @@ local function SaveWant(box)
 	ns.Presets.Changed()
 end
 
+function ConfigUI.ItemRowUnderMouse()
+	local f = ConfigUI.frame
+	if not (f and f.scroll:IsMouseOver()) then return end
+	for _, row in ipairs(ConfigUI.itemRows) do
+		if row:IsShown() and row.index and row:IsMouseOver() then return row end
+	end
+end
+
 function ConfigUI.HighlightRows()
 	local f = ConfigUI.frame
-	local over = f and f.scroll:IsMouseOver()
+	local hovered = ConfigUI.ItemRowUnderMouse()
 	for _, row in ipairs(ConfigUI.itemRows) do
-		local on = over and row:IsShown() and row:IsMouseOver() or false
+		local on = row == hovered and not ConfigUI.itemDrag
 		if row.highlight:IsShown() ~= on then row.highlight:SetShown(on) end
+	end
+	-- while dragging a line: where it would go (above the hovered line when
+	-- moving up, under it when moving down)
+	local line = f and f.itemDropLine
+	if not line then return end
+	local from = ConfigUI.itemDrag
+	if from and hovered and hovered.index ~= from then
+		line:ClearAllPoints()
+		local edge = hovered.index < from and "TOP" or "BOTTOM"
+		line:SetPoint(edge .. "LEFT", hovered, edge .. "LEFT", 0, 0)
+		line:SetPoint(edge .. "RIGHT", hovered, edge .. "RIGHT", 0, 0)
+		line:Show()
+	elseif line:IsShown() then
+		line:Hide()
 	end
 end
 
@@ -426,9 +448,31 @@ local function CreateItemRow(parent, i)
 	row.hover:EnableMouse(true)
 	row.hover:SetScript("OnEnter", function(self)
 		local d = self:GetParent().id
-		if d then W.ItemTooltip(self, d) end
+		if d and not ConfigUI.itemDrag then
+			W.ItemTooltip(self, d, { { "Drag to reorder (the tracker follows this order).", 0.6, 0.6, 0.6 } })
+		end
 	end)
 	row.hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- drag the line to move it in the list
+	row.hover:RegisterForDrag("LeftButton")
+	row.hover:SetScript("OnDragStart", function(self)
+		local r = self:GetParent()
+		if not r.index then return end
+		GameTooltip:Hide()
+		ConfigUI.itemDrag = r.index
+		r:SetAlpha(0.5)
+	end)
+	row.hover:SetScript("OnDragStop", function(self)
+		local from = ConfigUI.itemDrag
+		ConfigUI.itemDrag = nil
+		self:GetParent():SetAlpha(1)
+		ConfigUI.frame.itemDropLine:Hide()
+		local target = ConfigUI.ItemRowUnderMouse()
+		local p = Selected()
+		if p and from and target and target.index and target.index ~= from then
+			ns.Presets.MoveItem(p, from, target.index)
+		end
+	end)
 	row.hover:SetScript("OnReceiveDrag", function() ConfigUI.DropCursorItem() end)
 	row.hover:SetScript("OnMouseDown", function() ConfigUI.DropCursorItem() end)
 	-- unticked: kept in the list, ignored by the tracker and the shopping
@@ -738,6 +782,10 @@ function ConfigUI.Create()
 	-- the line under the mouse is highlighted, whichever of its parts the
 	-- mouse is on (checkbox, name, count, buttons)
 	f.content:SetScript("OnUpdate", function() ConfigUI.HighlightRows() end)
+	f.itemDropLine = f.content:CreateTexture(nil, "OVERLAY")
+	f.itemDropLine:SetHeight(2)
+	f.itemDropLine:SetColorTexture(1, 0.82, 0, 1)
+	f.itemDropLine:Hide()
 	-- dropping an item from the bags anywhere on the list adds it
 	f.drop = CreateFrame("Button", nil, f.itemsPanel)
 	f.drop:SetAllPoints(f.scroll)
