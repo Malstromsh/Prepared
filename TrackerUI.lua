@@ -209,15 +209,28 @@ function TrackerUI.Place()
 			local ok, tabs = pcall(TrackerUI.SideTabsWidth)
 			f:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", (ok and tabs or TABS_FALLBACK) + 4, -2)
 		end
-		f:Show()
+		TrackerUI.UpdateShown()
 	else
 		f:SetParent(UIParent)
 		f:SetFrameStrata("MEDIUM")
 		local pos = ns.settings.trackerPos
 		if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
 		else f:SetPoint("RIGHT", UIParent, "RIGHT", -260, 120) end
-		f:Show()
+		TrackerUI.UpdateShown()
 	end
+end
+
+-- Hidden without an active preset (option), and floating in combat
+-- (option); shown otherwise. Returns whether it is shown.
+function TrackerUI.UpdateShown(p)
+	local f = TrackerUI.frame
+	if not f then return false end
+	if p == nil then p = ns.Presets.Active() end
+	local want = true
+	if ns.settings.hideNoPreset and not p then want = false end
+	if ns.settings.placement == "float" and ns.Look().hideInCombat and ns.InCombat() then want = false end
+	if want ~= (f:IsShown() and true or false) then f:SetShown(want) end
+	return want
 end
 
 -- Colors, border, width and title from the Settings tab.
@@ -412,8 +425,9 @@ local function ShopShown(look) return not look.shopCapitalOnly or TrackerUI.InCa
 
 function TrackerUI.Refresh()
 	local f = TrackerUI.frame
-	if not f or not f:IsVisible() then return end
+	if not f then return end
 	local p, how = ns.Presets.Active()
+	if not TrackerUI.UpdateShown(p or false) or not f:IsVisible() then return end
 	local title, sub
 	if p then
 		title = p.name
@@ -491,7 +505,7 @@ function TrackerUI.OnLogin()
 		if ns.Look().hideInCombat and ns.settings.placement == "float" then TrackerUI.frame:Hide() end
 	end)
 	ns.On("PLAYER_REGEN_ENABLED", function()
-		if ns.settings.placement == "float" and not TrackerUI.frame:IsShown() then TrackerUI.frame:Show(); TrackerUI.Refresh() end
+		if ns.settings.placement == "float" then TrackerUI.Refresh() end
 	end)
 	if CharacterFrame and CharacterFrame.HookScript then
 		CharacterFrame:HookScript("OnShow", function()

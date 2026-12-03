@@ -124,6 +124,19 @@ function RUN()
 	check(not rp.tracker:IsShown(), "free: no stand-in tracker")
 	check(o.pickerCount.text:find("consumables offered"), "item picker count")
 
+	-- hidden without an active preset (option)
+	local Active = ns.Presets.Active
+	ns.Presets.Active = function() return nil end
+	ns.TrackerUI.Refresh()
+	check(tracker:IsShown(), "no preset: still shown by default")
+	o.hideNoPreset:SetChecked(true); o.hideNoPreset:Click()
+	check(ns.settings.hideNoPreset and not tracker:IsShown(), "no preset: hidden")
+	ns.Presets.Active = Active
+	ns.TrackerUI.Refresh()
+	check(tracker:IsShown(), "a preset again: shown")
+	o.hideNoPreset:SetChecked(false); o.hideNoPreset:Click()
+	check(ns.settings.hideNoPreset == nil, "option off")
+
 	-- vertical resize, right-click on the grip: default height
 	f.grip.scripts.OnMouseDown(f.grip, "LeftButton")
 	f:SetHeight(700)
