@@ -1059,24 +1059,28 @@ local function Section(content, title, y, width)
 	s.heading = W.Heading(content, title)
 	s.heading:SetPoint("TOPLEFT", content, "TOPLEFT", 10, -y)
 	s.heading.line:SetWidth(width - 4)
-	-- a "?" beside the heading: what the element is for, in a tooltip
+	-- an "i" beside the heading: what the element is for, in a tooltip
 	function s:Help(first, ...)
 		local lines = { ... }
-		local b = CreateFrame("Button", nil, content)
-		b:SetSize(18, 18)
+		-- the game's round "i" (UIPanelInfoButton), "(?)" if it is missing
+		local ok, b = pcall(CreateFrame, "Button", nil, content, "UIPanelInfoButton")
+		if not ok or not b then
+			b = CreateFrame("Button", nil, content)
+			b:SetSize(18, 18)
+			local text = W.Text(b, "GameFontNormal", "(?)")
+			text:SetPoint("CENTER")
+		end
 		b:SetPoint("LEFT", self.heading, "RIGHT", 6, 0)
-		b.text = W.Text(b, "GameFontNormal", "(?)")
-		b.text:SetPoint("CENTER")
-		b.text:SetAlpha(0.7)
+		b:SetAlpha(0.8)
 		b:SetScript("OnEnter", function(btn)
-			btn.text:SetAlpha(1)
+			btn:SetAlpha(1)
 			GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
 			GameTooltip:SetText(title)
 			GameTooltip:AddLine(first, 1, 1, 1, true)
 			for _, line in ipairs(lines) do GameTooltip:AddLine(line, 0.75, 0.75, 0.75, true) end
 			GameTooltip:Show()
 		end)
-		b:SetScript("OnLeave", function(btn) btn.text:SetAlpha(0.7); GameTooltip:Hide() end)
+		b:SetScript("OnLeave", function(btn) btn:SetAlpha(0.8); GameTooltip:Hide() end)
 		b.lines = { first, ... }
 		return b
 	end
