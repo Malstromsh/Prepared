@@ -117,6 +117,13 @@ function RUN()
 	check(o.side.enabled and o.side.arrow:IsShown() and o.side.rowLabel.color[1] == 1, "enabled again when docked")
 	check(o.lock.label.color[1] == 0.5, "floating-only checkbox greyed when docked")
 
+	-- the X on the button's header: Enabled unticked at once in the settings
+	check(o.rebuff:GetChecked(), "enabled")
+	ShConsumsRebuff.header.close:Click()
+	check(not o.rebuff:GetChecked() and not ShConsumsRebuff:IsShown(), "X: Enabled unticked, button hidden")
+	ns.Commands.Run("button")
+	check(o.rebuff:GetChecked(), "/cons button: ticked again")
+
 	-- "?" beside the headings instead of grey paragraphs
 	check(o.rebuffHelp and o.rebuffHelp.lines[1]:find("each press") and o.trackerHelp and o.generalHelp, "help buttons")
 	o.rebuffHelp.scripts.OnEnter(o.rebuffHelp)

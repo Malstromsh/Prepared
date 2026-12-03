@@ -1462,7 +1462,7 @@ function ConfigUI.CreateSettingsPage(f)
 
 	-- rebuff button
 	s = Section(content, "Rebuff button", y, sw)
-	o.rebuff = s:Check(W.Check(s.panel, "Use the rebuff button", function(checked)
+	o.rebuff = s:Check(W.Check(s.panel, "Enabled", function(checked)
 		ns.settings.rebuffShown = checked
 		ns.Rebuff.Refresh()
 		ConfigUI.RefreshSettings()

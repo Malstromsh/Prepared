@@ -206,7 +206,9 @@ function Rebuff.Create()
 	h.close:SetScript("OnClick", function()
 		ns.settings.rebuffShown = false
 		Rebuff.UpdateVisibility()
-		ns.Print("rebuff button hidden: /cons button or the Options tab brings it back")
+		ns.Print("rebuff button hidden: /cons button or Enabled in the Settings tab brings it back")
+		-- the Settings tab, if open, shows the change
+		if ns.ConfigUI and ns.ConfigUI.RefreshSettings then ns.ConfigUI.RefreshSettings() end
 	end)
 	h:EnableMouse(true)
 	h:RegisterForDrag("LeftButton")
@@ -222,8 +224,8 @@ function Rebuff.Create()
 	h:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText("Rebuff")
-		GameTooltip:AddLine(ns.settings.rebuffPlacement == "tracker" and "Follows the tracker (Options tab)"
-			or "Drag to move. X hides it (Options tab or /cons button to bring it back).", 1, 1, 1, true)
+		GameTooltip:AddLine(ns.settings.rebuffPlacement == "tracker" and "Follows the tracker (Settings tab)"
+			or "Drag to move. X hides it (Enabled in the Settings tab, or /cons button, brings it back).", 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	h:SetScript("OnLeave", function() GameTooltip:Hide() end)

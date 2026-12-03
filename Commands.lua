@@ -47,6 +47,7 @@ function Commands.Run(msg)
 	elseif cmd == "button" then
 		ns.settings.rebuffShown = ns.settings.rebuffShown == false
 		ns.Rebuff.Refresh()
+		ns.ConfigUI.RefreshSettings()
 		ns.Print("rebuff button %s", ns.settings.rebuffShown and "on (shown when something is due)" or "off")
 	elseif cmd == "reset" then ns.Rebuff.ResetPosition(); ns.Print("rebuff button back to its place")
 	elseif cmd == "auto" then ns.Presets.Force(nil)
