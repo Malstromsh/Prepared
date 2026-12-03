@@ -144,6 +144,7 @@ function RUN()
 
 	-- previews beside the settings follow them
 	local pv = o.trackerPreview
+	check(o.drawer:IsVisible() and o.drawer.point[2] == f and o.drawer.point[3]:find("RIGHT$"), "previews in a drawer beside the window")
 	eq(pv.scale, 1, "a normal tracker fits at full size")
 	local shown = 0
 	for _, row in ipairs(pv.rows) do if row:IsShown() then shown = shown + 1 end end
@@ -189,7 +190,7 @@ function RUN()
 	f:SetHeight(700)
 	f.grip.scripts.OnMouseUp(f.grip, "LeftButton")
 	eq(ns.settings.configHeight, 700, "height saved")
-	eq(f.width, 720, "width kept")
+	eq(f.width, 520, "width kept")
 	f.grip.scripts.OnClick(f.grip, "RightButton")
 	check(ns.settings.configHeight == nil and f.height == 540, "default height")
 end

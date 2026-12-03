@@ -9,8 +9,9 @@ local W = ns.Widgets
 local ConfigUI = { name = "ConfigUI", itemRows = {} }
 ns.ConfigUI = ConfigUI
 
-local WIDTH, HEIGHT = 720, 540
-local HEADER_H, FOOTER_H = 44, 30 -- header band under the title bar, footer band
+local WIDTH, HEIGHT = 520, 540
+local DRAWER_W = 240 -- the previews, beside the window on the Settings tab
+local HEADER_H, FOOTER_H = 44, 40 -- header band under the title bar, footer band
 local ITEM_ROW_H = 30
 local GOLD, GREY, ORANGE, RED, GREEN = "ffd100", "999999", "ff9933", "ff4040", "66dd66"
 
@@ -811,10 +812,6 @@ function ConfigUI.Create()
 		GameTooltip:Show()
 	end)
 	f.auto:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	f.context = W.Text(page, "GameFontDisableSmall")
-	f.context:SetPoint("RIGHT", f.auto, "LEFT", -14, 0)
-	f.context:SetWidth(250)
-	f.context:SetJustifyH("RIGHT")
 
 	f.new = W.Button(page, "New preset", 140, 24)
 	f.new:SetPoint("CENTER", page, "CENTER", 0, -24)
@@ -824,7 +821,7 @@ function ConfigUI.Create()
 	local x = 12
 	f.actLabel = W.Text(page, "GameFontNormal", "Activation")
 	f.actLabel:SetPoint("TOPLEFT", page, "TOPLEFT", x, BODY_TOP - 4)
-	f.activation = W.DropButton(page, 290, ActivationMenu)
+	f.activation = W.DropButton(page, 300, ActivationMenu)
 	f.activation:SetPoint("LEFT", f.actLabel, "LEFT", 96, 0)
 	f.actStatus = W.Text(page, "GameFontHighlightSmall")
 	f.actStatus:SetPoint("LEFT", f.activation, "RIGHT", 10, 0)
@@ -832,7 +829,7 @@ function ConfigUI.Create()
 	f.itemsTitle = W.Text(page, "GameFontNormal", "Consumables")
 	f.raidLabel = W.Text(page, "GameFontNormal", "Raid buffs")
 	f.raidLabel:SetPoint("TOPLEFT", f.actLabel, "BOTTOMLEFT", 0, -16)
-	f.raid = W.DropButton(page, 370, RaidMenu)
+	f.raid = W.DropButton(page, WIDTH - 12 - x - 96, RaidMenu)
 	f.raid:SetPoint("LEFT", f.raidLabel, "LEFT", 96, 0)
 	f.itemsTitle:SetPoint("TOPLEFT", f.raidLabel, "BOTTOMLEFT", 0, -18)
 	f.add = W.Button(page, "Add consumable", 120)
@@ -861,7 +858,7 @@ function ConfigUI.Create()
 	f.itemAdd:SetScript("OnClick", AddTyped)
 
 	f.itemsPanel = W.Panel(page)
-	f.itemsPanel:SetPoint("TOPLEFT", page, "TOPLEFT", x, BODY_TOP - 86)
+	f.itemsPanel:SetPoint("TOPLEFT", page, "TOPLEFT", x, BODY_TOP - 100)
 	f.itemsPanel:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -12, BODY_BOTTOM)
 	f.scroll = ns.Skin.Track("scroll", CreateFrame("ScrollFrame", nil, f.itemsPanel, "UIPanelScrollFrameTemplate"))
 	f.scroll:SetPoint("TOPLEFT", f.itemsPanel, "TOPLEFT", 6, -6)
@@ -893,14 +890,28 @@ function ConfigUI.Create()
 
 	-- footer: the selected preset's shopping
 	f.footer = CreateFooter(page)
+	-- footer, two lines: the shopping, then where the character is
 	f.shopTitle = W.Text(f.footer, "GameFontNormal", "Shopping")
-	f.shopTitle:SetPoint("LEFT", f.footer, "LEFT", 10, 0)
+	f.shopTitle:SetPoint("TOPLEFT", f.footer, "TOPLEFT", 10, -6)
 	f.shop = W.Text(f.footer, "GameFontHighlightSmall")
-	f.shop:SetPoint("LEFT", f.shopTitle, "RIGHT", 10, 0)
+	f.shop:SetPoint("LEFT", f.shopTitle, "RIGHT", 8, 0)
 	f.bankSeen = W.Text(f.footer, "GameFontDisableSmall")
-	f.bankSeen:SetPoint("LEFT", f.shop, "RIGHT", 10, 0)
-	f.shopOpen = W.Button(f.footer, "Preparation checklist", 160, 20)
+	f.bankSeen:SetPoint("LEFT", f.shop, "RIGHT", 8, 0)
+	f.context = W.Text(f.footer, "GameFontDisableSmall")
+	f.context:SetPoint("BOTTOMLEFT", f.footer, "BOTTOMLEFT", 10, 6)
+	f.context:SetPoint("RIGHT", f.footer, "RIGHT", -130, 0)
+	f.context:SetJustifyH("LEFT")
+	if f.context.SetWordWrap then f.context:SetWordWrap(false) end
+	f.shopOpen = W.Button(f.footer, "Checklist", 96, 22)
 	f.shopOpen:SetPoint("RIGHT", f.footer, "RIGHT", -24, 0) -- clear of the resize grip
+	f.shopOpen:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText("Preparation checklist")
+		GameTooltip:AddLine("Each consumable with the count in your bags against the count to keep: "
+			.. "what to take from the bank, what to buy or craft.", 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	f.shopOpen:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.shopOpen:SetScript("OnClick", function() ns.Prep.Show(ConfigUI.selected) end)
 
 	ConfigUI.CreateResizeGrip(f)
@@ -981,6 +992,8 @@ function ConfigUI.SelectPage(i)
 		local S = ns.Skin.On() and ns.Skin.Handle()
 		if S and S.SetTabSelection and tab.skinned then pcall(S.SetTabSelection, tab, j == i) end
 	end
+	-- kept on screen with the previews' drawer on the Settings tab
+	if f.SetClampRectInsets then f:SetClampRectInsets(0, i == 2 and DRAWER_W or 0, 0, 0) end
 	ConfigUI.Refresh()
 	ConfigUI.SettingsShownChanged()
 end
@@ -1021,13 +1034,13 @@ function ConfigUI.Refresh()
 		ConfigUI.selected = active and active.id or (mine[1] and mine[1].id) or nil
 	end
 	local active, how = ns.Presets.Active()
-	f.context:SetText("Here: " .. ns.Context.Describe() .. "\nActive: "
+	f.context:SetText("Here: " .. ns.Context.Describe() .. "   -   Active: "
 		.. (active and (active.name .. (how == "forced" and " (forced)" or "")) or "none"))
 
 	local p = Selected()
 	local hasPreset = p ~= nil
 	for _, w in ipairs({ f.actLabel, f.activation, f.actStatus, f.raidLabel, f.raid, f.itemsTitle, f.add, f.wowsims, f.itemBox, f.itemAdd,
-		f.itemsPanel, f.footer, f.auto, f.force, f.keepHeader }) do
+		f.itemsPanel, f.shopTitle, f.shop, f.bankSeen, f.shopOpen, f.auto, f.force, f.keepHeader }) do
 		w:SetShown(hasPreset)
 	end
 	f.none:SetShown(not hasPreset)
@@ -1191,9 +1204,8 @@ end
 
 -- Builds a section: a heading, then a panel whose rows are stacked by
 -- Row/Check/Add; Done sizes the panel and returns the y under it.
--- controls end at 390; the preview room (216) shows a normal tracker
--- (214) at full size
-local ROW_H, CONTROL_X, DROP_W, PREVIEW_X = 26, 190, 200, 410
+-- labels on the left, controls from 190 to 390
+local ROW_H, CONTROL_X, DROP_W = 26, 190, 200
 local function Section(content, title, y, width)
 	local s = { y = 10 }
 	s.heading = W.Heading(content, title)
@@ -1244,24 +1256,6 @@ local function Section(content, title, y, width)
 		control:SetPoint("TOPLEFT", self.panel, "TOPLEFT", x or 12, -self.y)
 		self.y = self.y + (height or ROW_H)
 		return control
-	end
-	-- a preview of the element on the right, beside its settings
-	function s:Preview(frame)
-		local line = self.panel:CreateTexture(nil, "ARTWORK")
-		line:SetColorTexture(1, 1, 1, 0.08)
-		line:SetWidth(1)
-		line:SetPoint("TOPLEFT", self.panel, "TOPLEFT", PREVIEW_X - 10, -10)
-		line:SetPoint("BOTTOMLEFT", self.panel, "BOTTOMLEFT", PREVIEW_X - 10, 10)
-		local caption = W.Text(self.panel, "GameFontDisableSmall", "Preview")
-		caption:SetPoint("TOPLEFT", self.panel, "TOPLEFT", PREVIEW_X, -8)
-		-- an unscaled holder: anchor offsets of a scaled frame are scaled too
-		local holder = CreateFrame("Frame", nil, self.panel)
-		holder:SetSize(1, 1)
-		holder:SetPoint("TOPLEFT", self.panel, "TOPLEFT", PREVIEW_X, -24)
-		frame:ClearAllPoints()
-		frame:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
-		self.room = width - PREVIEW_X - 12
-		return frame, self.room
 	end
 	function s:Done()
 		self.panel:SetHeight(self.y + 6)
@@ -1460,13 +1454,10 @@ function ConfigUI.CreateSettingsPage(f)
 	o.onlyDue = s:Check(Look(s.panel, "Only what needs a refresh (missing or fading)", "onlyDue"))
 	o.compact = s:Check(Look(s.panel, "Compact: icons and times only", "compact"))
 	o.shopCapital = s:Check(Look(s.panel, "Shopping line in capital cities only", "shopCapitalOnly"))
-	o.trackerPreview, o.trackerRoom = s:Preview(ns.TrackerUI.CreatePreview(s.panel))
 	o.trackerHelp = s:Help("The active preset's consumables with their time left, and the raid buffs in a group.",
 		"Beside the character sheet (shown with it) or floating anywhere. A missing consumable stays greyed "
 		.. "with the count in your bags; click a line to use it out of combat.",
 		"A buff turns orange when it needs a refresh (Refresh a buff under).")
-	o.trackerScale = W.Text(s.panel, "GameFontDisableSmall")
-	o.trackerScale:SetPoint("LEFT", s.panel, "TOPLEFT", PREVIEW_X + 48, -14)
 	y = s:Done()
 
 	-- rebuff button
@@ -1496,7 +1487,6 @@ function ConfigUI.CreateSettingsPage(f)
 	o.preview = s:Check(Look(s.panel, "Show the next one (small icon)", "rebuffPreview"))
 	o.bindKey = KeyBinder(s.panel, REBUFF_COMMAND, DROP_W)
 	s:Row("Key", o.bindKey)
-	o.rebuffPreview, o.rebuffRoom = s:Preview(ns.Rebuff.CreatePreview(s.panel))
 	o.rebuffHelp = s:Help("One button, or its key, for all the rebuffs: each press uses the next consumable due "
 		.. "in the active preset, out of combat.",
 		"Order: first the instant buffs that would cancel a meal (scrolls, rums, chili...), then weapon stones "
@@ -1515,7 +1505,51 @@ function ConfigUI.CreateSettingsPage(f)
 		LookChanged()
 	end) end)
 	content:SetHeight(y + 40)
+	ConfigUI.CreateDrawer(f, page, o)
 	return page
+end
+
+-- The previews, in a drawer beside the window's right edge (shown with the
+-- Settings tab, it is a child of the page): the tracker with sample lines,
+-- then the rebuff button. They do not scroll with the settings.
+function ConfigUI.CreateDrawer(f, page, o)
+	local d = CreateFrame("Frame", nil, page, "BackdropTemplate")
+	o.drawer = d
+	d:SetPoint("TOPLEFT", f, "TOPRIGHT", -2, -24)
+	d:SetPoint("BOTTOMLEFT", f, "BOTTOMRIGHT", -2, 6)
+	d:SetWidth(DRAWER_W)
+	d:EnableMouse(true)
+	if d.SetBackdrop then
+		d:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+			edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+		d:SetBackdropColor(0.05, 0.05, 0.05, 0.92)
+		d:SetBackdropBorderColor(0.5, 0.5, 0.5, 0.9)
+	end
+	ns.Skin.Track("frame", d)
+	local room = DRAWER_W - 24
+	-- an unscaled holder for each preview: the anchor offsets of a scaled
+	-- frame are scaled too
+	local function Holder(anchor, rel, x, y)
+		local h = CreateFrame("Frame", nil, d)
+		h:SetSize(1, 1)
+		h:SetPoint("TOPLEFT", anchor, rel, x, y)
+		return h
+	end
+	o.trackerCaption = W.Heading(d, "Tracker")
+	o.trackerCaption:SetPoint("TOPLEFT", d, "TOPLEFT", 12, -12)
+	o.trackerCaption.line:SetWidth(room)
+	o.trackerScale = W.Text(d, "GameFontDisableSmall")
+	o.trackerScale:SetPoint("LEFT", o.trackerCaption, "RIGHT", 8, 0)
+	o.trackerPreview = ns.TrackerUI.CreatePreview(d)
+	o.trackerPreview:SetPoint("TOPLEFT", Holder(o.trackerCaption, "BOTTOMLEFT", 0, -10), "TOPLEFT", 0, 0)
+	o.trackerRoom = room
+	o.rebuffCaption = W.Heading(d, "Rebuff button")
+	o.rebuffCaption:SetPoint("TOPLEFT", o.trackerPreview, "BOTTOMLEFT", 0, -18)
+	o.rebuffCaption.line:SetWidth(room)
+	o.rebuffPreview = ns.Rebuff.CreatePreview(d)
+	o.rebuffPreview:SetPoint("TOPLEFT", Holder(o.rebuffCaption, "BOTTOMLEFT", 0, -10), "TOPLEFT", 0, 0)
+	o.rebuffRoom = room
+	return d
 end
 
 function ConfigUI.RefreshSettings()

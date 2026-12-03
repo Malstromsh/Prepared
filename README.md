@@ -35,7 +35,7 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
   `/cons probe` tells whether the game lets addons read the player's buffs in combat (probed in the
   first fight with a raid buff on); when it does, they are read in combat too.
 - **Settings** (second tab, one scrolling page with a section per element: general (style, item picker), tracker,
-  rebuff button): tracker placement, refresh threshold, background and border colors, scale, width, side of the
+  rebuff button; live previews of the tracker and the button in a drawer beside the window): tracker placement, refresh threshold, background and border colors, scale, width, side of the
   character sheet when docked, title, raid buffs, "only what needs a refresh", hidden in combat when
   floating, compact mode (icons and times in a grid), shopping line in capital cities only; rebuff button size, side of the tracker it sits on, header, and a small icon of the
   consumable after the next one.
