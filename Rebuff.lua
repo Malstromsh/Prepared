@@ -22,10 +22,10 @@
 local _, ns = ...
 local W = ns.Widgets
 
-local Rebuff = { name = "Rebuff", eatingUntil = 0 }
+local Rebuff = { name = "Rebuff", eatingPending = 0 }
 ns.Rebuff = Rebuff
 
-local EAT_TIME = 30 -- seconds a meal lasts at most
+local EAT_PENDING = 1.5 -- seconds between pressing the food and the eating aura
 local SLOT_ID = { mh = 16, oh = 17 }
 local DUE = { missing = true, low = true, other = true }
 
@@ -41,6 +41,25 @@ local function Phase(row)
 	return PHASE_INSTANT -- scrolls and the other buffs interrupt eating
 end
 
+-- Macro that uses a tracker row's item: on the weapon of its hand for
+-- stones, oils and poisons, else on the player.
+function Rebuff.Macro(row)
+	local c = row.c
+	if c and ns.Catalog.WEAPON_KINDS[c.k] then
+		return "/use item:" .. row.id .. "\n/use " .. SLOT_ID[row.entry.slot or "mh"]
+	end
+	return "/use [@player] item:" .. row.id
+end
+
+-- Where a frame is, in UIParent's coordinates (the character sheet may be
+-- scaled down): left, top, width, height.
+function Rebuff.ScreenRect(frame)
+	local left, top = tonumber(frame:GetLeft()), tonumber(frame:GetTop())
+	if not (left and top) then return nil end
+	local scale = (tonumber(frame:GetEffectiveScale()) or 1) / (tonumber(UIParent:GetEffectiveScale()) or 1)
+	return left * scale, top * scale, (tonumber(frame:GetWidth()) or 0) * scale, (tonumber(frame:GetHeight()) or 0) * scale
+end
+
 -- The game's "replace the enchant?" dialog, when shown: its index.
 function Rebuff.ReplacePopup()
 	for i = 1, (STATICPOPUP_NUMDIALOGS or 4) do
@@ -52,8 +71,10 @@ function Rebuff.ReplacePopup()
 	end
 end
 
+-- Eating: the eating aura is on (read out of combat by the tracker), or the
+-- food was pressed a moment ago and the aura is on its way.
 function Rebuff.Eating()
-	return GetTime() < Rebuff.eatingUntil
+	return GetTime() < Rebuff.eatingPending or ns.Tracker.snapshot.eating == true
 end
 
 -- Next action: { kind = "use", row = row, macro = ... }, { kind = "confirm",
@@ -86,9 +107,7 @@ function Rebuff.Next()
 		if waiting then return nil, "eating" end
 		return nil, missingInBags and "missing in bags" or "done"
 	end
-	local macro = "/use [@player] item:" .. best.id
-	if bestPhase == PHASE_WEAPON then macro = "/use item:" .. best.id .. "\n/use " .. SLOT_ID[best.entry.slot or "mh"] end
-	return { kind = "use", row = best, macro = macro, id = best.id, phase = bestPhase }
+	return { kind = "use", row = best, macro = Rebuff.Macro(best), id = best.id, phase = bestPhase }
 end
 
 -------------------------------------------------------------------------------
@@ -117,7 +136,10 @@ local function PostClick(self)
 	local action = self.action
 	if action and action.kind == "use" then
 		Rebuff.lastId, Rebuff.lastAt = action.id, GetTime()
-		if action.phase == PHASE_FOOD then Rebuff.eatingUntil = GetTime() + EAT_TIME end
+		if action.phase == PHASE_FOOD then
+			Rebuff.eatingPending = GetTime() + EAT_PENDING
+			C_Timer.After(EAT_PENDING + 0.1, Rebuff.Refresh)
+		end
 	end
 	C_Timer.After(0.5, Rebuff.Refresh)
 end
@@ -239,9 +261,9 @@ function Rebuff.Place()
 	f:ClearAllPoints()
 	local tracker = ns.TrackerUI and ns.TrackerUI.frame
 	if ns.settings.rebuffPlacement == "sheet" and tracker and CharacterFrame and CharacterFrame:IsShown() then
-		local left, bottom = tonumber(tracker:GetLeft()), tonumber(tracker:GetBottom())
-		if left and bottom then
-			f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, bottom - 4)
+		local left, top, _, height = Rebuff.ScreenRect(tracker)
+		if left then
+			f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top - height - 4)
 			return
 		end
 	end
@@ -291,8 +313,6 @@ function Rebuff.Refresh()
 	end
 end
 
--- Eating ends early when the player moves.
-local function StopEating() Rebuff.eatingUntil = 0 end
 
 function Rebuff.OnLogin()
 	_G.BINDING_HEADER_SHCONSUMS = ns.DISPLAY_NAME
@@ -305,7 +325,6 @@ function Rebuff.OnLogin()
 	ns.Stock.Listen(refresh)
 	ns.On("PLAYER_REGEN_ENABLED", refresh)
 	ns.On("BAG_UPDATE_COOLDOWN", refresh)
-	ns.On("PLAYER_STARTED_MOVING", StopEating)
 	-- the game refused the scroll just pressed: a stronger buff is on; skip
 	-- it for 10 minutes
 	ns.On("UI_ERROR_MESSAGE", function(_, _, message)

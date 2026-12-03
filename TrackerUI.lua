@@ -112,6 +112,7 @@ function TrackerUI.Create()
 		self:StopMovingOrSizing()
 		local point, _, rel, x, y = self:GetPoint(1)
 		ns.settings.trackerPos = { point, rel, x, y }
+		if ns.RowClicks then ns.RowClicks.Update() end
 	end)
 
 	-- refresh the timers every second while shown
@@ -230,6 +231,7 @@ function TrackerUI.Refresh()
 		f.footer:Hide()
 	end
 	f:SetHeight(h)
+	if ns.RowClicks then ns.RowClicks.Update() end
 	-- the rebuff button docked under the tracker follows its height
 	if h ~= f.lastHeight then
 		f.lastHeight = h

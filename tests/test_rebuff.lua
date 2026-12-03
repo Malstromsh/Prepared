@@ -54,7 +54,13 @@ function RUN()
 	id, _, a = nextId()
 	eq(id, STEW, "then the food")
 	b.scripts.PreClick(b); b.scripts.PostClick(b)
-	check(ns.Rebuff.Eating(), "eating")
+	check(ns.Rebuff.Eating(), "pressed: eating on its way")
+	WOW.Advance(2)
+	check(not ns.Rebuff.Eating(), "no eating aura: not eating (moved, interrupted)")
+	eq(nextId(), STEW, "the food again")
+	WOW.state.auras[433] = { expirationTime = WOW.now + 30, name = "Food" } -- the eating aura
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	check(ns.Rebuff.Eating(), "eating aura: eating")
 
 	-- 4. while eating: the elixir
 	eq(nextId(), MONGOOSE, "elixir while eating")
@@ -70,7 +76,7 @@ function RUN()
 	id, why = nextId()
 	check(id == nil and why == "eating", "rum not offered while eating")
 	WOW.state.auras[1248398] = { expirationTime = WOW.now + 3600 }
-	ns.Rebuff.eatingUntil = 0
+	WOW.state.auras[433] = nil
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
 	eq(nextId(), RUM, "rum after the meal")
 	WOW.state.auras[25804] = { expirationTime = WOW.now + 900, duration = 900 }
@@ -104,10 +110,6 @@ function RUN()
 	ns.Presets.RemoveItem(p, #p.items)
 	WOW.Advance(1)
 
-	-- moving ends the meal
-	ns.Rebuff.eatingUntil = WOW.now + 20
-	WOW.Fire("PLAYER_STARTED_MOVING")
-	check(not ns.Rebuff.Eating(), "moving stops eating")
 
 	-- a buff close to its end is due again
 	WOW.state.auras[17538] = { expirationTime = WOW.now + 120 }
@@ -159,6 +161,31 @@ function RUN()
 
 	-- /sc alias
 	eq(SLASH_SHCONSUMS4, "/sc", "/sc alias")
+
+	-- clicking a tracker line uses its item
+	CharacterFrame:Show()
+	ns.TrackerUI.Refresh()
+	for i, row in ipairs(ns.TrackerUI.rows) do
+		row.GetLeft = function() return 600 end
+		row.GetTop = function() return 500 - i * 18 end
+		row.GetWidth = function() return 200 end
+		row.GetHeight = function() return 18 end
+	end
+	ns.RowClicks.Update()
+	local clicks = ShConsumsRowClicks
+	check(clicks:IsShown() and clicks.stateDriver == "[combat] 1; 0", "line buttons over the tracker, hidden in combat")
+	local rb = ns.RowClicks.buttons[1]
+	check(rb and rb:IsShown(), "a button on the first line")
+	rb.scripts.PreClick(rb)
+	eq(rb:GetAttribute("macrotext1"), "/use [@player] item:" .. MONGOOSE, "first line: the elixir")
+	local weaponLine
+	for i, row in ipairs(ns.TrackerUI.rows) do if row.data and row.data.id == DENSE then weaponLine = i end end
+	local wb = ns.RowClicks.buttons[weaponLine]
+	wb.scripts.PreClick(wb)
+	eq(wb:GetAttribute("macrotext1"), "/use item:12643\n/use 16", "weapon line: on the main hand")
+	CharacterFrame:Hide()
+	ns.RowClicks.Update()
+	check(not clicks:IsShown(), "no tracker, no line buttons")
 
 	-- option: hide the button
 	ns.settings.rebuffShown = false

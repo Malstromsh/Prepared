@@ -19,5 +19,6 @@ Widgets.lua
 TrackerUI.lua
 Prep.lua
 Rebuff.lua
+RowClicks.lua
 ConfigUI.lua
 Commands.lua

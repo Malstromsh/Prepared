@@ -82,6 +82,36 @@ end
 -- spell is already active"): [itemID] = time to try again.
 Tracker.blocked = {}
 
+-- The eating aura: the food's own use spell, or one of these names.
+local EATING_NAMES = { ["Food"] = true, ["Food & Drink"] = true, ["Nourriture"] = true,
+	["Nourriture et boisson"] = true, ["Nourriture & boisson"] = true }
+
+local function ItemUseSpell(id)
+	local fn = (C_Item and C_Item.GetItemSpell) or GetItemSpell
+	if not fn then return nil end
+	local ok, _, spellID = pcall(fn, id)
+	return ok and tonumber(ns.Public(spellID)) or nil
+end
+
+-- True while the player eats one of the active preset's foods.
+local function ReadEating(p)
+	for _, e in ipairs(ns.Presets.Enabled(p)) do
+		local c = ns.Catalog.Get(e.id)
+		if c and c.k == "food" then
+			local spellID = ItemUseSpell(e.id)
+			if spellID and spellID ~= c.b and ReadAura(spellID) then return true end
+		end
+	end
+	if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return false end
+	for i = 1, 40 do
+		local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+		if not ok or not aura or ns.IsSecret(aura) then return false end
+		local name = ns.Public(aura.name)
+		if name and EATING_NAMES[name] then return true end
+	end
+	return false
+end
+
 local function ReadWellFed()
 	if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return nil end
 	for i = 1, 40 do
@@ -181,6 +211,7 @@ function Tracker.Snapshot()
 		end
 	end
 	snap.covers = covers
+	snap.eating = ReadEating(ns.Presets.Active())
 	local wellFed = ReadWellFed()
 	if not wellFed and restricted then wellFed = snap.wellFed end
 	snap.auras, snap.wellFed, snap.at, snap.restricted = auras, wellFed, GetTime(), restricted
