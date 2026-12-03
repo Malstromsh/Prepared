@@ -31,6 +31,19 @@ function RUN()
 	check(not poisons[2892], "rogue poison hidden for a druid") -- Deadly Poison
 	local potions = names(ns.Catalog.List("potion"))
 	check(potions[MAJOR_HEAL], "healing potion is for everyone")
+	check(not elixirs[2457], "Elixir of Minor Agility: a lower rank, hidden")
+	check(names(ns.Catalog.List("elixir", false, true))[2457], "lower ranks shown on demand")
+	check(elixirs[9187], "Greater Agility kept as the second rank")
+	local food = names(ns.Catalog.List("food"))
+	check(food[21151] and food[12217], "rum and chili kept whatever their level")
+	check(not food[2680], "Spiced Wolf Meat hidden at 60")
+	check(names(ns.Catalog.List("conjured"))[7676], "Thistle Tea kept: WoWSims uses it")
+	local stones = ns.Catalog.List("conjured")
+	local majors = 0
+	for _, c in ipairs(stones) do if c.n == "Major Healthstone" then majors = majors + 1 end end
+	eq(majors, 1, "one Major Healthstone whatever the talent rank")
+	eq(ns.Catalog.Section(ns.Catalog.Get(MONGOOSE)), "Critical Strike", "mongoose under critical strike")
+	eq(ns.Catalog.Section(ns.Catalog.Get(SQUID)), "Crit", "squid under crit")
 	ns.char.roles = { C = true }
 	check(not names(ns.Catalog.List("elixir"))[MONGOOSE], "manual roles: caster")
 	ns.char.roles = nil
@@ -113,6 +126,16 @@ function RUN()
 	ns.char.bank[MONGOOSE] = 1
 	row = ns.Presets.Shopping(default)[1]
 	check(row.fromBank == 1 and row.toGet == 2, "partly from bank")
+
+	-- healthstones: any talent rank counts, traded in the raid
+	local hs = ns.Presets.AddItem(farm, 9421)
+	hs.want = 1
+	WOW.state.bags[19013] = 1 -- Major Healthstone from a warlock with Improved Healthstone 2/2
+	local hsRow = ns.Presets.Shopping(farm)[1]
+	check(hsRow.bags == 1 and hsRow.need == 0, "improved healthstone counts")
+	WOW.state.bags[19013] = nil
+	hsRow = ns.Presets.Shopping(farm)[1]
+	check(hsRow.ask == 1 and hsRow.toGet == 0 and hsRow.source == "warlock", "healthstone: ask a warlock")
 
 	-- tracking
 	local now = WOW.now

@@ -84,31 +84,71 @@ local function InPreset(p, id)
 	for i, e in ipairs(p.items) do if e.id == id then return i end end
 end
 
+local ICON_CROP = ":16:16:0:0:64:64:5:59:5:59|t "
+
+local function PickerEntry(menu, p, c)
+	local text = "|T" .. ns.Catalog.Icon(c.id) .. ICON_CROP .. ns.Catalog.Name(c.id)
+	local cb = menu:CreateCheckbox(text, function() return InPreset(p, c.id) ~= nil end, function()
+		local index = InPreset(p, c.id)
+		if index then ns.Presets.RemoveItem(p, index) else ns.Presets.AddItem(p, c.id) end
+	end)
+	if cb and cb.SetTooltip then
+		cb:SetTooltip(function(tooltip)
+			if tooltip.SetItemByID then tooltip:SetItemByID(c.id) end
+			if c.gn then
+				tooltip:AddLine("Does not stack with another " .. c.gn .. " " .. (c.k == "scroll" and "scroll" or "elixir"), 1, 0.6, 0.2, true)
+			end
+			if #ns.Catalog.Equivalents(c.id) > 1 then
+				tooltip:AddLine("Any Improved Healthstone rank counts", 0.6, 0.8, 1, true)
+			end
+		end)
+	end
+end
+
+-- Items of a kind split by the stat they buff (elixirs, scrolls, food):
+-- { { label, items }, ... }, alphabetical, "Other" last.
+local function Sections(list)
+	local byKey, out = {}, {}
+	for _, c in ipairs(list) do
+		local label = ns.Catalog.Section(c) or "Other"
+		local key = label:lower()
+		if not byKey[key] then
+			byKey[key] = { label = label:sub(1, 1):upper() .. label:sub(2), items = {} }
+			out[#out + 1] = byKey[key]
+		end
+		table.insert(byKey[key].items, c)
+	end
+	table.sort(out, function(a, b)
+		if (a.label == "Other") ~= (b.label == "Other") then return b.label == "Other" end
+		return a.label < b.label
+	end)
+	return out
+end
+
 local function PickerMenu(_, root)
 	local p = Selected()
 	if not p then return end
-	local showAll = ns.char.showAll
+	local showAll, allLevels = ns.char.showAll, ns.char.allLevels
 	root:CreateTitle(showAll and "All consumables" or ("For: " .. RolesText()))
 	root:CreateCheckbox("Show all consumables", function() return ns.char.showAll or false end,
 		function() ns.char.showAll = not ns.char.showAll or nil end)
+	root:CreateCheckbox("Show lower ranks", function() return ns.char.allLevels or false end,
+		function() ns.char.allLevels = not ns.char.allLevels or nil end)
 	root:CreateDivider()
 	for _, kind in ipairs(ns.Catalog.KINDS) do
-		local list = ns.Catalog.List(kind.key, showAll)
+		local list = ns.Catalog.List(kind.key, showAll, allLevels)
 		if #list > 0 then
 			local sub = root:CreateButton(string.format("%s (%d)", kind.label, #list))
-			if sub.SetScrollMode then pcall(sub.SetScrollMode, sub, 480) end
-			for _, c in ipairs(list) do
-				local text = "|T" .. ns.Catalog.Icon(c.id) .. ":16:16:0:0:64:64:5:59:5:59|t " .. ns.Catalog.Name(c.id)
-				local cb = sub:CreateCheckbox(text, function() return InPreset(p, c.id) ~= nil end, function()
-					local index = InPreset(p, c.id)
-					if index then ns.Presets.RemoveItem(p, index) else ns.Presets.AddItem(p, c.id) end
-				end)
-				if cb and cb.SetTooltip then
-					cb:SetTooltip(function(tooltip)
-						if tooltip.SetItemByID then tooltip:SetItemByID(c.id) end
-						if c.gn then tooltip:AddLine("Does not stack with other " .. c.gn .. " elixirs", 1, 0.6, 0.2, true) end
-					end)
+			local sections = ns.Catalog.Section(list[1]) and Sections(list) or nil
+			if sections and #sections > 1 then
+				for _, section in ipairs(sections) do
+					local s = sub:CreateButton(string.format("%s (%d)", section.label, #section.items))
+					if s.SetScrollMode then pcall(s.SetScrollMode, s, 480) end
+					for _, c in ipairs(section.items) do PickerEntry(s, p, c) end
 				end
+			else
+				if sub.SetScrollMode then pcall(sub.SetScrollMode, sub, 480) end
+				for _, c in ipairs(list) do PickerEntry(sub, p, c) end
 			end
 		end
 	end
@@ -167,6 +207,8 @@ local function OptionsMenu(_, root)
 	end
 	root:CreateCheckbox("Show all consumables", function() return ns.char.showAll or false end,
 		function() ns.char.showAll = not ns.char.showAll or nil end)
+	root:CreateCheckbox("Show lower ranks", function() return ns.char.allLevels or false end,
+		function() ns.char.allLevels = not ns.char.allLevels or nil end)
 	root:CreateDivider()
 	root:CreateTitle("Tracker")
 	root:CreateRadio("Beside the character sheet", function() return s.placement == "sheet" end,
@@ -508,7 +550,7 @@ local function ShoppingText(p)
 			total = total + 1
 			if r.need == 0 then ready = ready + 1 end
 			if r.fromBank > 0 then bank = bank + 1 end
-			if r.toGet > 0 then get = get + 1 end
+			if r.toGet > 0 or r.ask > 0 then get = get + 1 end
 		end
 	end
 	if total == 0 then return W.Color(GREY, "set the carry counts") end

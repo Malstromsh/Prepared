@@ -11,7 +11,7 @@ local Prep = { name = "Prep", rows = {} }
 ns.Prep = Prep
 
 local WIDTH, ROW_HEIGHT = 300, 20
-local GREY, ORANGE, RED, GREEN = "808080", "ff9933", "ff4040", "66dd66"
+local GREY, ORANGE, RED, GREEN, BLUE = "808080", "ff9933", "ff4040", "66dd66", "66aaff"
 local CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t"
 local WAIT = "|TInterface\\RaidFrame\\ReadyCheck-Waiting:14|t"
 local CROSS = "|TInterface\\RaidFrame\\ReadyCheck-NotReady:14|t"
@@ -157,6 +157,7 @@ function Prep.Refresh()
 			local parts = {}
 			if r.fromBank > 0 then parts[#parts + 1] = W.Color(ORANGE, r.fromBank .. " bank") end
 			if r.toGet > 0 then parts[#parts + 1] = W.Color(RED, r.toGet .. " get") end
+			if r.ask > 0 then parts[#parts + 1] = W.Color(BLUE, r.source == "self" and "conjure" or "ask a warlock") end
 			row.status:SetText(table.concat(parts, " "))
 		end
 		row:Show()

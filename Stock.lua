@@ -18,13 +18,20 @@ local function Count(id, includeBank)
 	return 0
 end
 
-function Stock.Bags(id) return Count(id, false) end
+-- Counts add up the ids of one consumable (Catalog.Equivalents).
+function Stock.Bags(id)
+	local n = 0
+	for _, i in ipairs(ns.Catalog.Equivalents(id)) do n = n + Count(i, false) end
+	return n
+end
 
 function Stock.Bank(id)
-	if Stock.bankOpen then
-		return math.max(0, Count(id, true) - Count(id, false))
+	local n = 0
+	for _, i in ipairs(ns.Catalog.Equivalents(id)) do
+		if Stock.bankOpen then n = n + math.max(0, Count(i, true) - Count(i, false))
+		else n = n + (ns.char.bank[i] or 0) end
 	end
-	return ns.char.bank[id] or 0
+	return n
 end
 
 -- Items worth remembering in the bank: every consumable the data knows and

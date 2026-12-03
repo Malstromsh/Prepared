@@ -92,6 +92,7 @@ function TrackerUI.Create()
 				local how = {}
 				if r.fromBank > 0 then how[#how + 1] = r.fromBank .. " from bank" end
 				if r.toGet > 0 then how[#how + 1] = r.toGet .. " to get" end
+				if r.ask > 0 then how[#how + 1] = r.source == "self" and "to conjure" or "ask a warlock" end
 				GameTooltip:AddDoubleLine(ns.Catalog.Name(r.id), table.concat(how, ", "), 1, 1, 1, 1, 0.6, 0.2)
 			end
 		end
@@ -211,7 +212,7 @@ function TrackerUI.Refresh()
 
 	local fetch, get = 0, 0
 	for _, r in ipairs(ns.Presets.Shopping(p)) do
-		fetch, get = fetch + (r.fromBank > 0 and 1 or 0), get + (r.toGet > 0 and 1 or 0)
+		fetch, get = fetch + (r.fromBank > 0 and 1 or 0), get + ((r.toGet > 0 or r.ask > 0) and 1 or 0)
 	end
 	local h = 7 + 14 + 12 + 4 + #rows * ROW_HEIGHT + 6
 	if fetch + get > 0 then

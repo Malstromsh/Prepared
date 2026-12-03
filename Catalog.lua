@@ -42,12 +42,21 @@ local TREE_ROLES = {
 	WARLOCK = { "C", "C", "C" }, ROGUE = { "P", "P", "P" }, HUNTER = { "P", "P", "P" },
 }
 
-local byId = {}
+local byId, byName = {}, {}
 Catalog.byId = byId
 
 function Catalog.Build()
 	wipe(byId)
-	for _, c in ipairs(ns.CONSUMABLES or {}) do byId[c.id] = c end
+	wipe(byName)
+	for _, c in ipairs(ns.CONSUMABLES or {}) do
+		byId[c.id] = c
+		-- the same consumable under several ids (the healthstones of each
+		-- Improved Healthstone talent rank) counts as one
+		local key = c.k .. ":" .. c.n
+		byName[key] = byName[key] or {}
+		table.insert(byName[key], c.id)
+	end
+	for _, ids in pairs(byName) do table.sort(ids) end
 	for id in pairs(ns.db and ns.db.custom or {}) do
 		if not byId[id] then
 			local fn = (C_Item and C_Item.GetItemSpell) or GetItemSpell
@@ -133,13 +142,18 @@ function Catalog.Relevant(c, roles)
 	return false
 end
 
--- Items of one kind for the picker, sorted by level then name.
-function Catalog.List(kind, showAll)
+-- Items of one kind for the picker, sorted by level then name: one entry
+-- per consumable (not per id), the character's roles and, unless allLevels,
+-- the best of each bucket. showAll lifts both filters.
+function Catalog.List(kind, showAll, allLevels)
 	local roles = Catalog.ActiveRoles()
 	local out = {}
 	for _, c in pairs(byId) do
-		if c.k == kind and (showAll or Catalog.Relevant(c, roles)) then out[#out + 1] = c end
+		if c.k == kind and (showAll or Catalog.Relevant(c, roles)) and Catalog.Equivalents(c.id)[1] == c.id then
+			out[#out + 1] = c
+		end
 	end
+	if not (showAll or allLevels) then out = Catalog.BestOnly(out) end
 	table.sort(out, function(a, b)
 		if (a.lvl or 0) ~= (b.lvl or 0) then return (a.lvl or 0) > (b.lvl or 0) end
 		return a.n < b.n
@@ -151,6 +165,109 @@ end
 -- buff that is not Well Fed, such as Dragonbreath Chili or a rum).
 function Catalog.Stacks(id)
 	return ns.WOWSIMS_STACKING and ns.WOWSIMS_STACKING[id] or false
+end
+
+-- Ids that are the same consumable as id (same kind and name), id included.
+function Catalog.Equivalents(id)
+	local c = byId[id]
+	return c and byName[c.k .. ":" .. c.n] or { id }
+end
+
+-- Where a consumable comes from when it is not bought or crafted:
+-- "warlock" for healthstones (traded in the raid, they cannot be banked).
+function Catalog.Source(id)
+	local c = byId[id]
+	if c and c.k == "conjured" and c.n:find("Healthstone") then
+		return ns.ClassInfo() == "WARLOCK" and "self" or "warlock"
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Picker sections and the "best of each" filter
+-------------------------------------------------------------------------------
+-- Stat labels of a consumable, from its stats text ("Agility +25, Crit +2%").
+function Catalog.StatLabels(c)
+	local out = {}
+	for part in (c.s or ""):gmatch("[^,]+") do
+		local label = part:match("^%s*(.-)%s+[%+%-]%d")
+		if label then out[#out + 1] = label end
+	end
+	return out
+end
+
+-- Tier words of a series (Minor, Lesser... Rough, Coarse...) and roman
+-- numerals: what is left names the family (Healing Potion, Weightstone).
+local TIERS = { Minor = true, Lesser = true, Greater = true, Superior = true, Major = true, Mighty = true, Great = true,
+	Rough = true, Coarse = true, Heavy = true, Solid = true, Dense = true }
+function Catalog.Family(c)
+	local words = {}
+	for word in c.n:gmatch("%S+") do
+		if not TIERS[word] and not word:match("^[IVX]+$") then words[#words + 1] = word end
+	end
+	return table.concat(words, " ")
+end
+
+-- Consumables of one bucket replace each other: the same exclusive group,
+-- else the same stats, else the same family.
+function Catalog.Bucket(c)
+	if c.g then return "g:" .. c.g end
+	-- one Well Fed at a time: foods compete by the stat they buff; the
+	-- foods that stack beside them (chili, rums) only with their own family
+	if c.k == "food" and not Catalog.Stacks(c.id) then return "food:" .. (Catalog.StatLabels(c)[1] or ""):lower() end
+	local labels = Catalog.StatLabels(c)
+	if #labels > 0 then return "s:" .. table.concat(labels, ",") end
+	return "f:" .. Catalog.Family(c)
+end
+
+-- Submenu of a consumable inside its kind: the stat it buffs for elixirs,
+-- scrolls and food, nil for the kinds listed flat.
+local SECTIONED = { elixir = true, scroll = true, food = true }
+function Catalog.Section(c)
+	if not SECTIONED[c.k] then return nil end
+	if c.gn and c.k ~= "food" then return c.gn end
+	return Catalog.StatLabels(c)[1] or "Other"
+end
+
+-- Consumables WoWSims picks for some spec: worth offering whatever their level.
+local simPicks
+local function SimPick(id)
+	if not simPicks then
+		simPicks = {}
+		for _, sim in ipairs(ns.WOWSIMS_PRESETS or {}) do
+			for _, pick in ipairs(sim.items) do simPicks[pick[1]] = true end
+		end
+		for id2 in pairs(ns.WOWSIMS_STACKING or {}) do simPicks[id2] = true end
+	end
+	return simPicks[id]
+end
+
+-- Keeps, in each bucket, the consumables of its two highest levels, drops
+-- what the character cannot use yet and what is far below its level (unless
+-- WoWSims uses it, like Thistle Tea or the rums).
+local LEVEL_GAP = 25
+function Catalog.BestOnly(list)
+	local level = UnitLevel and tonumber(UnitLevel("player")) or 60
+	local levels = {}
+	for _, c in ipairs(list) do
+		local b = Catalog.Bucket(c)
+		levels[b] = levels[b] or {}
+		levels[b][c.lvl or 0] = true
+	end
+	local threshold = {}
+	for b, set in pairs(levels) do
+		local sorted = {}
+		for l in pairs(set) do if l <= level then sorted[#sorted + 1] = l end end
+		table.sort(sorted, function(x, y) return x > y end)
+		threshold[b] = sorted[2] or sorted[1] or 0
+	end
+	local out = {}
+	for _, c in ipairs(list) do
+		local l = c.lvl or 0
+		if l <= level and l >= threshold[Catalog.Bucket(c)] and (l >= level - LEVEL_GAP or SimPick(c.id)) then
+			out[#out + 1] = c
+		end
+	end
+	return out
 end
 
 -- Every consumable of the same exclusive group (they do not stack).

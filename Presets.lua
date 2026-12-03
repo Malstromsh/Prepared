@@ -274,9 +274,16 @@ function Presets.Shopping(p)
 		local want = wants[id]
 		local bags, bank = ns.Stock.Bags(e.id), ns.Stock.Bank(e.id)
 		local need = math.max(0, want - bags)
-		local fromBank = math.min(need, bank)
-		rows[#rows + 1] = { id = e.id, want = want, bags = bags, bank = bank, need = need,
-			fromBank = fromBank, toGet = need - fromBank }
+		local source = ns.Catalog.Source(e.id)
+		if source then
+			-- traded in the raid (healthstones): neither the bank nor a shop
+			rows[#rows + 1] = { id = e.id, want = want, bags = bags, bank = 0, need = need,
+				fromBank = 0, toGet = 0, ask = need, source = source }
+		else
+			local fromBank = math.min(need, bank)
+			rows[#rows + 1] = { id = e.id, want = want, bags = bags, bank = bank, need = need,
+				fromBank = fromBank, toGet = need - fromBank, ask = 0 }
+		end
 	end
 	return rows
 end
