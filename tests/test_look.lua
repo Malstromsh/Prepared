@@ -111,6 +111,27 @@ function RUN()
 	check(o.side.enabled and o.side.arrow:IsShown() and o.side.rowLabel.color[1] == 1, "enabled again when docked")
 	check(o.lock.label.color[1] == 0.5, "floating-only checkbox greyed when docked")
 
+	-- binding the rebuff key from the settings
+	local CMD = "CLICK ShConsumsRebuffButton:LeftButton"
+	WOW.bindings.F = "TOGGLEAUTORUN"
+	o.bindKey:Click("LeftButton")
+	check(o.bindKey.capturing and o.bindKey.text:find("Press a key"), "capturing")
+	o.bindKey.scripts.OnKeyDown(o.bindKey, "LSHIFT")
+	check(o.bindKey.capturing, "a modifier alone waits")
+	WOW.shift = true
+	o.bindKey.scripts.OnKeyDown(o.bindKey, "F")
+	WOW.shift = false
+	check(WOW.bindings["SHIFT-F"] == CMD and WOW.bindings.F == "TOGGLEAUTORUN" and WOW.bindingsSaved > 0, "Shift-F bound, saved")
+	check(not o.bindKey.capturing and o.bindKey.text == "SHIFT-F", "shown")
+	o.bindKey:Click("LeftButton")
+	o.bindKey.scripts.OnKeyDown(o.bindKey, "ESCAPE")
+	check(WOW.bindings["SHIFT-F"] == CMD and not o.bindKey.capturing, "Escape cancels")
+	o.bindKey:Click("LeftButton")
+	o.bindKey.scripts.OnMouseDown(o.bindKey, "Button4")
+	check(WOW.bindings.BUTTON4 == CMD and WOW.bindings["SHIFT-F"] == nil, "side mouse button replaces the key")
+	o.bindKey:Click("RightButton")
+	check(GetBindingKey(CMD) == nil and o.bindKey.text:find("Not bound"), "right-click unbinds")
+
 	-- previews beside the settings follow them
 	local pv = o.trackerPreview
 	eq(pv.scale, 1, "a normal tracker fits at full size")

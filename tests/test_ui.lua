@@ -173,7 +173,7 @@ function RUN()
 	eq(o.warn.text, "1/6 of its duration, min 2 min", "refresh share shown")
 	o.showAll:SetChecked(true); o.showAll:Click()
 	check(not o.lower.enabled, "lower ranks greyed under show all")
-	check(o.binding.text:find("not bound"), "key binding shown")
+	check(o.bindKey.text:find("Not bound"), "key binding shown")
 	f.tabs[1]:Click()
 
 	-- delete from the right-click menu

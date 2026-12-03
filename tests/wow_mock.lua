@@ -63,6 +63,19 @@ function IsInGroup() return S.party or S.raid end
 function InCombatLockdown() return S.combat end
 function UnitAffectingCombat() return S.combat end
 function IsShiftKeyDown() return WOW.shift or false end
+function IsAltKeyDown() return WOW.alt or false end
+function IsControlKeyDown() return WOW.ctrl or false end
+WOW.bindings, WOW.bindingsSaved = {}, 0
+function SetBinding(key, command) WOW.bindings[key] = command end
+function GetBindingAction(key) return WOW.bindings[key] or "" end
+function GetBindingKey(command)
+	local keys = {}
+	for k, c in pairs(WOW.bindings) do if c == command then keys[#keys + 1] = k end end
+	table.sort(keys)
+	return unpack(keys)
+end
+function GetCurrentBindingSet() return 2 end
+function SaveBindings() WOW.bindingsSaved = WOW.bindingsSaved + 1 end
 function GetNumTalentTabs() return #S.talents end
 function GetTalentTabInfo(i) return i * 100, "Tree" .. i, "", 0, S.talents[i] end
 function GetRealZoneText(id) return nil end

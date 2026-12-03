@@ -1082,6 +1082,97 @@ local function Look(parent, label, field)
 	return W.Check(parent, label, function(checked) ns.Look()[field] = checked; LookChanged() end)
 end
 
+-- A button that binds a key to a command: click, then press the key (with
+-- its modifiers) or a mouse button 3 to 5; Escape cancels, right-click
+-- unbinds. Saved in the character's or the account's binding set, as the
+-- game's Key Bindings window does. Out of combat only (the game forbids it).
+local REBUFF_COMMAND = "CLICK ShConsumsRebuffButton:LeftButton"
+local MODIFIER_KEYS = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true,
+	LMETA = true, RMETA = true, UNKNOWN = true }
+local MOUSE_KEYS = { MiddleButton = "BUTTON3", Button4 = "BUTTON4", Button5 = "BUTTON5" }
+
+local function KeyText(key)
+	if not key then return nil end
+	return (GetBindingText and GetBindingText(key, "KEY_")) or key
+end
+
+local function SaveKeys()
+	if SaveBindings and GetCurrentBindingSet then SaveBindings(GetCurrentBindingSet()) end
+end
+
+function ConfigUI.BindKey(command, key)
+	if ns.InCombat() then ns.Print("key bindings cannot change in combat"); return false end
+	-- the command's keys go; the new key leaves its previous action
+	local previous = key and GetBindingAction and GetBindingAction(key)
+	for _, old in ipairs({ GetBindingKey(command) }) do SetBinding(old) end
+	if key then
+		SetBinding(key, command)
+		if previous and previous ~= "" and previous ~= command then
+			ns.Print(KeyText(key) .. " was bound to " .. ((GetBindingName and GetBindingName(previous)) or previous)
+				.. ", now to the rebuff button")
+		end
+	end
+	SaveKeys()
+	return true
+end
+
+local function KeyBinder(parent, command, width)
+	local b = W.Button(parent, "", width, 22)
+	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	local function Stop(self)
+		self.capturing = false
+		self:EnableKeyboard(false)
+		self:SetScript("OnKeyDown", nil)
+		ConfigUI.RefreshSettings()
+	end
+	local function Bind(self, key)
+		ConfigUI.BindKey(command, key)
+		Stop(self)
+	end
+	b:SetScript("OnClick", function(self, button)
+		if self.capturing then
+			-- a mouse button while capturing: right or left cancel
+			return Stop(self)
+		end
+		if button == "RightButton" then return Bind(self, nil) end
+		if ns.InCombat() then return ns.Print("key bindings cannot change in combat") end
+		self.capturing = true
+		self:SetText(W.Color("ffd100", "Press a key..."))
+		self:EnableKeyboard(true)
+		if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(false) end
+		self:SetScript("OnKeyDown", function(_, key)
+			if key == "ESCAPE" then return Stop(self) end
+			if MODIFIER_KEYS[key] then return end
+			local mods = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "")
+				.. (IsShiftKeyDown() and "SHIFT-" or "")
+			Bind(self, mods .. key)
+		end)
+	end)
+	b:SetScript("OnMouseDown", function(self, button)
+		local key = self.capturing and MOUSE_KEYS[button]
+		if key then
+			local mods = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "")
+				.. (IsShiftKeyDown() and "SHIFT-" or "")
+			Bind(self, mods .. key)
+		end
+	end)
+	b:SetScript("OnHide", function(self) if self.capturing then Stop(self) end end)
+	b:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText("Rebuff key")
+		GameTooltip:AddLine("Click, then press a key (with Shift, Ctrl or Alt if you like) or a side mouse button.", 1, 1, 1, true)
+		GameTooltip:AddLine("Escape: cancel. Right-click: unbind.", 0.7, 0.7, 0.7, true)
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	function b:Refresh()
+		if self.capturing then return end
+		local key = GetBindingKey and GetBindingKey(command)
+		self:SetText(key and KeyText(key) or W.Color(GREY, "Not bound"))
+	end
+	return b
+end
+
 function ConfigUI.CreateSettingsPage(f)
 	local page = CreateFrame("Frame", nil, f)
 	page:SetAllPoints(f)
@@ -1188,7 +1279,11 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Row("Size", o.size)
 	o.header = s:Check(Look(s.panel, "Show the header (drag, close); without it, right-drag moves it", "rebuffHeader"))
 	o.preview = s:Check(Look(s.panel, "Show the next one (small icon)", "rebuffPreview"))
-	o.binding = s:Add(W.Text(s.panel, "GameFontHighlightSmall"), 20)
+	o.bindKey = KeyBinder(s.panel, REBUFF_COMMAND, DROP_W)
+	s:Row("Key", o.bindKey)
+	o.bindHint = W.Text(s.panel, "GameFontDisableSmall", "click to set, right-click to clear")
+	o.bindHint:SetPoint("TOPLEFT", o.bindKey, "BOTTOMLEFT", 2, -2)
+	s.y = s.y + 10
 	o.rebuffHelp = s:Add(W.Text(s.panel, "GameFontDisableSmall", "Shown out of combat when something is due. One press "
 		.. "per consumable: first the instant buffs that would cancel a meal (scrolls, rums, chili...), then weapon "
 		.. "stones (standing), then the food, then elixirs and flasks while eating. The cooldown on the icon tells "
@@ -1257,9 +1352,7 @@ function ConfigUI.RefreshSettings()
 	o.size:SetText(ChoiceText("rebuffSize"))
 	o.header:SetChecked(look.rebuffHeader)
 	o.preview:SetChecked(look.rebuffPreview)
-	local key = GetBindingKey and GetBindingKey("CLICK ShConsumsRebuffButton:LeftButton")
-	o.binding:SetText("Key: " .. (key and W.Color("ffffff", key)
-		or W.Color(GREY, "not bound (Key Bindings > AddOns > " .. ns.DISPLAY_NAME .. ")")))
+	o.bindKey:Refresh()
 	ConfigUI.RefreshPreviews()
 end
 
@@ -1326,5 +1419,6 @@ function ConfigUI.OnLogin()
 	ns.Stock.Listen(refreshSoon)
 	ns.Context.Listen(refreshSoon)
 	ns.On("GET_ITEM_INFO_RECEIVED", refreshSoon)
+	ns.On("UPDATE_BINDINGS", refreshSoon) -- changed in the game's window too
 end
 ns.RegisterModule(ConfigUI)
