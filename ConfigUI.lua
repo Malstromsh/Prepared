@@ -139,15 +139,16 @@ local function PickerMenu(_, root)
 		local list = ns.Catalog.List(kind.key, showAll, allLevels)
 		if #list > 0 then
 			local sub = root:CreateButton(string.format("%s (%d)", kind.label, #list))
+			if sub.SetScrollMode then pcall(sub.SetScrollMode, sub, 560) end
 			local sections = ns.Catalog.Section(list[1]) and Sections(list) or nil
 			if sections and #sections > 1 then
-				for _, section in ipairs(sections) do
-					local s = sub:CreateButton(string.format("%s (%d)", section.label, #section.items))
-					if s.SetScrollMode then pcall(s.SetScrollMode, s, 480) end
-					for _, c in ipairs(section.items) do PickerEntry(s, p, c) end
+				-- one list, a header line per stat
+				for i, section in ipairs(sections) do
+					if i > 1 then sub:CreateDivider() end
+					sub:CreateTitle(section.label)
+					for _, c in ipairs(section.items) do PickerEntry(sub, p, c) end
 				end
 			else
-				if sub.SetScrollMode then pcall(sub.SetScrollMode, sub, 480) end
 				for _, c in ipairs(list) do PickerEntry(sub, p, c) end
 			end
 		end
