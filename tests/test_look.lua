@@ -46,6 +46,16 @@ function RUN()
 	check(not tracker.title:IsShown(), "title hidden")
 	look.showTitle = true; ns.TrackerUI.ApplyLook()
 
+	-- compact: icons in a grid, no names
+	look.compact = true
+	ns.TrackerUI.ApplyLook()
+	local r1, r2 = ns.TrackerUI.rows[1], ns.TrackerUI.rows[2]
+	check(not r1.name:IsShown() and r1:GetWidth() == 34, "compact cell")
+	check(r2.point[4] == 34 and r2.point[5] == 0, "second cell beside the first")
+	look.compact = false
+	ns.TrackerUI.ApplyLook()
+	check(ns.TrackerUI.rows[1].name:IsShown() and ns.TrackerUI.rows[2].point[5] == -18, "back to lines")
+
 	-- rebuff button: size, preview of the next one
 	local frame, b = ShConsumsRebuff, ShConsumsRebuffButton
 	look.rebuffSize = 48

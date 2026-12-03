@@ -9,6 +9,7 @@ local TrackerUI = { name = "TrackerUI", rows = {} }
 ns.TrackerUI = TrackerUI
 
 local ROW_HEIGHT, ICON = 18, 16
+local CELL_W, CELL_H, CELL_ICON = 34, 38, 24 -- compact mode: icons in a grid
 local function Width() return (ns.Look() and ns.Look().width) or 214 end
 local GOLD, GREY, ORANGE, RED, GREEN = "ffd100", "808080", "ff9933", "ff4040", "66dd66"
 
@@ -17,16 +18,9 @@ local function CreateRow(parent, i)
 	row:SetSize(Width() - 12, ROW_HEIGHT)
 	row:SetPoint("TOPLEFT", parent.content, "TOPLEFT", 0, -(i - 1) * ROW_HEIGHT)
 	row.icon = row:CreateTexture(nil, "ARTWORK")
-	row.icon:SetSize(ICON, ICON)
-	row.icon:SetPoint("LEFT", 0, 0)
 	row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	row.right = W.Text(row, "GameFontHighlightSmall")
-	row.right:SetPoint("RIGHT", row, "RIGHT", 0, 0)
-	row.right:SetJustifyH("RIGHT")
 	row.name = W.Text(row, "GameFontHighlightSmall")
-	row.name:SetPoint("LEFT", row.icon, "RIGHT", 5, 0)
-	row.name:SetPoint("RIGHT", row, "RIGHT", -52, 0)
-	row.name:SetJustifyH("LEFT")
 	if row.name.SetWordWrap then row.name:SetWordWrap(false) end
 	row:SetScript("OnEnter", function(self)
 		if not self.data then return end
@@ -232,7 +226,7 @@ function TrackerUI.ApplyLook()
 	f:SetWidth(Width())
 	f.content:SetWidth(Width() - 12)
 	f.footer:SetWidth(Width() - 16)
-	for _, row in ipairs(TrackerUI.rows) do row:SetWidth(Width() - 12) end
+	for _, row in ipairs(TrackerUI.rows) do row.compact = nil end -- laid out again
 	f.title:SetShown(look.showTitle)
 	f.sub:SetShown(look.showTitle)
 	f.gear:SetShown(look.showTitle)
@@ -244,6 +238,73 @@ end
 
 -- Lines worth showing with "only what needs a refresh".
 local DUE_STATES = { missing = true, low = true, other = true, notwanted = true, healthstone = true }
+
+-- A line: icon, name, time on the right. A compact cell: bigger icon, the
+-- time under it, no name.
+local function LayoutRow(row, compact)
+	if row.compact == compact then return end
+	row.compact = compact
+	row.icon:ClearAllPoints()
+	row.right:ClearAllPoints()
+	row.name:ClearAllPoints()
+	if compact then
+		row:SetSize(CELL_W, CELL_H)
+		row.icon:SetSize(CELL_ICON, CELL_ICON)
+		row.icon:SetPoint("TOP", row, "TOP", 0, -1)
+		row.right:SetPoint("TOP", row.icon, "BOTTOM", 0, -1)
+		row.right:SetJustifyH("CENTER")
+		row.name:Hide()
+	else
+		row:SetSize(Width() - 12, ROW_HEIGHT)
+		row.icon:SetSize(ICON, ICON)
+		row.icon:SetPoint("LEFT", 0, 0)
+		row.right:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+		row.right:SetJustifyH("RIGHT")
+		row.name:SetPoint("LEFT", row.icon, "RIGHT", 5, 0)
+		row.name:SetPoint("RIGHT", row, "RIGHT", -52, 0)
+		row.name:SetJustifyH("LEFT")
+		row.name:Show()
+	end
+end
+
+-- Places the slots in a list or, compact, in a grid (the raid buffs start a
+-- new line); returns the content height.
+local function Layout(f, slots, compact)
+	local y, col, cols = 0, 0, math.max(1, math.floor((Width() - 12) / CELL_W))
+	for i, d in ipairs(slots) do
+		local row = TrackerUI.rows[i]
+		LayoutRow(row, compact)
+		row:ClearAllPoints()
+		if not compact then
+			row:SetWidth(Width() - 12)
+			row:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, -y)
+			y = y + ROW_HEIGHT
+		elseif d == "header" then
+			if col > 0 then y, col = y + CELL_H, 0 end
+			row:Hide()
+			y = y + 4
+		else
+			row:SetPoint("TOPLEFT", f.content, "TOPLEFT", col * CELL_W, -y)
+			col = col + 1
+			if col >= cols then y, col = y + CELL_H, 0 end
+		end
+	end
+	if compact and col > 0 then y = y + CELL_H end
+	return y
+end
+
+-- Whether the character is in a capital city (shopping line there only).
+local CAPITALS = {
+	[1453] = true, [1454] = true, [1455] = true, [1456] = true, [1457] = true, [1458] = true, -- classic ids
+	[84] = true, [85] = true, [87] = true, [88] = true, [89] = true, [90] = true,             -- modern ids
+}
+function TrackerUI.InCapital()
+	for key in pairs(ns.Context.places or {}) do
+		local id = tonumber(key:match("^map:(%d+)$"))
+		if id and CAPITALS[id] then return true end
+	end
+	return false
+end
 
 local function RowRight(d, now)
 	if d.state == "stock" or d.state == "unknown" then
@@ -293,6 +354,7 @@ function TrackerUI.Refresh()
 			row.icon:SetTexture(nil)
 			row.name:SetText(d == "header" and W.Color(GOLD, "Raid buffs") or W.Color(GREEN, "All buffs up"))
 			row.right:SetText("")
+			if d == "allup" and look.compact then row.icon:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready") end
 		elseif d.raid then
 			row.data = d
 			local fam = ns.RaidBuffs.FAMILIES[d.key]
@@ -302,7 +364,12 @@ function TrackerUI.Refresh()
 			row.icon:SetAlpha(d.state == "surplus" and 0.35 or (dim and 0.6 or 1))
 			local color = (d.state == "notwanted" and ORANGE) or (dim and GREY) or nil
 			row.name:SetText(color and W.Color(color, d.label) or d.label)
-			row.right:SetText(RaidRight(d, now))
+			local right = RaidRight(d, now)
+			if look.compact then
+				right = (d.state == "notwanted" and W.Color(ORANGE, "!")) or ((d.state == "missing" or d.state == "surplus") and "")
+					or (d.state == "healthstone" and W.Color(GREY, "ask")) or right
+			end
+			row.right:SetText(right)
 		else
 			row.data = d
 			local shownId = d.via or d.id
@@ -313,25 +380,27 @@ function TrackerUI.Refresh()
 			local name = ns.Catalog.Name(shownId)
 			if d.coveredBy then name = d.coveredBy end
 			row.name:SetText(dim and W.Color(GREY, name) or ((d.via or d.coveredBy) and W.Color(GREEN, name) or name))
-			row.right:SetText(RowRight(d, now))
+			local right = RowRight(d, now)
+			if look.compact and d.state == "other" then right = W.Color(ORANGE, "!") end
+			row.right:SetText(right)
 		end
 		row:Show()
 	end
 	for i = #slots + 1, #TrackerUI.rows do TrackerUI.rows[i]:Hide(); TrackerUI.rows[i].data = nil end
-	rows = slots
+	local contentH = Layout(f, slots, look.compact)
 
 	local fetch, get = 0, 0
 	for _, r in ipairs(ns.Presets.Shopping(p)) do
 		fetch, get = fetch + (r.fromBank > 0 and 1 or 0), get + ((r.toGet > 0 or r.ask > 0) and 1 or 0)
 	end
-	local h = (look.showTitle and (7 + 14 + 12 + 4) or 7) + #rows * ROW_HEIGHT + 6
-	if fetch + get > 0 then
+	local h = (look.showTitle and (7 + 14 + 12 + 4) or 7) + contentH + 6
+	if fetch + get > 0 and (not look.shopCapitalOnly or TrackerUI.InCapital()) then
 		local parts = {}
 		if fetch > 0 then parts[#parts + 1] = fetch .. " in bank" end
 		if get > 0 then parts[#parts + 1] = get .. " to get" end
 		f.footer.text:SetText(W.Color(ORANGE, "Shopping: " .. table.concat(parts, ", ")))
 		f.footer:ClearAllPoints()
-		f.footer:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, -(#rows * ROW_HEIGHT) - 2)
+		f.footer:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, -contentH - 2)
 		f.footer:Show()
 		h = h + 16
 	else

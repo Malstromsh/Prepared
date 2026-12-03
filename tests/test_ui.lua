@@ -120,7 +120,12 @@ function RUN()
 	local r1 = ns.TrackerUI.rows[1]
 	check(r1:IsShown() and r1.desaturated ~= true, "row shown")
 	check(r1.right.text:find("x0"), "missing elixir shows the bag count")
-	check(tracker.footer:IsShown(), "shopping footer")
+	check(not tracker.footer:IsShown(), "no shopping line outside a capital")
+	WOW.maps[1453] = { "Stormwind City", 3, 1415 }
+	WOW.GoTo(1453)
+	ns.TrackerUI.Refresh()
+	check(tracker.footer:IsShown(), "shopping line in Stormwind")
+	WOW.GoTo(1427)
 
 	WOW.state.auras[17538] = { expirationTime = WOW.now + 600 }
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1.5)

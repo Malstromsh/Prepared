@@ -33,6 +33,8 @@ ns.LOOK_DEFAULTS = {
 	bg = { 0, 0, 0, 0.75 }, border = { 0.4, 0.4, 0.4, 0.9 }, borderShown = true,
 	scale = 1, width = 214, side = "right", -- side of the character sheet when docked
 	showTitle = true, showRaid = true, onlyDue = false, hideInCombat = false,
+	compact = false,        -- icons and times in a grid, no names
+	shopCapitalOnly = true, -- the shopping line only in capital cities
 	rebuffSize = 40, rebuffAnchor = "below", rebuffHeader = true, rebuffPreview = true,
 }
 function ns.Look() return ns.settings.look end
