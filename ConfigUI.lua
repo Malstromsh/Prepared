@@ -1208,7 +1208,7 @@ function ConfigUI.CreateSettingsPage(f)
 
 	o.title = W.Text(page, "GameFontNormalLarge", "Settings")
 	o.title:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -28)
-	o.sub = W.Text(page, "GameFontHighlightSmall", "Style, item picker, tracker and rebuff button")
+	o.sub = W.Text(page, "GameFontHighlightSmall", "General, tracker and rebuff button")
 	o.sub:SetPoint("TOPLEFT", o.title, "BOTTOMLEFT", 0, -3)
 
 	local scroll = ns.Skin.Track("scroll", CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate"))
@@ -1222,8 +1222,9 @@ function ConfigUI.CreateSettingsPage(f)
 	local sw = width - 20
 	local y = 4
 
-	-- style: the classic look, or EllesmereUI's for its users
-	local s = Section(content, "Style", y, sw)
+	-- general: the style (classic, or EllesmereUI's look for its users) and
+	-- what the item picker offers
+	local s = Section(content, "General", y, sw)
 	o.style = W.DropButton(s.panel, DROP_W, function(_, root)
 		root:CreateRadio("Classic", function() return not ns.Skin.Wanted() end, function()
 			o.needReload = ns.Skin.SetStyle("classic") or nil
@@ -1243,12 +1244,8 @@ function ConfigUI.CreateSettingsPage(f)
 	o.styleHint = s:Add(W.Text(s.panel, "GameFontDisableSmall"), 30)
 	o.styleHint:SetWidth(sw - 24) -- no preview in this section: the full width
 	o.styleHint:SetJustifyH("LEFT")
-	y = s:Done()
-
-	-- item picker
-	s = Section(content, "Item picker", y, sw)
 	o.roles = W.DropButton(s.panel, DROP_W, RolesMenu)
-	s:Row("Offer consumables for", o.roles)
+	s:Row("Item picker offers for", o.roles)
 	o.showAll = s:Check(W.Check(s.panel, "Show all consumables (every class, role, rank and level)", function(checked)
 		ns.char.showAll = checked or nil
 		ConfigUI.RefreshSettings()
@@ -1256,12 +1253,7 @@ function ConfigUI.CreateSettingsPage(f)
 	o.lower = s:Check(W.Check(s.panel, "Show lower ranks", function(checked)
 		ns.char.allLevels = checked or nil
 		ConfigUI.RefreshSettings()
-	end), 20)
-	o.pickerPreview, o.pickerRoom = s:Preview(CreateFrame("Frame", nil, s.panel))
-	o.pickerPreview:SetSize(o.pickerRoom, 60)
-	o.pickerCount = W.Text(o.pickerPreview, "GameFontHighlightSmall")
-	o.pickerCount:SetPoint("TOPLEFT", 0, 0)
-	o.pickerIcons = {}
+	end))
 	y = s:Done()
 
 	-- tracker: where, when, and how it looks
@@ -1425,50 +1417,11 @@ function ConfigUI.RefreshSettings()
 	ConfigUI.RefreshPreviews()
 end
 
--- The previews beside the settings: what the item picker offers, the
+-- The previews beside the settings: the
 -- tracker with sample lines, the rebuff button.
-local ICON_STEP, PICKER_KINDS = 18, { "flask", "elixir", "food", "weapon", "scroll", "potion" }
 function ConfigUI.RefreshPreviews()
 	local o = ConfigUI.options
 	if not o or not ConfigUI.frame or not ConfigUI.frame:IsShown() or ConfigUI.page ~= 2 then return end
-	-- item picker: how many it offers, the first ones of the main kinds
-	-- (built again only when what it depends on changes: the lists are long)
-	local roles = {}
-	for r in pairs(ns.Catalog.ActiveRoles()) do roles[#roles + 1] = r end
-	table.sort(roles)
-	local key = table.concat(roles) .. tostring(ns.char.showAll) .. tostring(ns.char.allLevels)
-		.. tostring(UnitLevel and UnitLevel("player"))
-	if o.pickerKey ~= key then
-		o.pickerKey = key
-		local total, icons = 0, {}
-		for _, kind in ipairs(ns.Catalog.KINDS) do
-			total = total + #ns.Catalog.List(kind.key, ns.char.showAll, ns.char.allLevels)
-		end
-		for _, kind in ipairs(PICKER_KINDS) do
-			for _, c in ipairs(ns.Catalog.List(kind, ns.char.showAll, ns.char.allLevels)) do icons[#icons + 1] = c.id end
-		end
-		o.pickerTotal, o.pickerIds = total, icons
-	end
-	local total, icons = o.pickerTotal, o.pickerIds
-	o.pickerCount:SetText(total .. " consumables offered")
-	local perRow = math.floor(o.pickerRoom / ICON_STEP)
-	for i = 1, math.max(#icons, #o.pickerIcons) do
-		local t = o.pickerIcons[i]
-		if i <= math.min(#icons, perRow * 2) then
-			if not t then
-				t = o.pickerPreview:CreateTexture(nil, "ARTWORK")
-				t:SetSize(16, 16)
-				t:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-				t:SetPoint("TOPLEFT", o.pickerPreview, "TOPLEFT", ((i - 1) % perRow) * ICON_STEP,
-					-16 - math.floor((i - 1) / perRow) * ICON_STEP)
-				o.pickerIcons[i] = t
-			end
-			t:SetTexture(ns.Catalog.Icon(icons[i]))
-			t:Show()
-		elseif t then
-			t:Hide()
-		end
-	end
 	-- tracker and rebuff button
 	local scale = ns.TrackerUI.DrawPreview(o.trackerPreview, o.trackerRoom)
 	local real = ns.Look().scale or 1

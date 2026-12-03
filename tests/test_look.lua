@@ -155,7 +155,6 @@ function RUN()
 	ns.settings.rebuffPlacement = "free"
 	ns.ConfigUI.RefreshSettings()
 	check(not rp.tracker:IsShown(), "free: no stand-in tracker")
-	check(o.pickerCount.text:find("consumables offered"), "item picker count")
 
 	-- hidden without an active preset (option)
 	local Active = ns.Presets.Active
