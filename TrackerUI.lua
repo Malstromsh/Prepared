@@ -146,6 +146,7 @@ function TrackerUI.Create()
 		local point, _, rel, x, y = self:GetPoint(1)
 		ns.settings.trackerPos = { point, rel, x, y }
 		if ns.RowClicks then ns.RowClicks.Update() end
+		if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
 	end)
 
 	-- refresh the timers every second while shown
@@ -294,7 +295,7 @@ function TrackerUI.Refresh()
 	-- the rebuff button docked under the tracker follows its height
 	if h ~= f.lastHeight then
 		f.lastHeight = h
-		if ns.Rebuff and ns.settings.rebuffPlacement == "sheet" then ns.Rebuff.Place() end
+		if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
 	end
 end
 

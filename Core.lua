@@ -25,7 +25,7 @@ ns.DEFAULT_SETTINGS = {
 	trackerLocked = false,
 	rebuffShown = true,  -- the one-button rebuff
 	rebuffLocked = false,
-	rebuffPlacement = "free", -- "free" (dragged by its header) or "sheet" (under the tracker)
+	rebuffPlacement = "free", -- "free" (dragged by its header) or "tracker" (under the tracker)
 }
 
 -------------------------------------------------------------------------------
@@ -129,6 +129,7 @@ function ns.InitDB()
 	db.custom = db.custom or {}
 	db.settings = db.settings or {}
 	Defaults(db.settings, ns.DEFAULT_SETTINGS)
+	if db.settings.rebuffPlacement == "sheet" then db.settings.rebuffPlacement = "tracker" end -- 0.4 name
 	db.chars = db.chars or {}
 	local key = ns.CharKey()
 	db.chars[key] = db.chars[key] or {}

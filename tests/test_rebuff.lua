@@ -149,14 +149,19 @@ function RUN()
 	ns.Commands.Run("reset")
 	check(ns.settings.rebuffPos == nil, "/cons reset")
 
-	-- docked: only with the character sheet
-	ns.settings.rebuffPlacement = "sheet"
+	-- under the tracker: shown with it
+	ns.settings.rebuffPlacement = "tracker"
 	ShConsumsTracker.GetLeft = function() return 500 end
 	ShConsumsTracker.GetBottom = function() return 300 end
 	CharacterFrame:Hide(); ns.Rebuff.Refresh()
-	check(not frame:IsShown(), "docked: hidden without the sheet")
-	CharacterFrame:Show(); WOW.Advance(0.5)
-	check(frame:IsShown(), "docked: shown with the sheet")
+	check(not frame:IsShown(), "docked tracker hidden: no button")
+	CharacterFrame:Show(); WOW.Advance(0.5); ns.Rebuff.Refresh()
+	check(frame:IsShown(), "docked tracker shown: button too")
+	-- floating tracker: the button follows it, sheet or not
+	ns.settings.placement = "float"; ns.TrackerUI.Place()
+	CharacterFrame:Hide(); ns.Rebuff.Refresh()
+	check(frame:IsShown(), "floating tracker: button shown without the sheet")
+	ns.settings.placement = "sheet"; ns.TrackerUI.Place()
 	ns.settings.rebuffPlacement = "free"
 
 	-- /sc alias

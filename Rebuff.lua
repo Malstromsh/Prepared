@@ -18,7 +18,7 @@
 -- right before each press (PreClick). It sits in a small frame with a
 -- header (drag to move, X to close), hidden in combat by a secure state
 -- handler and out of combat when there is nothing to do. It can follow the
--- tracker on the character sheet instead of standing free.
+-- tracker instead of standing free.
 local _, ns = ...
 local W = ns.Widgets
 
@@ -187,7 +187,7 @@ function Rebuff.Create()
 	h:EnableMouse(true)
 	h:RegisterForDrag("LeftButton")
 	h:SetScript("OnDragStart", function()
-		if ns.InCombat() or ns.settings.rebuffLocked or ns.settings.rebuffPlacement == "sheet" then return end
+		if ns.InCombat() or ns.settings.rebuffLocked or ns.settings.rebuffPlacement == "tracker" then return end
 		f:StartMoving()
 	end)
 	h:SetScript("OnDragStop", function()
@@ -198,7 +198,7 @@ function Rebuff.Create()
 	h:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText("Rebuff")
-		GameTooltip:AddLine(ns.settings.rebuffPlacement == "sheet" and "Follows the character sheet (Options tab)"
+		GameTooltip:AddLine(ns.settings.rebuffPlacement == "tracker" and "Follows the tracker (Options tab)"
 			or "Drag to move. X hides it (Options tab or /cons button to bring it back).", 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
@@ -251,16 +251,16 @@ function Rebuff.Create()
 	return f
 end
 
--- Free: where the player dragged it. Sheet: under the tracker beside the
--- character sheet, placed (not anchored: anchoring a protected frame to the
--- character sheet would make the sheet protected in combat) each time the
--- sheet opens.
+-- Free: where the player dragged it. Tracker: under the tracker, docked to
+-- the character sheet or floating, placed (not anchored: anchoring a
+-- protected frame to the character sheet would make the sheet protected in
+-- combat) each time the tracker shows, moves or changes height.
 function Rebuff.Place()
 	local f = Rebuff.frame
 	if not f or ns.InCombat() then return end
 	f:ClearAllPoints()
 	local tracker = ns.TrackerUI and ns.TrackerUI.frame
-	if ns.settings.rebuffPlacement == "sheet" and tracker and CharacterFrame and CharacterFrame:IsShown() then
+	if ns.settings.rebuffPlacement == "tracker" and tracker and tracker:IsVisible() then
 		local left, top, _, height = Rebuff.ScreenRect(tracker)
 		if left then
 			f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top - height - 4)
@@ -283,7 +283,10 @@ function Rebuff.UpdateVisibility()
 	if not f or ns.InCombat() then return end
 	local action, why = Rebuff.Next()
 	local show = ns.settings.rebuffShown ~= false and (action ~= nil or why == "eating")
-	if show and ns.settings.rebuffPlacement == "sheet" then show = CharacterFrame and CharacterFrame:IsShown() or false end
+	if show and ns.settings.rebuffPlacement == "tracker" then
+		local tracker = ns.TrackerUI and ns.TrackerUI.frame
+		show = tracker and tracker:IsVisible() or false
+	end
 	f:SetShown(show and true or false)
 end
 
@@ -334,10 +337,11 @@ function Rebuff.OnLogin()
 			ns.Tracker.Changed()
 		end
 	end)
-	if CharacterFrame and CharacterFrame.HookScript then
-		-- docked: follow the sheet (placed once the tracker is laid out)
-		CharacterFrame:HookScript("OnShow", function() C_Timer.After(0.05, function() Rebuff.Place(); Rebuff.Refresh() end) end)
-		CharacterFrame:HookScript("OnHide", function() Rebuff.UpdateVisibility() end)
+	local tracker = ns.TrackerUI and ns.TrackerUI.frame
+	if tracker then
+		-- under the tracker: follow it (placed once it is laid out)
+		tracker:HookScript("OnShow", function() C_Timer.After(0.05, function() Rebuff.Place(); Rebuff.Refresh() end) end)
+		tracker:HookScript("OnHide", function() Rebuff.UpdateVisibility() end)
 	end
 	if hooksecurefunc and StaticPopup_Show then
 		hooksecurefunc("StaticPopup_Show", function() refresh() end)
