@@ -472,12 +472,25 @@ local function ItemMenu(owner, root)
 		W.CopyBox(ns.Catalog.Name(e.id) .. " on Wowhead", "https://www.wowhead.com/forever/item=" .. e.id)
 	end)
 	root:CreateButton("Link in chat", function()
-		local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-		local _, link = info(e.id)
+		local link = ConfigUI.ItemLink(e.id)
 		if link and ChatEdit_InsertLink and not ChatEdit_InsertLink(link) and ChatFrame_OpenChat then ChatFrame_OpenChat(link) end
 	end)
 	root:CreateDivider()
 	root:CreateButton(W.Color(RED, "Remove"), function() ns.Presets.RemoveItem(p, index) end)
+end
+
+function ConfigUI.ItemLink(id)
+	local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+	local _, link = info(id)
+	return link
+end
+
+function ConfigUI.ModifiedItemClick(id)
+	local link = id and ConfigUI.ItemLink(id)
+	if not link then return false end
+	if HandleModifiedItemClick then return HandleModifiedItemClick(link) end
+	if IsShiftKeyDown() and ChatEdit_InsertLink then return ChatEdit_InsertLink(link) end
+	return false
 end
 
 -- The line being dragged follows the cursor as a shadow (icon and name);
@@ -539,7 +552,7 @@ local function CreateItemRow(parent, i)
 	row.hover:SetScript("OnEnter", function(self)
 		local d = self:GetParent().id
 		if d and not ConfigUI.itemDrag then
-			W.ItemTooltip(self, d, { { "Right-click: options. Drag: reorder (the tracker follows this order).", 0.6, 0.6, 0.6 } })
+			W.ItemTooltip(self, d, { { "Right-click: options. Shift-click: link in chat. Drag: reorder (the tracker follows this order).", 0.6, 0.6, 0.6 } })
 		end
 	end)
 	row.hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -571,9 +584,15 @@ local function CreateItemRow(parent, i)
 	row.hover:SetScript("OnReceiveDrag", function() ConfigUI.DropCursorItem() end)
 	row.hover:SetScript("OnMouseDown", function() ConfigUI.DropCursorItem() end)
 	row.hover:SetScript("OnMouseUp", function(self, button)
-		if button == "RightButton" and self:GetParent().index then
+		local r = self:GetParent()
+		if not r.index then return end
+		if button == "RightButton" then
 			GameTooltip:Hide()
-			W.OpenMenu(self:GetParent(), ItemMenu)
+			W.OpenMenu(r, ItemMenu)
+		elseif button == "LeftButton" and IsModifiedClick and IsModifiedClick() then
+			-- the game's modified clicks on an item: Shift links it in chat,
+			-- Ctrl shows it in the dressing room
+			ConfigUI.ModifiedItemClick(r.id)
 		end
 	end)
 	row.icon = row:CreateTexture(nil, "ARTWORK")

@@ -80,6 +80,13 @@ function RUN()
 	-- an item turned off stays in the list but is ignored
 	row.hover.scripts.OnMouseUp(row.hover, "RightButton")
 	check(WOW.MenuEntry("Move to the top") and WOW.MenuEntry("Link in chat"), "right-click menu")
+	local handled
+	IsModifiedClick = function() return WOW.shift end
+	HandleModifiedItemClick = function(link) handled = link; return true end
+	ns.ConfigUI.ItemLink = function(id) return "|Hitem:" .. id .. "|h[x]|h" end
+	WOW.shift = true; row.hover.scripts.OnMouseUp(row.hover, "LeftButton"); WOW.shift = false
+	eq(handled, "|Hitem:" .. p.items[1].id .. "|h[x]|h", "shift-click: the game's modified click with the link")
+	row.hover.scripts.OnMouseUp(row.hover, "RightButton")
 	local copied
 	ns.Widgets.CopyBox = function(_, value) copied = value end
 	WOW.MenuClick("Wowhead link")
