@@ -56,7 +56,7 @@ local APPLY = {
 	check = function(S, cb) S.Checkbox(cb); S.Font(cb.label) end,
 	panel = function(S, p) S.Inset(p); S.Panel(p, { inset = true }) end,
 	drop = function(S, b) S.Font(b.label) end,
-	segmented = function(S, seg) for _, b in ipairs(seg.buttons) do S.Font(b.label) end end,
+	segmented = function(S, seg) for _, b in ipairs(seg.buttons) do S.Button(b) end end,
 	shell = function(S, f) S.Shell(f); if f.CloseButton then S.CloseButton(f.CloseButton) end end,
 	close = function(S, b) S.CloseButton(b) end,
 	tab = function(S, t) S.Tab(t) end,

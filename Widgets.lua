@@ -277,37 +277,19 @@ end
 
 -- A small two-state button: flat and grey when off, filled orange when on
 -- (labels for each state).
--- A row of flat buttons of which one is selected (Auto / Off / Forced):
--- the selected one is tinted with its own color. options: { key, label,
--- color = { r, g, b }, tooltip = { title, text } }; onSelect(key).
+-- A row of the game's buttons of which one is selected (Auto / Off /
+-- Forced): the selected one stays pressed and lit, its label in its own
+-- color. options: { key, label, color = { r, g, b }, tooltip = { title,
+-- text } }; onSelect(key).
 function W.Segmented(parent, options, width, height, onSelect)
-	local seg = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+	local seg = CreateFrame("Frame", nil, parent)
 	seg:SetSize(width, height)
-	if seg.SetBackdrop then
-		seg:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-		seg:SetBackdropBorderColor(0.4, 0.4, 0.4, 1)
-	end
 	seg.buttons = {}
-	local w = math.floor(width / #options)
+	local w = math.floor((width + 2 * (#options - 1)) / #options)
 	for i, o in ipairs(options) do
-		local b = CreateFrame("Button", nil, seg, "BackdropTemplate")
-		b:SetSize(i == #options and (width - w * (#options - 1)) or w, height)
-		b:SetPoint("LEFT", seg, "LEFT", (i - 1) * w, 0)
+		local b = W.Button(seg, o.label, w, height)
+		b:SetPoint("LEFT", seg, "LEFT", (i - 1) * (w - 2), 0)
 		b.key, b.color = o.key, o.color
-		if b.SetBackdrop then b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" }) end
-		b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		b.label:SetPoint("CENTER")
-		b.label:SetText(o.label)
-		b:SetHighlightTexture("Interface\\Buttons\\WHITE8X8", "ADD")
-		local hl = b:GetHighlightTexture()
-		if hl and hl.SetVertexColor then hl:SetVertexColor(1, 1, 1, 0.08) end
-		if i > 1 then
-			local div = b:CreateTexture(nil, "OVERLAY")
-			div:SetColorTexture(0.4, 0.4, 0.4, 1)
-			div:SetWidth(1)
-			div:SetPoint("TOPLEFT")
-			div:SetPoint("BOTTOMLEFT")
-		end
 		b:SetScript("OnClick", function() onSelect(o.key) end)
 		if o.tooltip then
 			b:SetScript("OnEnter", function(self)
@@ -324,13 +306,17 @@ function W.Segmented(parent, options, width, height, onSelect)
 	function seg:SetValue(key)
 		self.value = key
 		for _, b in ipairs(self.buttons) do
-			local c = b.color or { 1, 1, 1 }
-			if b.key == key then
-				if b.SetBackdropColor then b:SetBackdropColor(c[1], c[2], c[3], 0.35) end
-				b.label:SetTextColor(c[1], c[2], c[3])
+			local on = b.key == key
+			local label = b.GetFontString and b:GetFontString()
+			if on then
+				if b.SetButtonState then b:SetButtonState("PUSHED", true) end
+				if b.LockHighlight then b:LockHighlight() end
+				local c = b.color or { 1, 0.82, 0 }
+				if label and label.SetTextColor then label:SetTextColor(c[1], c[2], c[3]) end
 			else
-				if b.SetBackdropColor then b:SetBackdropColor(0, 0, 0, 0.55) end
-				b.label:SetTextColor(0.6, 0.6, 0.6)
+				if b.SetButtonState then b:SetButtonState("NORMAL", false) end
+				if b.UnlockHighlight then b:UnlockHighlight() end
+				if label and label.SetTextColor then label:SetTextColor(0.75, 0.75, 0.75) end
 			end
 		end
 	end
