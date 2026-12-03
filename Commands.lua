@@ -40,6 +40,10 @@ function Commands.Run(msg)
 	if cmd == "" or cmd == "config" then ns.ConfigUI.Toggle()
 	elseif cmd == "prep" or cmd == "check" then ns.Prep.Toggle()
 	elseif cmd == "list" then List()
+	elseif cmd == "probe" then
+		local probe = ns.db.probe
+		if not probe then ns.Print("in-combat aura reading not probed yet: get a raid buff, then enter combat")
+		else ns.Print("in-combat aura reading: %s (spell %s)", probe.combat, tostring(probe.spellID)) end
 	elseif cmd == "button" then
 		ns.settings.rebuffShown = ns.settings.rebuffShown == false
 		ns.Rebuff.Refresh()

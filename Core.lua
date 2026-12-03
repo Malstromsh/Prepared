@@ -15,7 +15,7 @@ ns.ADDON = ADDON or "ShConsums"
 -- Name shown in the game (windows, chat, options, key bindings); the addon
 -- list keeps the folder's name.
 ns.DISPLAY_NAME = "Consumables"
-ns.VERSION = "0.3.0"
+ns.VERSION = "0.4.0"
 ns.SCHEMA = 1
 
 ns.DEFAULT_SETTINGS = {

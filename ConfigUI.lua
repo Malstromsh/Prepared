@@ -97,6 +97,79 @@ local function ActivationMenu(owner, root)
 	root:CreateButton("Anywhere (clear every condition)", function() p.cond = {}; ns.Presets.Changed() end)
 end
 
+-- Raid buffs of the selected preset: which ones to expect, the blessings by
+-- priority (one per paladin) and the blessings never wanted.
+local SHORT = { fort = "Fort", mark = "Mark", ai = "Int", spirit = "Spirit", bshout = "Shout", healthstone = "Stone",
+	kings = "Kings", might = "Might", wisdom = "Wisdom", light = "Light", sanctuary = "Sanct.", salvation = "Salv." }
+local BUFF_KEYS = { "fort", "mark", "ai", "spirit", "bshout", "healthstone" }
+
+local RaidMenu
+RaidMenu = function(owner, root)
+	local p = Selected()
+	if not p then return end
+	local cfg = ns.RaidBuffs.Settings(p)
+	local function changed() ns.Presets.Changed() end
+	local function reopen() ns.Presets.Changed(); return W.ReopenMenu(owner, RaidMenu) end
+	root:CreateTitle("Expected when the group can give it")
+	for _, key in ipairs(BUFF_KEYS) do
+		local fam = ns.RaidBuffs.FAMILIES[key]
+		local label = key == "healthstone" and "Healthstone (warlock)"
+			or (ns.RaidBuffs.Label(key) .. " (" .. fam.class:lower() .. ")")
+		root:CreateCheckbox(label, function() return not cfg.off[key] end,
+			function() cfg.off[key] = not cfg.off[key] or nil; changed() end)
+	end
+	root:CreateDivider()
+	root:CreateTitle("Blessings by priority (one per paladin)")
+	for i, key in ipairs(cfg.blessings) do
+		local sub = root:CreateButton(i .. ". " .. ns.RaidBuffs.Label(key))
+		if i > 1 then
+			sub:CreateButton("Move up", function()
+				cfg.blessings[i], cfg.blessings[i - 1] = cfg.blessings[i - 1], cfg.blessings[i]
+				return reopen()
+			end)
+		end
+		if i < #cfg.blessings then
+			sub:CreateButton("Move down", function()
+				cfg.blessings[i], cfg.blessings[i + 1] = cfg.blessings[i + 1], cfg.blessings[i]
+				return reopen()
+			end)
+		end
+		sub:CreateButton("Remove", function() table.remove(cfg.blessings, i); return reopen() end)
+	end
+	local add
+	for _, key in ipairs(ns.RaidBuffs.BLESSINGS) do
+		local listed = false
+		for _, k in ipairs(cfg.blessings) do if k == key then listed = true end end
+		if not listed and not cfg.never[key] then
+			add = add or root:CreateButton("Add a blessing")
+			add:CreateButton(ns.RaidBuffs.Label(key), function() table.insert(cfg.blessings, key); return reopen() end)
+		end
+	end
+	local never = root:CreateButton("Never (remove it when on you)")
+	for _, key in ipairs(ns.RaidBuffs.BLESSINGS) do
+		never:CreateCheckbox(ns.RaidBuffs.Label(key), function() return cfg.never[key] or false end, function()
+			cfg.never[key] = not cfg.never[key] or nil
+			if cfg.never[key] then
+				for i = #cfg.blessings, 1, -1 do if cfg.blessings[i] == key then table.remove(cfg.blessings, i) end end
+			end
+			return reopen()
+		end)
+	end
+end
+
+-- "Fort, Mark, Int · Kings > Might > Light · no Salv."
+local function RaidText(p)
+	local cfg = ns.RaidBuffs.Settings(p)
+	local buffs, blessings, never = {}, {}, {}
+	for _, key in ipairs(BUFF_KEYS) do if not cfg.off[key] then buffs[#buffs + 1] = SHORT[key] end end
+	for _, key in ipairs(cfg.blessings) do blessings[#blessings + 1] = SHORT[key] end
+	for _, key in ipairs(ns.RaidBuffs.BLESSINGS) do if cfg.never[key] then never[#never + 1] = SHORT[key] end end
+	local parts = { #buffs > 0 and table.concat(buffs, ", ") or "none" }
+	if #blessings > 0 then parts[#parts + 1] = table.concat(blessings, " > ") end
+	if #never > 0 then parts[#parts + 1] = "no " .. table.concat(never, ", ") end
+	return table.concat(parts, " · ")
+end
+
 local function RolesText()
 	local roles, names = ns.Catalog.ActiveRoles(), {}
 	for _, r in ipairs(ns.Catalog.ROLES) do if roles[r.key] then names[#names + 1] = r.label end end
@@ -616,7 +689,11 @@ function ConfigUI.Create()
 	f.actStatus:SetPoint("LEFT", f.activation, "RIGHT", 10, 0)
 
 	f.itemsTitle = W.Text(page, "GameFontNormal", "Consumables")
-	f.itemsTitle:SetPoint("TOPLEFT", f.actLabel, "BOTTOMLEFT", 0, -18)
+	f.raidLabel = W.Text(page, "GameFontNormal", "Raid buffs")
+	f.raidLabel:SetPoint("TOPLEFT", f.actLabel, "BOTTOMLEFT", 0, -16)
+	f.raid = W.DropButton(page, 370, RaidMenu)
+	f.raid:SetPoint("LEFT", f.raidLabel, "LEFT", 96, 0)
+	f.itemsTitle:SetPoint("TOPLEFT", f.raidLabel, "BOTTOMLEFT", 0, -18)
 	f.add = W.Button(page, "Add consumable", 120)
 	f.add:SetPoint("LEFT", f.itemsTitle, "LEFT", 96, 0)
 	f.add:SetScript("OnClick", function(self) W.OpenMenu(self, PickerMenu) end)
@@ -643,7 +720,7 @@ function ConfigUI.Create()
 	f.itemAdd:SetScript("OnClick", AddTyped)
 
 	f.itemsPanel = W.Panel(page)
-	f.itemsPanel:SetPoint("TOPLEFT", page, "TOPLEFT", x, BODY_TOP - 58)
+	f.itemsPanel:SetPoint("TOPLEFT", page, "TOPLEFT", x, BODY_TOP - 86)
 	f.itemsPanel:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -12, BODY_BOTTOM)
 	f.scroll = CreateFrame("ScrollFrame", nil, f.itemsPanel, "UIPanelScrollFrameTemplate")
 	f.scroll:SetPoint("TOPLEFT", f.itemsPanel, "TOPLEFT", 6, -6)
@@ -753,7 +830,7 @@ function ConfigUI.Refresh()
 
 	local p = Selected()
 	local hasPreset = p ~= nil
-	for _, w in ipairs({ f.actLabel, f.activation, f.actStatus, f.itemsTitle, f.add, f.wowsims, f.itemBox, f.itemAdd,
+	for _, w in ipairs({ f.actLabel, f.activation, f.actStatus, f.raidLabel, f.raid, f.itemsTitle, f.add, f.wowsims, f.itemBox, f.itemAdd,
 		f.itemsPanel, f.footer }) do
 		w:SetShown(hasPreset)
 	end
@@ -771,6 +848,7 @@ function ConfigUI.Refresh()
 	else state = W.Color(GREY, "Not active here") end
 	f.hSub:SetText(state)
 	f.activation:SetText(ActivationText(p))
+	f.raid:SetText(RaidText(p))
 	if p.auto then
 		f.actStatus:SetText(ns.Context.Matches(p.cond) and W.Color(GREEN, "matches here") or W.Color(GREY, "not here"))
 	else

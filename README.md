@@ -25,11 +25,18 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
   asks to replace a weapon enchant, the next press confirms it. The button shows the item's cooldown,
   is shown only when something is due, hides in combat, is dragged by its header (X turns it off,
   `/cons button` back on) or follows the tracker on the character sheet.
+- **Raid buffs** (in a group): a section of the tracker lists the class buffs the group can give
+  (Fortitude, Divine Spirit, Arcane Intellect, Mark of the Wild, Battle Shout from the own party) and
+  the paladin blessings: each preset lists them by priority and expects as many as there are paladins.
+  A blessing not listed shows as not wanted; one the preset never wants (Salvation on a tank) is
+  flagged, and right-clicking its line removes it. A healthstone is expected when a warlock is there.
+  `/cons probe` tells whether the game lets addons read the player's buffs in combat (probed in the
+  first fight with a raid buff on); when it does, they are read in combat too.
 - **Item picker**: filtered by the character's roles (from the talents, or chosen in Options);
   "Show all consumables" lifts the filter. Other items can be added by ID or link.
 
 Commands: `/cons` or `/consumables` (editor), `/cons prep`, `/cons list`, `/cons status`, `/cons auto`,
-`/cons force <name>`, `/cons button`, `/cons reset`; `/shc` and `/sc` work too.
+`/cons force <name>`, `/cons button`, `/cons reset`, `/cons probe`; `/shc` and `/sc` work too.
 
 ## Data
 

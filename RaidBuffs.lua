@@ -1,0 +1,241 @@
+-- ShConsums - RaidBuffs
+-- Class buffs the group can give and the character should have, from the
+-- classes present:
+--   Fortitude and Divine Spirit (priest), Arcane Intellect (mage), Mark of
+--   the Wild (druid), Battle Shout (warrior of the same party), and the
+--   paladin blessings: the preset lists them by priority, and as many are
+--   expected as there are paladins (one blessing per paladin and class).
+-- A blessing the preset never wants (Salvation on a tank) is flagged to be
+-- removed. A healthstone is expected when a warlock is in the group.
+-- Read out of combat like the consumables. Whether the game lets addons
+-- read the player's own auras in combat (a battle resurrection) is probed
+-- in combat and kept in ShConsumsDB.probe; when it does, they are read in
+-- combat too.
+local _, ns = ...
+
+local RaidBuffs = { name = "RaidBuffs", snapshot = {} }
+ns.RaidBuffs = RaidBuffs
+
+-- key -> { label, class providing it, spell ids (every rank, single and
+-- group versions) }
+local FAMILIES = {
+	fort = { label = "Fortitude", class = "PRIEST",
+		ids = { 1243, 1244, 1245, 2791, 10937, 10938, 10939, 10940, 13864, 23947, 23948, 21562, 21564, 450086 } },
+	spirit = { label = "Divine Spirit", class = "PRIEST", ids = { 14752, 14818, 14819, 16875, 27841, 27681 } },
+	ai = { label = "Arcane Intellect", class = "MAGE", ids = { 1459, 1460, 1461, 10156, 10157, 13326, 16876, 364161, 23028 } },
+	mark = { label = "Mark of the Wild", class = "DRUID",
+		ids = { 1126, 5232, 5234, 5286, 5287, 6756, 8907, 8908, 9884, 9885, 16878, 24752, 364163, 1291335, 1310503, 21849, 21850 } },
+	bshout = { label = "Battle Shout", class = "WARRIOR", party = true,
+		ids = { 6673, 5242, 6192, 11549, 11550, 11551, 25289, 9128, 24438, 25101, 26043, 26099, 27578 } },
+	-- paladin blessings, each with its Greater version
+	kings = { label = "Blessing of Kings", class = "PALADIN", blessing = true, ids = { 20217, 1213408, 25898 } },
+	might = { label = "Blessing of Might", class = "PALADIN", blessing = true,
+		ids = { 19740, 19834, 19835, 19836, 19837, 19838, 25291, 25782, 25916 } },
+	wisdom = { label = "Blessing of Wisdom", class = "PALADIN", blessing = true,
+		ids = { 19742, 19850, 19852, 19853, 19854, 25290, 25894, 25918 } },
+	light = { label = "Blessing of Light", class = "PALADIN", blessing = true, ids = { 19977, 19978, 19979, 25890 } },
+	sanctuary = { label = "Blessing of Sanctuary", class = "PALADIN", blessing = true,
+		ids = { 20911, 20912, 20913, 20914, 25899 } },
+	salvation = { label = "Blessing of Salvation", class = "PALADIN", blessing = true, ids = { 1038, 1912, 25895 } },
+}
+RaidBuffs.FAMILIES = FAMILIES
+RaidBuffs.BUFF_ORDER = { "fort", "mark", "ai", "spirit", "bshout" }
+RaidBuffs.BLESSINGS = { "kings", "might", "wisdom", "light", "sanctuary", "salvation" }
+
+local MANA_CLASSES = { PALADIN = true, PRIEST = true, SHAMAN = true, MAGE = true, WARLOCK = true, DRUID = true, HUNTER = true }
+local HEALTHSTONE_IDS = { 5512, 19004, 19005, 5511, 19006, 19007, 5509, 19008, 19009, 5510, 19010, 19011, 9421, 19012, 19013 }
+
+function RaidBuffs.Label(key)
+	local fam = FAMILIES[key]
+	local name = fam and C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(fam.ids[1])
+	if not name and GetSpellInfo and fam then name = GetSpellInfo(fam.ids[1]) end
+	return ns.Public(name) or (fam and fam.label) or key
+end
+
+-------------------------------------------------------------------------------
+-- Preset settings: p.raid = { off = { key = true }, blessings = { keys },
+-- never = { key = true } }; defaults from the class and roles.
+-------------------------------------------------------------------------------
+function RaidBuffs.Defaults(class)
+	local roles = ns.Catalog.ActiveRoles()
+	local off, never = {}, {}
+	if not MANA_CLASSES[class] then off.ai = true; off.spirit = true end
+	if roles.C or roles.H then off.bshout = true end
+	local blessings
+	if roles.T then
+		blessings = { "kings", "might", "light", "sanctuary" }
+		never.salvation = true
+	elseif roles.P then
+		blessings = { "kings", "might", "salvation", "light" }
+	else
+		blessings = { "kings", "wisdom", "salvation", "light" }
+	end
+	return { off = off, blessings = blessings, never = never }
+end
+
+function RaidBuffs.Settings(p)
+	if not p then return nil end
+	if not p.raid then p.raid = RaidBuffs.Defaults(p.class) end
+	p.raid.off = p.raid.off or {}
+	p.raid.never = p.raid.never or {}
+	p.raid.blessings = p.raid.blessings or {}
+	return p.raid
+end
+
+-------------------------------------------------------------------------------
+-- Group
+-------------------------------------------------------------------------------
+-- { classes = { CLASS = count }, party = { CLASS = count } (the player's
+-- party, for Battle Shout), size } or nil when solo.
+function RaidBuffs.Roster()
+	local classes, party = {}, {}
+	local function add(set, class) if class then set[class] = (set[class] or 0) + 1 end end
+	if IsInRaid and IsInRaid() then
+		local mine
+		local n = GetNumGroupMembers and GetNumGroupMembers() or 0
+		local rows = {}
+		for i = 1, n do
+			local _, _, subgroup, _, _, class = GetRaidRosterInfo(i)
+			class = ns.Public(class)
+			rows[i] = { subgroup = ns.Public(subgroup), class = class }
+			add(classes, class)
+			if UnitIsUnit and UnitIsUnit("raid" .. i, "player") then mine = ns.Public(subgroup) end
+		end
+		for _, r in ipairs(rows) do if mine and r.subgroup == mine then add(party, r.class) end end
+		return { classes = classes, party = party, size = n }
+	elseif IsInGroup and IsInGroup() then
+		for _, unit in ipairs({ "player", "party1", "party2", "party3", "party4" }) do
+			if UnitExists(unit) then
+				local _, class = UnitClass(unit)
+				add(classes, ns.Public(class))
+			end
+		end
+		return { classes = classes, party = classes }
+	end
+	return nil
+end
+
+-------------------------------------------------------------------------------
+-- Reading
+-------------------------------------------------------------------------------
+local function ReadFamily(fam)
+	for _, id in ipairs(fam.ids) do
+		local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, id)
+		if ok and aura ~= nil then
+			if ns.IsSecret(aura) then return { expires = nil, spellID = id } end
+			local exp, dur = ns.Public(aura.expirationTime), tonumber(ns.Public(aura.duration))
+			return { expires = type(exp) == "number" and (exp > 0 and exp or 0) or nil, spellID = id,
+				duration = dur and dur > 0 and dur or nil }
+		end
+	end
+end
+
+-- Reads every family; in combat only when the probe found it readable.
+function RaidBuffs.Snapshot()
+	if not (C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID) then return end
+	if ns.InCombat() and not (ns.db.probe and ns.db.probe.combat == "readable") then return end
+	local snap = {}
+	for key, fam in pairs(FAMILIES) do snap[key] = ReadFamily(fam) end
+	RaidBuffs.snapshot = snap
+	RaidBuffs.at = GetTime()
+end
+
+-- In combat, once per fight: can the player's own auras be read? Asks for a
+-- buff the last reading found and records "readable", "secret" (present,
+-- fields hidden), "hidden" (reads as absent) or "error".
+function RaidBuffs.Probe()
+	if not ns.InCombat() or RaidBuffs.probedThisFight then return end
+	local spellID
+	for _, rec in pairs(RaidBuffs.snapshot) do
+		if rec and rec.spellID and (not rec.expires or rec.expires == 0 or rec.expires > GetTime() + 5) then spellID = rec.spellID break end
+	end
+	if not spellID then return end
+	RaidBuffs.probedThisFight = true
+	local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, spellID)
+	local result
+	if not ok then result = "error"
+	elseif aura == nil then result = "hidden"
+	elseif ns.IsSecret(aura) or ns.IsSecret(aura.expirationTime) then result = "secret"
+	else result = "readable" end
+	ns.db.probe = { combat = result, spellID = spellID, at = time and time() or nil }
+end
+
+-------------------------------------------------------------------------------
+-- Rows: { raid = true, key, label, state, expires, duration, spellID }
+--   state: "active", "low", "missing", "surplus" (more blessings listed
+--   than paladins), "notwanted" (a blessing not in the list), "remove" (a
+--   blessing the preset never wants), "healthstone" (none in the bags)
+-------------------------------------------------------------------------------
+local function Alive(rec, now)
+	if not rec then return nil end
+	if rec.expires and rec.expires > 0 and rec.expires <= now then return nil end
+	return rec
+end
+
+local function StateOf(rec, now)
+	if not rec then return "missing" end
+	local left = rec.expires and rec.expires > 0 and (rec.expires - now) or nil
+	return (left and left < ns.Tracker.RefreshAt(rec)) and "low" or "active"
+end
+
+function RaidBuffs.Rows(p)
+	local roster = RaidBuffs.Roster()
+	if not (p and roster) then return {} end
+	local cfg = RaidBuffs.Settings(p)
+	local snap, now, rows = RaidBuffs.snapshot, GetTime(), {}
+	local function add(key, rec, state)
+		rec = rec or {}
+		rows[#rows + 1] = { raid = true, key = key, label = RaidBuffs.Label(key), state = state,
+			expires = rec.expires, duration = rec.duration, spellID = rec.spellID }
+	end
+	for _, key in ipairs(RaidBuffs.BUFF_ORDER) do
+		local fam = FAMILIES[key]
+		local present = (fam.party and roster.party or roster.classes)[fam.class]
+		if present and not cfg.off[key] then
+			local rec = Alive(snap[key], now)
+			add(key, rec, StateOf(rec, now))
+		end
+	end
+	-- blessings: the first ones of the list, one per paladin
+	local paladins = roster.classes.PALADIN or 0
+	local listed = {}
+	if paladins > 0 then
+		for i, key in ipairs(cfg.blessings) do
+			listed[key] = true
+			local rec = Alive(snap[key], now)
+			if i <= paladins then add(key, rec, StateOf(rec, now))
+			elseif rec then add(key, rec, "active")
+			else add(key, nil, "surplus") end
+		end
+	end
+	for _, key in ipairs(RaidBuffs.BLESSINGS) do
+		local rec = Alive(snap[key], now)
+		if rec and cfg.never[key] then add(key, rec, "remove")
+		elseif rec and not listed[key] then add(key, rec, "notwanted") end
+	end
+	-- a healthstone when a warlock can make one
+	if (roster.classes.WARLOCK or 0) > 0 and ns.ClassInfo() ~= "WARLOCK" and not cfg.off.healthstone then
+		local n = 0
+		for _, id in ipairs(HEALTHSTONE_IDS) do n = n + ns.Stock.Bags(id) end
+		if n == 0 then rows[#rows + 1] = { raid = true, key = "healthstone", label = "Healthstone", state = "healthstone" } end
+	end
+	return rows
+end
+
+function RaidBuffs.OnLogin()
+	local snapshot = ns.Debounce(0.2, function()
+		RaidBuffs.Snapshot()
+		ns.Tracker.Changed()
+	end)
+	ns.On("UNIT_AURA", function(_, unit)
+		if unit ~= "player" then return end
+		if ns.InCombat() then RaidBuffs.Probe() end
+		snapshot()
+	end)
+	ns.On("PLAYER_REGEN_ENABLED", function() RaidBuffs.probedThisFight = false; snapshot() end)
+	ns.On("PLAYER_REGEN_DISABLED", function() RaidBuffs.probedThisFight = false end)
+	ns.On("GROUP_ROSTER_UPDATE", snapshot)
+	ns.On("PLAYER_ENTERING_WORLD", snapshot)
+	RaidBuffs.Snapshot()
+end
+ns.RegisterModule(RaidBuffs)

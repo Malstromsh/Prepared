@@ -29,6 +29,7 @@ local function CreateRow(parent, i)
 	if row.name.SetWordWrap then row.name:SetWordWrap(false) end
 	row:SetScript("OnEnter", function(self)
 		if not self.data then return end
+		if self.data.raid then return TrackerUI.RaidTooltip(self, self.data) end
 		local d, lines = self.data, {}
 		if d.via then lines[#lines + 1] = { "Covered by " .. ns.Catalog.Name(d.via) .. " (they do not stack)", 0.4, 0.87, 0.4 } end
 		if d.coveredBy then lines[#lines + 1] = { "Covered by " .. d.coveredBy .. ", stronger: the scroll cannot go on", 0.4, 0.87, 0.4 } end
@@ -40,6 +41,39 @@ local function CreateRow(parent, i)
 	end)
 	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	return row
+end
+
+local RAID_TEXT = {
+	missing = "Not on you", surplus = "Not expected: fewer paladins than blessings listed",
+	notwanted = "Not in this preset's blessings", remove = "This preset never wants it: right-click the line to remove it",
+	healthstone = "None in your bags: ask a warlock",
+}
+
+function TrackerUI.RaidTooltip(owner, d)
+	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+	GameTooltip:SetText(d.label)
+	local text = RAID_TEXT[d.state]
+	if text then GameTooltip:AddLine(text, 1, 1, 1, true) end
+	local fam = ns.RaidBuffs.FAMILIES[d.key]
+	if fam then GameTooltip:AddLine("From a " .. fam.class:lower() .. (fam.party and " of your party" or ""), 0.6, 0.6, 0.6) end
+	GameTooltip:Show()
+end
+
+local function SpellIcon(id)
+	local icon = id and C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id)
+	if not icon and id and GetSpellTexture then icon = GetSpellTexture(id) end
+	return ns.Public(icon) or 134400
+end
+
+local function RaidRight(d, now)
+	if d.state == "missing" then return W.Color(GREY, "missing") end
+	if d.state == "surplus" then return W.Color(GREY, "-") end
+	if d.state == "notwanted" then return W.Color(ORANGE, "not wanted") end
+	if d.state == "remove" then return W.Color(RED, "remove") end
+	if d.state == "healthstone" then return W.Color(GREY, "ask") end
+	local left = ns.Tracker.FormatLeft(d.expires, now)
+	if left == "" then left = d.expires == 0 and "on" or "?" end
+	return W.Color(d.state == "low" and ORANGE or "ffffff", left)
 end
 
 function TrackerUI.Create()
@@ -195,23 +229,49 @@ function TrackerUI.Refresh()
 		f.title:SetText(ns.DISPLAY_NAME)
 		f.sub:SetText("no preset for here")
 	end
+	-- slots: the consumables, then a "Raid buffs" header and the raid buffs
 	local rows, now = ns.Tracker.Rows(p), GetTime()
-	for i, d in ipairs(rows) do
+	local slots = {}
+	for _, d in ipairs(rows) do slots[#slots + 1] = d end
+	local raid = ns.RaidBuffs and ns.RaidBuffs.Rows(p) or {}
+	if #raid > 0 then
+		slots[#slots + 1] = "header"
+		for _, d in ipairs(raid) do slots[#slots + 1] = d end
+	end
+	for i, d in ipairs(slots) do
 		local row = TrackerUI.rows[i] or CreateRow(f, i)
 		TrackerUI.rows[i] = row
-		row.data = d
-		local shownId = d.via or d.id
-		row.icon:SetTexture(ns.Catalog.Icon(shownId))
-		local dim = d.state == "missing" or d.state == "other"
-		if row.icon.SetDesaturated then row.icon:SetDesaturated(dim) end
-		row.icon:SetAlpha(dim and 0.6 or 1)
-		local name = ns.Catalog.Name(shownId)
-		if d.coveredBy then name = d.coveredBy end
-		row.name:SetText(dim and W.Color(GREY, name) or ((d.via or d.coveredBy) and W.Color(GREEN, name) or name))
-		row.right:SetText(RowRight(d, now))
+		if d == "header" then
+			row.data = nil
+			row.icon:SetTexture(nil)
+			row.name:SetText(W.Color(GOLD, "Raid buffs"))
+			row.right:SetText("")
+		elseif d.raid then
+			row.data = d
+			local fam = ns.RaidBuffs.FAMILIES[d.key]
+			row.icon:SetTexture(d.key == "healthstone" and ns.Catalog.Icon(5512) or SpellIcon(d.spellID or (fam and fam.ids[1])))
+			local dim = d.state == "missing" or d.state == "surplus" or d.state == "healthstone"
+			if row.icon.SetDesaturated then row.icon:SetDesaturated(dim) end
+			row.icon:SetAlpha(d.state == "surplus" and 0.35 or (dim and 0.6 or 1))
+			local color = (d.state == "remove" and RED) or (d.state == "notwanted" and ORANGE) or (dim and GREY) or nil
+			row.name:SetText(color and W.Color(color, d.label) or d.label)
+			row.right:SetText(RaidRight(d, now))
+		else
+			row.data = d
+			local shownId = d.via or d.id
+			row.icon:SetTexture(ns.Catalog.Icon(shownId))
+			local dim = d.state == "missing" or d.state == "other"
+			if row.icon.SetDesaturated then row.icon:SetDesaturated(dim) end
+			row.icon:SetAlpha(dim and 0.6 or 1)
+			local name = ns.Catalog.Name(shownId)
+			if d.coveredBy then name = d.coveredBy end
+			row.name:SetText(dim and W.Color(GREY, name) or ((d.via or d.coveredBy) and W.Color(GREEN, name) or name))
+			row.right:SetText(RowRight(d, now))
+		end
 		row:Show()
 	end
-	for i = #rows + 1, #TrackerUI.rows do TrackerUI.rows[i]:Hide(); TrackerUI.rows[i].data = nil end
+	for i = #slots + 1, #TrackerUI.rows do TrackerUI.rows[i]:Hide(); TrackerUI.rows[i].data = nil end
+	rows = slots
 
 	local fetch, get = 0, 0
 	for _, r in ipairs(ns.Presets.Shopping(p)) do
