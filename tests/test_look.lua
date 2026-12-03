@@ -103,6 +103,7 @@ function RUN()
 
 	-- previews beside the settings follow them
 	local pv = o.trackerPreview
+	eq(pv.scale, 1, "a normal tracker fits at full size")
 	local shown = 0
 	for _, row in ipairs(pv.rows) do if row:IsShown() then shown = shown + 1 end end
 	eq(shown, 8, "tracker preview: 5 consumables, the raid header, 2 raid buffs")
@@ -113,6 +114,7 @@ function RUN()
 	o.width:Click()
 	WOW.MenuClick("Wider")
 	check(pv.scale < 1 and o.trackerScale.text:find("shown at"), "wide tracker scaled down to fit")
+	check(pv.point[1] == "TOPLEFT" and pv.point[4] == 0 and pv.point[5] == 0, "scaled preview: no scaled offset")
 	o.reset:Click()
 	ns.settings.rebuffPlacement = "tracker"
 	look.rebuffAnchor = "left"

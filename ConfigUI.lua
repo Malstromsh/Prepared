@@ -774,7 +774,7 @@ function ConfigUI.CreateResizeGrip(f)
 		f:StopMovingOrSizing()
 		f:SetWidth(WIDTH)
 		ns.settings.configHeight = math.floor((tonumber(f:GetHeight()) or HEIGHT) + 0.5)
-		ConfigUI.Refresh()
+		if ConfigUI.page == 1 then ConfigUI.Refresh() end
 	end)
 	grip:SetScript("OnClick", function()
 		ns.settings.configHeight = nil
@@ -788,7 +788,9 @@ function ConfigUI.CreateResizeGrip(f)
 		GameTooltip:Show()
 	end)
 	grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	f:HookScript("OnSizeChanged", function() if f.isSizing then ConfigUI.Refresh() end end)
+	-- only the presets page depends on the height (the settings page
+	-- scrolls): nothing to redraw there while sizing
+	f:HookScript("OnSizeChanged", function() if f.isSizing and ConfigUI.page == 1 then ConfigUI.Refresh() end end)
 end
 
 function ConfigUI.SelectPage(i)
@@ -1022,7 +1024,9 @@ end
 
 -- Builds a section: a heading, then a panel whose rows are stacked by
 -- Row/Check/Add; Done sizes the panel and returns the y under it.
-local ROW_H, CONTROL_X, PREVIEW_X = 26, 190, 440
+-- controls end at 390; the preview room (216) shows a normal tracker
+-- (214) at full size
+local ROW_H, CONTROL_X, DROP_W, PREVIEW_X = 26, 190, 200, 410
 local function Section(content, title, y, width)
 	local s = { y = 10 }
 	s.heading = W.Heading(content, title)
@@ -1053,12 +1057,17 @@ local function Section(content, title, y, width)
 		local line = self.panel:CreateTexture(nil, "ARTWORK")
 		line:SetColorTexture(1, 1, 1, 0.08)
 		line:SetWidth(1)
-		line:SetPoint("TOPLEFT", self.panel, "TOPLEFT", PREVIEW_X - 14, -10)
-		line:SetPoint("BOTTOMLEFT", self.panel, "BOTTOMLEFT", PREVIEW_X - 14, 10)
+		line:SetPoint("TOPLEFT", self.panel, "TOPLEFT", PREVIEW_X - 10, -10)
+		line:SetPoint("BOTTOMLEFT", self.panel, "BOTTOMLEFT", PREVIEW_X - 10, 10)
 		local caption = W.Text(self.panel, "GameFontDisableSmall", "Preview")
 		caption:SetPoint("TOPLEFT", self.panel, "TOPLEFT", PREVIEW_X, -8)
-		frame:SetPoint("TOPLEFT", self.panel, "TOPLEFT", PREVIEW_X, -24)
-		self.room = width - PREVIEW_X - 14
+		-- an unscaled holder: anchor offsets of a scaled frame are scaled too
+		local holder = CreateFrame("Frame", nil, self.panel)
+		holder:SetSize(1, 1)
+		holder:SetPoint("TOPLEFT", self.panel, "TOPLEFT", PREVIEW_X, -24)
+		frame:ClearAllPoints()
+		frame:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+		self.room = width - PREVIEW_X - 12
 		return frame, self.room
 	end
 	function s:Done()
@@ -1097,7 +1106,7 @@ function ConfigUI.CreateSettingsPage(f)
 
 	-- item picker
 	local s = Section(content, "Item picker", y, sw)
-	o.roles = W.DropButton(s.panel, 220, RolesMenu)
+	o.roles = W.DropButton(s.panel, DROP_W, RolesMenu)
 	s:Row("Offer consumables for", o.roles)
 	o.showAll = s:Check(W.Check(s.panel, "Show all consumables (every class, role, rank and level)", function(checked)
 		ns.char.showAll = checked or nil
@@ -1116,9 +1125,9 @@ function ConfigUI.CreateSettingsPage(f)
 
 	-- tracker: where, when, and how it looks
 	s = Section(content, "Tracker", y, sw)
-	o.placement = W.DropButton(s.panel, 220, PlacementMenu)
+	o.placement = W.DropButton(s.panel, DROP_W, PlacementMenu)
 	s:Row("Placement", o.placement)
-	o.side = W.DropButton(s.panel, 220, ChoiceMenu("side", LOOK_CHOICES.side))
+	o.side = W.DropButton(s.panel, DROP_W, ChoiceMenu("side", LOOK_CHOICES.side))
 	s:Row("Docked on the", o.side)
 	o.lock = s:Check(W.Check(s.panel, "Lock the floating tracker", function(checked)
 		ns.settings.trackerLocked = checked
@@ -1131,7 +1140,7 @@ function ConfigUI.CreateSettingsPage(f)
 		ns.Rebuff.Refresh()
 		ConfigUI.RefreshSettings()
 	end))
-	o.warn = W.DropButton(s.panel, 220, WarnMenu)
+	o.warn = W.DropButton(s.panel, DROP_W, WarnMenu)
 	s:Row("Refresh a buff under", o.warn)
 	o.bg = W.Swatch(s.panel, function() return ns.Look().bg end, function(c) ns.Look().bg = c; ns.TrackerUI.ApplyLook() end)
 	s:Row("Background", o.bg)
@@ -1139,9 +1148,9 @@ function ConfigUI.CreateSettingsPage(f)
 	o.borderShown = Look(s.panel, "shown", "borderShown")
 	o.borderShown:SetPoint("LEFT", o.border, "RIGHT", 10, 0)
 	s:Row("Border", o.border)
-	o.scale = W.DropButton(s.panel, 220, ChoiceMenu("scale", LOOK_CHOICES.scale))
+	o.scale = W.DropButton(s.panel, DROP_W, ChoiceMenu("scale", LOOK_CHOICES.scale))
 	s:Row("Scale", o.scale)
-	o.width = W.DropButton(s.panel, 220, ChoiceMenu("width", LOOK_CHOICES.width))
+	o.width = W.DropButton(s.panel, DROP_W, ChoiceMenu("width", LOOK_CHOICES.width))
 	s:Row("Width", o.width)
 	o.showTitle = s:Check(Look(s.panel, "Show the title (preset name, settings button)", "showTitle"))
 	o.showRaid = s:Check(Look(s.panel, "Show the raid buffs", "showRaid"))
@@ -1160,7 +1169,7 @@ function ConfigUI.CreateSettingsPage(f)
 		ns.Rebuff.Refresh()
 		ConfigUI.RefreshSettings()
 	end))
-	o.rebuffPlace = W.DropButton(s.panel, 220, function(_, root)
+	o.rebuffPlace = W.DropButton(s.panel, DROP_W, function(_, root)
 		for _, e in ipairs({ { "free", "Free (drag its header)" }, { "tracker", "With the tracker (shown with it)" } }) do
 			root:CreateRadio(e[2], function() return ns.settings.rebuffPlacement == e[1] end, function()
 				ns.settings.rebuffPlacement = e[1]; ns.Rebuff.Place(); ns.Rebuff.Refresh(); ConfigUI.RefreshSettings()
@@ -1168,13 +1177,13 @@ function ConfigUI.CreateSettingsPage(f)
 		end
 	end)
 	s:Row("Placement", o.rebuffPlace)
-	o.anchor = W.DropButton(s.panel, 220, ChoiceMenu("rebuffAnchor", LOOK_CHOICES.rebuffAnchor))
+	o.anchor = W.DropButton(s.panel, DROP_W, ChoiceMenu("rebuffAnchor", LOOK_CHOICES.rebuffAnchor))
 	s:Row("Side of the tracker", o.anchor)
 	o.rebuffLock = s:Check(W.Check(s.panel, "Lock it", function(checked) ns.settings.rebuffLocked = checked end))
 	o.rebuffReset = W.Button(s.panel, "Reset position", 120, 22)
 	o.rebuffReset:SetPoint("LEFT", o.rebuffLock, "LEFT", CONTROL_X - 8, 0)
 	o.rebuffReset:SetScript("OnClick", function() ns.Rebuff.ResetPosition() end)
-	o.size = W.DropButton(s.panel, 220, ChoiceMenu("rebuffSize", LOOK_CHOICES.rebuffSize))
+	o.size = W.DropButton(s.panel, DROP_W, ChoiceMenu("rebuffSize", LOOK_CHOICES.rebuffSize))
 	s:Row("Size", o.size)
 	o.header = s:Check(Look(s.panel, "Show the header (drag, close); without it, right-drag moves it", "rebuffHeader"))
 	o.preview = s:Check(Look(s.panel, "Show the next one (small icon)", "rebuffPreview"))
@@ -1263,13 +1272,24 @@ function ConfigUI.RefreshPreviews()
 	local o = ConfigUI.options
 	if not o or not ConfigUI.frame or not ConfigUI.frame:IsShown() or ConfigUI.page ~= 2 then return end
 	-- item picker: how many it offers, the first ones of the main kinds
-	local total, icons = 0, {}
-	for _, kind in ipairs(ns.Catalog.KINDS) do
-		total = total + #ns.Catalog.List(kind.key, ns.char.showAll, ns.char.allLevels)
+	-- (built again only when what it depends on changes: the lists are long)
+	local roles = {}
+	for r in pairs(ns.Catalog.ActiveRoles()) do roles[#roles + 1] = r end
+	table.sort(roles)
+	local key = table.concat(roles) .. tostring(ns.char.showAll) .. tostring(ns.char.allLevels)
+		.. tostring(UnitLevel and UnitLevel("player"))
+	if o.pickerKey ~= key then
+		o.pickerKey = key
+		local total, icons = 0, {}
+		for _, kind in ipairs(ns.Catalog.KINDS) do
+			total = total + #ns.Catalog.List(kind.key, ns.char.showAll, ns.char.allLevels)
+		end
+		for _, kind in ipairs(PICKER_KINDS) do
+			for _, c in ipairs(ns.Catalog.List(kind, ns.char.showAll, ns.char.allLevels)) do icons[#icons + 1] = c.id end
+		end
+		o.pickerTotal, o.pickerIds = total, icons
 	end
-	for _, kind in ipairs(PICKER_KINDS) do
-		for _, c in ipairs(ns.Catalog.List(kind, ns.char.showAll, ns.char.allLevels)) do icons[#icons + 1] = c.id end
-	end
+	local total, icons = o.pickerTotal, o.pickerIds
 	o.pickerCount:SetText(total .. " consumables offered")
 	local perRow = math.floor(o.pickerRoom / ICON_STEP)
 	for i = 1, math.max(#icons, #o.pickerIcons) do
