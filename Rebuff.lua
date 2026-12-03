@@ -1,12 +1,12 @@
 -- ShConsums - Rebuff
 -- One button (and key binding) that uses the active preset's next missing
 -- consumable, one per press, out of combat only. Order:
---   1. weapon stones, oils and poisons: applying one is a cast that would
---      interrupt eating, so they go first, standing;
---   2. the Well Fed food;
---   3. while eating: flasks, elixirs and the other buffs;
---   4. once fed: scrolls and the foods that stack with Well Fed (chili,
---      rums), which would cancel the meal.
+--   1. the instant buffs that would cancel a meal: scrolls, rums, chili,
+--      Jujus and the like;
+--   2. weapon stones, oils and poisons (a cast, standing);
+--   3. the Well Fed food;
+--   4. while eating: flasks and elixirs.
+-- While eating, only flasks and elixirs are offered.
 -- A consumable is due when it is missing, has less than a share of its
 -- duration left (Tracker.RefreshAt: 5 min of an hour by default), or
 -- (weapons) another enchant is on the hand. Items not in the bags are
@@ -29,12 +29,16 @@ local EAT_TIME = 30 -- seconds a meal lasts at most
 local SLOT_ID = { mh = 16, oh = 17 }
 local DUE = { missing = true, low = true, other = true }
 
+local PHASE_INSTANT, PHASE_WEAPON, PHASE_FOOD, PHASE_DRINK = 1, 2, 3, 4
+Rebuff.PHASE_TEXT = { "instant buff, before eating", "weapon (stand still)", "food (sit and eat)",
+	"elixir or flask (fine while eating)" }
+
 local function Phase(row)
 	local c = row.c
-	if ns.Catalog.WEAPON_KINDS[c.k] then return 1 end
-	if c.k == "food" then return ns.Catalog.Stacks(row.id) and 4 or 2 end
-	if c.k == "scroll" then return 4 end -- reading one interrupts eating
-	return 3
+	if ns.Catalog.WEAPON_KINDS[c.k] then return PHASE_WEAPON end
+	if c.k == "food" then return ns.Catalog.Stacks(row.id) and PHASE_INSTANT or PHASE_FOOD end
+	if c.k == "elixir" or c.k == "flask" then return PHASE_DRINK end
+	return PHASE_INSTANT -- scrolls and the other buffs interrupt eating
 end
 
 -- The game's "replace the enchant?" dialog, when shown: its index.
@@ -54,7 +58,7 @@ end
 
 -- Next action: { kind = "use", row = row, macro = ... }, { kind = "confirm",
 -- macro = ... } or nil when nothing is due; second value: why nothing
--- ("combat", "no preset", "done", "missing in bags", "waiting for food").
+-- ("combat", "no preset", "done", "missing in bags", "eating").
 function Rebuff.Next()
 	if ns.InCombat() then return nil, "combat" end
 	local popup = Rebuff.ReplacePopup()
@@ -64,13 +68,6 @@ function Rebuff.Next()
 	local p = ns.Presets.Active()
 	if not p then return nil, "no preset" end
 	local rows = ns.Tracker.Rows(p)
-	local foodPlanned, foodUp = false, true
-	for _, row in ipairs(rows) do
-		if row.c and row.c.k == "food" and not ns.Catalog.Stacks(row.id) then
-			foodPlanned = true
-			if DUE[row.state] then foodUp = false end
-		end
-	end
 	local eating = Rebuff.Eating()
 	local best, bestPhase, missingInBags, waiting = nil, 99, false, false
 	for _, row in ipairs(rows) do
@@ -78,21 +75,19 @@ function Rebuff.Next()
 			local phase = Phase(row)
 			if row.bags <= 0 then
 				missingInBags = true
-			elseif phase == 2 and eating then
-				-- already eating: let the meal end
-			elseif phase == 4 and foodPlanned and not foodUp then
-				waiting = true -- eaten now it would cancel the Well Fed meal
+			elseif eating and phase ~= PHASE_DRINK then
+				waiting = true -- would cancel the meal (or is the meal): after it
 			elseif phase < bestPhase then
 				best, bestPhase = row, phase
 			end
 		end
 	end
 	if not best then
-		if waiting then return nil, "waiting for food" end
+		if waiting then return nil, "eating" end
 		return nil, missingInBags and "missing in bags" or "done"
 	end
 	local macro = "/use [@player] item:" .. best.id
-	if bestPhase == 1 then macro = "/use item:" .. best.id .. "\n/use " .. SLOT_ID[best.entry.slot or "mh"] end
+	if bestPhase == PHASE_WEAPON then macro = "/use item:" .. best.id .. "\n/use " .. SLOT_ID[best.entry.slot or "mh"] end
 	return { kind = "use", row = best, macro = macro, id = best.id, phase = bestPhase }
 end
 
@@ -122,7 +117,7 @@ local function PostClick(self)
 	local action = self.action
 	if action and action.kind == "use" then
 		Rebuff.lastId = action.id
-		if action.phase == 2 then Rebuff.eatingUntil = GetTime() + EAT_TIME end
+		if action.phase == PHASE_FOOD then Rebuff.eatingUntil = GetTime() + EAT_TIME end
 	end
 	C_Timer.After(0.5, Rebuff.Refresh)
 end
@@ -216,15 +211,14 @@ function Rebuff.Create()
 			GameTooltip:AddLine("Click to accept the replacement.", 1, 1, 1, true)
 		elseif action then
 			GameTooltip:SetText("Next: " .. ns.Catalog.Name(action.id))
-			local steps = { "weapon (stand still)", "food (sit and eat)", "buff (fine while eating)", "after the meal" }
-			GameTooltip:AddLine(steps[action.phase], 0.7, 0.7, 0.7)
+			GameTooltip:AddLine(Rebuff.PHASE_TEXT[action.phase], 0.7, 0.7, 0.7)
 			local start, duration = ItemCooldown(action.id)
 			if start > 0 and duration > 1.5 then
 				GameTooltip:AddLine(string.format("Cooldown: %ds", math.ceil(start + duration - GetTime())), 1, 0.6, 0.2)
 			end
-		elseif why == "waiting for food" then
-			GameTooltip:SetText("Waiting for the food buff")
-			GameTooltip:AddLine("Scrolls, rums and chili come after the meal.", 1, 1, 1, true)
+		elseif why == "eating" then
+			GameTooltip:SetText("Eating")
+			GameTooltip:AddLine("The rest would cancel the meal: after it.", 1, 1, 1, true)
 		end
 		GameTooltip:AddLine("Click or key binding: use the next consumable.", 0.6, 0.6, 0.6, true)
 		GameTooltip:Show()
@@ -266,7 +260,7 @@ function Rebuff.UpdateVisibility()
 	local f = Rebuff.frame
 	if not f or ns.InCombat() then return end
 	local action, why = Rebuff.Next()
-	local show = ns.settings.rebuffShown ~= false and (action ~= nil or why == "waiting for food")
+	local show = ns.settings.rebuffShown ~= false and (action ~= nil or why == "eating")
 	if show and ns.settings.rebuffPlacement == "sheet" then show = CharacterFrame and CharacterFrame:IsShown() or false end
 	f:SetShown(show and true or false)
 end
@@ -283,7 +277,7 @@ function Rebuff.Refresh()
 		if b.icon.SetDesaturated then b.icon:SetDesaturated(false) end
 		b.count:SetText(action.row and action.row.bags or "")
 		b.label:SetText(action.kind == "confirm" and W.Color("ff9933", "confirm") or "")
-	elseif why == "waiting for food" then
+	elseif why == "eating" then
 		b.icon:SetTexture(WAIT_ICON)
 		if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
 		b.count:SetText("")

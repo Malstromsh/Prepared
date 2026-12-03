@@ -23,9 +23,19 @@ function RUN()
 	WOW.Advance(1)
 	check(frame:IsShown(), "shown: something is due")
 
-	-- 1. the weightstone first, standing
-	local id, _, a = nextId()
-	eq(id, DENSE, "weapon first")
+	-- 1. the instant buffs that would cancel a meal: rum, scroll
+	local id, why, a = nextId()
+	eq(id, RUM, "rum first")
+	eq(a.macro, "/use [@player] item:21151", "used on self")
+	WOW.state.auras[25804] = { expirationTime = WOW.now + 900, duration = 900 }
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	eq(nextId(), SCROLL, "then the scroll")
+	WOW.state.auras[ns.Catalog.Get(SCROLL).b] = { expirationTime = WOW.now + 1800 }
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+
+	-- 2. the weightstone, standing
+	id, _, a = nextId()
+	eq(id, DENSE, "then the weapon")
 	eq(a.macro, "/use item:12643\n/use 16", "applied to the main hand")
 	b.scripts.PreClick(b)
 	eq(b:GetAttribute("macrotext1"), a.macro, "macro set before the press")
@@ -38,34 +48,32 @@ function RUN()
 	check(a.kind == "confirm" and a.macro == "/click StaticPopup2Button1", "confirm the replacement")
 	StaticPopup2:Hide()
 
-	-- 2. the food once the stone is on
+	-- 3. the food once the stone is on
 	WOW.state.weapon.mh = { left = 1800 * 1000, id = 1703 }
 	WOW.Fire("UNIT_INVENTORY_CHANGED", "player"); WOW.Advance(1)
 	id, _, a = nextId()
 	eq(id, STEW, "then the food")
-	eq(a.macro, "/use [@player] item:250068", "used on self")
 	b.scripts.PreClick(b); b.scripts.PostClick(b)
 	check(ns.Rebuff.Eating(), "eating")
 
-	-- 3. while eating: the elixir, not the rum
-	id = nextId()
-	eq(id, MONGOOSE, "elixir while eating")
+	-- 4. while eating: the elixir
+	eq(nextId(), MONGOOSE, "elixir while eating")
 	WOW.state.auras[17538] = { expirationTime = WOW.now + 3600 }
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
-	local why
 	id, why = nextId()
-	check(id == nil and why == "waiting for food", "rum waits for the Well Fed buff: " .. tostring(why))
-
+	check(id == nil and why == "eating", "waiting for the meal: " .. tostring(why))
 	check(frame:IsShown() and b.label.text:find("eating"), "shown while eating")
 
-	-- 4. fed: the rum, then the scroll (both would cancel the meal)
+	-- a rum due during the meal waits for its end
+	WOW.state.auras[25804] = nil
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	id, why = nextId()
+	check(id == nil and why == "eating", "rum not offered while eating")
 	WOW.state.auras[1248398] = { expirationTime = WOW.now + 3600 }
+	ns.Rebuff.eatingUntil = 0
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
 	eq(nextId(), RUM, "rum after the meal")
-	WOW.state.auras[25804] = { expirationTime = WOW.now + 900 }
-	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
-	eq(nextId(), SCROLL, "scroll after the meal")
-	WOW.state.auras[ns.Catalog.Get(SCROLL).b] = { expirationTime = WOW.now + 1800 }
+	WOW.state.auras[25804] = { expirationTime = WOW.now + 900, duration = 900 }
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
 	id, why = nextId()
 	check(id == nil and why == "missing in bags", "the flask is not in the bags: " .. tostring(why))

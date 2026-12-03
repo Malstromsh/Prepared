@@ -947,8 +947,9 @@ function ConfigUI.CreateOptionsPage(f)
 	o.binding = W.Text(o.rebuffPanel, "GameFontHighlightSmall")
 	o.binding:SetPoint("TOPLEFT", o.rebuffLock, "BOTTOMLEFT", 4, -12)
 	o.rebuffHelp = W.Text(o.rebuffPanel, "GameFontDisableSmall", "Shown out of combat when something is due. "
-		.. "One press per consumable: weapon stones first (standing), then the food, then elixirs and flasks while "
-		.. "eating, then scrolls, rums and chili once fed. The cooldown on the icon tells when a press works again.")
+		.. "One press per consumable: first the instant buffs that would cancel a meal (scrolls, rums, chili...), "
+		.. "then weapon stones (standing), then the food, then elixirs and flasks while eating. The cooldown on the "
+		.. "icon tells when a press works again.")
 	o.rebuffHelp:SetPoint("TOPLEFT", o.binding, "BOTTOMLEFT", 0, -10)
 	o.rebuffHelp:SetWidth(colW - 24)
 	o.rebuffHelp:SetJustifyH("LEFT")

@@ -19,12 +19,12 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
 - **WoWSims setups**: "From WoWSims" adds to a preset the consumables the simulator sets up for a spec
   or build of the class, with a default count to carry per kind, to adjust.
 - **Rebuff button** (and key binding, Key Bindings > AddOns > Consumables): one press per consumable,
-  out of combat, in order: weapon stones and oils first (standing), then the Well Fed food, then flasks
-  and elixirs while eating, then scrolls and the foods that stack with Well Fed (rums, chili) once fed,
-  since they would cancel the meal. A consumable is due when it is missing or ends within the warning
-  time. When the game asks to replace a weapon enchant, the next press confirms it. The button shows the
-  item's cooldown, is shown only when something is due, hides in combat, is dragged by its header (X
-  turns it off, `/cons button` back on) or follows the tracker on the character sheet.
+  out of combat, in order: the instant buffs that would cancel a meal (scrolls, rums, chili, Jujus),
+  weapon stones and oils (standing), the Well Fed food, then flasks and elixirs while eating. A
+  consumable is due when it is missing or has less than a share of its duration left. When the game
+  asks to replace a weapon enchant, the next press confirms it. The button shows the item's cooldown,
+  is shown only when something is due, hides in combat, is dragged by its header (X turns it off,
+  `/cons button` back on) or follows the tracker on the character sheet.
 - **Item picker**: filtered by the character's roles (from the talents, or chosen in Options);
   "Show all consumables" lifts the filter. Other items can be added by ID or link.
 
