@@ -31,10 +31,12 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
   A blessing not listed shows as not wanted. A healthstone is expected when a warlock is there.
   `/cons probe` tells whether the game lets addons read the player's buffs in combat (probed in the
   first fight with a raid buff on); when it does, they are read in combat too.
-- **Appearance** (third tab): tracker background and border colors, scale, width, side of the
+- **Settings** (second tab, one scrolling page with a section per element: item picker, tracker,
+  rebuff button): tracker placement, refresh threshold, background and border colors, scale, width, side of the
   character sheet when docked, title, raid buffs, "only what needs a refresh", hidden in combat when
   floating, compact mode (icons and times in a grid), shopping line in capital cities only; rebuff button size, side of the tracker it sits on, header, and a small icon of the
   consumable after the next one.
+- The editor window resizes vertically (grip in the bottom right corner; right-click: default height).
 - **Item picker**: filtered by the character's roles (from the talents, or chosen in Options);
   "Show all consumables" lifts the filter. Other items can be added by ID or link.
 

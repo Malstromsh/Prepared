@@ -88,8 +88,9 @@ function RUN()
 	-- the Appearance tab
 	ns.ConfigUI.Show()
 	local f = ShConsumsConfig
-	f.tabs[3]:Click()
-	check(f.lookPage:IsShown() and not f.presetsPage:IsShown(), "appearance tab")
+	f.tabs[2]:Click()
+	check(f.settingsPage:IsShown() and not f.presetsPage:IsShown(), "settings tab")
+	eq(#f.tabs, 2, "two tabs: presets and settings")
 	local o = ns.ConfigUI.look
 	o.width:Click()
 	WOW.MenuClick("Narrow")
@@ -99,4 +100,13 @@ function RUN()
 	check(look.onlyDue, "only due from the checkbox")
 	o.reset:Click()
 	check(look.width == 214 and look.onlyDue == false and look.rebuffHeader == true, "default look")
+
+	-- vertical resize, right-click on the grip: default height
+	f.grip.scripts.OnMouseDown(f.grip, "LeftButton")
+	f:SetHeight(700)
+	f.grip.scripts.OnMouseUp(f.grip, "LeftButton")
+	eq(ns.settings.configHeight, 700, "height saved")
+	eq(f.width, 720, "width kept")
+	f.grip.scripts.OnClick(f.grip, "RightButton")
+	check(ns.settings.configHeight == nil and f.height == 540, "default height")
 end

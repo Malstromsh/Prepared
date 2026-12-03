@@ -155,7 +155,7 @@ function RUN()
 
 	-- options tab
 	f.tabs[2]:Click()
-	check(f.optionsPage:IsShown() and not f.presetsPage:IsShown(), "options tab")
+	check(f.settingsPage:IsShown() and not f.presetsPage:IsShown(), "settings tab")
 	local o = ns.ConfigUI.options
 	eq(o.placement.text, "Beside the character sheet", "placement shown")
 	o.placement:Click()
