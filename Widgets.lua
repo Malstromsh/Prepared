@@ -20,6 +20,12 @@ function W.Check(parent, label, onClick)
 	cb.label:SetText(label)
 	cb:SetHitRectInsets(0, -((cb.label:GetStringWidth() or 60) + 4), 0, 0)
 	if onClick then cb:SetScript("OnClick", function(self) onClick(self:GetChecked() and true or false) end) end
+	-- disabled: the label greys out with the box
+	local enable = cb.SetEnabled
+	function cb:SetEnabled(on)
+		enable(self, on)
+		if on then self.label:SetTextColor(1, 1, 1) else self.label:SetTextColor(0.5, 0.5, 0.5) end
+	end
 	return cb
 end
 
@@ -158,6 +164,22 @@ function W.DropButton(parent, width, generator)
 	b:SetHighlightTexture("Interface\\Buttons\\UI-Listbox-Highlight2", "ADD")
 	function b:SetText(t) self.label:SetText(t); self.text = t end
 	b:SetScript("OnClick", function(self) W.OpenMenu(self, generator) end)
+	-- disabled: dimmed box, grey value and label (rowLabel: the text naming
+	-- it on its row), no arrow
+	local enable = b.SetEnabled
+	function b:SetEnabled(on)
+		enable(self, on)
+		on = on and true or false
+		if self.SetBackdrop then
+			self:SetBackdropColor(0, 0, 0, on and 0.55 or 0.25)
+			self:SetBackdropBorderColor(0.4, 0.4, 0.4, on and 1 or 0.35)
+		end
+		if on then self.label:SetTextColor(1, 1, 1) else self.label:SetTextColor(0.5, 0.5, 0.5) end
+		self.arrow:SetShown(on)
+		if self.rowLabel then
+			if on then self.rowLabel:SetTextColor(1, 1, 1) else self.rowLabel:SetTextColor(0.5, 0.5, 0.5) end
+		end
+	end
 	return b
 end
 

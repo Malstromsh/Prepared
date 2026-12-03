@@ -1039,6 +1039,7 @@ local function Section(content, title, y, width)
 		local text = W.Text(self.panel, "GameFontHighlightSmall", label)
 		text:SetPoint("TOPLEFT", self.panel, "TOPLEFT", 12, -self.y - 4)
 		control:SetPoint("TOPLEFT", self.panel, "TOPLEFT", x or CONTROL_X, -self.y)
+		control.rowLabel = text -- greyed with the control when disabled
 		self.y = self.y + ROW_H
 		return text
 	end
@@ -1222,9 +1223,6 @@ function ConfigUI.RefreshSettings()
 	o.showAll:SetChecked(ns.char.showAll)
 	o.lower:SetChecked(ns.char.allLevels)
 	o.lower:SetEnabled(not ns.char.showAll) -- "Show all" includes the lower ranks
-	if o.lower.label.SetTextColor then
-		if ns.char.showAll then o.lower.label:SetTextColor(0.5, 0.5, 0.5) else o.lower.label:SetTextColor(1, 1, 1) end
-	end
 	-- tracker
 	o.placement:SetText(s.placement == "float" and "Floating" or "Beside the character sheet")
 	o.side:SetText(ChoiceText("side"))

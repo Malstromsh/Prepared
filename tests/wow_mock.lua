@@ -145,6 +145,7 @@ local function NewObject(kind, name, parent)
 	function f:SetChecked(v) self.checked = v and true or false end
 	function f:GetChecked() return self.checked end
 	function f:SetEnabled(v) self.enabled = v and true or false end
+	function f:SetTextColor(r, g, b, a) self.color = { r, g, b, a } end
 	function f:HasFocus() return self.focus or false end
 	function f:ClearFocus() self.focus = false end
 	function f:GetStringWidth() return #(self.text or "") * 6 end

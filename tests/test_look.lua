@@ -101,6 +101,16 @@ function RUN()
 	o.reset:Click()
 	check(look.width == 214 and look.onlyDue == false and look.rebuffHeader == true, "default look")
 
+	-- a setting that does not apply reads as disabled
+	ns.settings.placement = "float"
+	ns.ConfigUI.RefreshSettings()
+	check(o.side.enabled == false and not o.side.arrow:IsShown(), "docked side disabled when floating")
+	check(o.side.rowLabel.color and o.side.rowLabel.color[1] == 0.5, "its label greyed")
+	ns.settings.placement = "sheet"
+	ns.ConfigUI.RefreshSettings()
+	check(o.side.enabled and o.side.arrow:IsShown() and o.side.rowLabel.color[1] == 1, "enabled again when docked")
+	check(o.lock.label.color[1] == 0.5, "floating-only checkbox greyed when docked")
+
 	-- previews beside the settings follow them
 	local pv = o.trackerPreview
 	eq(pv.scale, 1, "a normal tracker fits at full size")
