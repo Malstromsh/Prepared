@@ -49,10 +49,21 @@ function RowClicks.Create()
 	if not ok then f = CreateFrame("Frame", "ShConsumsRowClicks", UIParent) end
 	RowClicks.frame = f
 	f:SetAllPoints(UIParent)
-	f:SetFrameStrata("HIGH")
+	f:SetFrameStrata("MEDIUM") -- then the tracker's layer (Update)
 	f:EnableMouse(false) -- only its buttons take the mouse
 	f:SetAttribute("_onstate-combat", [[ if newstate == "1" then self:Hide() end ]])
 	if RegisterStateDriver then RegisterStateDriver(f, "combat", "[combat] 1; 0") end
+end
+
+-- The tracker's layer, just above it: a window over the tracker is over its
+-- buttons too. Checked every frame while the tracker shows (a click on the
+-- character sheet raises it, and the tracker with it), out of combat.
+function RowClicks.SyncLayer()
+	local f, tracker = RowClicks.frame, ns.TrackerUI.frame
+	if not (f and tracker) or ns.InCombat() then return end
+	local strata, level = tracker:GetFrameStrata() or "MEDIUM", (tonumber(tracker:GetFrameLevel()) or 1) + 10
+	if f:GetFrameStrata() ~= strata then f:SetFrameStrata(strata) end
+	if f:GetFrameLevel() ~= level then f:SetFrameLevel(level) end
 end
 
 -- Lays one button over each shown line of the tracker, out of combat.
@@ -76,6 +87,7 @@ function RowClicks.Update()
 			end
 		end
 	end
+	RowClicks.SyncLayer()
 	local layout = table.concat(parts, ";")
 	if layout == lastLayout and f:IsShown() then return end
 	lastLayout = layout

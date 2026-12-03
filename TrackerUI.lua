@@ -168,6 +168,9 @@ function TrackerUI.Create()
 	f:SetScript("OnUpdate", function(self, dt)
 		-- while dragged, the rebuff button placed under it follows every frame
 		if self.dragging and ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
+		-- the line buttons and the rebuff button keep to the tracker's layer
+		if ns.RowClicks then ns.RowClicks.SyncLayer() end
+		if ns.Rebuff then ns.Rebuff.SyncLayer() end
 		elapsed = elapsed + (dt or 0)
 		if elapsed < 1 then return end
 		elapsed = 0

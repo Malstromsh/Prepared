@@ -438,6 +438,7 @@ function Rebuff.Place()
 	if ns.settings.rebuffPlacement == "tracker" and tracker and tracker:IsVisible() then
 		local left, top, width, height = Rebuff.ScreenRect(tracker)
 		if left then
+			Rebuff.SyncLayer()
 			-- the side of the tracker it sits on (Appearance tab)
 			local side = ns.Look().rebuffAnchor
 			if side == "above" then f:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left, top + 4)
@@ -447,8 +448,20 @@ function Rebuff.Place()
 			return
 		end
 	end
+	-- free: above the windows, so it is never hidden under the interface
+	f:SetFrameStrata("HIGH")
 	local pos = ns.settings.rebuffPos
 	if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else f:SetPoint("CENTER", UIParent, "CENTER", 0, 120) end
+end
+
+-- With the tracker: its layer, just above it (a window over the tracker is
+-- over the button too). Checked every frame while the tracker shows.
+function Rebuff.SyncLayer()
+	local f, tracker = Rebuff.frame, ns.TrackerUI and ns.TrackerUI.frame
+	if not (f and tracker) or ns.InCombat() or ns.settings.rebuffPlacement ~= "tracker" then return end
+	local strata, level = tracker:GetFrameStrata() or "MEDIUM", (tonumber(tracker:GetFrameLevel()) or 1) + 10
+	if f:GetFrameStrata() ~= strata then f:SetFrameStrata(strata) end
+	if f:GetFrameLevel() ~= level then f:SetFrameLevel(level) end
 end
 
 function Rebuff.ResetPosition()

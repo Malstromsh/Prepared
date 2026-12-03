@@ -124,6 +124,16 @@ function RUN()
 	ns.Commands.Run("button")
 	check(o.rebuff:GetChecked(), "/cons button: ticked again")
 
+	-- the line buttons and a rebuff button with the tracker keep to its layer
+	ns.settings.rebuffPlacement = "tracker"
+	tracker:SetFrameLevel(30)
+	tracker.scripts.OnUpdate(tracker, 0.01)
+	check(ShConsumsRowClicks.level == 40 and ShConsumsRebuff.level == 40, "just above the tracker")
+	check(ShConsumsRowClicks.strata == tracker:GetFrameStrata() and ShConsumsRebuff.strata == tracker:GetFrameStrata(), "its strata")
+	ns.settings.rebuffPlacement = "free"
+	ns.Rebuff.Place()
+	eq(ShConsumsRebuff.strata, "HIGH", "free: above the windows")
+
 	-- "?" beside the headings instead of grey paragraphs
 	check(o.rebuffHelp and o.rebuffHelp.lines[1]:find("each press") and o.trackerHelp and o.generalHelp, "help buttons")
 	o.rebuffHelp.scripts.OnEnter(o.rebuffHelp)

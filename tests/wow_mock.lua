@@ -175,7 +175,10 @@ local function NewObject(kind, name, parent)
 	function f:SetDesaturated(v) self.desaturated = v end
 	function f:SetColorTexture() end
 	function f:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
-	function f:GetFrameStrata() return "MEDIUM" end
+	function f:SetFrameStrata(v) self.strata = v end
+	function f:GetFrameStrata() return self.strata or "MEDIUM" end
+	function f:SetFrameLevel(v) self.level = v end
+	function f:GetFrameLevel() return self.level or 1 end
 	function f:SetPoint(...) self.point = { ... } end
 	function f:ClearAllPoints() self.point = nil end
 	function f:SetScale(v) self.scale = v end
