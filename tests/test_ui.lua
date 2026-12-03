@@ -28,7 +28,7 @@ function RUN()
 	-- rename from the right-click menu (the dialog is accepted as is in the tests)
 	local renamePrompt = nil
 	ns.Widgets.Prompt = function(text, default, onAccept) renamePrompt = text; onAccept("Raid feral") end
-	check(not f.new:IsShown() and f.auto:IsShown(), "preset controls in the header")
+	check(not f.new:IsShown() and f.mode:IsShown() and f.mode.value == "auto", "preset card: mode Auto")
 	f.presetBtn:Click()
 	WOW.MenuClick("Rename")
 	eq(p.name, "Raid feral", "renamed")
@@ -47,7 +47,7 @@ function RUN()
 	check(WOW.MenuEntry("Here: Searing Gorge") ~= nil, "places submenu offers here")
 	WOW.Advance(1)
 	check(f.activation.text:find("Raid instance") and f.activation.text:find("20 players"), "summary: " .. tostring(f.activation.text))
-	check(f.actStatus.text:find("not here"), "not matching here")
+	eq(f.statePill.text.text, "Not here", "state: not matching here")
 
 	-- picker
 	f.add:Click()
@@ -126,11 +126,11 @@ function RUN()
 	eq(p.items[3].id, 777777, "item added from a link")
 
 	-- force from the header
-	f.force:Click()
+	f.mode.forced:Click()
 	local active, how = ns.Presets.Active()
 	check(active == p and how == "forced", "forced from the header")
 	WOW.Advance(1)
-	check(f.force.text:find("Forced") and f.hSub.text:find("forced"), "force button shows it")
+	check(f.mode.value == "forced" and f.statePill.text.text == "Forced", "mode and state show it")
 	CharacterFrame:Show()
 	ns.TrackerUI.Refresh()
 	eq(tracker.title.text, "Raid feral", "tracker title")
@@ -149,9 +149,21 @@ function RUN()
 	check(r1.right.text:find("9:5%d"), "time left shown: " .. tostring(r1.right.text))
 
 	-- auto checkbox in the header
-	f.auto:SetChecked(false); f.auto:Click()
-	check(p.auto == false, "manual only from the header")
-	f.auto:SetChecked(true); f.auto:Click()
+	f.mode.off:Click()
+	check(p.auto == false and ns.char.forced == nil, "Off: not automatic, no longer forced")
+	WOW.Advance(1)
+	eq(f.statePill.text.text, "Off", "state: off")
+	f.mode.auto:Click()
+	check(p.auto == true, "Auto again")
+
+	-- the preset's icon: its first consumable's, or one chosen
+	eq(f.presetIcon.icon.texture, ns.ConfigUI.PresetIcon(p), "icon shown")
+	check(p.icon == nil, "automatic icon by default")
+	f.presetIcon:Click()
+	WOW.MenuClick("Raid")
+	eq(p.icon, "Interface\\Icons\\INV_Misc_Head_Dragon_01", "icon chosen")
+	WOW.Advance(1)
+	eq(f.presetIcon.icon.texture, p.icon, "shown in the card")
 
 	-- the line under the mouse is highlighted
 	local row1 = ns.ConfigUI.itemRows[1]

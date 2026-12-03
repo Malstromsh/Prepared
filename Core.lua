@@ -15,6 +15,7 @@ ns.ADDON = ADDON or "ShConsums"
 -- Name shown in the game (windows, chat, options, key bindings); the addon
 -- list keeps the folder's name.
 ns.DISPLAY_NAME = "Consumables"
+ns.ICON = "Interface\\Icons\\INV_Potion_62" -- the addon's icon (list of addons, windows, tracker)
 ns.VERSION = "0.5.0"
 ns.SCHEMA = 1
 

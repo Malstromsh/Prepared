@@ -277,34 +277,64 @@ end
 
 -- A small two-state button: flat and grey when off, filled orange when on
 -- (labels for each state).
-function W.ToggleButton(parent, offText, onText, width, height)
-	local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
-	b:SetSize(width or 52, height or 18)
-	b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	b.label:SetPoint("CENTER")
-	b:SetHighlightTexture("Interface\\Buttons\\WHITE8X8", "ADD")
-	local hl = b:GetHighlightTexture()
-	if hl and hl.SetVertexColor then hl:SetVertexColor(1, 1, 1, 0.12) end
-	function b:SetOn(on)
-		self.on = on and true or false
-		if self.SetBackdrop then
-			self:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-			if self.on then
-				self:SetBackdropColor(0.9, 0.45, 0.05, 0.95)
-				self:SetBackdropBorderColor(1, 0.75, 0.3, 1)
+-- A row of flat buttons of which one is selected (Auto / Off / Forced):
+-- the selected one is tinted with its own color. options: { key, label,
+-- color = { r, g, b }, tooltip = { title, text } }; onSelect(key).
+function W.Segmented(parent, options, width, height, onSelect)
+	local seg = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+	seg:SetSize(width, height)
+	if seg.SetBackdrop then
+		seg:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+		seg:SetBackdropBorderColor(0.4, 0.4, 0.4, 1)
+	end
+	seg.buttons = {}
+	local w = math.floor(width / #options)
+	for i, o in ipairs(options) do
+		local b = CreateFrame("Button", nil, seg, "BackdropTemplate")
+		b:SetSize(i == #options and (width - w * (#options - 1)) or w, height)
+		b:SetPoint("LEFT", seg, "LEFT", (i - 1) * w, 0)
+		b.key, b.color = o.key, o.color
+		if b.SetBackdrop then b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" }) end
+		b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		b.label:SetPoint("CENTER")
+		b.label:SetText(o.label)
+		b:SetHighlightTexture("Interface\\Buttons\\WHITE8X8", "ADD")
+		local hl = b:GetHighlightTexture()
+		if hl and hl.SetVertexColor then hl:SetVertexColor(1, 1, 1, 0.08) end
+		if i > 1 then
+			local div = b:CreateTexture(nil, "OVERLAY")
+			div:SetColorTexture(0.4, 0.4, 0.4, 1)
+			div:SetWidth(1)
+			div:SetPoint("TOPLEFT")
+			div:SetPoint("BOTTOMLEFT")
+		end
+		b:SetScript("OnClick", function() onSelect(o.key) end)
+		if o.tooltip then
+			b:SetScript("OnEnter", function(self)
+				GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+				GameTooltip:SetText(o.tooltip[1])
+				GameTooltip:AddLine(o.tooltip[2], 1, 1, 1, true)
+				GameTooltip:Show()
+			end)
+			b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		end
+		seg.buttons[i] = b
+		seg[o.key] = b
+	end
+	function seg:SetValue(key)
+		self.value = key
+		for _, b in ipairs(self.buttons) do
+			local c = b.color or { 1, 1, 1 }
+			if b.key == key then
+				if b.SetBackdropColor then b:SetBackdropColor(c[1], c[2], c[3], 0.35) end
+				b.label:SetTextColor(c[1], c[2], c[3])
 			else
-				self:SetBackdropColor(0, 0, 0, 0.35)
-				self:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.8)
+				if b.SetBackdropColor then b:SetBackdropColor(0, 0, 0, 0.55) end
+				b.label:SetTextColor(0.6, 0.6, 0.6)
 			end
 		end
-		self.label:SetText(self.on and onText or offText)
-		if self.label.SetTextColor then
-			if self.on then self.label:SetTextColor(1, 1, 1) else self.label:SetTextColor(0.6, 0.6, 0.6) end
-		end
-		self.text = self.label:GetText()
 	end
-	b:SetOn(false)
-	return b
+	return seg
 end
 
 -- A color swatch: get() returns { r, g, b, a }, set(color) stores it. A

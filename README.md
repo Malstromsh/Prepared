@@ -5,11 +5,13 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
 
 - **Presets**: a list of consumables (flasks, elixirs, food, weapon stones and oils, scrolls, potions...)
   with how many to keep in the bags (-/+ by stack, Shift by one), in the order of the tracker (drag a
-  line to move it). The editor's title is the selected
-  preset: clicking it opens the class's presets (switch, new, rename, duplicate, order, delete);
-  Auto and Force sit beside it. A preset activates by itself when its condition matches (group type,
-  instance type, raid size, places); the first matching preset in the list wins. A preset can also
-  be manual only, and any preset can be forced (`/cons force <name>`, `/cons auto`).
+  line to move it; right-click: options, Wowhead link). The editor opens on a card of the selected
+  preset: its icon (chosen, or its first consumable's; also on the tracker), its name (click: the
+  class's presets: switch, new, rename, duplicate, order, delete), its mode (Auto / Off / Forced),
+  its state and its activation conditions (click: edit). With Auto, a preset activates by itself
+  when its conditions match (group type, instance type, raid size, places); the first matching
+  preset in the list wins. Off: only when forced. Forced: everywhere (`/cons force <name>`,
+  `/cons auto`).
 - **Tracker**: the active preset's consumables with the time left, beside the character sheet or
   floating. A missing consumable stays in the list, greyed, with the count in the bags. An elixir
   of the same exclusive group (they do not stack) counts as done. Auras are hidden from addons in

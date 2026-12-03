@@ -11,7 +11,7 @@ ns.ConfigUI = ConfigUI
 
 local WIDTH, HEIGHT = 520, 540
 local DRAWER_W = 240 -- the previews, beside the window on the Settings tab
-local HEADER_H, FOOTER_H = 44, 40 -- header band under the title bar, footer band
+local HEADER_H, FOOTER_H = 58, 40 -- header band under the title bar, footer band
 local ITEM_ROW_H = 30
 local GOLD, GREY, ORANGE, RED, GREEN = "ffd100", "999999", "ff9933", "ff4040", "66dd66"
 
@@ -316,13 +316,78 @@ local function PresetState(q, active, how)
 	return W.Color(GREY, ns.Context.DescribeCond(q.cond))
 end
 
+-- A preset's icon: the one chosen, or its first consumable's, or the addon's.
+function ConfigUI.PresetIcon(p)
+	if not p then return ns.ICON end
+	if p.icon then return p.icon end
+	local first = p.items and p.items[1]
+	return first and ns.Catalog.Icon(first.id) or ns.ICON
+end
+
+-- Auto / Off / Forced for the selected preset.
+function ConfigUI.SetMode(key)
+	local p = Selected()
+	if not p then return end
+	if key == "forced" then
+		ns.Presets.Force(p.id)
+		return
+	end
+	p.auto = key == "auto"
+	if ns.char.forced == p.id then ns.Presets.Force(nil) else ns.Presets.Changed() end
+end
+
+local function IconText(icon, text) return "|T" .. icon .. ICON_CROP .. text end
+
+-- Icons to choose from: the preset's consumables, then a few themes.
+local ICON_CHOICES = {
+	{ "Interface\\Icons\\INV_Potion_62", "Flask" },
+	{ "Interface\\Icons\\INV_Misc_Head_Dragon_01", "Raid" },
+	{ "Interface\\Icons\\INV_Misc_Key_03", "Dungeon" },
+	{ "Interface\\Icons\\INV_Sword_04", "Damage" },
+	{ "Interface\\Icons\\INV_Shield_06", "Tank" },
+	{ "Interface\\Icons\\Spell_Fire_FireBolt02", "Caster" },
+	{ "Interface\\Icons\\Spell_Holy_HolyBolt", "Healer" },
+	{ "Interface\\Icons\\Ability_Druid_CatForm", "Cat" },
+	{ "Interface\\Icons\\Ability_Racial_BearForm", "Bear" },
+	{ "Interface\\Icons\\INV_Misc_Map_01", "Questing" },
+	{ "Interface\\Icons\\INV_Pick_02", "Farming" },
+	{ "Interface\\Icons\\Spell_Fire_FireArmor", "Fire resistance" },
+	{ "Interface\\Icons\\Spell_Nature_ProtectionformNature", "Nature resistance" },
+	{ "Interface\\Icons\\Spell_Shadow_AntiShadow", "Shadow resistance" },
+}
+
+local function IconMenu(_, root)
+	local p = Selected()
+	if not p then return end
+	local function Choice(icon, text)
+		root:CreateRadio(IconText(icon, text), function() return p.icon == icon end,
+			function() p.icon = icon; ns.Presets.Changed() end)
+	end
+	local first = p.items[1]
+	root:CreateRadio(IconText(first and ns.Catalog.Icon(first.id) or ns.ICON, "Automatic (its first consumable)"),
+		function() return p.icon == nil end, function() p.icon = nil; ns.Presets.Changed() end)
+	if #p.items > 0 then
+		root:CreateTitle("Its consumables")
+		local seen = {}
+		for _, e in ipairs(p.items) do
+			local icon = ns.Catalog.Icon(e.id)
+			if icon and not seen[icon] then
+				seen[icon] = true
+				Choice(icon, ns.Catalog.Name(e.id))
+			end
+		end
+	end
+	root:CreateTitle("Themes")
+	for _, c in ipairs(ICON_CHOICES) do Choice(c[1], c[2]) end
+end
+
 local function PresetsMenu(_, root)
 	local mine = ns.Presets.Mine()
 	local active, how = ns.Presets.Active()
 	root:CreateTitle("Presets - " .. (UnitClass("player") or ""))
 	for _, q in ipairs(mine) do
 		local id = q.id
-		root:CreateRadio(q.name .. "   " .. PresetState(q, active, how),
+		root:CreateRadio(IconText(ConfigUI.PresetIcon(q), q.name) .. "   " .. PresetState(q, active, how),
 			function() return ConfigUI.selected == id end, function() Select(id) end)
 	end
 	if #mine == 0 then root:CreateTitle(W.Color(GREY, "none yet")) end
@@ -729,6 +794,15 @@ function ConfigUI.Create()
 	f:SetScript("OnDragStart", f.StartMoving)
 	f:SetScript("OnDragStop", f.StopMovingOrSizing)
 	if f.SetTitle then f:SetTitle(ns.DISPLAY_NAME) end
+	-- the addon's icon before the title
+	local titleText = (f.TitleContainer and f.TitleContainer.TitleText) or f.TitleText
+	if titleText then
+		f.titleIcon = f:CreateTexture(nil, "OVERLAY")
+		f.titleIcon:SetSize(16, 16)
+		f.titleIcon:SetTexture(ns.ICON)
+		f.titleIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		f.titleIcon:SetPoint("RIGHT", titleText, "CENTER", -((tonumber(titleText:GetStringWidth()) or 80) / 2) - 4, 0)
+	end
 	table.insert(UISpecialFrames, "ShConsumsConfig")
 	f:Hide()
 	f:SetScript("OnShow", function() ConfigUI.Refresh(); ConfigUI.SettingsShownChanged() end)
@@ -756,11 +830,33 @@ function ConfigUI.Create()
 	f.Tabs = f.tabs
 	if PanelTemplates_SetNumTabs then pcall(PanelTemplates_SetNumTabs, f, #f.tabs) end
 
-	-- header: the selected preset (click: the presets menu) and its state;
-	-- where the character is; auto and force for the selected preset
+	-- header: a card of the selected preset. Its icon (click: choose), its
+	-- name (click: the presets menu), how it activates (Auto / Off /
+	-- Forced), its state and its activation conditions (click: edit).
+	f.presetIcon = CreateFrame("Button", nil, page, "BackdropTemplate")
+	f.presetIcon:SetSize(40, 40)
+	f.presetIcon:SetPoint("LEFT", f.header, "LEFT", 9, 0)
+	if f.presetIcon.SetBackdrop then
+		f.presetIcon:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+		f.presetIcon:SetBackdropBorderColor(0, 0, 0, 1)
+	end
+	f.presetIcon.icon = f.presetIcon:CreateTexture(nil, "ARTWORK")
+	f.presetIcon.icon:SetPoint("TOPLEFT", 1, -1)
+	f.presetIcon.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+	f.presetIcon.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	f.presetIcon:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	f.presetIcon:SetScript("OnClick", function(self) W.OpenMenu(self, IconMenu) end)
+	f.presetIcon:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+		GameTooltip:SetText("Preset icon")
+		GameTooltip:AddLine("Click to choose it. Shown here, in the presets menu and on the tracker.", 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	f.presetIcon:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
 	f.presetBtn = CreateFrame("Button", nil, page)
-	f.presetBtn:SetPoint("TOPLEFT", f.header, "TOPLEFT", 6, -2)
-	f.presetBtn:SetHeight(HEADER_H - 4)
+	f.presetBtn:SetPoint("TOPLEFT", f.presetIcon, "TOPRIGHT", 6, 1)
+	f.presetBtn:SetHeight(22)
 	f.presetBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	f.presetBtn:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
 	f.presetBtn:SetScript("OnClick", function(self) W.OpenMenu(self, PresetsMenu) end)
@@ -772,63 +868,70 @@ function ConfigUI.Create()
 	end)
 	f.presetBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.hTitle = W.Text(f.presetBtn, "GameFontNormalLarge")
-	f.hTitle:SetPoint("TOPLEFT", f.presetBtn, "TOPLEFT", 6, -4)
+	f.hTitle:SetPoint("LEFT", f.presetBtn, "LEFT", 4, 0)
 	f.hTitle:SetJustifyH("LEFT")
 	if f.hTitle.SetWordWrap then f.hTitle:SetWordWrap(false) end
 	f.hArrow = f.presetBtn:CreateTexture(nil, "ARTWORK")
 	f.hArrow:SetSize(18, 18)
 	f.hArrow:SetPoint("LEFT", f.hTitle, "RIGHT", 4, -1)
 	f.hArrow:SetTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up")
-	f.hSub = W.Text(f.presetBtn, "GameFontHighlightSmall")
-	f.hSub:SetPoint("TOPLEFT", f.hTitle, "BOTTOMLEFT", 0, -3)
-	f.hSub:SetJustifyH("LEFT")
 
-	f.force = W.ToggleButton(page, "Force", "Forced", 60, 20)
-	f.force:SetPoint("RIGHT", f.header, "RIGHT", -10, 0)
-	f.force:SetScript("OnClick", function()
-		local p = Selected()
-		if p then ns.Presets.Force(ns.char.forced ~= p.id and p.id or nil) end
-	end)
-	f.force:SetScript("OnEnter", function(self)
-		local p = Selected()
-		local forced = p and ns.char.forced == p.id
+	-- how it activates: one control for the automatic flag and the forcing
+	f.mode = W.Segmented(page, {
+		{ key = "auto", label = "Auto", color = { 0.4, 0.87, 0.4 },
+			tooltip = { "Auto", "Activates by itself where its conditions match." } },
+		{ key = "off", label = "Off", color = { 0.8, 0.8, 0.8 },
+			tooltip = { "Off", "Never activates by itself (Forced still works)." } },
+		{ key = "forced", label = "Forced", color = { 1, 0.6, 0.2 },
+			tooltip = { "Forced", "Used everywhere, whatever the conditions, until you pick Auto or Off." } },
+	}, 168, 22, function(key) ConfigUI.SetMode(key) end)
+	f.mode:SetPoint("TOPRIGHT", f.header, "TOPRIGHT", -10, -7)
+
+	-- its state, then the conditions (click: edit them)
+	f.statePill = CreateFrame("Frame", nil, page, "BackdropTemplate")
+	f.statePill:SetHeight(16)
+	f.statePill:SetPoint("TOPLEFT", f.presetBtn, "BOTTOMLEFT", 4, -2)
+	if f.statePill.SetBackdrop then f.statePill:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" }) end
+	f.statePill.text = W.Text(f.statePill, "GameFontHighlightSmall")
+	f.statePill.text:SetPoint("CENTER")
+	f.activation = CreateFrame("Button", nil, page)
+	f.activation:SetHeight(18)
+	f.activation:SetPoint("LEFT", f.statePill, "RIGHT", 8, 0)
+	f.activation.label = W.Text(f.activation, "GameFontHighlightSmall")
+	f.activation.label:SetPoint("LEFT", 2, 0)
+	f.activation.label:SetJustifyH("LEFT")
+	if f.activation.label.SetWordWrap then f.activation.label:SetWordWrap(false) end
+	f.activation.arrow = f.activation:CreateTexture(nil, "ARTWORK")
+	f.activation.arrow:SetSize(14, 14)
+	f.activation.arrow:SetPoint("LEFT", f.activation.label, "RIGHT", 2, -1)
+	f.activation.arrow:SetTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up")
+	f.activation:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	function f.activation:SetText(t)
+		self.text = t
+		self.label:SetText(t)
+		local w = math.min(tonumber(self.label:GetStringWidth()) or 120, self.maxWidth or 300)
+		self.label:SetWidth(w)
+		self:SetWidth(w + 20)
+	end
+	f.activation:SetScript("OnClick", function(self) W.OpenMenu(self, ActivationMenu) end)
+	f.activation:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
-		GameTooltip:SetText(forced and "Forced" or "Force")
-		GameTooltip:AddLine(forced and "Click to go back to the automatic preset."
-			or "Use this preset everywhere until you click again.", 1, 1, 1, true)
+		GameTooltip:SetText("Activation")
+		GameTooltip:AddLine("Where it activates by itself, with Auto: group, instance, raid size, places. "
+			.. "The first preset in the list that matches wins.", 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
-	f.force:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	f.auto = W.Check(page, "Auto", function(checked)
-		local p = Selected()
-		if p then p.auto = checked; ns.Presets.Changed() end
-	end)
-	f.auto:SetPoint("RIGHT", f.force, "LEFT", -44, 0)
-	f.auto:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
-		GameTooltip:SetText("Automatic")
-		GameTooltip:AddLine("Activates by itself where its conditions match (Activation below). "
-			.. "Unticked: only when forced.", 1, 1, 1, true)
-		GameTooltip:Show()
-	end)
-	f.auto:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	f.activation:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 	f.new = W.Button(page, "New preset", 140, 24)
 	f.new:SetPoint("CENTER", page, "CENTER", 0, -24)
 	f.new:SetScript("OnClick", NewPreset)
 
-	-- right: activation, then the consumables in a panel
+	-- body: the raid buffs, then the consumables in a panel
 	local x = 12
-	f.actLabel = W.Text(page, "GameFontNormal", "Activation")
-	f.actLabel:SetPoint("TOPLEFT", page, "TOPLEFT", x, BODY_TOP - 4)
-	f.activation = W.DropButton(page, 300, ActivationMenu)
-	f.activation:SetPoint("LEFT", f.actLabel, "LEFT", 96, 0)
-	f.actStatus = W.Text(page, "GameFontHighlightSmall")
-	f.actStatus:SetPoint("LEFT", f.activation, "RIGHT", 10, 0)
-
 	f.itemsTitle = W.Text(page, "GameFontNormal", "Consumables")
 	f.raidLabel = W.Text(page, "GameFontNormal", "Raid buffs")
-	f.raidLabel:SetPoint("TOPLEFT", f.actLabel, "BOTTOMLEFT", 0, -16)
+	f.raidLabel:SetPoint("TOPLEFT", page, "TOPLEFT", x, BODY_TOP - 4)
 	f.raid = W.DropButton(page, WIDTH - 12 - x - 96, RaidMenu)
 	f.raid:SetPoint("LEFT", f.raidLabel, "LEFT", 96, 0)
 	f.itemsTitle:SetPoint("TOPLEFT", f.raidLabel, "BOTTOMLEFT", 0, -18)
@@ -858,7 +961,7 @@ function ConfigUI.Create()
 	f.itemAdd:SetScript("OnClick", AddTyped)
 
 	f.itemsPanel = W.Panel(page)
-	f.itemsPanel:SetPoint("TOPLEFT", page, "TOPLEFT", x, BODY_TOP - 100)
+	f.itemsPanel:SetPoint("TOPLEFT", page, "TOPLEFT", x, BODY_TOP - 66)
 	f.itemsPanel:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -12, BODY_BOTTOM)
 	f.scroll = ns.Skin.Track("scroll", CreateFrame("ScrollFrame", nil, f.itemsPanel, "UIPanelScrollFrameTemplate"))
 	f.scroll:SetPoint("TOPLEFT", f.itemsPanel, "TOPLEFT", 6, -6)
@@ -1018,7 +1121,6 @@ end
 
 -- "Raid group · Raid instance", "Anywhere", "Manual only"
 local function ActivationText(p)
-	if not p.auto then return W.Color(ORANGE, "Manual only") end
 	local text = ns.Context.DescribeCond(p.cond)
 	if text == "anywhere" then return "Anywhere" end
 	return (text:gsub(", ", " · "))
@@ -1039,41 +1141,48 @@ function ConfigUI.Refresh()
 
 	local p = Selected()
 	local hasPreset = p ~= nil
-	for _, w in ipairs({ f.actLabel, f.activation, f.actStatus, f.raidLabel, f.raid, f.itemsTitle, f.add, f.wowsims, f.itemBox, f.itemAdd,
-		f.itemsPanel, f.shopTitle, f.shop, f.bankSeen, f.shopOpen, f.auto, f.force, f.keepHeader }) do
+	for _, w in ipairs({ f.presetIcon, f.mode, f.statePill, f.activation, f.raidLabel, f.raid, f.itemsTitle, f.add, f.wowsims,
+		f.itemBox, f.itemAdd, f.itemsPanel, f.shopTitle, f.shop, f.bankSeen, f.shopOpen, f.keepHeader }) do
 		w:SetShown(hasPreset)
 	end
 	f.none:SetShown(not hasPreset)
 	f.new:SetShown(not hasPreset)
 	local function Title(text)
 		f.hTitle:SetText(text)
-		local w = math.min(tonumber(f.hTitle:GetStringWidth()) or 200, 300)
+		local w = math.min(tonumber(f.hTitle:GetStringWidth()) or 200, 260)
 		f.hTitle:SetWidth(w)
-		f.presetBtn:SetWidth(math.max(w, tonumber(f.hSub:GetStringWidth()) or 0) + 34)
+		f.presetBtn:SetWidth(w + 30)
 	end
+	f.presetBtn:ClearAllPoints()
 	if not p then
-		f.hSub:SetText(W.Color(GREY, "no preset yet"))
+		f.presetBtn:SetPoint("LEFT", f.header, "LEFT", 8, 0)
 		Title("Presets - " .. (UnitClass("player") or ""))
 		return
 	end
-
-	local state
-	local mine = ns.Presets.Mine()
-	local others = #mine > 1 and W.Color(GREY, "  -  " .. #mine .. " presets") or ""
-	if p == active then state = how == "forced" and W.Color(ORANGE, "Active (forced)") or W.Color(GREEN, "Active")
-	elseif not p.auto then state = W.Color(GREY, "Manual only: Force to use it")
-	else state = W.Color(GREY, "Not active here") end
-	f.hSub:SetText(state .. others)
+	f.presetBtn:SetPoint("TOPLEFT", f.presetIcon, "TOPRIGHT", 6, 1)
 	Title(p.name)
-	f.auto:SetChecked(p.auto)
-	f.force:SetOn(ns.char.forced == p.id)
-	f.activation:SetText(ActivationText(p))
-	f.raid:SetText(RaidText(p))
-	if p.auto then
-		f.actStatus:SetText(ns.Context.Matches(p.cond) and W.Color(GREEN, "matches here") or W.Color(GREY, "not here"))
+	f.presetIcon.icon:SetTexture(ConfigUI.PresetIcon(p))
+	f.mode:SetValue(ns.char.forced == p.id and "forced" or (p.auto and "auto" or "off"))
+	-- state: active (or forced), matching but behind another preset, not here, off
+	local label, color
+	if p == active then
+		label, color = how == "forced" and "Forced" or "Active", how == "forced" and { 1, 0.6, 0.2 } or { 0.4, 0.87, 0.4 }
+	elseif not p.auto then
+		label, color = "Off", { 0.6, 0.6, 0.6 }
+	elseif ns.Context.Matches(p.cond) then
+		label, color = "Matches, another preset first", { 0.85, 0.85, 0.5 }
 	else
-		f.actStatus:SetText("")
+		label, color = "Not here", { 0.6, 0.6, 0.6 }
 	end
+	f.statePill.text:SetText(label)
+	f.statePill.text:SetTextColor(color[1], color[2], color[3])
+	if f.statePill.SetBackdropColor then f.statePill:SetBackdropColor(color[1], color[2], color[3], 0.2) end
+	local pillW = (tonumber(f.statePill.text:GetStringWidth()) or 40) + 14
+	f.statePill:SetWidth(pillW)
+	-- the conditions take what is left of the card's width
+	f.activation.maxWidth = WIDTH - 8 - 9 - 40 - 6 - 4 - pillW - 8 - 20 - 12
+	f.activation:SetText(p.auto and ActivationText(p) or W.Color(GREY, ActivationText(p)))
+	f.raid:SetText(RaidText(p))
 
 	local conflicts = ns.Presets.Conflicts(p)
 	for i, e in ipairs(p.items) do

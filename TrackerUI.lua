@@ -82,8 +82,13 @@ local function BuildFrame(f)
 		f:SetBackdropColor(0, 0, 0, 0.75)
 		f:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.9)
 	end
+	-- the preset's icon, then its name
+	f.titleIcon = f:CreateTexture(nil, "ARTWORK")
+	f.titleIcon:SetSize(14, 14)
+	f.titleIcon:SetPoint("TOPLEFT", 8, -6)
+	f.titleIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	f.title = W.Text(f, "GameFontNormal")
-	f.title:SetPoint("TOPLEFT", 8, -7)
+	f.title:SetPoint("TOPLEFT", 26, -7)
 	f.title:SetPoint("RIGHT", f, "RIGHT", -24, 0)
 	f.title:SetJustifyH("LEFT")
 	f.sub = W.Text(f, "GameFontDisableSmall")
@@ -251,6 +256,7 @@ local function ApplyFrameLook(f, look)
 	f.footer:SetWidth(Width() - 16)
 	for _, row in ipairs(f.rows) do row.compact = nil end -- laid out again
 	f.title:SetShown(look.showTitle)
+	f.titleIcon:SetShown(look.showTitle)
 	f.sub:SetShown(look.showTitle)
 	f.gear:SetShown(look.showTitle)
 	f.content:ClearAllPoints()
@@ -353,8 +359,9 @@ end
 -- Fills a tracker frame (the real one or the preview): title, the lines
 -- (consumables, then the raid buffs under a header), the shopping line;
 -- sets and returns its height.
-local function Draw(f, title, sub, rows, raid, shopText, look, now, allUp)
+local function Draw(f, title, sub, rows, raid, shopText, look, now, allUp, icon)
 	f.title:SetText(title)
+	f.titleIcon:SetTexture(icon or ns.ICON)
 	f.sub:SetText(sub)
 	local slots = {}
 	for _, d in ipairs(rows) do
@@ -454,7 +461,8 @@ function TrackerUI.Refresh()
 		shopText = "Shopping: " .. table.concat(parts, ", ")
 	end
 	-- "all buffs up" only with a preset
-	local h = Draw(f, title, sub, ns.Tracker.Rows(p), raid, shopText, look, GetTime(), p ~= nil)
+	local icon = ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON
+	local h = Draw(f, title, sub, ns.Tracker.Rows(p), raid, shopText, look, GetTime(), p ~= nil, icon)
 	if ns.RowClicks then ns.RowClicks.Update() end
 	-- the rebuff button docked under the tracker follows its height
 	if h ~= f.lastHeight then
@@ -493,7 +501,7 @@ function TrackerUI.DrawPreview(f, room)
 		{ raid = true, key = "kings", label = "Blessing of Kings", state = "missing" },
 	} or {}
 	Draw(f, "Raid night", "auto: in a raid", rows, raid,
-		ShopShown(look) and "Shopping: 1 in bank, 1 to get" or nil, look, now, true)
+		ShopShown(look) and "Shopping: 1 in bank, 1 to get" or nil, look, now, true, ns.ICON)
 	return scale
 end
 
