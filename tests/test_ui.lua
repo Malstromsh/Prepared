@@ -146,6 +146,20 @@ function RUN()
 	f.content.scripts.OnUpdate(f.content, 0)
 	check(not row1.highlight:IsShown(), "no highlight once the mouse leaves the list")
 
+	-- smooth wheel scrolling: a short step, eased
+	f.scroll.vrange = 300
+	f.scroll.scripts.OnMouseWheel(f.scroll, -1)
+	eq(f.scroll.scrollTarget, 45, "one notch: a line and a half")
+	f.scroll.scripts.OnMouseWheel(f.scroll, -1)
+	eq(f.scroll.scrollTarget, 90, "notches add up while easing")
+	f.scroll.scripts.OnUpdate(f.scroll, 0.016)
+	check(f.scroll.vscroll > 0 and f.scroll.vscroll < 90, "eased: part of the way")
+	for _ = 1, 100 do if f.scroll.scripts.OnUpdate then f.scroll.scripts.OnUpdate(f.scroll, 0.016) end end
+	eq(f.scroll.vscroll, 90, "arrives")
+	check(f.scroll.scripts.OnUpdate == nil, "stops updating once there")
+	f.scroll.scripts.OnMouseWheel(f.scroll, 5)
+	eq(f.scroll.scrollTarget, 0, "never above the top")
+
 	-- keep in bags: -/+ by stack, Shift by one
 	local e1 = p.items[1]
 	WOW.items[e1.id] = WOW.items[e1.id] or { name = "x" }

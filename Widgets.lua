@@ -299,3 +299,37 @@ function W.Swatch(parent, get, set)
 	end
 	return b
 end
+
+-- Smooth mouse wheel scrolling for a scroll frame: each notch moves `step`
+-- pixels (the template moves half the visible height), eased over a few
+-- frames. The scroll bar's arrows use the same step.
+function W.SmoothScroll(scroll, step)
+	step = step or 40
+	local bar = scroll.ScrollBar or (scroll.GetName and scroll:GetName() and _G[scroll:GetName() .. "ScrollBar"])
+	if bar then bar.scrollStep = step end
+	local animating = false
+	local function Range() return tonumber(scroll:GetVerticalScrollRange()) or 0 end
+	local function Animate(self, elapsed)
+		local current = tonumber(self:GetVerticalScroll()) or 0
+		local target = math.max(0, math.min(Range(), self.scrollTarget or current))
+		local diff = target - current
+		if math.abs(diff) < 0.5 then
+			self:SetVerticalScroll(target)
+			animating = false
+			self:SetScript("OnUpdate", self.baseOnUpdate)
+			return
+		end
+		self:SetVerticalScroll(current + diff * math.min(1, (elapsed or 0.016) * 14))
+		if self.baseOnUpdate then self.baseOnUpdate(self, elapsed) end
+	end
+	scroll:SetScript("OnMouseWheel", function(self, delta)
+		local from = animating and self.scrollTarget or (tonumber(self:GetVerticalScroll()) or 0)
+		self.scrollTarget = math.max(0, math.min(Range(), from - delta * step))
+		if not animating then
+			animating = true
+			self.baseOnUpdate = self:GetScript("OnUpdate")
+			self:SetScript("OnUpdate", Animate)
+		end
+	end)
+	return scroll
+end
