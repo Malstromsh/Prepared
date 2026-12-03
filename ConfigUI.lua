@@ -1191,7 +1191,7 @@ function ConfigUI.CreateSettingsPage(f)
 
 	o.title = W.Text(page, "GameFontNormalLarge", "Settings")
 	o.title:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -28)
-	o.sub = W.Text(page, "GameFontHighlightSmall", "Item picker, tracker and rebuff button")
+	o.sub = W.Text(page, "GameFontHighlightSmall", "Style, item picker, tracker and rebuff button")
 	o.sub:SetPoint("TOPLEFT", o.title, "BOTTOMLEFT", 0, -3)
 
 	local scroll = ns.Skin.Track("scroll", CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate"))
@@ -1205,8 +1205,31 @@ function ConfigUI.CreateSettingsPage(f)
 	local sw = width - 20
 	local y = 4
 
+	-- style: the classic look, or EllesmereUI's for its users
+	local s = Section(content, "Style", y, sw)
+	o.style = W.DropButton(s.panel, DROP_W, function(_, root)
+		root:CreateRadio("Classic", function() return not ns.Skin.Wanted() end, function()
+			o.needReload = ns.Skin.SetStyle("classic") or nil
+			ConfigUI.RefreshSettings()
+		end)
+		local eui = root:CreateRadio("EllesmereUI", function() return ns.Skin.Wanted() end, function()
+			o.needReload = nil
+			ns.Skin.SetStyle("ellesmere")
+			ConfigUI.RefreshSettings()
+		end)
+		if ns.Skin.Unavailable() and eui and eui.SetEnabled then eui:SetEnabled(false) end
+	end)
+	s:Row("Look", o.style)
+	o.reload = W.Button(s.panel, "Reload UI", 100, 22)
+	o.reload:SetPoint("LEFT", o.style, "RIGHT", 10, 0)
+	o.reload:SetScript("OnClick", function() ReloadUI() end)
+	o.styleHint = s:Add(W.Text(s.panel, "GameFontDisableSmall"), 30)
+	o.styleHint:SetWidth(sw - 24) -- no preview in this section: the full width
+	o.styleHint:SetJustifyH("LEFT")
+	y = s:Done()
+
 	-- item picker
-	local s = Section(content, "Item picker", y, sw)
+	s = Section(content, "Item picker", y, sw)
 	o.roles = W.DropButton(s.panel, DROP_W, RolesMenu)
 	s:Row("Offer consumables for", o.roles)
 	o.showAll = s:Check(W.Check(s.panel, "Show all consumables (every class, role, rank and level)", function(checked)
@@ -1300,29 +1323,6 @@ function ConfigUI.CreateSettingsPage(f)
 	o.rebuffHelp:SetWidth(PREVIEW_X - 40)
 	o.rebuffPreview, o.rebuffRoom = s:Preview(ns.Rebuff.CreatePreview(s.panel))
 	o.rebuffHelp:SetJustifyH("LEFT")
-	y = s:Done()
-
-	-- style: the classic look, or EllesmereUI's for its users
-	s = Section(content, "Style", y, sw)
-	o.style = W.DropButton(s.panel, DROP_W, function(_, root)
-		root:CreateRadio("Classic", function() return not ns.Skin.Wanted() end, function()
-			o.needReload = ns.Skin.SetStyle("classic") or nil
-			ConfigUI.RefreshSettings()
-		end)
-		local eui = root:CreateRadio("EllesmereUI", function() return ns.Skin.Wanted() end, function()
-			o.needReload = nil
-			ns.Skin.SetStyle("ellesmere")
-			ConfigUI.RefreshSettings()
-		end)
-		if ns.Skin.Unavailable() and eui and eui.SetEnabled then eui:SetEnabled(false) end
-	end)
-	s:Row("Look", o.style)
-	o.reload = W.Button(s.panel, "Reload UI", 100, 22)
-	o.reload:SetPoint("LEFT", o.style, "RIGHT", 10, 0)
-	o.reload:SetScript("OnClick", function() ReloadUI() end)
-	o.styleHint = s:Add(W.Text(s.panel, "GameFontDisableSmall"), 30)
-	o.styleHint:SetWidth(PREVIEW_X - 30)
-	o.styleHint:SetJustifyH("LEFT")
 	y = s:Done()
 
 	o.reset = W.Button(content, "Default look", 140, 22)
