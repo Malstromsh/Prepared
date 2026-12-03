@@ -222,10 +222,16 @@ function Rebuff.Create()
 		ns.settings.rebuffPos = { point, rel, x, y }
 	end)
 	h:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText("Rebuff")
-		GameTooltip:AddLine(ns.settings.rebuffPlacement == "tracker" and "Follows the tracker (Settings tab)"
-			or "Drag to move. X hides it (Enabled in the Settings tab, or /cons button, brings it back).", 1, 1, 1, true)
+		-- beside the button, like the other tooltips: what it is, how to move it
+		GameTooltip:SetOwner(f, "ANCHOR_RIGHT")
+		GameTooltip:SetText("Rebuff button")
+		GameTooltip:AddLine("Click it, or press its key, to use the next consumable due.", 1, 1, 1, true)
+		if ns.settings.rebuffPlacement == "tracker" then
+			GameTooltip:AddLine("Placed with the tracker (Settings tab).", 0.7, 0.7, 0.7, true)
+		elseif not ns.settings.rebuffLocked then
+			GameTooltip:AddLine("Drag this bar to move it.", 0.7, 0.7, 0.7, true)
+		end
+		GameTooltip:AddLine("X: turn it off.", 0.7, 0.7, 0.7, true)
 		GameTooltip:Show()
 	end)
 	h:SetScript("OnLeave", function() GameTooltip:Hide() end)
