@@ -474,7 +474,7 @@ local function CreateItemRow(parent, i)
 	row.info:SetPoint("RIGHT", row, "RIGHT", -150, 0)
 	row.info:SetJustifyH("LEFT")
 	if row.info.SetWordWrap then row.info:SetWordWrap(false) end
-	row.remove = CreateFrame("Button", nil, row, "UIPanelCloseButton")
+	row.remove = ns.Skin.Track("close", CreateFrame("Button", nil, row, "UIPanelCloseButton"))
 	row.remove:SetSize(22, 22)
 	row.remove:SetPoint("RIGHT", row, "RIGHT", 0, 0)
 	row.remove:SetScript("OnClick", function(self)
@@ -494,7 +494,7 @@ local function CreateItemRow(parent, i)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Weapon: main hand / off hand"); GameTooltip:Show()
 	end)
 	row.slot:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	row.want = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
+	row.want = ns.Skin.Track("editbox", CreateFrame("EditBox", nil, row, "InputBoxTemplate"))
 	row.want:SetSize(32, 20)
 	row.want:SetPoint("RIGHT", row.slot, "LEFT", -8, 0)
 	row.want:SetAutoFocus(false)
@@ -560,7 +560,7 @@ local function CreateHeader(f)
 	h.line:SetPoint("BOTTOMLEFT")
 	h.line:SetPoint("BOTTOMRIGHT")
 	h.line:SetColorTexture(1, 0.82, 0, 0.35)
-	return h
+	return ns.Skin.Track("band", h)
 end
 
 -- Footer band at the bottom of a page, with a line above it.
@@ -577,7 +577,7 @@ local function CreateFooter(page)
 	foot.line:SetPoint("TOPLEFT")
 	foot.line:SetPoint("TOPRIGHT")
 	foot.line:SetColorTexture(1, 0.82, 0, 0.35)
-	return foot
+	return ns.Skin.Track("band", foot)
 end
 
 local BODY_TOP = -(22 + HEADER_H + 8)
@@ -689,7 +689,7 @@ function ConfigUI.Create()
 	f.wowsims = W.Button(page, "From WoWSims", 104)
 	f.wowsims:SetPoint("LEFT", f.add, "RIGHT", 4, 0)
 	f.wowsims:SetScript("OnClick", function(self) W.OpenMenu(self, WowSimsMenu) end)
-	f.itemBox = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
+	f.itemBox = ns.Skin.Track("editbox", CreateFrame("EditBox", nil, page, "InputBoxTemplate"))
 	f.itemBox:SetSize(84, 20)
 	f.itemBox:SetPoint("LEFT", f.wowsims, "RIGHT", 12, 0)
 	f.itemBox:SetAutoFocus(false)
@@ -711,7 +711,7 @@ function ConfigUI.Create()
 	f.itemsPanel = W.Panel(page)
 	f.itemsPanel:SetPoint("TOPLEFT", page, "TOPLEFT", x, BODY_TOP - 86)
 	f.itemsPanel:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -12, BODY_BOTTOM)
-	f.scroll = CreateFrame("ScrollFrame", nil, f.itemsPanel, "UIPanelScrollFrameTemplate")
+	f.scroll = ns.Skin.Track("scroll", CreateFrame("ScrollFrame", nil, f.itemsPanel, "UIPanelScrollFrameTemplate"))
 	f.scroll:SetPoint("TOPLEFT", f.itemsPanel, "TOPLEFT", 6, -6)
 	f.scroll:SetPoint("BOTTOMRIGHT", f.itemsPanel, "BOTTOMRIGHT", -28, 6)
 	f.content = CreateFrame("Frame", nil, f.scroll)
@@ -741,6 +741,8 @@ function ConfigUI.Create()
 	f.shopOpen:SetScript("OnClick", function() ns.Prep.Show(ConfigUI.selected) end)
 
 	ConfigUI.CreateResizeGrip(f)
+	ns.Skin.Track("shell", f)
+	for _, tab in ipairs(f.tabs) do ns.Skin.Track("tab", tab) end
 	ConfigUI.SelectPage(1)
 	return f
 end
@@ -801,6 +803,9 @@ function ConfigUI.SelectPage(i)
 		if j == i then
 			if PanelTemplates_SelectTab then pcall(PanelTemplates_SelectTab, tab) end
 		elseif PanelTemplates_DeselectTab then pcall(PanelTemplates_DeselectTab, tab) end
+		-- EllesmereUI look: the selected tab drawn as selected
+		local S = ns.Skin.On() and ns.Skin.Handle()
+		if S and S.SetTabSelection and tab.skinned then pcall(S.SetTabSelection, tab, j == i) end
 	end
 	ConfigUI.Refresh()
 end
@@ -1185,7 +1190,7 @@ function ConfigUI.CreateSettingsPage(f)
 	o.sub = W.Text(page, "GameFontHighlightSmall", "Item picker, tracker and rebuff button")
 	o.sub:SetPoint("TOPLEFT", o.title, "BOTTOMLEFT", 0, -3)
 
-	local scroll = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")
+	local scroll = ns.Skin.Track("scroll", CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate"))
 	o.scroll = scroll
 	scroll:SetPoint("TOPLEFT", page, "TOPLEFT", 8, BODY_TOP + 4)
 	scroll:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -30, 10)
@@ -1293,6 +1298,29 @@ function ConfigUI.CreateSettingsPage(f)
 	o.rebuffHelp:SetJustifyH("LEFT")
 	y = s:Done()
 
+	-- style: the classic look, or EllesmereUI's for its users
+	s = Section(content, "Style", y, sw)
+	o.style = W.DropButton(s.panel, DROP_W, function(_, root)
+		root:CreateRadio("Classic", function() return not ns.Skin.Wanted() end, function()
+			o.needReload = ns.Skin.SetStyle("classic") or nil
+			ConfigUI.RefreshSettings()
+		end)
+		local eui = root:CreateRadio("EllesmereUI", function() return ns.Skin.Wanted() end, function()
+			o.needReload = nil
+			ns.Skin.SetStyle("ellesmere")
+			ConfigUI.RefreshSettings()
+		end)
+		if ns.Skin.Unavailable() and eui and eui.SetEnabled then eui:SetEnabled(false) end
+	end)
+	s:Row("Look", o.style)
+	o.reload = W.Button(s.panel, "Reload UI", 100, 22)
+	o.reload:SetPoint("LEFT", o.style, "RIGHT", 10, 0)
+	o.reload:SetScript("OnClick", function() ReloadUI() end)
+	o.styleHint = s:Add(W.Text(s.panel, "GameFontDisableSmall"), 30)
+	o.styleHint:SetWidth(PREVIEW_X - 30)
+	o.styleHint:SetJustifyH("LEFT")
+	y = s:Done()
+
 	o.reset = W.Button(content, "Default look", 140, 22)
 	o.reset:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -y)
 	o.reset:SetScript("OnClick", function()
@@ -1333,6 +1361,11 @@ function ConfigUI.RefreshSettings()
 	o.bg:Refresh()
 	o.border:Refresh()
 	o.borderShown:SetChecked(look.borderShown)
+	-- EllesmereUI look: the tracker's panel comes from its theme
+	local skinned = ns.Skin.On()
+	o.bg:SetEnabled(not skinned)
+	o.border:SetEnabled(not skinned)
+	o.borderShown:SetEnabled(not skinned)
 	o.scale:SetText(ChoiceText("scale"))
 	o.width:SetText(ChoiceText("width"))
 	o.showTitle:SetChecked(look.showTitle)
@@ -1353,6 +1386,21 @@ function ConfigUI.RefreshSettings()
 	o.header:SetChecked(look.rebuffHeader)
 	o.preview:SetChecked(look.rebuffPreview)
 	o.bindKey:Refresh()
+	-- style
+	local why = ns.Skin.Unavailable()
+	o.style:SetText(ns.Skin.Wanted() and "EllesmereUI" or "Classic")
+	o.style:SetEnabled(why == nil or ns.Skin.Wanted())
+	o.reload:SetShown(o.needReload and true or false)
+	if o.needReload then
+		o.styleHint:SetText("Back to the classic look after a reload (EllesmereUI's painting cannot be undone in place).")
+	elseif why then
+		o.styleHint:SetText(why .. (ns.Skin.Wanted() and ": the classic look is used meanwhile." or "."))
+	elseif ns.Skin.Wanted() then
+		o.styleHint:SetText("Windows, tracker and rebuff button follow your EllesmereUI theme, live color changes "
+			.. "included. The tracker's background and border come from it.")
+	else
+		o.styleHint:SetText("EllesmereUI is installed: its look can dress this addon's windows, tracker and rebuff button.")
+	end
 	ConfigUI.RefreshPreviews()
 end
 

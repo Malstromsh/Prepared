@@ -74,6 +74,7 @@ end
 -- title, subtitle, settings button, content, shopping line.
 local function BuildFrame(f)
 	f.rows = {}
+	ns.Skin.Track("frame", f)
 	f:SetSize(Width(), 60)
 	if f.SetBackdrop then
 		f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
@@ -236,7 +237,11 @@ end
 -- Colors, border, width and title from the Settings tab.
 local ConfigPreview = function() if ns.ConfigUI and ns.ConfigUI.RefreshPreviews then ns.ConfigUI.RefreshPreviews() end end
 local function ApplyFrameLook(f, look)
-	if f.SetBackdrop then
+	if f.SetBackdrop and f.skinBg then
+		-- EllesmereUI look: its panel behind, this backdrop transparent
+		f:SetBackdropColor(0, 0, 0, 0)
+		f:SetBackdropBorderColor(0, 0, 0, 0)
+	elseif f.SetBackdrop then
 		f:SetBackdropColor(unpack(look.bg))
 		local b = look.border
 		f:SetBackdropBorderColor(b[1], b[2], b[3], look.borderShown and b[4] or 0)

@@ -226,6 +226,7 @@ function Rebuff.Create()
 		GameTooltip:Show()
 	end)
 	h:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	ns.Skin.Track("frame", h)
 
 	local b = CreateFrame("Button", "ShConsumsRebuffButton", f, "SecureActionButtonTemplate")
 	Rebuff.button = b
@@ -246,6 +247,7 @@ function Rebuff.Create()
 	b.count:SetPoint("BOTTOMRIGHT", -2, 2)
 	b.label = W.Text(b, "GameFontNormalSmall")
 	b.label:SetPoint("TOP", b, "BOTTOM", 0, -2)
+	ns.Skin.Track("icon", b)
 	b:SetScript("PreClick", PreClick)
 	b:SetScript("PostClick", PostClick)
 	-- without the header, right-drag moves it
@@ -357,6 +359,7 @@ function Rebuff.CreatePreview(parent)
 	h.close:SetSize(HEADER, HEADER)
 	h.close:SetPoint("RIGHT", 0, 0)
 	h.close:SetTexture("Interface\\Buttons\\UI-StopButton")
+	ns.Skin.Track("frame", h)
 	local b = CreateFrame("Frame", nil, f)
 	pv.button = b
 	b.icon = b:CreateTexture(nil, "ARTWORK")
@@ -365,6 +368,7 @@ function Rebuff.CreatePreview(parent)
 	b.icon:SetTexture(ns.Catalog.Icon(21151)) -- a rum: an instant buff, first
 	b.count = W.Text(b, "NumberFontNormal", "4")
 	b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+	ns.Skin.Track("icon", b)
 	f.preview = f:CreateTexture(nil, "ARTWORK")
 	f.preview:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	f.preview:SetTexture(ns.Catalog.Icon(12404)) -- then a weapon stone

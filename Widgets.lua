@@ -289,5 +289,13 @@ function W.Swatch(parent, get, set)
 			cancelFunc = function() set(old); self:Refresh() end,
 		})
 	end)
+	local enable = b.SetEnabled
+	function b:SetEnabled(on)
+		enable(self, on)
+		self:SetAlpha(on and 1 or 0.35)
+		if self.rowLabel then
+			if on then self.rowLabel:SetTextColor(1, 1, 1) else self.rowLabel:SetTextColor(0.5, 0.5, 0.5) end
+		end
+	end
 	return b
 end

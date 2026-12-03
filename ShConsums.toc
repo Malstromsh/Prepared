@@ -6,6 +6,7 @@
 ## SavedVariables: ShConsumsDB
 ## AllowLoadGameType: camelot
 ## IconTexture: Interface\Icons\INV_Potion_97
+## OptionalDeps: EllesmereUI
 
 Core.lua
 Data.lua
@@ -17,6 +18,7 @@ Stock.lua
 Tracker.lua
 RaidBuffs.lua
 Widgets.lua
+Skin.lua
 TrackerUI.lua
 Prep.lua
 Rebuff.lua

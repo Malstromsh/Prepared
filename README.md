@@ -36,6 +36,8 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
   character sheet when docked, title, raid buffs, "only what needs a refresh", hidden in combat when
   floating, compact mode (icons and times in a grid), shopping line in capital cities only; rebuff button size, side of the tracker it sits on, header, and a small icon of the
   consumable after the next one.
+- **Style** (Settings tab): classic by default; with EllesmereUI installed, its look can dress the
+  windows, tracker and rebuff button (through its public skinning API, EllesmereUI.RegisterSkin).
 - The editor window resizes vertically (grip in the bottom right corner; right-click: default height).
 - **Item picker**: filtered by the character's roles (from the talents, or chosen in Options);
   "Show all consumables" lifts the filter. Other items can be added by ID or link.
