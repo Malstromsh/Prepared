@@ -28,8 +28,7 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
 - **Raid buffs** (in a group): a section of the tracker lists the class buffs the group can give
   (Fortitude, Divine Spirit, Arcane Intellect, Mark of the Wild, Battle Shout from the own party) and
   the paladin blessings: each preset lists them by priority and expects as many as there are paladins.
-  A blessing not listed shows as not wanted; one the preset never wants (Salvation on a tank) is
-  flagged, and right-clicking its line removes it. A healthstone is expected when a warlock is there.
+  A blessing not listed shows as not wanted. A healthstone is expected when a warlock is there.
   `/cons probe` tells whether the game lets addons read the player's buffs in combat (probed in the
   first fight with a raid buff on); when it does, they are read in combat too.
 - **Item picker**: filtered by the character's roles (from the talents, or chosen in Options);

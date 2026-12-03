@@ -15,13 +15,6 @@ local function PreClick(self)
 	if ns.InCombat() then return end
 	local row = Row(self)
 	local d = row and row:IsVisible() and row.data
-	-- a raid buff line: right-click removes a blessing the preset never wants
-	local removable = d and d.raid and d.state == "remove" and d.spellID
-	local spell = removable and (ns.Public(C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(d.spellID)
-		or (GetSpellInfo and GetSpellInfo(d.spellID))) or d.label)
-	self:SetAttribute("type2", spell and "cancelaura" or nil)
-	self:SetAttribute("unit2", spell and "player" or nil)
-	self:SetAttribute("spell2", spell or nil)
 	local usable = d and not d.raid and d.bags > 0
 	self:SetAttribute("type1", usable and "macro" or nil)
 	self:SetAttribute("macrotext1", usable and ns.Rebuff.Macro(d) or nil)
@@ -41,9 +34,7 @@ local function CreateButton(i)
 		local onEnter = row and row:GetScript("OnEnter")
 		if onEnter then onEnter(row) end
 		local d = row and row.data
-		if d and d.raid then
-			if d.state == "remove" then GameTooltip:AddLine("Right-click: remove it", 1, 0.25, 0.25); GameTooltip:Show() end
-		elseif d and d.bags > 0 then
+		if d and not d.raid and d.bags > 0 then
 			GameTooltip:AddLine("Click: use it", 0.4, 0.87, 0.4)
 			GameTooltip:Show()
 		end

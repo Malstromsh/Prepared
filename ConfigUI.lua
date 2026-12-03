@@ -97,10 +97,10 @@ local function ActivationMenu(owner, root)
 	root:CreateButton("Anywhere (clear every condition)", function() p.cond = {}; ns.Presets.Changed() end)
 end
 
--- Raid buffs of the selected preset: which ones to expect, the blessings by
--- priority (one per paladin) and the blessings never wanted.
+-- Raid buffs of the selected preset: which ones to expect and the
+-- blessings by priority (the first ones, one per paladin).
 local SHORT = { fort = "Fort", mark = "Mark", ai = "Int", spirit = "Spirit", bshout = "Shout", healthstone = "Stone",
-	kings = "Kings", might = "Might", wisdom = "Wisdom", light = "Light", sanctuary = "Sanct.", salvation = "Salv." }
+	kings = "Kings", might = "Might", wisdom = "Wisdom", light = "Light", sanctuary = "Sanct." }
 local BUFF_KEYS = { "fort", "mark", "ai", "spirit", "bshout", "healthstone" }
 
 local RaidMenu
@@ -119,7 +119,7 @@ RaidMenu = function(owner, root)
 			function() cfg.off[key] = not cfg.off[key] or nil; changed() end)
 	end
 	root:CreateDivider()
-	root:CreateTitle("Blessings by priority (one per paladin)")
+	root:CreateTitle("Blessings by priority (the first ones, one per paladin)")
 	for i, key in ipairs(cfg.blessings) do
 		local sub = root:CreateButton(i .. ". " .. ns.RaidBuffs.Label(key))
 		if i > 1 then
@@ -140,33 +140,21 @@ RaidMenu = function(owner, root)
 	for _, key in ipairs(ns.RaidBuffs.BLESSINGS) do
 		local listed = false
 		for _, k in ipairs(cfg.blessings) do if k == key then listed = true end end
-		if not listed and not cfg.never[key] then
+		if not listed then
 			add = add or root:CreateButton("Add a blessing")
 			add:CreateButton(ns.RaidBuffs.Label(key), function() table.insert(cfg.blessings, key); return reopen() end)
 		end
 	end
-	local never = root:CreateButton("Never (remove it when on you)")
-	for _, key in ipairs(ns.RaidBuffs.BLESSINGS) do
-		never:CreateCheckbox(ns.RaidBuffs.Label(key), function() return cfg.never[key] or false end, function()
-			cfg.never[key] = not cfg.never[key] or nil
-			if cfg.never[key] then
-				for i = #cfg.blessings, 1, -1 do if cfg.blessings[i] == key then table.remove(cfg.blessings, i) end end
-			end
-			return reopen()
-		end)
-	end
 end
 
--- "Fort, Mark, Int · Kings > Might > Light · no Salv."
+-- "Fort, Mark, Int · Kings > Might > Light"
 local function RaidText(p)
 	local cfg = ns.RaidBuffs.Settings(p)
-	local buffs, blessings, never = {}, {}, {}
+	local buffs, blessings = {}, {}
 	for _, key in ipairs(BUFF_KEYS) do if not cfg.off[key] then buffs[#buffs + 1] = SHORT[key] end end
 	for _, key in ipairs(cfg.blessings) do blessings[#blessings + 1] = SHORT[key] end
-	for _, key in ipairs(ns.RaidBuffs.BLESSINGS) do if cfg.never[key] then never[#never + 1] = SHORT[key] end end
 	local parts = { #buffs > 0 and table.concat(buffs, ", ") or "none" }
 	if #blessings > 0 then parts[#parts + 1] = table.concat(blessings, " > ") end
-	if #never > 0 then parts[#parts + 1] = "no " .. table.concat(never, ", ") end
 	return table.concat(parts, " · ")
 end
 

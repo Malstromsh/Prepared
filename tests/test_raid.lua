@@ -24,10 +24,9 @@ function RUN()
 	ns.Presets.AddItem(p, MONGOOSE)
 	ns.Presets.Force(p.id)
 
-	-- defaults for a feral druid (physical + tank): Kings, Might, Light, Sanctuary; never Salvation
+	-- defaults for a feral druid (physical + tank)
 	local cfg = ns.RaidBuffs.Settings(p)
-	eq(table.concat(cfg.blessings, ","), "kings,might,light,sanctuary", "tank blessings")
-	check(cfg.never.salvation, "tank: never Salvation")
+	eq(table.concat(cfg.blessings, ","), "kings,might,light,sanctuary,wisdom", "tank blessings by priority")
 	check(not cfg.off.ai, "druid uses mana: Intellect expected")
 
 	eq(#ns.RaidBuffs.Rows(p), 0, "solo: no raid buffs")
@@ -48,49 +47,43 @@ function RUN()
 	WOW.state.auras[10938] = { expirationTime = WOW.now + 1800, duration = 1800 } -- Fortitude
 	WOW.state.auras[25898] = { expirationTime = WOW.now + 900, duration = 900 }   -- Greater Kings
 	WOW.state.auras[25894] = { expirationTime = WOW.now + 900, duration = 900 }   -- Greater Wisdom
-	WOW.state.auras[25895] = { expirationTime = WOW.now + 900, duration = 900 }   -- Greater Salvation
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
 	r = rowsByKey(p)
 	eq(r.fort.state, "active", "Fortitude on")
 	eq(r.kings.state, "active", "Kings on")
 	eq(r.might.state, "missing", "Might still missing (Wisdom instead)")
-	eq(r.wisdom.state, "notwanted", "Wisdom: not wanted")
-	eq(r.salvation.state, "remove", "Salvation: remove it")
+	eq(r.wisdom.state, "active", "Wisdom, listed further down: shown as a bonus")
+	check(r.salvation == nil, "no Salvation on Forever")
 	WOW.state.bags[9421] = 1
 	check(rowsByKey(p).healthstone == nil, "healthstone in the bags")
 
 	-- unticked buff, priority change
 	cfg.off.spirit = true
-	cfg.blessings = { "might", "kings" }
+	cfg.blessings = { "might", "kings", "light" }
 	r = rowsByKey(p)
 	check(not r.spirit, "Spirit turned off")
 	check(r.might.state == "missing" and r.kings.state == "active", "both expected with 2 paladins")
+	eq(r.light.state, "surplus", "the third waits for a third paladin")
+	roster[#roster + 1] = { "PALADIN", 5 }
+	WOW.Fire("GROUP_ROSTER_UPDATE"); WOW.Advance(1)
+	eq(rowsByKey(p).light.state, "missing", "3 paladins: the first 3 blessings")
 
-	-- the tracker shows the section, right-click removes Salvation
+	-- the tracker shows the section
 	CharacterFrame:Show()
 	ns.TrackerUI.Refresh()
-	local header, salv
+	local header, wis
 	for i, row in ipairs(ns.TrackerUI.rows) do
 		if row:IsShown() and row.name.text and row.name.text:find("Raid buffs") then header = i end
-		if row.data and row.data.key == "salvation" then salv = i end
-		row.GetLeft = function() return 600 end
-		row.GetTop = function() return 500 - i * 18 end
-		row.GetWidth = function() return 200 end
-		row.GetHeight = function() return 18 end
+		if row.data and row.data.key == "wisdom" then wis = i end
 	end
 	check(header and header == 2, "Raid buffs header after the consumable")
-	check(salv and ns.TrackerUI.rows[salv].right.text:find("remove"), "Salvation line says remove")
-	ns.RowClicks.Update()
-	local b = ns.RowClicks.buttons[salv]
-	b.scripts.PreClick(b)
-	eq(b:GetAttribute("type2"), "cancelaura", "right-click cancels the aura")
-	eq(b:GetAttribute("type1"), nil, "left click does nothing on a raid line")
+	check(wis and ns.TrackerUI.rows[wis].right.text:find("not wanted"), "Wisdom line: not wanted")
 
 	-- the editor's raid buffs dropdown
 	ns.ConfigUI.Show()
 	local f = ShConsumsConfig
 	ns.ConfigUI.selected = p.id; ns.ConfigUI.Refresh()
-	check(f.raid.text:find("Might > Kings") and f.raid.text:find("no Salv"), "summary: " .. tostring(f.raid.text))
+	check(f.raid.text:find("Might > Kings > Light"), "summary: " .. tostring(f.raid.text))
 	f.raid:Click()
 	WOW.MenuClick("Arcane Intellect")
 	check(cfg.off.ai, "Intellect turned off from the menu")

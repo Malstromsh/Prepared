@@ -45,7 +45,7 @@ end
 
 local RAID_TEXT = {
 	missing = "Not on you", surplus = "Not expected: fewer paladins than blessings listed",
-	notwanted = "Not in this preset's blessings", remove = "This preset never wants it: right-click the line to remove it",
+	notwanted = "Not in this preset's blessings",
 	healthstone = "None in your bags: ask a warlock",
 }
 
@@ -69,7 +69,6 @@ local function RaidRight(d, now)
 	if d.state == "missing" then return W.Color(GREY, "missing") end
 	if d.state == "surplus" then return W.Color(GREY, "-") end
 	if d.state == "notwanted" then return W.Color(ORANGE, "not wanted") end
-	if d.state == "remove" then return W.Color(RED, "remove") end
 	if d.state == "healthstone" then return W.Color(GREY, "ask") end
 	local left = ns.Tracker.FormatLeft(d.expires, now)
 	if left == "" then left = d.expires == 0 and "on" or "?" end
@@ -253,7 +252,7 @@ function TrackerUI.Refresh()
 			local dim = d.state == "missing" or d.state == "surplus" or d.state == "healthstone"
 			if row.icon.SetDesaturated then row.icon:SetDesaturated(dim) end
 			row.icon:SetAlpha(d.state == "surplus" and 0.35 or (dim and 0.6 or 1))
-			local color = (d.state == "remove" and RED) or (d.state == "notwanted" and ORANGE) or (dim and GREY) or nil
+			local color = (d.state == "notwanted" and ORANGE) or (dim and GREY) or nil
 			row.name:SetText(color and W.Color(color, d.label) or d.label)
 			row.right:SetText(RaidRight(d, now))
 		else

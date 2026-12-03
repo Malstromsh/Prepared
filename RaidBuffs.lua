@@ -5,8 +5,8 @@
 --   the Wild (druid), Battle Shout (warrior of the same party), and the
 --   paladin blessings: the preset lists them by priority, and as many are
 --   expected as there are paladins (one blessing per paladin and class).
--- A blessing the preset never wants (Salvation on a tank) is flagged to be
--- removed. A healthstone is expected when a warlock is in the group.
+-- A healthstone is expected when a warlock is in the group. (Forever has
+-- no Blessing of Salvation.)
 -- Read out of combat like the consumables. Whether the game lets addons
 -- read the player's own auras in combat (a battle resurrection) is probed
 -- in combat and kept in ShConsumsDB.probe; when it does, they are read in
@@ -36,11 +36,10 @@ local FAMILIES = {
 	light = { label = "Blessing of Light", class = "PALADIN", blessing = true, ids = { 19977, 19978, 19979, 25890 } },
 	sanctuary = { label = "Blessing of Sanctuary", class = "PALADIN", blessing = true,
 		ids = { 20911, 20912, 20913, 20914, 25899 } },
-	salvation = { label = "Blessing of Salvation", class = "PALADIN", blessing = true, ids = { 1038, 1912, 25895 } },
 }
 RaidBuffs.FAMILIES = FAMILIES
 RaidBuffs.BUFF_ORDER = { "fort", "mark", "ai", "spirit", "bshout" }
-RaidBuffs.BLESSINGS = { "kings", "might", "wisdom", "light", "sanctuary", "salvation" }
+RaidBuffs.BLESSINGS = { "kings", "might", "wisdom", "light", "sanctuary" }
 
 local MANA_CLASSES = { PALADIN = true, PRIEST = true, SHAMAN = true, MAGE = true, WARLOCK = true, DRUID = true, HUNTER = true }
 local HEALTHSTONE_IDS = { 5512, 19004, 19005, 5511, 19006, 19007, 5509, 19008, 19009, 5510, 19010, 19011, 9421, 19012, 19013 }
@@ -53,32 +52,30 @@ function RaidBuffs.Label(key)
 end
 
 -------------------------------------------------------------------------------
--- Preset settings: p.raid = { off = { key = true }, blessings = { keys },
--- never = { key = true } }; defaults from the class and roles.
+-- Preset settings: p.raid = { off = { key = true }, blessings = { keys by
+-- priority } }; defaults from the class and roles.
 -------------------------------------------------------------------------------
 function RaidBuffs.Defaults(class)
 	local roles = ns.Catalog.ActiveRoles()
-	local off, never = {}, {}
+	local off = {}
 	if not MANA_CLASSES[class] then off.ai = true; off.spirit = true end
 	if roles.C or roles.H then off.bshout = true end
 	local blessings
-	if roles.T then
-		blessings = { "kings", "might", "light", "sanctuary" }
-		never.salvation = true
-	elseif roles.P then
-		blessings = { "kings", "might", "salvation", "light" }
-	else
-		blessings = { "kings", "wisdom", "salvation", "light" }
-	end
-	return { off = off, blessings = blessings, never = never }
+	if roles.T then blessings = { "kings", "might", "light", "sanctuary", "wisdom" }
+	elseif roles.P then blessings = { "kings", "might", "light", "wisdom", "sanctuary" }
+	else blessings = { "kings", "wisdom", "light", "might", "sanctuary" } end
+	return { off = off, blessings = blessings }
 end
 
 function RaidBuffs.Settings(p)
 	if not p then return nil end
 	if not p.raid then p.raid = RaidBuffs.Defaults(p.class) end
 	p.raid.off = p.raid.off or {}
-	p.raid.never = p.raid.never or {}
+	p.raid.never = nil -- older versions
 	p.raid.blessings = p.raid.blessings or {}
+	for i = #p.raid.blessings, 1, -1 do
+		if not FAMILIES[p.raid.blessings[i]] then table.remove(p.raid.blessings, i) end -- Salvation
+	end
 	return p.raid
 end
 
@@ -163,8 +160,8 @@ end
 -------------------------------------------------------------------------------
 -- Rows: { raid = true, key, label, state, expires, duration, spellID }
 --   state: "active", "low", "missing", "surplus" (more blessings listed
---   than paladins), "notwanted" (a blessing not in the list), "remove" (a
---   blessing the preset never wants), "healthstone" (none in the bags)
+--   than paladins), "notwanted" (a blessing not in the list),
+--   "healthstone" (none in the bags)
 -------------------------------------------------------------------------------
 local function Alive(rec, now)
 	if not rec then return nil end
@@ -210,8 +207,7 @@ function RaidBuffs.Rows(p)
 	end
 	for _, key in ipairs(RaidBuffs.BLESSINGS) do
 		local rec = Alive(snap[key], now)
-		if rec and cfg.never[key] then add(key, rec, "remove")
-		elseif rec and not listed[key] then add(key, rec, "notwanted") end
+		if rec and not listed[key] then add(key, rec, "notwanted") end
 	end
 	-- a healthstone when a warlock can make one
 	if (roster.classes.WARLOCK or 0) > 0 and ns.ClassInfo() ~= "WARLOCK" and not cfg.off.healthstone then
