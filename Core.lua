@@ -24,6 +24,7 @@ ns.DEFAULT_SETTINGS = {
 	trackerLocked = false,
 	rebuffShown = true,  -- the one-button rebuff
 	rebuffLocked = false,
+	rebuffPlacement = "free", -- "free" (dragged by its header) or "sheet" (under the tracker)
 }
 
 -------------------------------------------------------------------------------

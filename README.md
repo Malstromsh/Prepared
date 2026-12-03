@@ -18,16 +18,18 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
   carry and what is left: take from the bank or get. It follows the bags live.
 - **WoWSims setups**: "From WoWSims" adds to a preset the consumables the simulator sets up for a spec
   or build of the class, with a default count to carry per kind, to adjust.
-- **Rebuff button** (and key binding, Key Bindings > AddOns > ShConsums): one press per consumable,
-  out of combat, in order: weapon stones and oils first (standing), then the Well Fed food, then flasks,
-  elixirs and scrolls while eating, then the foods that stack with Well Fed. A consumable is due when it
-  is missing or ends within the warning time. When the game asks to replace a weapon enchant, the next
-  press confirms it. The button hides in combat; right-drag moves it.
+- **Rebuff button** (and key binding, Key Bindings > AddOns > Consumables): one press per consumable,
+  out of combat, in order: weapon stones and oils first (standing), then the Well Fed food, then flasks
+  and elixirs while eating, then scrolls and the foods that stack with Well Fed (rums, chili) once fed,
+  since they would cancel the meal. A consumable is due when it is missing or ends within the warning
+  time. When the game asks to replace a weapon enchant, the next press confirms it. The button shows the
+  item's cooldown, is shown only when something is due, hides in combat, is dragged by its header (X
+  turns it off, `/cons button` back on) or follows the tracker on the character sheet.
 - **Item picker**: filtered by the character's roles (from the talents, or chosen in Options);
   "Show all consumables" lifts the filter. Other items can be added by ID or link.
 
 Commands: `/cons` or `/consumables` (editor), `/cons prep`, `/cons list`, `/cons status`, `/cons auto`,
-`/cons force <name>`; `/shc` works too.
+`/cons force <name>`, `/cons button`, `/cons reset`; `/shc` and `/sc` work too.
 
 ## Data
 

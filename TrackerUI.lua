@@ -228,6 +228,11 @@ function TrackerUI.Refresh()
 		f.footer:Hide()
 	end
 	f:SetHeight(h)
+	-- the rebuff button docked under the tracker follows its height
+	if h ~= f.lastHeight then
+		f.lastHeight = h
+		if ns.Rebuff and ns.settings.rebuffPlacement == "sheet" then ns.Rebuff.Place() end
+	end
 end
 
 function TrackerUI.OnLogin()

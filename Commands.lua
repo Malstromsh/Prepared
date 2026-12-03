@@ -5,7 +5,7 @@
 -- /cons auto       back to the automatic preset
 -- /cons force <n>  force the preset named <n> (start of the name is enough)
 -- /cons status     active preset and where the character is
--- /cons move       move the rebuff button (again: done); /cons reset puts it back
+-- /cons button     turn the rebuff button on or off; /cons reset puts it back in place
 local _, ns = ...
 
 local Commands = { name = "Commands" }
@@ -40,7 +40,10 @@ function Commands.Run(msg)
 	if cmd == "" or cmd == "config" then ns.ConfigUI.Toggle()
 	elseif cmd == "prep" or cmd == "check" then ns.Prep.Toggle()
 	elseif cmd == "list" then List()
-	elseif cmd == "move" then ns.Rebuff.SetMoving(not ns.Rebuff.mover:IsShown())
+	elseif cmd == "button" then
+		ns.settings.rebuffShown = ns.settings.rebuffShown == false
+		ns.Rebuff.Refresh()
+		ns.Print("rebuff button %s", ns.settings.rebuffShown and "on (shown when something is due)" or "off")
 	elseif cmd == "reset" then ns.Rebuff.ResetPosition(); ns.Print("rebuff button back to its place")
 	elseif cmd == "auto" then ns.Presets.Force(nil)
 	elseif cmd == "force" then Force(rest)
@@ -48,7 +51,7 @@ function Commands.Run(msg)
 		local p, how = ns.Presets.Active()
 		ns.Print("preset: %s (%s); here: %s", p and p.name or "none", how or "-", ns.Context.Describe())
 	else
-		ns.Print("/cons, /cons prep, /cons list, /cons move, /cons reset, /cons auto, /cons force <name>, /cons status")
+		ns.Print("/cons, /cons prep, /cons list, /cons button, /cons reset, /cons auto, /cons force <name>, /cons status")
 	end
 end
 
@@ -79,6 +82,7 @@ function Commands.OnLogin()
 	SLASH_SHCONSUMS1 = "/cons"
 	SLASH_SHCONSUMS2 = "/consumables"
 	SLASH_SHCONSUMS3 = "/shc"
+	SLASH_SHCONSUMS4 = "/sc"
 	SlashCmdList.SHCONSUMS = Commands.Run
 	ns.SafeCall("RegisterOptions", RegisterOptions)
 end

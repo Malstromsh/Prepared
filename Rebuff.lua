@@ -4,9 +4,9 @@
 --   1. weapon stones, oils and poisons: applying one is a cast that would
 --      interrupt eating, so they go first, standing;
 --   2. the Well Fed food;
---   3. while eating: flasks, elixirs, scrolls and the other buffs;
---   4. once fed: the foods that stack with Well Fed (chili, rums), which
---      eaten earlier would cancel the meal.
+--   3. while eating: flasks, elixirs and the other buffs;
+--   4. once fed: scrolls and the foods that stack with Well Fed (chili,
+--      rums), which would cancel the meal.
 -- A consumable is due when it is missing, ends within the warning time, or
 -- (weapons) another enchant is on the hand. Items not in the bags are
 -- skipped. When the game asks to replace a weapon enchant, the next press
@@ -14,7 +14,10 @@
 --
 -- Addons may use items only from a click or a key press of the player, and
 -- never in combat: the button is a secure action button whose macro is set
--- right before each press (PreClick), and it hides in combat.
+-- right before each press (PreClick). It sits in a small frame with a
+-- header (drag to move, X to close), hidden in combat by a secure state
+-- handler and out of combat when there is nothing to do. It can follow the
+-- tracker on the character sheet instead of standing free.
 local _, ns = ...
 local W = ns.Widgets
 
@@ -29,6 +32,7 @@ local function Phase(row)
 	local c = row.c
 	if ns.Catalog.WEAPON_KINDS[c.k] then return 1 end
 	if c.k == "food" then return ns.Catalog.Stacks(row.id) and 4 or 2 end
+	if c.k == "scroll" then return 4 end -- reading one interrupts eating
 	return 3
 end
 
@@ -94,9 +98,16 @@ end
 -------------------------------------------------------------------------------
 -- Button
 -------------------------------------------------------------------------------
-local SIZE = 40
-local DONE_ICON = "Interface\\RaidFrame\\ReadyCheck-Ready"
-local IDLE_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
+local SIZE, HEADER = 40, 14
+local WAIT_ICON = "Interface\\Icons\\INV_Misc_PocketWatch_01"
+
+local function ItemCooldown(id)
+	local fn = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
+	if not (fn and id) then return 0, 0 end
+	local ok, start, duration = pcall(fn, id)
+	start, duration = ok and ns.Public(start), ok and ns.Public(duration)
+	return tonumber(start) or 0, tonumber(duration) or 0
+end
 
 local function PreClick(self)
 	if ns.InCombat() then return end
@@ -116,16 +127,78 @@ local function PostClick(self)
 end
 
 function Rebuff.Create()
-	if Rebuff.button then return Rebuff.button end
-	local b = CreateFrame("Button", "ShConsumsRebuffButton", UIParent, "SecureActionButtonTemplate")
+	if Rebuff.frame then return Rebuff.frame end
+	-- container: header + button. Hidden in combat by the game (secure
+	-- snippet), shown or hidden by the addon out of combat only.
+	local ok, f = pcall(CreateFrame, "Frame", "ShConsumsRebuff", UIParent, "SecureHandlerStateTemplate")
+	if not ok then f = CreateFrame("Frame", "ShConsumsRebuff", UIParent) end
+	Rebuff.frame = f
+	f:SetSize(SIZE + 8, SIZE + HEADER + 6)
+	f:SetFrameStrata("HIGH")
+	f:SetClampedToScreen(true)
+	f:SetMovable(true)
+	f:SetAttribute("_onstate-combat", [[ if newstate == "1" then self:Hide() end ]])
+	if RegisterStateDriver then RegisterStateDriver(f, "combat", "[combat] 1; 0") end
+
+	-- header: drag to move, X to close
+	local h = CreateFrame("Frame", nil, f, "BackdropTemplate")
+	f.header = h
+	h:SetPoint("TOPLEFT")
+	h:SetPoint("TOPRIGHT")
+	h:SetHeight(HEADER)
+	if h.SetBackdrop then
+		h:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
+		h:SetBackdropColor(0, 0, 0, 0.6)
+	end
+	h.text = W.Text(h, "GameFontNormalSmall", "Buffs")
+	h.text:SetPoint("LEFT", 3, 0)
+	if h.text.SetFont then
+		local font, _, flags = h.text:GetFont()
+		if font then h.text:SetFont(font, 9, flags) end
+	end
+	h.close = CreateFrame("Button", nil, h)
+	h.close:SetSize(HEADER, HEADER)
+	h.close:SetPoint("RIGHT", 0, 0)
+	h.close:SetNormalTexture("Interface\\Buttons\\UI-StopButton")
+	h.close:SetHighlightTexture("Interface\\Buttons\\UI-StopButton", "ADD")
+	h.close:SetScript("OnClick", function()
+		ns.settings.rebuffShown = false
+		Rebuff.UpdateVisibility()
+		ns.Print("rebuff button hidden: /cons button or the Options tab brings it back")
+	end)
+	h:EnableMouse(true)
+	h:RegisterForDrag("LeftButton")
+	h:SetScript("OnDragStart", function()
+		if ns.InCombat() or ns.settings.rebuffLocked or ns.settings.rebuffPlacement == "sheet" then return end
+		f:StartMoving()
+	end)
+	h:SetScript("OnDragStop", function()
+		f:StopMovingOrSizing()
+		local point, _, rel, x, y = f:GetPoint(1)
+		ns.settings.rebuffPos = { point, rel, x, y }
+	end)
+	h:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText("Rebuff")
+		GameTooltip:AddLine(ns.settings.rebuffPlacement == "sheet" and "Follows the character sheet (Options tab)"
+			or "Drag to move. X hides it (Options tab or /cons button to bring it back).", 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	h:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+	local b = CreateFrame("Button", "ShConsumsRebuffButton", f, "SecureActionButtonTemplate")
 	Rebuff.button = b
 	b:SetSize(SIZE, SIZE)
-	b:SetFrameStrata("HIGH")
-	b:SetClampedToScreen(true)
+	b:SetPoint("TOP", h, "BOTTOM", 0, -2)
 	b:RegisterForClicks("AnyUp", "AnyDown")
 	b.icon = b:CreateTexture(nil, "ARTWORK")
 	b.icon:SetAllPoints()
 	b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	local okCd, cd = pcall(CreateFrame, "Cooldown", nil, b, "CooldownFrameTemplate")
+	if okCd and cd then
+		cd:SetAllPoints()
+		b.cooldown = cd
+	end
 	b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
 	b:SetPushedTexture("Interface\\Buttons\\UI-Quickslot-Depress")
 	b.count = W.Text(b, "NumberFontNormal")
@@ -144,86 +217,41 @@ function Rebuff.Create()
 			GameTooltip:SetText("Next: " .. ns.Catalog.Name(action.id))
 			local steps = { "weapon (stand still)", "food (sit and eat)", "buff (fine while eating)", "after the meal" }
 			GameTooltip:AddLine(steps[action.phase], 0.7, 0.7, 0.7)
-		else
-			local texts = { done = "Everything is up", ["no preset"] = "No preset for here",
-				["missing in bags"] = "What is missing is not in your bags", ["waiting for food"] = "Waiting for the food buff",
-				combat = "Not in combat" }
-			GameTooltip:SetText(texts[why] or "Nothing to do")
+			local start, duration = ItemCooldown(action.id)
+			if start > 0 and duration > 1.5 then
+				GameTooltip:AddLine(string.format("Cooldown: %ds", math.ceil(start + duration - GetTime())), 1, 0.6, 0.2)
+			end
+		elseif why == "waiting for food" then
+			GameTooltip:SetText("Waiting for the food buff")
+			GameTooltip:AddLine("Scrolls, rums and chili come after the meal.", 1, 1, 1, true)
 		end
-		GameTooltip:AddLine("Click or key binding: use the next consumable. Right-drag (or /cons move) to move it.", 0.6, 0.6, 0.6, true)
+		GameTooltip:AddLine("Click or key binding: use the next consumable.", 0.6, 0.6, 0.6, true)
 		GameTooltip:Show()
 	end)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-	-- moving: right-drag (the left button uses the consumable)
-	b:SetMovable(true)
-	b:RegisterForDrag("RightButton")
-	b:SetScript("OnDragStart", function(self)
-		if not ns.settings.rebuffLocked and not ns.InCombat() then self:StartMoving() end
-	end)
-	b:SetScript("OnDragStop", function(self)
-		self:StopMovingOrSizing()
-		local point, _, rel, x, y = self:GetPoint(1)
-		ns.settings.rebuffPos = { point, rel, x, y }
-	end)
 	Rebuff.Place()
-	Rebuff.CreateMover()
-
-	-- the game hides it in combat (no addon code can show or hide it then)
-	if RegisterStateDriver then RegisterStateDriver(b, "visibility", "[combat] hide; show") end
-	Rebuff.ApplyShown()
-	return b
+	return f
 end
 
+-- Free: where the player dragged it. Sheet: under the tracker beside the
+-- character sheet, placed (not anchored: anchoring a protected frame to the
+-- character sheet would make the sheet protected in combat) each time the
+-- sheet opens.
 function Rebuff.Place()
-	local b = Rebuff.button
-	if not b or ns.InCombat() then return end
-	b:ClearAllPoints()
-	local pos = ns.settings.rebuffPos
-	if pos then b:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else b:SetPoint("CENTER", UIParent, "CENTER", 0, 120) end
-end
-
--- Move mode: a handle above every other frame (the button may sit under
--- action bars or unit frames that take the mouse), left-drag to move.
-function Rebuff.CreateMover()
-	local b = Rebuff.button
-	local m = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-	Rebuff.mover = m
-	m:SetFrameStrata("DIALOG")
-	m:SetPoint("TOPLEFT", b, "TOPLEFT", -4, 4)
-	m:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 4, -4)
-	if m.SetBackdrop then
-		m:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 2 })
-		m:SetBackdropColor(0.2, 0.8, 0.2, 0.35)
-		m:SetBackdropBorderColor(0.4, 1, 0.4, 1)
-	end
-	m.text = W.Text(m, "GameFontHighlightSmall", "drag me\nright-click: done")
-	m.text:SetPoint("TOP", m, "BOTTOM", 0, -2)
-	m:EnableMouse(true)
-	m:RegisterForDrag("LeftButton")
-	m:SetScript("OnDragStart", function() if not ns.InCombat() then b:StartMoving() end end)
-	m:SetScript("OnDragStop", function()
-		b:StopMovingOrSizing()
-		local point, _, rel, x, y = b:GetPoint(1)
-		ns.settings.rebuffPos = { point, rel, x, y }
-	end)
-	m:SetScript("OnMouseUp", function(_, button) if button == "RightButton" then Rebuff.SetMoving(false) end end)
-	m:Hide()
-end
-
-function Rebuff.SetMoving(on)
-	if not Rebuff.mover then return end
-	if on and ns.InCombat() then return ns.Print("not in combat") end
-	if on then
-		if ns.settings.rebuffShown == false then
-			ns.settings.rebuffShown = true
-			Rebuff.ApplyShown()
+	local f = Rebuff.frame
+	if not f or ns.InCombat() then return end
+	f:ClearAllPoints()
+	local tracker = ns.TrackerUI and ns.TrackerUI.frame
+	if ns.settings.rebuffPlacement == "sheet" and tracker and CharacterFrame and CharacterFrame:IsShown() then
+		local left, bottom = tonumber(tracker:GetLeft()), tonumber(tracker:GetBottom())
+		if left and bottom then
+			f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, bottom - 4)
+			return
 		end
-		Rebuff.mover:Show()
-	else
-		Rebuff.mover:Hide()
 	end
-	if ns.ConfigUI and ns.ConfigUI.RefreshOptions then ns.ConfigUI.RefreshOptions() end
+	local pos = ns.settings.rebuffPos
+	if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else f:SetPoint("CENTER", UIParent, "CENTER", 0, 120) end
 end
 
 function Rebuff.ResetPosition()
@@ -231,32 +259,40 @@ function Rebuff.ResetPosition()
 	Rebuff.Place()
 end
 
-function Rebuff.ApplyShown()
-	local b = Rebuff.button
-	if not b or ns.InCombat() then return end
-	if ns.settings.rebuffShown == false then
-		if UnregisterStateDriver then UnregisterStateDriver(b, "visibility") end
-		b:Hide()
-	else
-		if RegisterStateDriver then RegisterStateDriver(b, "visibility", "[combat] hide; show") end
-		b:Show()
-	end
+-- Shown out of combat when enabled, when there is something to press (or
+-- a meal to wait for) and, docked, while the character sheet is open.
+function Rebuff.UpdateVisibility()
+	local f = Rebuff.frame
+	if not f or ns.InCombat() then return end
+	local action, why = Rebuff.Next()
+	local show = ns.settings.rebuffShown ~= false and (action ~= nil or why == "waiting for food")
+	if show and ns.settings.rebuffPlacement == "sheet" then show = CharacterFrame and CharacterFrame:IsShown() or false end
+	f:SetShown(show and true or false)
 end
 
 function Rebuff.Refresh()
 	local b = Rebuff.button
 	if not b or ns.InCombat() then return end
+	Rebuff.UpdateVisibility()
 	local action, why = Rebuff.Next()
+	local id
 	if action then
-		b.icon:SetTexture(ns.Catalog.Icon(action.id or Rebuff.lastId or 0))
+		id = action.id or Rebuff.lastId
+		b.icon:SetTexture(ns.Catalog.Icon(id or 0))
 		if b.icon.SetDesaturated then b.icon:SetDesaturated(false) end
 		b.count:SetText(action.row and action.row.bags or "")
 		b.label:SetText(action.kind == "confirm" and W.Color("ff9933", "confirm") or "")
-	else
-		b.icon:SetTexture(why == "done" and DONE_ICON or IDLE_ICON)
-		if b.icon.SetDesaturated then b.icon:SetDesaturated(why ~= "done") end
+	elseif why == "waiting for food" then
+		b.icon:SetTexture(WAIT_ICON)
+		if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
 		b.count:SetText("")
-		b.label:SetText(why == "waiting for food" and W.Color("999999", "eating") or "")
+		b.label:SetText(W.Color("999999", "eating"))
+	end
+	-- the item's cooldown (elixirs share one): pressing does nothing until it ends
+	if b.cooldown then
+		local start, duration = ItemCooldown(id)
+		if start > 0 and duration > 1.5 then b.cooldown:SetCooldown(start, duration)
+		elseif b.cooldown.Clear then b.cooldown:Clear() end
 	end
 end
 
@@ -272,9 +308,14 @@ function Rebuff.OnLogin()
 	ns.Tracker.Listen(refresh)
 	ns.Presets.Listen(refresh)
 	ns.Stock.Listen(refresh)
-	ns.On("PLAYER_REGEN_ENABLED", function() Rebuff.ApplyShown(); refresh() end)
-	ns.On("PLAYER_REGEN_DISABLED", function() Rebuff.SetMoving(false) end)
+	ns.On("PLAYER_REGEN_ENABLED", refresh)
+	ns.On("BAG_UPDATE_COOLDOWN", refresh)
 	ns.On("PLAYER_STARTED_MOVING", StopEating)
+	if CharacterFrame and CharacterFrame.HookScript then
+		-- docked: follow the sheet (placed once the tracker is laid out)
+		CharacterFrame:HookScript("OnShow", function() C_Timer.After(0.05, function() Rebuff.Place(); Rebuff.Refresh() end) end)
+		CharacterFrame:HookScript("OnHide", function() Rebuff.UpdateVisibility() end)
+	end
 	if hooksecurefunc and StaticPopup_Show then
 		hooksecurefunc("StaticPopup_Show", function() refresh() end)
 	end

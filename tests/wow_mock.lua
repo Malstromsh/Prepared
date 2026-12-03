@@ -157,6 +157,8 @@ local function NewObject(kind, name, parent)
 	function f:SetColorTexture() end
 	function f:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
 	function f:GetFrameStrata() return "MEDIUM" end
+	function f:SetCooldown(start, duration) self.cd = { start, duration } end
+	function f:Clear() self.cd = nil end
 	function f:SetAttribute(k, v) self.attrs = self.attrs or {}; self.attrs[k] = v end
 	function f:GetAttribute(k) return self.attrs and self.attrs[k] end
 	function f:CreateFontString() return NewObject("FontString", nil, self) end
@@ -174,6 +176,11 @@ GameTooltip = CreateFrame("GameTooltip", "GameTooltip")
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, msg) table.insert(WOW.chat, msg) end }
 SlashCmdList = {}
 function RegisterStateDriver(f, state, cond) f.stateDriver = cond end
+C_Container = { GetItemCooldown = function(id)
+	local c = WOW.cooldowns and WOW.cooldowns[id]
+	if c then return c[1], c[2], 1 end
+	return 0, 0, 1
+end }
 function UnregisterStateDriver(f) f.stateDriver = nil end
 STATICPOPUP_NUMDIALOGS = 4
 for i = 1, 4 do local p = CreateFrame("Frame", "StaticPopup" .. i); p.shown = false end
