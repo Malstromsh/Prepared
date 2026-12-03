@@ -278,13 +278,22 @@ local function ApplyFrameLook(f, look)
 	for _, row in ipairs(f.rows) do row.compact = nil end -- laid out again
 	f.title:SetShown(look.showTitle)
 	f.titleIcon:SetShown(look.showTitle)
-	f.sub:SetShown(look.showTitle)
 	f.gear:SetShown(look.showTitle)
+end
+
+-- The lines under the title block (the name, and "forced" when it is),
+-- from the frame's left edge: the title is indented by the preset's icon.
+-- Returns the title block's height.
+local function PlaceContent(f, look, sub)
+	local hasSub = look.showTitle and sub ~= nil and sub ~= ""
+	f.sub:SetShown(hasSub)
 	f.content:ClearAllPoints()
-	-- under the title, from the frame's left edge (the title is indented
-	-- by the preset's icon)
-	if look.showTitle then f.content:SetPoint("TOPLEFT", f.sub, "BOTTOMLEFT", -18, -8)
-	else f.content:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -PAD) end
+	if not look.showTitle then
+		f.content:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -PAD)
+		return 0
+	end
+	f.content:SetPoint("TOPLEFT", hasSub and f.sub or f.title, "BOTTOMLEFT", -18, -8)
+	return 14 + (hasSub and 14 or 0) + 8
 end
 
 function TrackerUI.ApplyLook()
@@ -392,6 +401,7 @@ local EMPTY = {
 
 local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon)
 	f.title:SetText(title)
+	local titleH = PlaceContent(f, look, sub)
 	f.titleIcon:SetTexture(icon or ns.ICON)
 	f.sub:SetText(sub)
 	local slots = {}
@@ -454,8 +464,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon)
 	for i = #slots + 1, #f.rows do f.rows[i]:Hide(); f.rows[i].data = nil end
 	local contentH = Layout(f, slots, look.compact)
 
-	-- margins, the title block (name 14, gap 2, conditions 12, gap 8), the lines
-	local h = PAD + (look.showTitle and (14 + 2 + 12 + 8) or 0) + contentH + PAD - 2
+	local h = PAD + titleH + contentH + PAD - 2
 	if shopText then
 		f.footer.text:SetText(W.Color(ORANGE, shopText))
 		f.footer:ClearAllPoints()
@@ -491,7 +500,8 @@ function TrackerUI.Refresh()
 	local title, sub
 	if p then
 		title = p.name
-		sub = how == "forced" and W.Color(ORANGE, "forced") or ("auto: " .. ns.Context.DescribeCond(p.cond))
+		-- the conditions are in the editor; only "forced" is worth a line
+		sub = how == "forced" and W.Color(ORANGE, "forced") or ""
 	else
 		title, sub = ns.DISPLAY_NAME, "" -- the line below says there is no preset
 	end
@@ -547,7 +557,7 @@ function TrackerUI.DrawPreview(f, room)
 		{ raid = true, key = "fort", label = "Fortitude", state = "active", expires = now + 1500 },
 		{ raid = true, key = "kings", label = "Blessing of Kings", state = "missing" },
 	} or {}
-	Draw(f, "Raid night", "auto: in a raid", rows, raid,
+	Draw(f, "Raid night", "", rows, raid,
 		ShopShown(look) and "Shopping: 1 in bank, 1 to get" or nil, look, now, "allup", ns.ICON)
 	return scale
 end

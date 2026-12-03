@@ -171,7 +171,8 @@ function RUN()
 
 	-- previews beside the settings follow them
 	local pv = o.trackerPreview
-	check(pv.content.point[2] == pv.sub and pv.content.point[4] == -18, "lines from the left edge, not under the indented title")
+	check(pv.content.point[2] == pv.title and pv.content.point[4] == -18, "lines from the left edge, under the title")
+	check(not pv.sub:IsShown(), "no conditions line")
 	check(o.drawer:IsVisible() and o.drawer.point[2] == f and o.drawer.point[3]:find("RIGHT$"), "previews in a drawer beside the window")
 	eq(pv.scale, 1, "a normal tracker fits at full size")
 	local shown = 0
