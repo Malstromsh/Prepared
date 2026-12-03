@@ -67,6 +67,14 @@ function RUN()
 	check(not r.spirit, "Spirit turned off")
 	check(r.might.state == "missing" and r.kings.state == "active", "both expected with 2 paladins")
 	eq(r.wisdom.state, "notwanted", "Wisdom off the list: not wanted")
+	-- no paladin in the group: a blessing on the player is a bonus, no line
+	local saved = roster
+	roster = { { "DRUID", 1 }, { "PRIEST", 1 } }
+	WOW.Fire("GROUP_ROSTER_UPDATE"); WOW.Advance(1)
+	r = rowsByKey(p)
+	check(not r.wisdom and not r.kings and not r.might, "no paladin: no blessing line")
+	roster = saved
+	WOW.Fire("GROUP_ROSTER_UPDATE"); WOW.Advance(1)
 	cfg.blessings = { "might", "kings", "wisdom" }
 	roster[#roster + 1] = { "PALADIN", 5 }
 	WOW.Fire("GROUP_ROSTER_UPDATE"); WOW.Advance(1)

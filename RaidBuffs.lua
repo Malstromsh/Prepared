@@ -203,9 +203,14 @@ function RaidBuffs.Rows(p)
 			else add(key, nil, "surplus") end
 		end
 	end
-	for _, key in ipairs(RaidBuffs.BLESSINGS) do
-		local rec = Alive(snap[key], now)
-		if rec and not listed[key] then add(key, rec, "notwanted") end
+	-- a blessing not in the list is worth a word only when the group's
+	-- paladins could give the right one: without one, any blessing (from
+	-- before, from outside the group) is a bonus
+	if paladins > 0 then
+		for _, key in ipairs(RaidBuffs.BLESSINGS) do
+			local rec = Alive(snap[key], now)
+			if rec and not listed[key] then add(key, rec, "notwanted") end
+		end
 	end
 	-- a healthstone when a warlock can make one
 	if (roster.classes.WARLOCK or 0) > 0 and ns.ClassInfo() ~= "WARLOCK" and not cfg.off.healthstone then
