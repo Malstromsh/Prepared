@@ -1,0 +1,215 @@
+-- ShConsums - TrackerUI
+-- Compact list of the active preset's consumables: icon, name, time left.
+-- A missing one stays in the list, greyed, with the count in the bags.
+-- Placement: beside the character sheet (shown with it) or floating.
+local _, ns = ...
+local W = ns.Widgets
+
+local TrackerUI = { name = "TrackerUI", rows = {} }
+ns.TrackerUI = TrackerUI
+
+local WIDTH, ROW_HEIGHT, ICON = 214, 18, 16
+local GOLD, GREY, ORANGE, RED, GREEN = "ffd100", "808080", "ff9933", "ff4040", "66dd66"
+
+local function CreateRow(parent, i)
+	local row = CreateFrame("Button", nil, parent)
+	row:SetSize(WIDTH - 12, ROW_HEIGHT)
+	row:SetPoint("TOPLEFT", parent.content, "TOPLEFT", 0, -(i - 1) * ROW_HEIGHT)
+	row.icon = row:CreateTexture(nil, "ARTWORK")
+	row.icon:SetSize(ICON, ICON)
+	row.icon:SetPoint("LEFT", 0, 0)
+	row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	row.right = W.Text(row, "GameFontHighlightSmall")
+	row.right:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+	row.right:SetJustifyH("RIGHT")
+	row.name = W.Text(row, "GameFontHighlightSmall")
+	row.name:SetPoint("LEFT", row.icon, "RIGHT", 5, 0)
+	row.name:SetPoint("RIGHT", row, "RIGHT", -52, 0)
+	row.name:SetJustifyH("LEFT")
+	if row.name.SetWordWrap then row.name:SetWordWrap(false) end
+	row:SetScript("OnEnter", function(self)
+		if not self.data then return end
+		local d, lines = self.data, {}
+		if d.via then lines[#lines + 1] = { "Covered by " .. ns.Catalog.Name(d.via) .. " (they do not stack)", 0.4, 0.87, 0.4 } end
+		if d.state == "missing" then lines[#lines + 1] = { "Not active", 1, 0.25, 0.25 } end
+		if d.state == "other" then lines[#lines + 1] = { "Another enchant is on this weapon", 1, 0.6, 0.2 } end
+		if d.entry.slot then lines[#lines + 1] = { d.entry.slot == "oh" and "Off hand" or "Main hand", 0.7, 0.7, 0.7 } end
+		lines[#lines + 1] = { string.format("In bags: %d, in bank: %d, carry: %d", d.bags, ns.Stock.Bank(d.id), d.entry.want or 0), 0.7, 0.7, 0.7 }
+		W.ItemTooltip(self, d.via or d.id, lines)
+	end)
+	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	return row
+end
+
+function TrackerUI.Create()
+	if TrackerUI.frame then return TrackerUI.frame end
+	local f = CreateFrame("Frame", "ShConsumsTracker", UIParent, "BackdropTemplate")
+	TrackerUI.frame = f
+	f:SetSize(WIDTH, 60)
+	f:SetFrameStrata("MEDIUM")
+	f:SetClampedToScreen(true)
+	if f.SetBackdrop then
+		f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+			edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+		f:SetBackdropColor(0, 0, 0, 0.75)
+		f:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.9)
+	end
+	f.title = W.Text(f, "GameFontNormal")
+	f.title:SetPoint("TOPLEFT", 8, -7)
+	f.title:SetPoint("RIGHT", f, "RIGHT", -24, 0)
+	f.title:SetJustifyH("LEFT")
+	f.sub = W.Text(f, "GameFontDisableSmall")
+	f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -1)
+	f.sub:SetPoint("RIGHT", f, "RIGHT", -8, 0)
+	f.sub:SetJustifyH("LEFT")
+	f.gear = CreateFrame("Button", nil, f)
+	f.gear:SetSize(16, 16)
+	f.gear:SetPoint("TOPRIGHT", -6, -6)
+	f.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
+	f.gear:SetScript("OnClick", function() ns.ConfigUI.Toggle() end)
+	f.gear:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("ShConsums presets"); GameTooltip:Show()
+	end)
+	f.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	f.content = CreateFrame("Frame", nil, f)
+	f.content:SetPoint("TOPLEFT", f.sub, "BOTTOMLEFT", 0, -4)
+	f.content:SetSize(WIDTH - 12, ROW_HEIGHT)
+	f.footer = CreateFrame("Button", nil, f)
+	f.footer:SetSize(WIDTH - 16, 14)
+	f.footer.text = W.Text(f.footer, "GameFontNormalSmall")
+	f.footer.text:SetAllPoints()
+	f.footer.text:SetJustifyH("LEFT")
+	f.footer:SetScript("OnClick", function() ns.ConfigUI.Show() end)
+	f.footer:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText("Shopping list")
+		local p = ns.Presets.Active()
+		for _, r in ipairs(ns.Presets.Shopping(p)) do
+			if r.need > 0 then
+				local how = {}
+				if r.fromBank > 0 then how[#how + 1] = r.fromBank .. " from bank" end
+				if r.toGet > 0 then how[#how + 1] = r.toGet .. " to get" end
+				GameTooltip:AddDoubleLine(ns.Catalog.Name(r.id), table.concat(how, ", "), 1, 1, 1, 1, 0.6, 0.2)
+			end
+		end
+		GameTooltip:Show()
+	end)
+	f.footer:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+	-- dragging (floating placement only)
+	f:SetMovable(true)
+	f:EnableMouse(true)
+	f:RegisterForDrag("LeftButton")
+	f:SetScript("OnDragStart", function(self)
+		if ns.settings.placement == "float" and not ns.settings.trackerLocked then self:StartMoving() end
+	end)
+	f:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		local point, _, rel, x, y = self:GetPoint(1)
+		ns.settings.trackerPos = { point, rel, x, y }
+	end)
+
+	-- refresh the timers every second while shown
+	local elapsed = 0
+	f:SetScript("OnUpdate", function(_, dt)
+		elapsed = elapsed + (dt or 0)
+		if elapsed < 1 then return end
+		elapsed = 0
+		TrackerUI.Refresh()
+	end)
+	TrackerUI.Place()
+	return f
+end
+
+-- Docked: child of the character sheet, at its right. Floating: free.
+function TrackerUI.Place()
+	local f = TrackerUI.frame
+	if not f then return end
+	f:ClearAllPoints()
+	if ns.settings.placement == "sheet" and CharacterFrame then
+		f:SetParent(CharacterFrame)
+		f:SetFrameStrata(CharacterFrame:GetFrameStrata() or "MEDIUM")
+		f:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", 2, -2)
+		f:Show()
+	else
+		f:SetParent(UIParent)
+		f:SetFrameStrata("MEDIUM")
+		local pos = ns.settings.trackerPos
+		if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+		else f:SetPoint("RIGHT", UIParent, "RIGHT", -260, 120) end
+		f:Show()
+	end
+end
+
+local function RowRight(d, now)
+	if d.state == "stock" or d.state == "unknown" then
+		local want = d.entry.want or 0
+		return W.Color(d.bags < want and RED or GREY, want > 0 and (d.bags .. "/" .. want) or ("x" .. d.bags))
+	end
+	if d.state == "missing" then return W.Color(d.bags > 0 and GREY or RED, "x" .. d.bags) end
+	if d.state == "other" then return W.Color(ORANGE, "other") end
+	local left = ns.Tracker.FormatLeft(d.expires, now)
+	if left == "" then left = d.expires == 0 and "on" or "?" end
+	return W.Color(d.state == "low" and ORANGE or "ffffff", left)
+end
+
+function TrackerUI.Refresh()
+	local f = TrackerUI.frame
+	if not f or not f:IsVisible() then return end
+	local p, how = ns.Presets.Active()
+	if p then
+		f.title:SetText(p.name)
+		f.sub:SetText(how == "forced" and W.Color(ORANGE, "forced") or ("auto: " .. ns.Context.DescribeCond(p.cond)))
+	else
+		f.title:SetText("ShConsums")
+		f.sub:SetText("no preset for here")
+	end
+	local rows, now = ns.Tracker.Rows(p), GetTime()
+	for i, d in ipairs(rows) do
+		local row = TrackerUI.rows[i] or CreateRow(f, i)
+		TrackerUI.rows[i] = row
+		row.data = d
+		local shownId = d.via or d.id
+		row.icon:SetTexture(ns.Catalog.Icon(shownId))
+		local dim = d.state == "missing" or d.state == "other"
+		if row.icon.SetDesaturated then row.icon:SetDesaturated(dim) end
+		row.icon:SetAlpha(dim and 0.6 or 1)
+		local name = ns.Catalog.Name(shownId)
+		row.name:SetText(dim and W.Color(GREY, name) or (d.via and W.Color(GREEN, name) or name))
+		row.right:SetText(RowRight(d, now))
+		row:Show()
+	end
+	for i = #rows + 1, #TrackerUI.rows do TrackerUI.rows[i]:Hide(); TrackerUI.rows[i].data = nil end
+
+	local fetch, get = 0, 0
+	for _, r in ipairs(ns.Presets.Shopping(p)) do
+		fetch, get = fetch + (r.fromBank > 0 and 1 or 0), get + (r.toGet > 0 and 1 or 0)
+	end
+	local h = 7 + 14 + 12 + 4 + #rows * ROW_HEIGHT + 6
+	if fetch + get > 0 then
+		local parts = {}
+		if fetch > 0 then parts[#parts + 1] = fetch .. " in bank" end
+		if get > 0 then parts[#parts + 1] = get .. " to get" end
+		f.footer.text:SetText(W.Color(ORANGE, "Shopping: " .. table.concat(parts, ", ")))
+		f.footer:ClearAllPoints()
+		f.footer:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, -(#rows * ROW_HEIGHT) - 2)
+		f.footer:Show()
+		h = h + 16
+	else
+		f.footer:Hide()
+	end
+	f:SetHeight(h)
+end
+
+function TrackerUI.OnLogin()
+	TrackerUI.Create()
+	TrackerUI.Refresh()
+	ns.Tracker.Listen(TrackerUI.Refresh)
+	ns.Presets.Listen(TrackerUI.Refresh)
+	ns.Stock.Listen(TrackerUI.Refresh)
+	ns.On("GET_ITEM_INFO_RECEIVED", ns.Debounce(0.3, TrackerUI.Refresh))
+	if CharacterFrame and CharacterFrame.HookScript then
+		CharacterFrame:HookScript("OnShow", function() ns.Tracker.Snapshot(); TrackerUI.Refresh() end)
+	end
+end
+ns.RegisterModule(TrackerUI)

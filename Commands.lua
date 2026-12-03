@@ -1,0 +1,79 @@
+-- ShConsums - Commands
+-- /shc            open or close the preset editor
+-- /shc list       shopping list of the active preset in the chat
+-- /shc auto       back to the automatic preset
+-- /shc force <n>  force the preset named <n> (start of the name is enough)
+-- /shc status     active preset and where the character is
+local _, ns = ...
+
+local Commands = { name = "Commands" }
+ns.Commands = Commands
+
+local function List()
+	local p = ns.Presets.Active()
+	if not p then return ns.Print("no active preset") end
+	ns.Print("shopping list for %s:", p.name)
+	local any = false
+	for _, r in ipairs(ns.Presets.Shopping(p)) do
+		if r.need > 0 then
+			any = true
+			ns.Print("  %s: %d/%d in bags, %d from bank, %d to get", ns.Catalog.Name(r.id), r.bags, r.want, r.fromBank, r.toGet)
+		end
+	end
+	if not any then ns.Print("  nothing missing") end
+end
+
+local function Force(name)
+	name = (name or ""):lower()
+	if name == "" then return ns.Print("usage: /shc force <preset name>") end
+	for _, p in ipairs(ns.Presets.Mine()) do
+		if p.name:lower():sub(1, #name) == name then return ns.Presets.Force(p.id) end
+	end
+	ns.Print("no preset named '%s'", name)
+end
+
+function Commands.Run(msg)
+	local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
+	cmd = (cmd or ""):lower()
+	if cmd == "" or cmd == "config" then ns.ConfigUI.Toggle()
+	elseif cmd == "list" then List()
+	elseif cmd == "auto" then ns.Presets.Force(nil)
+	elseif cmd == "force" then Force(rest)
+	elseif cmd == "status" then
+		local p, how = ns.Presets.Active()
+		ns.Print("preset: %s (%s); here: %s", p and p.name or "none", how or "-", ns.Context.Describe())
+	else
+		ns.Print("/shc, /shc list, /shc auto, /shc force <name>, /shc status")
+	end
+end
+
+-- Esc > Options > AddOns entry
+local function RegisterOptions()
+	if not (Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory) then return end
+	local panel = CreateFrame("Frame")
+	panel.name = "ShConsums"
+	local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	title:SetPoint("TOPLEFT", 16, -16)
+	title:SetText("ShConsums")
+	local text = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	text:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
+	text:SetText("Consumable presets per activity, buff timers and shopping list. Command: /shc")
+	local open = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+	open:SetSize(200, 26)
+	open:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -12)
+	open:SetText("Open the preset editor")
+	open:SetScript("OnClick", function()
+		if SettingsPanel and HideUIPanel then HideUIPanel(SettingsPanel) end
+		ns.ConfigUI.Show()
+	end)
+	local category = Settings.RegisterCanvasLayoutCategory(panel, panel.name)
+	Settings.RegisterAddOnCategory(category)
+end
+
+function Commands.OnLogin()
+	SLASH_SHCONSUMS1 = "/shc"
+	SLASH_SHCONSUMS2 = "/shconsums"
+	SlashCmdList.SHCONSUMS = Commands.Run
+	ns.SafeCall("RegisterOptions", RegisterOptions)
+end
+ns.RegisterModule(Commands)

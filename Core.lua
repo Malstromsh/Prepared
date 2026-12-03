@@ -1,0 +1,150 @@
+-- ShConsums - Core
+-- Namespace, saved variables, event dispatcher and small helpers.
+--
+-- ShConsumsDB (account):
+--   presets   : list of presets, in priority order (see Presets.lua)
+--   nextId    : next preset id
+--   custom    : [itemID] = true, items added by hand that the data file lacks
+--   settings  : account-wide options (tracker placement, warning time...)
+--   chars     : [name-realm] = per-character state (forced preset, bank
+--               contents, roles shown in the item picker...)
+local ADDON, ns = ...
+_G.ShConsums = ns -- debug access: /dump ShConsums.Presets.Active()
+
+ns.ADDON = ADDON or "ShConsums"
+ns.VERSION = "0.1.0"
+ns.SCHEMA = 1
+
+ns.DEFAULT_SETTINGS = {
+	placement = "sheet", -- "sheet" (beside the character sheet), "float" or "both"
+	warnMinutes = 5,     -- a buff with less time left is shown in orange
+	trackerLocked = false,
+}
+
+-------------------------------------------------------------------------------
+-- Secret values (Forever / modern client): never compare or do math on them.
+-------------------------------------------------------------------------------
+function ns.IsSecret(v)
+	return issecretvalue ~= nil and issecretvalue(v) and true or false
+end
+
+function ns.Public(v)
+	if ns.IsSecret(v) then return nil end
+	return v
+end
+
+function ns.Print(fmt, ...)
+	local msg = select("#", ...) > 0 and string.format(fmt, ...) or fmt
+	DEFAULT_CHAT_FRAME:AddMessage("|cff33ccffShConsums|r: " .. msg)
+end
+
+-- Runs fn protected: an error is printed once per label instead of breaking
+-- the addon.
+local reported = {}
+function ns.SafeCall(label, fn, ...)
+	local ok, a, b, c = pcall(fn, ...)
+	if not ok then
+		if not reported[label] then
+			reported[label] = true
+			ns.Print("error in %s: %s", label, ns.IsSecret(a) and "<secret>" or tostring(a))
+		end
+		return nil
+	end
+	return a, b, c
+end
+
+function ns.InCombat()
+	return (InCombatLockdown and InCombatLockdown()) or (UnitAffectingCombat and UnitAffectingCombat("player")) or false
+end
+
+-------------------------------------------------------------------------------
+-- Event dispatcher
+-------------------------------------------------------------------------------
+local frame = CreateFrame("Frame")
+ns.frame = frame
+local handlers = {}
+
+function ns.On(event, fn)
+	if not handlers[event] then
+		-- Events differ between clients: an unknown event is skipped.
+		if not pcall(frame.RegisterEvent, frame, event) then return false end
+		handlers[event] = {}
+	end
+	table.insert(handlers[event], fn)
+	return true
+end
+
+frame:SetScript("OnEvent", function(_, event, ...)
+	local list = handlers[event]
+	if not list then return end
+	for i = 1, #list do
+		ns.SafeCall(event, list[i], event, ...)
+	end
+end)
+
+-- Coalesces bursts of calls into one, delay seconds after the first.
+function ns.Debounce(delay, fn)
+	local pending = false
+	return function()
+		if pending then return end
+		pending = true
+		C_Timer.After(delay, function()
+			pending = false
+			ns.SafeCall("debounced", fn)
+		end)
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Saved variables
+-------------------------------------------------------------------------------
+function ns.CharKey()
+	return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
+end
+
+function ns.ClassInfo()
+	local _, file, id = UnitClass("player")
+	return file, id
+end
+
+local function Defaults(target, defaults)
+	for k, v in pairs(defaults) do
+		if target[k] == nil then target[k] = v end
+	end
+end
+
+function ns.InitDB()
+	ShConsumsDB = ShConsumsDB or {}
+	local db = ShConsumsDB
+	db.schema = db.schema or ns.SCHEMA
+	db.presets = db.presets or {}
+	db.nextId = db.nextId or 1
+	db.custom = db.custom or {}
+	db.settings = db.settings or {}
+	Defaults(db.settings, ns.DEFAULT_SETTINGS)
+	db.chars = db.chars or {}
+	local key = ns.CharKey()
+	db.chars[key] = db.chars[key] or {}
+	local char = db.chars[key]
+	char.bank = char.bank or {}
+	char.class = select(1, ns.ClassInfo())
+	ns.db, ns.char, ns.settings = db, char, db.settings
+end
+
+-------------------------------------------------------------------------------
+-- Modules: each may define OnLogin(); called in load order.
+-------------------------------------------------------------------------------
+ns.modules = {}
+function ns.RegisterModule(m) table.insert(ns.modules, m) end
+
+ns.On("ADDON_LOADED", function(_, name)
+	if name ~= ns.ADDON then return end
+	ns.InitDB()
+end)
+
+ns.On("PLAYER_LOGIN", function()
+	if not ns.db then ns.InitDB() end
+	for _, m in ipairs(ns.modules) do
+		if m.OnLogin then ns.SafeCall((m.name or "module") .. ".OnLogin", m.OnLogin) end
+	end
+end)

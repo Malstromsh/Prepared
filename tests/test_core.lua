@@ -1,0 +1,161 @@
+-- Presets, conditions, catalog filtering, stock and tracking.
+local MONGOOSE, GRIZZLY, SQUID, TITANS, DENSE_WEIGHT, WIZARD_OIL, MAJOR_HEAL = 13452, 250351, 13928, 13510, 12643, 20749, 13446
+
+function SETUP()
+	WOW.items[MONGOOSE] = { name = "Elixir of the Mongoose" }
+	WOW.state.bags[MONGOOSE] = 2
+	WOW.state.bank[MONGOOSE] = 6
+end
+
+local function names(list)
+	local out = {}
+	for _, c in ipairs(list) do out[c.id] = true end
+	return out
+end
+
+function RUN()
+	login()
+	local ns = ShConsums
+	check(ns.db and ns.char, "saved variables ready")
+
+	-- catalog: feral druid (31 points in the second tree) = physical + tank
+	local roles = ns.Catalog.ActiveRoles()
+	check(roles.P and roles.T and not roles.C and not roles.H, "feral roles from talents")
+	local elixirs = names(ns.Catalog.List("elixir"))
+	check(elixirs[MONGOOSE] and elixirs[GRIZZLY], "physical elixirs offered")
+	local weapon = names(ns.Catalog.List("weapon"))
+	check(weapon[DENSE_WEIGHT], "weightstone offered")
+	check(not weapon[WIZARD_OIL], "wizard oil hidden for a feral")
+	check(names(ns.Catalog.List("weapon", true))[WIZARD_OIL], "wizard oil with show all")
+	local poisons = names(ns.Catalog.List("imbue"))
+	check(not poisons[2892], "rogue poison hidden for a druid") -- Deadly Poison
+	local potions = names(ns.Catalog.List("potion"))
+	check(potions[MAJOR_HEAL], "healing potion is for everyone")
+	ns.char.roles = { C = true }
+	check(not names(ns.Catalog.List("elixir"))[MONGOOSE], "manual roles: caster")
+	ns.char.roles = nil
+
+	-- presets and conditions
+	local raid = ns.Presets.New("Raid")
+	raid.cond.instance = { raid = true }
+	raid.cond.size = { [10] = true, [20] = true }
+	local brd = ns.Presets.New("BRD farm")
+	brd.cond.places = { ["inst:230"] = true }
+	brd.cond.group = { solo = true }
+	local farm = ns.Presets.New("Manual farm")
+	farm.auto = false
+	local default = ns.Presets.New("Default")
+	ns.Presets.Move(default.id, 1); ns.Presets.Move(default.id, 1); ns.Presets.Move(default.id, 1)
+	eq(ns.Presets.Mine()[4], default, "default moved last")
+	ns.Presets.Changed()
+	eq(ns.Presets.Active(), default, "open world: default")
+
+	WOW.GoTo(nil, { id = 409, name = "Molten Core", type = "raid", max = 20 })
+	WOW.state.raid = true
+	WOW.Fire("GROUP_ROSTER_UPDATE"); WOW.Advance(1)
+	eq(ns.Presets.Active(), raid, "raid 20: raid preset")
+	check(chatContains("preset .*Raid"), "activation announced")
+	WOW.GoTo(nil, { id = 409, name = "Molten Core", type = "raid", max = 40 })
+	eq(ns.Presets.Active(), default, "raid 40 does not match the size")
+
+	WOW.state.raid = false
+	WOW.GoTo(nil, { id = 230, name = "Blackrock Depths", type = "party", max = 5 })
+	eq(ns.Presets.Active(), brd, "solo in BRD: farm preset")
+	check(ns.db.placeNames["inst:230"] == "Blackrock Depths", "visited instance named")
+	WOW.state.party = true
+	WOW.Fire("GROUP_ROSTER_UPDATE"); WOW.Advance(1)
+	eq(ns.Presets.Active(), default, "BRD in a group: not the solo preset")
+
+	ns.Presets.Force(farm.id)
+	local p, how = ns.Presets.Active()
+	check(p == farm and how == "forced", "forced manual preset")
+	WOW.GoTo(1427)
+	eq(ns.Presets.Active(), farm, "forced survives a zone change")
+	ns.Commands.Run("auto")
+	eq(ns.Presets.Active(), default, "/shc auto")
+	ns.Commands.Run("force man")
+	eq(ns.Presets.Active(), farm, "/shc force by name prefix")
+	ns.Presets.Force(nil)
+
+	-- stacking
+	ns.Presets.AddItem(default, MONGOOSE)
+	ns.Presets.AddItem(default, GRIZZLY)
+	ns.Presets.AddItem(default, SQUID)
+	ns.Presets.AddItem(default, DENSE_WEIGHT)
+	local second = ns.Presets.AddItem(default, DENSE_WEIGHT)
+	eq(#default.items, 4, "an item is added once")
+	local stone2 = ns.Presets.AddItem(default, 12404) -- Dense Sharpening Stone
+	eq(stone2.slot, "oh", "second weapon stone goes to the off hand")
+	local conflicts = ns.Presets.Conflicts(default)
+	check(conflicts[1] and conflicts[2], "mongoose and grizzly do not stack")
+	check(not conflicts[3], "food alone is fine")
+	ns.Presets.RemoveItem(default, 2)
+
+	-- shopping: bank counted while open, remembered after
+	default.items[1].want = 5
+	local row = ns.Presets.Shopping(default)[1]
+	eq(row.bank, 0, "bank unknown before a visit")
+	WOW.bankOpen = true
+	WOW.Fire("BANKFRAME_OPENED")
+	check(chatContains("take from the bank"), "bank reminder")
+	WOW.bankOpen = false
+	WOW.Fire("BANKFRAME_CLOSED")
+	row = ns.Presets.Shopping(default)[1]
+	check(row.bank == 6 and row.need == 3 and row.fromBank == 3 and row.toGet == 0, "bank remembered: take 3")
+	WOW.state.bank[MONGOOSE] = 1
+	ns.char.bank[MONGOOSE] = 1
+	row = ns.Presets.Shopping(default)[1]
+	check(row.fromBank == 1 and row.toGet == 2, "partly from bank")
+
+	-- tracking
+	local now = WOW.now
+	WOW.state.auras[1250986] = { expirationTime = now + 3000 } -- Grizzly covers Mongoose
+	WOW.state.auras[999] = { expirationTime = now + 800, icon = 136000, name = "Well Fed" }
+	WOW.state.weapon.mh = { left = 1200 * 1000, id = 1703 }
+	WOW.state.weapon.oh = { left = 1200 * 1000, id = 9999 }
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	local rows = ns.Tracker.Rows(default)
+	eq(rows[1].state, "active", "elixir covered by same group")
+	eq(rows[1].via, GRIZZLY, "covered by grizzly")
+	eq(rows[2].state, "active", "food via Well Fed")
+	eq(rows[3].state, "active", "weightstone on main hand")
+	eq(rows[4].state, "other", "off hand has another enchant")
+	WOW.Advance(1000)
+	rows = ns.Tracker.Rows(default)
+	eq(rows[3].state, "low", "weightstone under 5 minutes")
+	eq(rows[2].state, "missing", "food expired")
+
+	-- combat: no reading, the last one counts down
+	WOW.state.combat = true
+	WOW.state.auras = {}
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	rows = ns.Tracker.Rows(default)
+	eq(rows[1].state, "active", "combat keeps the last reading")
+	WOW.state.combat = false
+	WOW.Fire("PLAYER_REGEN_ENABLED"); WOW.Advance(1)
+	rows = ns.Tracker.Rows(default)
+	eq(rows[1].state, "missing", "out of combat: read again")
+
+	-- secret aura fields: present, time unknown
+	WOW.state.secretAuras = true
+	WOW.state.auras[17538] = { expirationTime = now + 3000 }
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	rows = ns.Tracker.Rows(default)
+	check(rows[1].state == "active" and rows[1].expires == nil, "secret time: active, unknown end")
+	WOW.state.secretAuras = false
+
+	-- custom item
+	check(ns.Catalog.AddCustom(123456), "custom item added")
+	WOW.items[123456] = { name = "Forever Brew", spellID = 4242 }
+	ns.Catalog.Build()
+	local e = ns.Presets.AddItem(default, 123456)
+	eq(ns.Catalog.Get(123456).b, 4242, "custom buff from the item spell")
+
+	ns.Commands.Run("list")
+	check(chatContains("shopping list for Default"), "/shc list")
+
+	-- presets of another class are ignored
+	WOW.className, WOW.class, WOW.classID = "Warrior", "WARRIOR", 1
+	eq(#ns.Presets.Mine(), 0, "warrior sees no druid preset")
+	check(ns.Presets.Match() == nil, "no match for the warrior")
+end

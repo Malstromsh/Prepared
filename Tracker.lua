@@ -1,0 +1,208 @@
+-- ShConsums - Tracker
+-- State of the active preset's consumables: which buff or weapon enchant is
+-- up and until when. The game hides the player's auras from addons in combat
+-- (and in some restricted places), so the auras are read out of combat only:
+-- in combat the last reading counts down.
+local _, ns = ...
+
+local Tracker = { name = "Tracker", snapshot = { at = 0, auras = {}, weapons = { mh = {}, oh = {} } } }
+ns.Tracker = Tracker
+
+-- Kinds that leave a buff or a weapon enchant to track; the others (potions,
+-- explosives, healthstones...) are only carried, so only their count shows.
+Tracker.BUFF_KINDS = { flask = true, elixir = true, food = true, scroll = true, other = true, weapon = true, imbue = true }
+
+local WELL_FED_ICON = 136000
+local WELL_FED_NAMES = { ["Well Fed"] = true, ["Bien nourri"] = true, ["Bien nourrie"] = true }
+
+local function Now() return GetTime() end
+
+-- Restricted content: aura data may be secret even out of combat.
+local function AurasRestricted()
+	if C_Secrets and C_Secrets.ShouldAurasBeSecret then
+		local ok, secret = pcall(C_Secrets.ShouldAurasBeSecret)
+		if not ok or ns.IsSecret(secret) or secret then return true end
+	end
+	return false
+end
+
+-- In restricted content an absent result may be a hidden aura.
+local function MayBeHidden(spellID)
+	if not (C_Secrets and C_Secrets.ShouldSpellAuraBeSecret) then return true end
+	local ok, secret = pcall(C_Secrets.ShouldSpellAuraBeSecret, spellID)
+	return not ok or ns.IsSecret(secret) or secret and true or false
+end
+
+-- { expires = absolute time, 0 = no end, nil = unknown } or nil when absent.
+local function ReadAura(spellID)
+	if not (C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID) then return nil end
+	local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, spellID)
+	if not ok or aura == nil then return nil end
+	if ns.IsSecret(aura) then return { expires = nil } end
+	local exp = ns.Public(aura.expirationTime)
+	if type(exp) ~= "number" then return { expires = nil } end
+	return { expires = exp > 0 and exp or 0 }
+end
+
+local function ReadWellFed()
+	if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return nil end
+	for i = 1, 40 do
+		local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+		if not ok or not aura or ns.IsSecret(aura) then return nil end
+		local icon, name = ns.Public(aura.icon), ns.Public(aura.name)
+		if icon == WELL_FED_ICON or (name and WELL_FED_NAMES[name]) then
+			local exp = ns.Public(aura.expirationTime)
+			return { expires = type(exp) == "number" and (exp > 0 and exp or 0) or nil, spellID = ns.Public(aura.spellId) }
+		end
+	end
+end
+
+-- { mh = { temp = rec, imbue = rec }, oh = {...} }; rec = { expires, id }
+-- temp: stones and oils; imbue: poisons, firestones, spellstones.
+function Tracker.ReadWeapons()
+	local out, now = { mh = {}, oh = {} }, Now()
+	if C_Item and C_Item.GetWeaponEnchantInfo and Enum and Enum.WeaponSlot and Enum.ItemEnchantType then
+		for slot, ws in pairs({ mh = "MainHand", oh = "OffHand" }) do
+			local ok, list = pcall(C_Item.GetWeaponEnchantInfo, Enum.WeaponSlot[ws])
+			if ok and type(list) == "table" and not ns.IsSecret(list) then
+				for _, e in ipairs(list) do
+					local has, kind, left = ns.Public(e.hasEnchant), ns.Public(e.enchantType), ns.Public(e.timeLeft)
+					if has and type(left) == "number" and left > 0 then
+						local key = kind == Enum.ItemEnchantType.Imbue and "imbue" or "temp"
+						out[slot][key] = { expires = now + left / 1000, id = ns.Public(e.enchantID or e.enchantId) }
+					end
+				end
+			end
+		end
+		return out
+	end
+	if GetWeaponEnchantInfo then
+		local ok, hasMH, mhLeft, _, mhID, hasOH, ohLeft, _, ohID = pcall(GetWeaponEnchantInfo)
+		if ok then
+			mhLeft, ohLeft = ns.Public(mhLeft), ns.Public(ohLeft)
+			if ns.Public(hasMH) and type(mhLeft) == "number" then out.mh.temp = { expires = now + mhLeft / 1000, id = ns.Public(mhID) } end
+			if ns.Public(hasOH) and type(ohLeft) == "number" then out.oh.temp = { expires = now + ohLeft / 1000, id = ns.Public(ohID) } end
+		end
+	end
+	return out
+end
+
+-- Buff spells worth reading for a preset: each item's and those of the items
+-- it does not stack with (another elixir of the group counts as done).
+local function SpellsOf(p)
+	local spells = {}
+	for _, e in ipairs(p and p.items or {}) do
+		local c = ns.Catalog.Get(e.id)
+		if c and c.b then spells[c.b] = true end
+		for _, o in ipairs(ns.Catalog.GroupMembers(c)) do
+			if o.b then spells[o.b] = true end
+		end
+	end
+	return spells
+end
+
+-- Reads the auras and weapon enchants, out of combat only (in combat they
+-- are hidden from addons: the last reading counts down).
+function Tracker.Snapshot()
+	if ns.InCombat() then return end
+	local snap = Tracker.snapshot
+	snap.weapons = Tracker.ReadWeapons()
+	local restricted = AurasRestricted()
+	local auras, old = {}, snap.auras
+	for spellID in pairs(SpellsOf(ns.Presets.Active())) do
+		local rec = ReadAura(spellID)
+		if rec and rec.expires == nil and old[spellID] then
+			rec.expires = old[spellID].expires -- end time hidden: keep the known one
+		elseif not rec and restricted and MayBeHidden(spellID) then
+			rec = old[spellID]
+		end
+		auras[spellID] = rec
+	end
+	local wellFed = ReadWellFed()
+	if not wellFed and restricted then wellFed = snap.wellFed end
+	snap.auras, snap.wellFed, snap.at, snap.restricted = auras, wellFed, GetTime(), restricted
+	Tracker.Changed()
+end
+
+local listeners = {}
+function Tracker.Listen(fn) table.insert(listeners, fn) end
+function Tracker.Changed()
+	for _, fn in ipairs(listeners) do ns.SafeCall("Tracker listener", fn) end
+end
+
+-------------------------------------------------------------------------------
+-- Evaluation
+-------------------------------------------------------------------------------
+local function Alive(rec, now)
+	if not rec then return nil end
+	if rec.expires and rec.expires > 0 and rec.expires <= now then return nil end
+	return rec
+end
+
+-- Row of one preset item:
+--   state   : "active", "low" (less than warnMinutes left), "missing",
+--             "other" (another enchant on that weapon), "stock" (no buff,
+--             carried only) or "unknown" (no buff known for the item)
+--   expires : absolute end time, 0 = no end, nil = unknown
+--   via     : item whose buff covers this one (same exclusive group)
+function Tracker.Row(e, now)
+	now = now or Now()
+	local snap, c = Tracker.snapshot, ns.Catalog.Get(e.id)
+	local row = { entry = e, id = e.id, c = c, bags = ns.Stock.Bags(e.id) }
+	local kind = c and c.k or "other"
+	if not Tracker.BUFF_KINDS[kind] then row.state = "stock" return row end
+	local rec
+	if ns.Catalog.WEAPON_KINDS[kind] then
+		local w = snap.weapons[e.slot or "mh"] or {}
+		rec = Alive(kind == "imbue" and (w.imbue or w.temp) or w.temp, now)
+		if rec and rec.id and c.e and rec.id ~= c.e then
+			row.state, row.expires = "other", rec.expires
+			return row
+		end
+	elseif c and c.b then
+		rec = Alive(snap.auras[c.b], now)
+		if not rec then
+			for _, o in ipairs(ns.Catalog.GroupMembers(c)) do
+				local r = o.b and Alive(snap.auras[o.b], now)
+				if r then rec, row.via = r, o.id break end
+			end
+		end
+		if not rec and kind == "food" then rec = Alive(snap.wellFed, now) end
+	else
+		row.state = "unknown"
+		return row
+	end
+	if not rec then row.state = "missing" return row end
+	row.expires = rec.expires
+	local left = rec.expires and rec.expires > 0 and (rec.expires - now) or nil
+	row.state = (left and left < (ns.settings.warnMinutes or 0) * 60) and "low" or "active"
+	return row
+end
+
+function Tracker.Rows(p)
+	local now, rows = Now(), {}
+	for _, e in ipairs(p and p.items or {}) do rows[#rows + 1] = Tracker.Row(e, now) end
+	return rows
+end
+
+-- "52:10", "1:04:30", "45s"; "" when unknown, "∞" without end.
+function Tracker.FormatLeft(expires, now)
+	if expires == nil then return "" end
+	if expires == 0 then return "" end
+	local left = math.max(0, expires - (now or Now()))
+	if left < 60 then return string.format("%ds", left) end
+	local h, m, s = math.floor(left / 3600), math.floor(left % 3600 / 60), math.floor(left % 60)
+	if h > 0 then return string.format("%d:%02d:%02d", h, m, s) end
+	return string.format("%d:%02d", m, s)
+end
+
+function Tracker.OnLogin()
+	local snapshot = ns.Debounce(0.2, Tracker.Snapshot)
+	ns.On("UNIT_AURA", function(_, unit) if unit == "player" and not ns.InCombat() then snapshot() end end)
+	ns.On("UNIT_INVENTORY_CHANGED", function(_, unit) if unit == "player" then snapshot() end end)
+	ns.On("PLAYER_REGEN_ENABLED", snapshot)
+	ns.On("PLAYER_ENTERING_WORLD", snapshot)
+	ns.Presets.Listen(snapshot)
+	Tracker.Snapshot()
+end
+ns.RegisterModule(Tracker)

@@ -1,0 +1,210 @@
+-- Minimal fake WoW API to run ShConsums out of game (Lua 5.1).
+-- WOW.* lets tests drive the game state.
+WOW = {
+	now = 1000, timers = {}, frames = {}, chat = {},
+	state = {
+		combat = false, raid = false, party = false,
+		zone = "Searing Gorge", mapID = 1427, instance = nil, -- { id=, name=, type=, max= }
+		bags = {},    -- [itemID] = count
+		bank = {},    -- [itemID] = count
+		bankCountsWhenClosed = false,
+		auras = {},   -- [spellID] = { expirationTime=, icon=, name= }
+		weapon = {},  -- mh/oh = { left = ms, id = enchantID }
+		secretAuras = false,
+		talents = { 0, 31, 0 },
+	},
+	maps = {
+		[947] = { "Azeroth", 1, 0 }, [1415] = { "Eastern Kingdoms", 2, 947 }, [1427] = { "Searing Gorge", 3, 1415 },
+		[1445] = { "Dustwallow Marsh", 3, 1414 }, [1414] = { "Kalimdor", 2, 947 },
+	},
+	items = {},
+	className = "Druid", class = "DRUID", classID = 11,
+}
+local S = WOW.state
+
+function WOW.Fire(event, ...)
+	for _, f in ipairs(WOW.frames) do
+		if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
+	end
+end
+function WOW.Advance(seconds)
+	local target = WOW.now + seconds
+	while true do
+		table.sort(WOW.timers, function(a, b) return a.at < b.at end)
+		local t = WOW.timers[1]
+		if not t or t.at > target then break end
+		table.remove(WOW.timers, 1)
+		WOW.now = t.at
+		t.fn()
+	end
+	WOW.now = target
+end
+function WOW.GoTo(mapID, instance)
+	S.mapID = mapID
+	S.zone = WOW.maps[mapID] and WOW.maps[mapID][1] or "?"
+	S.instance = instance
+	WOW.Fire("ZONE_CHANGED_NEW_AREA")
+	WOW.Advance(1)
+end
+
+local SECRET = setmetatable({}, { __tostring = function() error("secret value used as string") end })
+WOW.SECRET = SECRET
+function issecretvalue(v) return v == SECRET end
+
+function wipe(t) for k in pairs(t) do t[k] = nil end return t end
+function GetTime() return WOW.now end
+function time() return 1764212400 + math.floor(WOW.now) end
+function date(fmt, t) return os.date(fmt, t or time()) end
+function UnitName() return "Chat-Bite" end
+function GetRealmName() return "Bite" end
+function UnitClass() return WOW.className, WOW.class, WOW.classID end
+function IsInRaid() return S.raid end
+function IsInGroup() return S.party or S.raid end
+function InCombatLockdown() return S.combat end
+function UnitAffectingCombat() return S.combat end
+function IsShiftKeyDown() return WOW.shift or false end
+function GetNumTalentTabs() return #S.talents end
+function GetTalentTabInfo(i) return i * 100, "Tree" .. i, "", 0, S.talents[i] end
+function GetRealZoneText(id) return nil end
+function GetInstanceInfo()
+	if S.instance then return S.instance.name, S.instance.type or "party", 1, "", S.instance.max or 5, 0, false, S.instance.id end
+	return S.zone, "none", 0, "", 0, 0, false, 0
+end
+C_Map = {
+	GetBestMapForUnit = function() if S.instance then return nil end return S.mapID end,
+	GetMapInfo = function(id)
+		local m = WOW.maps[id]
+		if m then return { mapID = id, name = m[1], mapType = m[2], parentMapID = m[3] } end
+	end,
+}
+C_Timer = { After = function(sec, fn) table.insert(WOW.timers, { at = WOW.now + sec, fn = fn }) end }
+function hooksecurefunc(t, name, fn)
+	if type(t) == "string" then t, name, fn = _G, t, name end
+	local orig = t[name]
+	t[name] = function(...) local r = { orig(...) }; fn(...); return unpack(r) end
+end
+
+C_Item = {
+	GetItemNameByID = function(id) return WOW.items[id] and WOW.items[id].name end,
+	GetItemIconByID = function(id) return 1000 + id end,
+	RequestLoadItemDataByID = function() end,
+	GetItemCount = function(id, includeBank)
+		local n = S.bags[id] or 0
+		if includeBank and (WOW.bankOpen or S.bankCountsWhenClosed) then n = n + (S.bank[id] or 0) end
+		return n
+	end,
+	GetItemSpell = function(id) local it = WOW.items[id]; if it then return it.spell, it.spellID end end,
+}
+function GetWeaponEnchantInfo()
+	local mh, oh = S.weapon.mh, S.weapon.oh
+	return mh ~= nil, mh and mh.left, 0, mh and mh.id, oh ~= nil, oh and oh.left, 0, oh and oh.id
+end
+C_UnitAuras = {
+	GetPlayerAuraBySpellID = function(id)
+		local a = S.auras[id]
+		if not a then return nil end
+		if S.secretAuras then return { expirationTime = SECRET } end
+		return { spellId = id, expirationTime = a.expirationTime, icon = a.icon, name = a.name }
+	end,
+	GetAuraDataByIndex = function(_, i)
+		local list = {}
+		for id, a in pairs(S.auras) do list[#list + 1] = { spellId = id, expirationTime = a.expirationTime, icon = a.icon, name = a.name } end
+		table.sort(list, function(x, y) return x.spellId < y.spellId end)
+		return list[i]
+	end,
+}
+
+-- Frames: explicit behaviour for what tests inspect, a permissive stub for
+-- everything else.
+local Stub
+Stub = setmetatable({}, { __call = function() return Stub end, __index = function() return Stub end })
+WOW.Stub = Stub
+local FrameMT = { __index = function(t, k) if type(k) == "string" and k:match("^%u") then return Stub end end }
+local function NewObject(kind, name, parent)
+	local f = setmetatable({ kind = kind, events = {}, scripts = {}, shown = true, checked = false, enabled = true, parent = parent }, FrameMT)
+	function f:RegisterEvent(e) self.events[e] = true end
+	function f:UnregisterEvent(e) self.events[e] = nil end
+	function f:SetScript(k, fn) self.scripts[k] = fn end
+	function f:GetScript(k) return self.scripts[k] end
+	function f:HookScript(k, fn) local prev = self.scripts[k]; self.scripts[k] = function(...) if prev then prev(...) end fn(...) end end
+	function f:Click(button) if self.scripts.OnClick then self.scripts.OnClick(self, button or "LeftButton") end end
+	function f:Show() local was = self.shown; self.shown = true; if not was and self.scripts.OnShow then self.scripts.OnShow(self) end end
+	function f:Hide() local was = self.shown; self.shown = false; if was and self.scripts.OnHide then self.scripts.OnHide(self) end end
+	function f:IsShown() return self.shown end
+	function f:IsVisible()
+		local p = self
+		while p do if p.shown == false then return false end p = p.parent end
+		return true
+	end
+	function f:SetShown(v) if v then self:Show() else self:Hide() end end
+	function f:SetParent(p) self.parent = p end
+	function f:GetParent() return self.parent end
+	function f:SetText(t) self.text = t end
+	function f:GetText() return self.text end
+	function f:SetChecked(v) self.checked = v and true or false end
+	function f:GetChecked() return self.checked end
+	function f:SetEnabled(v) self.enabled = v and true or false end
+	function f:HasFocus() return self.focus or false end
+	function f:ClearFocus() self.focus = false end
+	function f:GetStringWidth() return #(self.text or "") * 6 end
+	function f:SetSize(w, h) self.width, self.height = w, h end
+	function f:SetHeight(h) self.height = h end
+	function f:GetWidth() return self.width end
+	function f:GetHeight() return self.height end
+	function f:SetTexture(t) self.texture = t end
+	function f:SetDesaturated(v) self.desaturated = v end
+	function f:SetColorTexture() end
+	function f:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
+	function f:GetFrameStrata() return "MEDIUM" end
+	function f:CreateFontString() return NewObject("FontString", nil, self) end
+	function f:CreateTexture() return NewObject("Texture", nil, self) end
+	table.insert(WOW.frames, f)
+	if name then _G[name] = f end
+	return f
+end
+function CreateFrame(kind, name, parent) return NewObject(kind, name, parent) end
+UISpecialFrames = {}
+UIParent = CreateFrame("Frame", "UIParent")
+CharacterFrame = CreateFrame("Frame", "CharacterFrame", UIParent)
+CharacterFrame.shown = false
+GameTooltip = CreateFrame("GameTooltip", "GameTooltip")
+DEFAULT_CHAT_FRAME = { AddMessage = function(_, msg) table.insert(WOW.chat, msg) end }
+SlashCmdList = {}
+function ChatEdit_InsertLink(link) return false end
+
+-- Menu API: records the generated menu so tests can click its entries.
+MenuUtil = { CreateContextMenu = function(owner, generator)
+	local root = { entries = {} }
+	local function Describe(target, parentText)
+		local function add(kind, text, isSelected, setSelected, data)
+			local e = { kind = kind, text = text, isSelected = isSelected, setSelected = setSelected, data = data, parent = parentText }
+			table.insert(root.entries, e)
+			local element = Describe(setmetatable({}, FrameMT), text)
+			element.SetTooltip = function(_, fn) e.tooltip = fn end
+			element.SetScrollMode = function() end
+			return element
+		end
+		target.CreateTitle = function(_, t) return add("title", t) end
+		target.CreateDivider = function() return add("divider") end
+		target.CreateButton = function(_, t, fn) return add("button", t, nil, fn) end
+		target.CreateRadio = function(_, t, isSel, setSel, data) return add("radio", t, isSel, setSel, data) end
+		target.CreateCheckbox = function(_, t, isSel, setSel, data) return add("checkbox", t, isSel, setSel, data) end
+		return target
+	end
+	Describe(root, nil)
+	generator(owner, root)
+	WOW.lastMenu = root
+	local frame = CreateFrame("Frame"); frame.shown = false
+	return frame
+end }
+function WOW.MenuClick(text)
+	for _, e in ipairs(WOW.lastMenu.entries) do
+		if type(e.text) == "string" and e.text:find(text, 1, true) and e.setSelected then e.setSelected(e.data); return e end
+	end
+	error("menu entry not found: " .. text)
+end
+function WOW.MenuEntry(text)
+	for _, e in ipairs(WOW.lastMenu.entries) do
+		if type(e.text) == "string" and e.text:find(text, 1, true) then return e end
+	end
+end

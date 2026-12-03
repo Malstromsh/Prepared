@@ -1,0 +1,193 @@
+-- ShConsums - Context
+-- Where the character is and with whom, for the presets' conditions:
+--   group    : "solo", "party" or "raid"
+--   instance : "world", "dungeon", "raid", "pvp" or "arena"
+--   size     : maximum players of the raid instance (10, 20, 40...), else nil
+--   places   : "inst:<instanceID>" inside an instance, else "map:<uiMapID>"
+--              for the zone and its parent zones
+-- Every change bumps Context.version and calls the listeners.
+local _, ns = ...
+
+local Context = { name = "Context", version = 0, group = "solo", instance = "world", places = {} }
+ns.Context = Context
+
+local INSTANCE_TYPES = { none = "world", party = "dungeon", raid = "raid", pvp = "pvp", arena = "arena", scenario = "dungeon" }
+
+-- instanceID (8th return of GetInstanceInfo) -> { enUS name, kind }.
+-- The catalog also learns every instance and zone visited (db.placeNames).
+Context.INSTANCES = {
+	[389] = { "Ragefire Chasm", "dungeon" }, [43] = { "Wailing Caverns", "dungeon" }, [36] = { "The Deadmines", "dungeon" },
+	[33] = { "Shadowfang Keep", "dungeon" }, [48] = { "Blackfathom Deeps", "dungeon" }, [34] = { "The Stockade", "dungeon" },
+	[90] = { "Gnomeregan", "dungeon" }, [47] = { "Razorfen Kraul", "dungeon" }, [189] = { "Scarlet Monastery", "dungeon" },
+	[129] = { "Razorfen Downs", "dungeon" }, [70] = { "Uldaman", "dungeon" }, [209] = { "Zul'Farrak", "dungeon" },
+	[349] = { "Maraudon", "dungeon" }, [109] = { "The Temple of Atal'Hakkar", "dungeon" }, [230] = { "Blackrock Depths", "dungeon" },
+	[229] = { "Blackrock Spire", "dungeon" }, [429] = { "Dire Maul", "dungeon" }, [329] = { "Stratholme", "dungeon" },
+	[289] = { "Scholomance", "dungeon" },
+	[409] = { "Molten Core", "raid" }, [249] = { "Onyxia's Lair", "raid" }, [309] = { "Zul'Gurub", "raid" },
+	[469] = { "Blackwing Lair", "raid" }, [509] = { "Ruins of Ahn'Qiraj", "raid" }, [531] = { "Temple of Ahn'Qiraj", "raid" },
+	[533] = { "Naxxramas", "raid" },
+	[489] = { "Warsong Gulch", "pvp" }, [529] = { "Arathi Basin", "pvp" }, [30] = { "Alterac Valley", "pvp" },
+}
+
+Context.GROUPS = { { key = "solo", label = "Solo" }, { key = "party", label = "Party" }, { key = "raid", label = "Raid group" } }
+Context.INSTANCE_KINDS = { { key = "world", label = "Open world" }, { key = "dungeon", label = "Dungeon" },
+	{ key = "raid", label = "Raid instance" }, { key = "pvp", label = "Battleground" }, { key = "arena", label = "Arena" } }
+Context.SIZES = { 5, 10, 20, 25, 40 }
+
+local listeners = {}
+function Context.Listen(fn) table.insert(listeners, fn) end
+
+local function Changed()
+	Context.version = Context.version + 1
+	for _, fn in ipairs(listeners) do ns.SafeCall("Context listener", fn) end
+end
+
+local function SameSet(a, b)
+	for k in pairs(a) do if not b[k] then return false end end
+	for k in pairs(b) do if not a[k] then return false end end
+	return true
+end
+
+function Context.PlaceName(key)
+	local names = ns.db and ns.db.placeNames
+	if names and names[key] then return names[key] end
+	local inst = tonumber(key:match("^inst:(%d+)$"))
+	if inst then
+		local name = GetRealZoneText and GetRealZoneText(inst)
+		if type(name) == "string" and name ~= "" then return name end
+		return Context.INSTANCES[inst] and Context.INSTANCES[inst][1] or key
+	end
+	local map = tonumber(key:match("^map:(%d+)$"))
+	local info = map and C_Map and C_Map.GetMapInfo(map)
+	return info and info.name or key
+end
+
+-- Places a preset can name: the built-in instances plus every place visited.
+function Context.KnownPlaces()
+	local out, seen = {}, {}
+	local function add(key, kind)
+		if seen[key] then return end
+		seen[key] = true
+		out[#out + 1] = { key = key, kind = kind, name = Context.PlaceName(key) }
+	end
+	for id, info in pairs(Context.INSTANCES) do add("inst:" .. id, info[2]) end
+	for key, _ in pairs(ns.db and ns.db.placeNames or {}) do
+		local kind = ns.db.placeKinds and ns.db.placeKinds[key] or (key:match("^map:") and "zone" or "dungeon")
+		add(key, kind)
+	end
+	table.sort(out, function(a, b) return a.name < b.name end)
+	return out
+end
+
+function Context.Update()
+	local group = (IsInRaid and IsInRaid() and "raid") or (IsInGroup and IsInGroup() and "party") or "solo"
+	local name, itype, _, _, maxPlayers, _, _, instanceID = GetInstanceInfo()
+	itype = ns.Public(itype) or "none"
+	local instance = INSTANCE_TYPES[itype] or itype
+	local size = (instance == "raid" and tonumber(ns.Public(maxPlayers)) or nil)
+	if size == 0 then size = nil end
+	local places, primary = {}, nil
+	instanceID = tonumber(ns.Public(instanceID))
+	if itype ~= "none" and instanceID then
+		primary = "inst:" .. instanceID
+		places[primary] = true
+		name = ns.Public(name)
+		if name and name ~= "" and ns.db then
+			ns.db.placeNames = ns.db.placeNames or {}
+			ns.db.placeKinds = ns.db.placeKinds or {}
+			ns.db.placeNames[primary] = name
+			ns.db.placeKinds[primary] = instance
+		end
+	elseif C_Map and C_Map.GetBestMapForUnit then
+		local id, guard = C_Map.GetBestMapForUnit("player"), 0
+		while id and id > 0 and guard < 8 do
+			local info = C_Map.GetMapInfo(id)
+			if not info then break end
+			if (info.mapType or 0) >= 3 then -- zones and below; not continents
+				places["map:" .. id] = true
+				if not primary or info.mapType == 3 then primary = "map:" .. id end
+			end
+			id = info.parentMapID
+			guard = guard + 1
+		end
+	end
+	Context.primary = primary
+	if group == Context.group and instance == Context.instance and size == Context.size and SameSet(places, Context.places) then
+		return
+	end
+	Context.group, Context.instance, Context.size, Context.places = group, instance, size, places
+	Changed()
+end
+
+-- Snapshot handed to the conditions.
+function Context.Get()
+	return { group = Context.group, instance = Context.instance, size = Context.size, places = Context.places }
+end
+
+function Context.Describe()
+	local places = {}
+	for k in pairs(Context.places) do places[#places + 1] = Context.PlaceName(k) end
+	table.sort(places)
+	return string.format("%s, %s%s%s", Context.group, Context.instance, Context.size and (" " .. Context.size) or "",
+		#places > 0 and (", " .. table.concat(places, " / ")) or "")
+end
+
+-------------------------------------------------------------------------------
+-- Conditions: { group = set, instance = set, size = set, places = set }.
+-- Every condition set must contain the current value (an absent or empty set
+-- matches anything); within a set any value matches.
+-------------------------------------------------------------------------------
+local function IsEmpty(t) return not t or next(t) == nil end
+
+function Context.Matches(cond, ctx)
+	ctx = ctx or Context.Get()
+	if not cond then return true end
+	if not IsEmpty(cond.group) and not cond.group[ctx.group] then return false end
+	if not IsEmpty(cond.instance) and not cond.instance[ctx.instance] then return false end
+	if not IsEmpty(cond.size) and not (ctx.size and cond.size[ctx.size]) then return false end
+	if not IsEmpty(cond.places) then
+		local any = false
+		for key in pairs(ctx.places or {}) do if cond.places[key] then any = true break end end
+		if not any then return false end
+	end
+	return true
+end
+
+function Context.IsAny(cond)
+	return not cond or (IsEmpty(cond.group) and IsEmpty(cond.instance) and IsEmpty(cond.size) and IsEmpty(cond.places))
+end
+
+-- Short text of a condition, for the preset list and the tracker title.
+function Context.DescribeCond(cond)
+	if Context.IsAny(cond) then return "anywhere" end
+	local parts = {}
+	local function labels(set, list)
+		local out = {}
+		for _, e in ipairs(list) do if set[e.key] then out[#out + 1] = e.label end end
+		return table.concat(out, "/")
+	end
+	if not IsEmpty(cond.group) then parts[#parts + 1] = labels(cond.group, Context.GROUPS) end
+	if not IsEmpty(cond.instance) then parts[#parts + 1] = labels(cond.instance, Context.INSTANCE_KINDS) end
+	if not IsEmpty(cond.size) then
+		local sizes = {}
+		for _, n in ipairs(Context.SIZES) do if cond.size[n] then sizes[#sizes + 1] = tostring(n) end end
+		parts[#parts + 1] = table.concat(sizes, "/") .. " players"
+	end
+	if not IsEmpty(cond.places) then
+		local names = {}
+		for key in pairs(cond.places) do names[#names + 1] = Context.PlaceName(key) end
+		table.sort(names)
+		parts[#parts + 1] = table.concat(names, "/")
+	end
+	return table.concat(parts, ", ")
+end
+
+function Context.OnLogin()
+	Context.Update()
+	local update = ns.Debounce(0.3, Context.Update)
+	for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS",
+		"GROUP_ROSTER_UPDATE", "RAID_INSTANCE_WELCOME" }) do
+		ns.On(e, update)
+	end
+end
+ns.RegisterModule(Context)

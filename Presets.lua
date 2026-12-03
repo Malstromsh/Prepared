@@ -1,0 +1,183 @@
+-- ShConsums - Presets
+-- A preset is a list of consumables for an activity:
+--   { id, name, class, auto, cond, items = { { id = itemID, want = n, slot = "mh"|"oh" }, ... } }
+-- class    : class file name of the characters it applies to
+-- auto     : activates by itself when cond matches (Context.Matches)
+-- want     : how many to carry (shopping list)
+-- slot     : weapon hand for stones, oils and imbues
+-- The active preset is the one the character forced, else the first
+-- automatic preset of its class (list order = priority) whose condition
+-- matches.
+local _, ns = ...
+
+local Presets = { name = "Presets" }
+ns.Presets = Presets
+
+local listeners = {}
+function Presets.Listen(fn) table.insert(listeners, fn) end
+function Presets.Changed()
+	Presets.Resolve()
+	for _, fn in ipairs(listeners) do ns.SafeCall("Presets listener", fn) end
+end
+
+function Presets.All() return ns.db.presets end
+
+function Presets.Get(id)
+	for _, p in ipairs(ns.db.presets) do if p.id == id then return p end end
+end
+
+-- Presets of the character's class, in priority order.
+function Presets.Mine()
+	local class = ns.ClassInfo()
+	local out = {}
+	for _, p in ipairs(ns.db.presets) do
+		if p.class == class then out[#out + 1] = p end
+	end
+	return out
+end
+
+function Presets.New(name, copyFrom)
+	local db = ns.db
+	local p = { id = db.nextId, name = name or "New preset", class = (ns.ClassInfo()), auto = true, cond = {}, items = {} }
+	db.nextId = db.nextId + 1
+	if copyFrom then
+		p.auto = copyFrom.auto
+		for k, set in pairs(copyFrom.cond or {}) do
+			p.cond[k] = {}
+			for v in pairs(set) do p.cond[k][v] = true end
+		end
+		for _, e in ipairs(copyFrom.items) do p.items[#p.items + 1] = { id = e.id, want = e.want, slot = e.slot } end
+	end
+	table.insert(db.presets, 1, p) -- a new preset is the most specific: first
+	Presets.Changed()
+	return p
+end
+
+function Presets.Delete(id)
+	for i, p in ipairs(ns.db.presets) do
+		if p.id == id then table.remove(ns.db.presets, i) break end
+	end
+	for _, char in pairs(ns.db.chars) do
+		if char.forced == id then char.forced = nil end
+	end
+	Presets.Changed()
+end
+
+-- Moves a preset up (-1) or down (+1) among the presets of its class.
+function Presets.Move(id, dir)
+	local list = ns.db.presets
+	local index
+	for i, p in ipairs(list) do if p.id == id then index = i break end end
+	if not index then return end
+	local class, j = list[index].class, index + dir
+	while list[j] and list[j].class ~= class do j = j + dir end
+	if not list[j] then return end
+	list[index], list[j] = list[j], list[index]
+	Presets.Changed()
+end
+
+-------------------------------------------------------------------------------
+-- Items
+-------------------------------------------------------------------------------
+function Presets.AddItem(p, itemID)
+	for _, e in ipairs(p.items) do if e.id == itemID then return e end end
+	local c = ns.Catalog.Get(itemID)
+	local e = { id = itemID, want = 1 }
+	if c and ns.Catalog.WEAPON_KINDS[c.k] then
+		-- second stone of the same kind goes to the off hand
+		e.slot = "mh"
+		for _, o in ipairs(p.items) do
+			local oc = ns.Catalog.Get(o.id)
+			if oc and oc.k == c.k and o.slot == "mh" then e.slot = "oh" end
+		end
+	end
+	table.insert(p.items, e)
+	Presets.Changed()
+	return e
+end
+
+function Presets.RemoveItem(p, index)
+	table.remove(p.items, index)
+	Presets.Changed()
+end
+
+-- [index] = { names of the other items of the preset it does not stack with }
+function Presets.Conflicts(p)
+	local out = {}
+	for i, a in ipairs(p.items) do
+		local ca = ns.Catalog.Get(a.id)
+		for j, b in ipairs(p.items) do
+			local cb = ns.Catalog.Get(b.id)
+			if i ~= j and ca and cb then
+				local clash = (ca.g and ca.g == cb.g)
+					or (ca.k == "flask" and cb.k == "flask")
+					or (ca.k == "food" and cb.k == "food")
+					or (ns.Catalog.WEAPON_KINDS[ca.k] and ca.k == cb.k and (a.slot or "mh") == (b.slot or "mh"))
+				if clash then
+					out[i] = out[i] or {}
+					table.insert(out[i], ns.Catalog.Name(b.id))
+				end
+			end
+		end
+	end
+	return out
+end
+
+-------------------------------------------------------------------------------
+-- Active preset
+-------------------------------------------------------------------------------
+function Presets.Match(ctx)
+	for _, p in ipairs(Presets.Mine()) do
+		if p.auto and ns.Context.Matches(p.cond, ctx) then return p end
+	end
+end
+
+-- Returns the active preset and how it was chosen ("forced" / "auto").
+function Presets.Resolve()
+	local forced = ns.char.forced and Presets.Get(ns.char.forced)
+	local active, how
+	if forced then active, how = forced, "forced"
+	else
+		ns.char.forced = nil
+		active = Presets.Match()
+		how = active and "auto" or nil
+	end
+	local changed = active ~= Presets.active
+	Presets.active, Presets.how = active, how
+	if changed and Presets.announce then
+		if active then ns.Print("preset |cffffd100%s|r (%s)", active.name, how)
+		else ns.Print("no preset for here") end
+	end
+	return active, how
+end
+
+function Presets.Active() return Presets.active, Presets.how end
+
+-- id: a preset to force, or nil to go back to automatic.
+function Presets.Force(id)
+	ns.char.forced = id
+	Presets.Changed()
+end
+
+-------------------------------------------------------------------------------
+-- Shopping list: what is missing in the bags, and what the bank can cover.
+-------------------------------------------------------------------------------
+function Presets.Shopping(p)
+	local rows = {}
+	for _, e in ipairs(p and p.items or {}) do
+		local want = e.want or 0
+		local bags, bank = ns.Stock.Bags(e.id), ns.Stock.Bank(e.id)
+		local need = math.max(0, want - bags)
+		local fromBank = math.min(need, bank)
+		rows[#rows + 1] = { id = e.id, want = want, bags = bags, bank = bank, need = need,
+			fromBank = fromBank, toGet = need - fromBank }
+	end
+	return rows
+end
+
+function Presets.OnLogin()
+	Presets.Resolve()
+	Presets.announce = true
+	ns.Context.Listen(Presets.Changed)
+end
+ns.RegisterModule(Presets)
