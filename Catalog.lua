@@ -143,8 +143,8 @@ function Catalog.Relevant(c, roles)
 end
 
 -- Items of one kind for the picker, sorted by level then name: one entry
--- per consumable (not per id), the character's roles and, unless allLevels,
--- the best of each bucket. showAll lifts both filters.
+-- per consumable (not per id), the character's roles, what its level allows
+-- and, unless allLevels, the best of each bucket. showAll lifts every filter.
 function Catalog.List(kind, showAll, allLevels)
 	local roles = Catalog.ActiveRoles()
 	local out = {}
@@ -153,7 +153,17 @@ function Catalog.List(kind, showAll, allLevels)
 			out[#out + 1] = c
 		end
 	end
-	if not (showAll or allLevels) then out = Catalog.BestOnly(out) end
+	if not showAll then
+		if allLevels then
+			-- every rank, but none the character cannot use yet
+			local level = UnitLevel and tonumber(UnitLevel("player")) or 60
+			local usable = {}
+			for _, c in ipairs(out) do if (c.lvl or 0) <= level then usable[#usable + 1] = c end end
+			out = usable
+		else
+			out = Catalog.BestOnly(out)
+		end
+	end
 	table.sort(out, function(a, b)
 		if (a.lvl or 0) ~= (b.lvl or 0) then return (a.lvl or 0) > (b.lvl or 0) end
 		return a.n < b.n

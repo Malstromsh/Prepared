@@ -33,6 +33,12 @@ function RUN()
 	check(potions[MAJOR_HEAL], "healing potion is for everyone")
 	check(not elixirs[2457], "Elixir of Minor Agility: a lower rank, hidden")
 	check(names(ns.Catalog.List("elixir", false, true))[2457], "lower ranks shown on demand")
+	UnitLevel = function() return 20 end
+	local low = names(ns.Catalog.List("elixir", false, true))
+	check(low[2457] and not low[MONGOOSE], "level 20, lower ranks: nothing above level 20")
+	check(not names(ns.Catalog.List("elixir"))[MONGOOSE], "level 20: no mongoose")
+	check(names(ns.Catalog.List("elixir", true))[MONGOOSE], "show all: everything")
+	UnitLevel = nil
 	check(elixirs[9187], "Greater Agility kept as the second rank")
 	local food = names(ns.Catalog.List("food"))
 	check(food[21151] and food[12217], "rum and chili kept whatever their level")

@@ -877,7 +877,7 @@ function ConfigUI.CreateOptionsPage(f)
 	o.pickerTitle.line:SetWidth(colW - 4)
 	o.roles = W.DropButton(o.picker, 180, RolesMenu)
 	Row(o.picker, o.picker, "Offer consumables for", o.roles, -14)
-	o.showAll = W.Check(o.picker, "Show all consumables (every class, role and rank)", function(checked)
+	o.showAll = W.Check(o.picker, "Show all consumables (every class, role, rank and level)", function(checked)
 		ns.char.showAll = checked or nil
 		ConfigUI.RefreshOptions()
 	end)
