@@ -196,6 +196,27 @@ end
 
 -- Asks for a line of text (a name); onAccept(text). Without the game's
 -- dialogs (tests) the default is accepted.
+-- A text to copy (a link): shown selected in a dialog's box, Ctrl+C then
+-- Enter or Escape. The box keeps the text whatever is typed.
+function W.CopyBox(text, value)
+	if not (StaticPopup_Show and StaticPopupDialogs) then return ns.Print(value) end
+	StaticPopupDialogs.SHCONSUMS_COPY = StaticPopupDialogs.SHCONSUMS_COPY or {
+		button1 = CLOSE or "Close", hasEditBox = true, editBoxWidth = 340, maxLetters = 0,
+		timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+		OnShow = function(self, data)
+			local box = self.editBox or self.EditBox
+			if box then box:SetText(data.value); box:HighlightText(); box:SetFocus() end
+		end,
+		EditBoxOnTextChanged = function(self, data)
+			if data and self:GetText() ~= data.value then self:SetText(data.value); self:HighlightText() end
+		end,
+		EditBoxOnEnterPressed = function(self) self:GetParent():Hide() end,
+		EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+	}
+	StaticPopupDialogs.SHCONSUMS_COPY.text = text .. "\n" .. "Ctrl+C to copy"
+	StaticPopup_Show("SHCONSUMS_COPY", nil, nil, { value = value })
+end
+
 function W.Prompt(text, default, onAccept)
 	if not (StaticPopup_Show and StaticPopupDialogs) then return onAccept(default) end
 	StaticPopupDialogs.SHCONSUMS_PROMPT = StaticPopupDialogs.SHCONSUMS_PROMPT or {

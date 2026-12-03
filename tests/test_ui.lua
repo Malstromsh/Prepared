@@ -80,6 +80,11 @@ function RUN()
 	-- an item turned off stays in the list but is ignored
 	row.hover.scripts.OnMouseUp(row.hover, "RightButton")
 	check(WOW.MenuEntry("Move to the top") and WOW.MenuEntry("Link in chat"), "right-click menu")
+	local copied
+	ns.Widgets.CopyBox = function(_, value) copied = value end
+	WOW.MenuClick("Wowhead link")
+	eq(copied, "https://www.wowhead.com/forever/item=" .. p.items[1].id, "wowhead link to copy")
+	row.hover.scripts.OnMouseUp(row.hover, "RightButton")
 	WOW.MenuClick("In use")
 	check(p.items[1].off, "item turned off")
 	WOW.Advance(1)

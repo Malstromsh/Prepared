@@ -468,6 +468,9 @@ local function ItemMenu(owner, root)
 	local bottom = root:CreateButton("Move to the bottom", function() ns.Presets.MoveItem(p, index, n) end)
 	if index == 1 and top.SetEnabled then top:SetEnabled(false) end
 	if index == n and bottom.SetEnabled then bottom:SetEnabled(false) end
+	root:CreateButton("Wowhead link", function()
+		W.CopyBox(ns.Catalog.Name(e.id) .. " on Wowhead", "https://www.wowhead.com/forever/item=" .. e.id)
+	end)
 	root:CreateButton("Link in chat", function()
 		local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 		local _, link = info(e.id)
