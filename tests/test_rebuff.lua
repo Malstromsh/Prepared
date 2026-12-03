@@ -86,6 +86,21 @@ function RUN()
 	id, why = nextId()
 	check(id ~= MONGOOSE, "turned off: skipped")
 
+	-- move mode
+	ns.Commands.Run("move")
+	local m = ns.Rebuff.mover
+	check(m:IsShown(), "/cons move shows the handle")
+	m.scripts.OnDragStart(m); m.scripts.OnDragStop(m)
+	check(ns.settings.rebuffPos ~= nil, "position saved")
+	m.scripts.OnMouseUp(m, "RightButton")
+	check(not m:IsShown(), "right-click: done")
+	ns.Commands.Run("reset")
+	check(ns.settings.rebuffPos == nil, "/cons reset")
+	ns.Commands.Run("move")
+	WOW.state.combat = true; WOW.Fire("PLAYER_REGEN_DISABLED")
+	check(not m:IsShown(), "move mode ends in combat")
+	WOW.state.combat = false
+
 	-- option: hide the button
 	ns.settings.rebuffShown = false
 	ns.Rebuff.ApplyShown()

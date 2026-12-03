@@ -5,6 +5,7 @@
 -- /cons auto       back to the automatic preset
 -- /cons force <n>  force the preset named <n> (start of the name is enough)
 -- /cons status     active preset and where the character is
+-- /cons move       move the rebuff button (again: done); /cons reset puts it back
 local _, ns = ...
 
 local Commands = { name = "Commands" }
@@ -39,13 +40,15 @@ function Commands.Run(msg)
 	if cmd == "" or cmd == "config" then ns.ConfigUI.Toggle()
 	elseif cmd == "prep" or cmd == "check" then ns.Prep.Toggle()
 	elseif cmd == "list" then List()
+	elseif cmd == "move" then ns.Rebuff.SetMoving(not ns.Rebuff.mover:IsShown())
+	elseif cmd == "reset" then ns.Rebuff.ResetPosition(); ns.Print("rebuff button back to its place")
 	elseif cmd == "auto" then ns.Presets.Force(nil)
 	elseif cmd == "force" then Force(rest)
 	elseif cmd == "status" then
 		local p, how = ns.Presets.Active()
 		ns.Print("preset: %s (%s); here: %s", p and p.name or "none", how or "-", ns.Context.Describe())
 	else
-		ns.Print("/cons, /cons prep, /cons list, /cons auto, /cons force <name>, /cons status")
+		ns.Print("/cons, /cons prep, /cons list, /cons move, /cons reset, /cons auto, /cons force <name>, /cons status")
 	end
 end
 

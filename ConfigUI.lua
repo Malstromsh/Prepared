@@ -827,14 +827,20 @@ function ConfigUI.CreateOptionsPage(f)
 		ConfigUI.RefreshOptions()
 	end)
 	o.rebuff:SetPoint("TOPLEFT", o.rebuffTitle, "BOTTOMLEFT", 0, -8)
-	o.rebuffLock = W.Check(page, "Lock it (right-drag moves it)", function(checked)
+	o.rebuffLock = W.Check(page, "Lock it (else right-drag moves it)", function(checked)
 		s().rebuffLocked = checked
 	end)
 	o.rebuffLock:SetPoint("TOPLEFT", o.rebuff, "BOTTOMLEFT", 20, -2)
+	o.rebuffMove = W.Button(page, "Move", 90, 22)
+	o.rebuffMove:SetPoint("TOPLEFT", o.rebuffLock, "BOTTOMLEFT", 0, -4)
+	o.rebuffMove:SetScript("OnClick", function() ns.Rebuff.SetMoving(not ns.Rebuff.mover:IsShown()) end)
+	o.rebuffReset = W.Button(page, "Reset position", 110, 22)
+	o.rebuffReset:SetPoint("LEFT", o.rebuffMove, "RIGHT", 6, 0)
+	o.rebuffReset:SetScript("OnClick", function() ns.Rebuff.ResetPosition() end)
 	o.rebuffHelp = W.Text(page, "GameFontDisableSmall", "One press per consumable, out of combat: weapon stones first "
 		.. "(standing), then the food, then elixirs and flasks while eating, then the foods that stack with Well Fed. "
 		.. "A key can be bound in Key Bindings > AddOns > " .. ns.DISPLAY_NAME .. ".")
-	o.rebuffHelp:SetPoint("TOPLEFT", o.rebuffLock, "BOTTOMLEFT", -20, -8)
+	o.rebuffHelp:SetPoint("TOPLEFT", o.rebuffMove, "BOTTOMLEFT", -20, -10)
 	o.rebuffHelp:SetWidth(320)
 	o.rebuffHelp:SetJustifyH("LEFT")
 	o.warnLabel = W.Text(page, "GameFontHighlightSmall", "Time left shown in orange under:")
@@ -877,6 +883,7 @@ function ConfigUI.RefreshOptions()
 	o.rebuff:SetChecked(s.rebuffShown ~= false)
 	o.rebuffLock:SetChecked(s.rebuffLocked)
 	o.rebuffLock:SetEnabled(s.rebuffShown ~= false)
+	o.rebuffMove:SetText(ns.Rebuff.mover and ns.Rebuff.mover:IsShown() and "Done" or "Move")
 end
 
 function ConfigUI.Show() ConfigUI.Create():Show() end

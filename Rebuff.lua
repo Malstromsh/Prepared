@@ -120,7 +120,7 @@ function Rebuff.Create()
 	local b = CreateFrame("Button", "ShConsumsRebuffButton", UIParent, "SecureActionButtonTemplate")
 	Rebuff.button = b
 	b:SetSize(SIZE, SIZE)
-	b:SetFrameStrata("MEDIUM")
+	b:SetFrameStrata("HIGH")
 	b:SetClampedToScreen(true)
 	b:RegisterForClicks("AnyUp", "AnyDown")
 	b.icon = b:CreateTexture(nil, "ARTWORK")
@@ -150,7 +150,7 @@ function Rebuff.Create()
 				combat = "Not in combat" }
 			GameTooltip:SetText(texts[why] or "Nothing to do")
 		end
-		GameTooltip:AddLine("Click or key binding: use the next consumable. Right-drag to move.", 0.6, 0.6, 0.6, true)
+		GameTooltip:AddLine("Click or key binding: use the next consumable. Right-drag (or /cons move) to move it.", 0.6, 0.6, 0.6, true)
 		GameTooltip:Show()
 	end)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -166,13 +166,69 @@ function Rebuff.Create()
 		local point, _, rel, x, y = self:GetPoint(1)
 		ns.settings.rebuffPos = { point, rel, x, y }
 	end)
-	local pos = ns.settings.rebuffPos
-	if pos then b:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else b:SetPoint("CENTER", UIParent, "CENTER", 0, -180) end
+	Rebuff.Place()
+	Rebuff.CreateMover()
 
 	-- the game hides it in combat (no addon code can show or hide it then)
 	if RegisterStateDriver then RegisterStateDriver(b, "visibility", "[combat] hide; show") end
 	Rebuff.ApplyShown()
 	return b
+end
+
+function Rebuff.Place()
+	local b = Rebuff.button
+	if not b or ns.InCombat() then return end
+	b:ClearAllPoints()
+	local pos = ns.settings.rebuffPos
+	if pos then b:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else b:SetPoint("CENTER", UIParent, "CENTER", 0, 120) end
+end
+
+-- Move mode: a handle above every other frame (the button may sit under
+-- action bars or unit frames that take the mouse), left-drag to move.
+function Rebuff.CreateMover()
+	local b = Rebuff.button
+	local m = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+	Rebuff.mover = m
+	m:SetFrameStrata("DIALOG")
+	m:SetPoint("TOPLEFT", b, "TOPLEFT", -4, 4)
+	m:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 4, -4)
+	if m.SetBackdrop then
+		m:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 2 })
+		m:SetBackdropColor(0.2, 0.8, 0.2, 0.35)
+		m:SetBackdropBorderColor(0.4, 1, 0.4, 1)
+	end
+	m.text = W.Text(m, "GameFontHighlightSmall", "drag me\nright-click: done")
+	m.text:SetPoint("TOP", m, "BOTTOM", 0, -2)
+	m:EnableMouse(true)
+	m:RegisterForDrag("LeftButton")
+	m:SetScript("OnDragStart", function() if not ns.InCombat() then b:StartMoving() end end)
+	m:SetScript("OnDragStop", function()
+		b:StopMovingOrSizing()
+		local point, _, rel, x, y = b:GetPoint(1)
+		ns.settings.rebuffPos = { point, rel, x, y }
+	end)
+	m:SetScript("OnMouseUp", function(_, button) if button == "RightButton" then Rebuff.SetMoving(false) end end)
+	m:Hide()
+end
+
+function Rebuff.SetMoving(on)
+	if not Rebuff.mover then return end
+	if on and ns.InCombat() then return ns.Print("not in combat") end
+	if on then
+		if ns.settings.rebuffShown == false then
+			ns.settings.rebuffShown = true
+			Rebuff.ApplyShown()
+		end
+		Rebuff.mover:Show()
+	else
+		Rebuff.mover:Hide()
+	end
+	if ns.ConfigUI and ns.ConfigUI.RefreshOptions then ns.ConfigUI.RefreshOptions() end
+end
+
+function Rebuff.ResetPosition()
+	ns.settings.rebuffPos = nil
+	Rebuff.Place()
 end
 
 function Rebuff.ApplyShown()
@@ -217,6 +273,7 @@ function Rebuff.OnLogin()
 	ns.Presets.Listen(refresh)
 	ns.Stock.Listen(refresh)
 	ns.On("PLAYER_REGEN_ENABLED", function() Rebuff.ApplyShown(); refresh() end)
+	ns.On("PLAYER_REGEN_DISABLED", function() Rebuff.SetMoving(false) end)
 	ns.On("PLAYER_STARTED_MOVING", StopEating)
 	if hooksecurefunc and StaticPopup_Show then
 		hooksecurefunc("StaticPopup_Show", function() refresh() end)
