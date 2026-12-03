@@ -359,6 +359,15 @@ local function SaveWant(box)
 	ns.Presets.Changed()
 end
 
+function ConfigUI.HighlightRows()
+	local f = ConfigUI.frame
+	local over = f and f.scroll:IsMouseOver()
+	for _, row in ipairs(ConfigUI.itemRows) do
+		local on = over and row:IsShown() and row:IsMouseOver() or false
+		if row.highlight:IsShown() ~= on then row.highlight:SetShown(on) end
+	end
+end
+
 -- Next or previous multiple of the stack (by one with Shift).
 function ConfigUI.StepWant(want, stack, dir, single)
 	want, stack = want or 0, math.max(1, stack or 1)
@@ -406,6 +415,11 @@ local function CreateItemRow(parent, i)
 	local row = CreateFrame("Frame", nil, parent)
 	row:SetSize(parent:GetWidth() or 470, ITEM_ROW_H)
 	row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(i - 1) * ITEM_ROW_H)
+	-- shown while the mouse is anywhere on the line (ConfigUI.HighlightRows)
+	row.highlight = row:CreateTexture(nil, "BACKGROUND")
+	row.highlight:SetAllPoints()
+	row.highlight:SetColorTexture(1, 1, 1, 0.07)
+	row.highlight:Hide()
 	row.hover = CreateFrame("Frame", nil, row)
 	row.hover:SetPoint("TOPLEFT", row, "TOPLEFT", 26, 0)
 	row.hover:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -NAME_RIGHT, 0)
@@ -720,6 +734,9 @@ function ConfigUI.Create()
 	f.content = CreateFrame("Frame", nil, f.scroll)
 	f.content:SetSize(WIDTH - x - 12 - 36, ITEM_ROW_H)
 	f.scroll:SetScrollChild(f.content)
+	-- the line under the mouse is highlighted, whichever of its parts the
+	-- mouse is on (checkbox, name, count, buttons)
+	f.content:SetScript("OnUpdate", function() ConfigUI.HighlightRows() end)
 	-- dropping an item from the bags anywhere on the list adds it
 	f.drop = CreateFrame("Button", nil, f.itemsPanel)
 	f.drop:SetAllPoints(f.scroll)

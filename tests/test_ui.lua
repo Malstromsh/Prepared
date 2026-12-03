@@ -136,8 +136,17 @@ function RUN()
 	check(p.auto == false, "manual only from the header")
 	f.auto:SetChecked(true); f.auto:Click()
 
-	-- keep in bags: -/+ by stack, Shift by one
+	-- the line under the mouse is highlighted
 	local row1 = ns.ConfigUI.itemRows[1]
+	f.scroll.IsMouseOver = function() return true end
+	for _, r in ipairs(ns.ConfigUI.itemRows) do r.IsMouseOver = function() return r == row1 end end
+	f.content.scripts.OnUpdate(f.content, 0)
+	check(row1.highlight:IsShown() and not ns.ConfigUI.itemRows[2].highlight:IsShown(), "hovered line highlighted")
+	f.scroll.IsMouseOver = function() return false end
+	f.content.scripts.OnUpdate(f.content, 0)
+	check(not row1.highlight:IsShown(), "no highlight once the mouse leaves the list")
+
+	-- keep in bags: -/+ by stack, Shift by one
 	local e1 = p.items[1]
 	WOW.items[e1.id] = WOW.items[e1.id] or { name = "x" }
 	WOW.items[e1.id].stack = 20
