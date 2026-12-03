@@ -21,7 +21,7 @@ function RUN()
 	ns.TrackerUI.ApplyLook()
 	eq(tracker:GetWidth(), 250, "tracker width")
 	eq(tracker.scale, 1.1, "tracker scale")
-	eq(ns.TrackerUI.rows[1]:GetWidth(), 238, "rows follow the width")
+	eq(ns.TrackerUI.rows[1]:GetWidth(), 230, "rows follow the width")
 
 	-- docked on the left of the sheet
 	look.side = "left"
@@ -54,7 +54,7 @@ function RUN()
 	check(r2.point[4] == 34 and r2.point[5] == 0, "second cell beside the first")
 	look.compact = false
 	ns.TrackerUI.ApplyLook()
-	check(ns.TrackerUI.rows[1].name:IsShown() and ns.TrackerUI.rows[2].point[5] == -18, "back to lines")
+	check(ns.TrackerUI.rows[1].name:IsShown() and ns.TrackerUI.rows[2].point[5] == -20, "back to lines")
 
 	-- rebuff button: size, preview of the next one
 	local frame, b = ShConsumsRebuff, ShConsumsRebuffButton

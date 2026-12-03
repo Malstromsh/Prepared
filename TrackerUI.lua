@@ -8,14 +8,16 @@ local W = ns.Widgets
 local TrackerUI = { name = "TrackerUI", rows = {} }
 ns.TrackerUI = TrackerUI
 
-local ROW_HEIGHT, ICON = 18, 16
+local ROW_HEIGHT, ICON = 20, 16
+local PAD = 10 -- inner margin of the frame
 local CELL_W, CELL_H, CELL_ICON = 34, 38, 24 -- compact mode: icons in a grid
 local function Width() return (ns.Look() and ns.Look().width) or 214 end
+local function Inner() return Width() - 2 * PAD end -- width of the lines
 local GOLD, GREY, ORANGE, RED, GREEN = "ffd100", "808080", "ff9933", "ff4040", "66dd66"
 
 local function CreateRow(parent, i)
 	local row = CreateFrame("Button", nil, parent)
-	row:SetSize(Width() - 12, ROW_HEIGHT)
+	row:SetSize(Inner(), ROW_HEIGHT)
 	row:SetPoint("TOPLEFT", parent.content, "TOPLEFT", 0, -(i - 1) * ROW_HEIGHT)
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
@@ -85,28 +87,32 @@ local function BuildFrame(f)
 	-- the preset's icon, then its name
 	f.titleIcon = f:CreateTexture(nil, "ARTWORK")
 	f.titleIcon:SetSize(14, 14)
-	f.titleIcon:SetPoint("TOPLEFT", 8, -6)
+	f.titleIcon:SetPoint("TOPLEFT", PAD, -PAD + 1)
 	f.titleIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	f.title = W.Text(f, "GameFontNormal")
-	f.title:SetPoint("TOPLEFT", 26, -7)
-	f.title:SetPoint("RIGHT", f, "RIGHT", -24, 0)
+	f.title:SetPoint("TOPLEFT", PAD + 18, -PAD)
+	f.title:SetPoint("RIGHT", f, "RIGHT", -28, 0)
+	if f.title.SetWordWrap then f.title:SetWordWrap(false) end
 	f.title:SetJustifyH("LEFT")
 	f.sub = W.Text(f, "GameFontDisableSmall")
-	f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -1)
-	f.sub:SetPoint("RIGHT", f, "RIGHT", -8, 0)
+	f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -2)
+	f.sub:SetPoint("RIGHT", f, "RIGHT", -PAD, 0)
+	-- one line: long conditions are cut, not wrapped over the lines below
+	if f.sub.SetWordWrap then f.sub:SetWordWrap(false) end
+	if f.sub.SetMaxLines then f.sub:SetMaxLines(1) end
 	f.sub:SetJustifyH("LEFT")
 	f.gear = CreateFrame("Button", nil, f)
 	f.gear:SetSize(16, 16)
-	f.gear:SetPoint("TOPRIGHT", -6, -6)
+	f.gear:SetPoint("TOPRIGHT", -PAD + 2, -PAD + 2)
 	f.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
 	f.gear:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(ns.DISPLAY_NAME .. " presets"); GameTooltip:Show()
 	end)
 	f.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.content = CreateFrame("Frame", nil, f)
-	f.content:SetSize(Width() - 12, ROW_HEIGHT)
+	f.content:SetSize(Inner(), ROW_HEIGHT)
 	f.footer = CreateFrame("Button", nil, f)
-	f.footer:SetSize(Width() - 16, 14)
+	f.footer:SetSize(Inner(), 14)
 	f.footer.text = W.Text(f.footer, "GameFontNormalSmall")
 	f.footer.text:SetAllPoints()
 	f.footer.text:SetJustifyH("LEFT")
@@ -255,8 +261,8 @@ local function ApplyFrameLook(f, look)
 		f:SetBackdropBorderColor(b[1], b[2], b[3], look.borderShown and b[4] or 0)
 	end
 	f:SetWidth(Width())
-	f.content:SetWidth(Width() - 12)
-	f.footer:SetWidth(Width() - 16)
+	f.content:SetWidth(Inner())
+	f.footer:SetWidth(Inner())
 	for _, row in ipairs(f.rows) do row.compact = nil end -- laid out again
 	f.title:SetShown(look.showTitle)
 	f.titleIcon:SetShown(look.showTitle)
@@ -265,8 +271,8 @@ local function ApplyFrameLook(f, look)
 	f.content:ClearAllPoints()
 	-- under the title, from the frame's left edge (the title is indented
 	-- by the preset's icon)
-	if look.showTitle then f.content:SetPoint("TOPLEFT", f.sub, "BOTTOMLEFT", -18, -4)
-	else f.content:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -7) end
+	if look.showTitle then f.content:SetPoint("TOPLEFT", f.sub, "BOTTOMLEFT", -18, -8)
+	else f.content:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -PAD) end
 end
 
 function TrackerUI.ApplyLook()
@@ -298,7 +304,7 @@ local function LayoutRow(row, compact)
 		row.right:SetJustifyH("CENTER")
 		row.name:Hide()
 	else
-		row:SetSize(Width() - 12, ROW_HEIGHT)
+		row:SetSize(Inner(), ROW_HEIGHT)
 		row.icon:SetSize(ICON, ICON)
 		row.icon:SetPoint("LEFT", 0, 0)
 		row.right:SetPoint("RIGHT", row, "RIGHT", 0, 0)
@@ -313,13 +319,13 @@ end
 -- Places the slots in a list or, compact, in a grid (the raid buffs start a
 -- new line); returns the content height.
 local function Layout(f, slots, compact)
-	local y, col, cols = 0, 0, math.max(1, math.floor((Width() - 12) / CELL_W))
+	local y, col, cols = 0, 0, math.max(1, math.floor((Inner()) / CELL_W))
 	for i, d in ipairs(slots) do
 		local row = f.rows[i]
 		LayoutRow(row, compact)
 		row:ClearAllPoints()
 		if not compact then
-			row:SetWidth(Width() - 12)
+			row:SetWidth(Inner())
 			row:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, -y)
 			y = y + ROW_HEIGHT
 		elseif d == "header" then
@@ -424,7 +430,8 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, allUp, icon)
 	for i = #slots + 1, #f.rows do f.rows[i]:Hide(); f.rows[i].data = nil end
 	local contentH = Layout(f, slots, look.compact)
 
-	local h = (look.showTitle and (7 + 14 + 12 + 4) or 7) + contentH + 6
+	-- margins, the title block (name 14, gap 2, conditions 12, gap 8), the lines
+	local h = PAD + (look.showTitle and (14 + 2 + 12 + 8) or 0) + contentH + PAD - 2
 	if shopText then
 		f.footer.text:SetText(W.Color(ORANGE, shopText))
 		f.footer:ClearAllPoints()
