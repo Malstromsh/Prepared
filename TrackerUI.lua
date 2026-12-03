@@ -260,7 +260,9 @@ local function ApplyFrameLook(f, look)
 	f.sub:SetShown(look.showTitle)
 	f.gear:SetShown(look.showTitle)
 	f.content:ClearAllPoints()
-	if look.showTitle then f.content:SetPoint("TOPLEFT", f.sub, "BOTTOMLEFT", 0, -4)
+	-- under the title, from the frame's left edge (the title is indented
+	-- by the preset's icon)
+	if look.showTitle then f.content:SetPoint("TOPLEFT", f.sub, "BOTTOMLEFT", -18, -4)
 	else f.content:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -7) end
 end
 
