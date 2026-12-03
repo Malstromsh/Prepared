@@ -138,7 +138,7 @@ function Prep.Refresh()
 		if r.need == 0 then ready = ready + 1 end
 		if not (ns.char.prepHideDone and r.need == 0) then rows[#rows + 1] = r end
 	end
-	f.progress:SetText(#all == 0 and W.Color(GREY, "nothing to carry: set the carry counts in /shc")
+	f.progress:SetText(#all == 0 and W.Color(GREY, "nothing to carry: set the carry counts in /cons")
 		or ((ready == #all and W.Color(GREEN, "Ready: ") or "Ready: ") .. ready .. " / " .. #all))
 	for i, r in ipairs(rows) do
 		local row = Prep.rows[i] or CreateRow(f, i)

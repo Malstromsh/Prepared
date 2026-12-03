@@ -208,7 +208,7 @@ end
 local function StopEating() Rebuff.eatingUntil = 0 end
 
 function Rebuff.OnLogin()
-	_G.BINDING_HEADER_SHCONSUMS = "ShConsums"
+	_G.BINDING_HEADER_SHCONSUMS = ns.DISPLAY_NAME
 	_G["BINDING_NAME_CLICK ShConsumsRebuffButton:LeftButton"] = "Use the next consumable"
 	Rebuff.Create()
 	Rebuff.Refresh()

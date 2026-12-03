@@ -1,10 +1,10 @@
 -- ShConsums - Commands
--- /shc            open or close the preset editor
--- /shc prep       preparation checklist (bags and bank against the counts to carry)
--- /shc list       shopping list of the active preset in the chat
--- /shc auto       back to the automatic preset
--- /shc force <n>  force the preset named <n> (start of the name is enough)
--- /shc status     active preset and where the character is
+-- /cons            open or close the preset editor
+-- /cons prep       preparation checklist (bags and bank against the counts to carry)
+-- /cons list       shopping list of the active preset in the chat
+-- /cons auto       back to the automatic preset
+-- /cons force <n>  force the preset named <n> (start of the name is enough)
+-- /cons status     active preset and where the character is
 local _, ns = ...
 
 local Commands = { name = "Commands" }
@@ -26,7 +26,7 @@ end
 
 local function Force(name)
 	name = (name or ""):lower()
-	if name == "" then return ns.Print("usage: /shc force <preset name>") end
+	if name == "" then return ns.Print("usage: /cons force <preset name>") end
 	for _, p in ipairs(ns.Presets.Mine()) do
 		if p.name:lower():sub(1, #name) == name then return ns.Presets.Force(p.id) end
 	end
@@ -45,7 +45,7 @@ function Commands.Run(msg)
 		local p, how = ns.Presets.Active()
 		ns.Print("preset: %s (%s); here: %s", p and p.name or "none", how or "-", ns.Context.Describe())
 	else
-		ns.Print("/shc, /shc prep, /shc list, /shc auto, /shc force <name>, /shc status")
+		ns.Print("/cons, /cons prep, /cons list, /cons auto, /cons force <name>, /cons status")
 	end
 end
 
@@ -53,13 +53,13 @@ end
 local function RegisterOptions()
 	if not (Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory) then return end
 	local panel = CreateFrame("Frame")
-	panel.name = "ShConsums"
+	panel.name = ns.DISPLAY_NAME
 	local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 	title:SetPoint("TOPLEFT", 16, -16)
-	title:SetText("ShConsums")
+	title:SetText(ns.DISPLAY_NAME)
 	local text = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	text:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
-	text:SetText("Consumable presets per activity, buff timers and shopping list. Command: /shc")
+	text:SetText("Consumable presets per activity, buff timers and shopping list. Command: /cons")
 	local open = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
 	open:SetSize(200, 26)
 	open:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -12)
@@ -73,8 +73,9 @@ local function RegisterOptions()
 end
 
 function Commands.OnLogin()
-	SLASH_SHCONSUMS1 = "/shc"
-	SLASH_SHCONSUMS2 = "/shconsums"
+	SLASH_SHCONSUMS1 = "/cons"
+	SLASH_SHCONSUMS2 = "/consumables"
+	SLASH_SHCONSUMS3 = "/shc"
 	SlashCmdList.SHCONSUMS = Commands.Run
 	ns.SafeCall("RegisterOptions", RegisterOptions)
 end

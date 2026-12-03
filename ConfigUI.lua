@@ -467,7 +467,7 @@ function ConfigUI.Create()
 	f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", f.StartMoving)
 	f:SetScript("OnDragStop", f.StopMovingOrSizing)
-	if f.SetTitle then f:SetTitle("ShConsums") end
+	if f.SetTitle then f:SetTitle(ns.DISPLAY_NAME) end
 	table.insert(UISpecialFrames, "ShConsumsConfig")
 	f:Hide()
 	f:SetScript("OnShow", function() ConfigUI.Refresh() end)
@@ -833,7 +833,7 @@ function ConfigUI.CreateOptionsPage(f)
 	o.rebuffLock:SetPoint("TOPLEFT", o.rebuff, "BOTTOMLEFT", 20, -2)
 	o.rebuffHelp = W.Text(page, "GameFontDisableSmall", "One press per consumable, out of combat: weapon stones first "
 		.. "(standing), then the food, then elixirs and flasks while eating, then the foods that stack with Well Fed. "
-		.. "A key can be bound in Key Bindings > AddOns > ShConsums.")
+		.. "A key can be bound in Key Bindings > AddOns > " .. ns.DISPLAY_NAME .. ".")
 	o.rebuffHelp:SetPoint("TOPLEFT", o.rebuffLock, "BOTTOMLEFT", -20, -8)
 	o.rebuffHelp:SetWidth(320)
 	o.rebuffHelp:SetJustifyH("LEFT")

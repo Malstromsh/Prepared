@@ -12,6 +12,9 @@ local ADDON, ns = ...
 _G.ShConsums = ns -- debug access: /dump ShConsums.Presets.Active()
 
 ns.ADDON = ADDON or "ShConsums"
+-- Name shown in the game (windows, chat, options, key bindings); the addon
+-- list keeps the folder's name.
+ns.DISPLAY_NAME = "Consumables"
 ns.VERSION = "0.3.0"
 ns.SCHEMA = 1
 
@@ -37,7 +40,7 @@ end
 
 function ns.Print(fmt, ...)
 	local msg = select("#", ...) > 0 and string.format(fmt, ...) or fmt
-	DEFAULT_CHAT_FRAME:AddMessage("|cff33ccffShConsums|r: " .. msg)
+	DEFAULT_CHAT_FRAME:AddMessage("|cff33ccff" .. ns.DISPLAY_NAME .. "|r: " .. msg)
 end
 
 -- Runs fn protected: an error is printed once per label instead of breaking
