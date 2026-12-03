@@ -51,6 +51,37 @@ local function ReadAura(spellID)
 	return { expires = exp > 0 and exp or 0, duration = Duration(aura.duration) }
 end
 
+-- Class buffs a scroll cannot go over when they are stronger ("A more
+-- powerful spell is already active"): every rank's spell id and its amount.
+local COVERS = {
+	stamina = { -- Power Word: Fortitude, Prayer of Fortitude
+		ids = { 1243, 1244, 1245, 2791, 10937, 10938, 10939, 10940, 13864, 23947, 23948, 21562, 21564, 450086 },
+		amounts = { [1243] = 4, [1244] = 10, [1245] = 26, [2791] = 42, [10937] = 56, [10938] = 70, [13864] = 3,
+			[23947] = 43, [23948] = 54, [21562] = 56, [21564] = 70, [450086] = 43 } },
+	intellect = { -- Arcane Intellect, Arcane Brilliance
+		ids = { 1459, 1460, 1461, 10156, 10157, 13326, 16876, 364161, 23028 },
+		amounts = { [1459] = 2, [1460] = 7, [1461] = 15, [10156] = 22, [10157] = 31, [23028] = 31 } },
+	spirit = { -- Divine Spirit, Prayer of Spirit
+		ids = { 14752, 14818, 14819, 16875, 27841, 27681 },
+		amounts = { [14752] = 17, [14818] = 23, [14819] = 33, [16875] = 40, [27841] = 40, [27681] = 40 } },
+}
+Tracker.COVERS = COVERS
+
+-- Amount a scroll gives ("Stamina +16"), or 0.
+local function ScrollAmount(c)
+	return tonumber((c.s or ""):match("[%+](%d+)")) or 0
+end
+
+local function SpellName(id)
+	local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)
+	if not name and GetSpellInfo then name = GetSpellInfo(id) end
+	return ns.Public(name) or "a stronger buff"
+end
+
+-- Scrolls the game refused because a stronger buff is on ("A more powerful
+-- spell is already active"): [itemID] = time to try again.
+Tracker.blocked = {}
+
 local function ReadWellFed()
 	if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return nil end
 	for i = 1, 40 do
@@ -142,6 +173,14 @@ function Tracker.Snapshot()
 		end
 		auras[spellID] = rec
 	end
+	local covers = {}
+	for stat, fam in pairs(COVERS) do
+		for _, id in ipairs(fam.ids) do
+			local rec = ReadAura(id)
+			if rec then rec.spellID = id; covers[stat] = rec; break end
+		end
+	end
+	snap.covers = covers
 	local wellFed = ReadWellFed()
 	if not wellFed and restricted then wellFed = snap.wellFed end
 	snap.auras, snap.wellFed, snap.at, snap.restricted = auras, wellFed, GetTime(), restricted
@@ -200,6 +239,17 @@ function Tracker.Row(e, now)
 			end
 		end
 		if not rec and kind == "food" and not ns.Catalog.Stacks(e.id) then rec = Alive(snap.wellFed, now) end
+		if not rec and kind == "scroll" then
+			-- a stronger class buff of the same stat: the scroll cannot go on
+			local stat = (c.gn or ""):lower()
+			local cover = snap.covers and Alive(snap.covers[stat], now)
+			local fam = COVERS[stat]
+			if cover and fam and (fam.amounts[cover.spellID] or math.huge) >= ScrollAmount(c) then
+				rec, row.coveredBy = cover, SpellName(cover.spellID)
+			elseif (Tracker.blocked[e.id] or 0) > now then
+				rec, row.coveredBy = { expires = Tracker.blocked[e.id], duration = 600 }, "a stronger buff"
+			end
+		end
 	else
 		row.state = "unknown"
 		return row

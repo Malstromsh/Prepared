@@ -31,6 +31,7 @@ local function CreateRow(parent, i)
 		if not self.data then return end
 		local d, lines = self.data, {}
 		if d.via then lines[#lines + 1] = { "Covered by " .. ns.Catalog.Name(d.via) .. " (they do not stack)", 0.4, 0.87, 0.4 } end
+		if d.coveredBy then lines[#lines + 1] = { "Covered by " .. d.coveredBy .. ", stronger: the scroll cannot go on", 0.4, 0.87, 0.4 } end
 		if d.state == "missing" then lines[#lines + 1] = { "Not active", 1, 0.25, 0.25 } end
 		if d.state == "other" then lines[#lines + 1] = { "Another enchant is on this weapon", 1, 0.6, 0.2 } end
 		if d.entry.slot then lines[#lines + 1] = { d.entry.slot == "oh" and "Off hand" or "Main hand", 0.7, 0.7, 0.7 } end
@@ -204,7 +205,8 @@ function TrackerUI.Refresh()
 		if row.icon.SetDesaturated then row.icon:SetDesaturated(dim) end
 		row.icon:SetAlpha(dim and 0.6 or 1)
 		local name = ns.Catalog.Name(shownId)
-		row.name:SetText(dim and W.Color(GREY, name) or (d.via and W.Color(GREEN, name) or name))
+		if d.coveredBy then name = d.coveredBy end
+		row.name:SetText(dim and W.Color(GREY, name) or ((d.via or d.coveredBy) and W.Color(GREEN, name) or name))
 		row.right:SetText(RowRight(d, now))
 		row:Show()
 	end

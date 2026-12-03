@@ -116,7 +116,7 @@ end
 local function PostClick(self)
 	local action = self.action
 	if action and action.kind == "use" then
-		Rebuff.lastId = action.id
+		Rebuff.lastId, Rebuff.lastAt = action.id, GetTime()
 		if action.phase == PHASE_FOOD then Rebuff.eatingUntil = GetTime() + EAT_TIME end
 	end
 	C_Timer.After(0.5, Rebuff.Refresh)
@@ -306,6 +306,15 @@ function Rebuff.OnLogin()
 	ns.On("PLAYER_REGEN_ENABLED", refresh)
 	ns.On("BAG_UPDATE_COOLDOWN", refresh)
 	ns.On("PLAYER_STARTED_MOVING", StopEating)
+	-- the game refused the scroll just pressed: a stronger buff is on; skip
+	-- it for 10 minutes
+	ns.On("UI_ERROR_MESSAGE", function(_, _, message)
+		local bounced = SPELL_FAILED_AURA_BOUNCED or "A more powerful spell is already active"
+		if message == bounced and Rebuff.lastId and GetTime() - (Rebuff.lastAt or 0) < 2 then
+			ns.Tracker.blocked[Rebuff.lastId] = GetTime() + 600
+			ns.Tracker.Changed()
+		end
+	end)
 	if CharacterFrame and CharacterFrame.HookScript then
 		-- docked: follow the sheet (placed once the tracker is laid out)
 		CharacterFrame:HookScript("OnShow", function() C_Timer.After(0.05, function() Rebuff.Place(); Rebuff.Refresh() end) end)

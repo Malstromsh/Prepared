@@ -79,6 +79,31 @@ function RUN()
 	check(id == nil and why == "missing in bags", "the flask is not in the bags: " .. tostring(why))
 	check(not frame:IsShown(), "nothing to press: hidden")
 
+	-- a stronger priest buff covers the stamina scroll
+	local STAM = 10307 -- Scroll of Stamina IV, +16
+	WOW.state.bags[STAM] = 3
+	local e = ns.Presets.AddItem(p, STAM)
+	WOW.state.auras[10938] = { expirationTime = WOW.now + 1800, duration = 1800 } -- Fortitude 70
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	local stamRow
+	for _, r in ipairs(ns.Tracker.Rows(p)) do if r.id == STAM then stamRow = r end end
+	check(stamRow.state == "active" and stamRow.coveredBy, "covered by Fortitude")
+	check(nextId() ~= STAM, "scroll not offered under Fortitude")
+	WOW.state.auras[10938] = nil
+	WOW.state.auras[1243] = { expirationTime = WOW.now + 1800, duration = 1800 } -- Fortitude rank 1, +4
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	eq(nextId(), STAM, "a weaker Fortitude does not cover it")
+	-- the game refuses it anyway: skipped for a while
+	b.scripts.PreClick(b); b.scripts.PostClick(b)
+	WOW.Fire("UI_ERROR_MESSAGE", 50, "A more powerful spell is already active")
+	WOW.Advance(1)
+	check(nextId() ~= STAM, "refused scroll skipped")
+	WOW.Advance(601)
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	WOW.state.auras[1243] = nil
+	ns.Presets.RemoveItem(p, #p.items)
+	WOW.Advance(1)
+
 	-- moving ends the meal
 	ns.Rebuff.eatingUntil = WOW.now + 20
 	WOW.Fire("PLAYER_STARTED_MOVING")
