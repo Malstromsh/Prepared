@@ -1,15 +1,17 @@
 -- ShConsums - ConfigUI
--- Preset editor: the presets of the character's class on the left (priority
--- order), the selected preset on the right: name, activation condition,
--- consumables to keep up and to carry, shopping list.
+-- Preset editor. Header: the selected preset and its state. Left panel: the
+-- presets of the character's class (priority order). Right: activation, and
+-- the consumables to keep up and to carry in a panel. Footer: shopping.
+-- Second tab: options.
 local _, ns = ...
 local W = ns.Widgets
 
 local ConfigUI = { name = "ConfigUI", listButtons = {}, itemRows = {} }
 ns.ConfigUI = ConfigUI
 
-local WIDTH, HEIGHT = 720, 520
-local LEFT_W, LIST_ROWS, LIST_ROW_H = 196, 9, 34
+local WIDTH, HEIGHT = 720, 540
+local LEFT_W, LIST_ROWS, LIST_ROW_H = 200, 11, 34
+local HEADER_H, FOOTER_H = 44, 30 -- header band under the title bar, footer band
 local ITEM_ROW_H = 30
 local GOLD, GREY, ORANGE, RED, GREEN = "ffd100", "999999", "ff9933", "ff4040", "66dd66"
 
@@ -72,6 +74,27 @@ local function PlacesMenu(_, root)
 	end
 	root:CreateDivider()
 	root:CreateButton("Anywhere (clear)", function() p.cond.places = nil; ns.Presets.Changed() end)
+end
+
+-- Every activation setting in one menu: automatic, then one submenu per
+-- condition.
+local function ActivationMenu(owner, root)
+	local p = Selected()
+	if not p then return end
+	root:CreateCheckbox("Activate automatically", function() return p.auto end,
+		function() p.auto = not p.auto; ns.Presets.Changed() end)
+	root:CreateDivider()
+	root:CreateTitle("Where (every condition must match)")
+	local group = root:CreateButton("Group")
+	CondMenu("group", ns.Context.GROUPS, "Group")(owner, group)
+	local instance = root:CreateButton("Instance type")
+	CondMenu("instance", ns.Context.INSTANCE_KINDS, "Instance type")(owner, instance)
+	local size = root:CreateButton("Raid size")
+	CondMenu("size", SizeEntries(), "Raid size")(owner, size)
+	local places = root:CreateButton("Places")
+	PlacesMenu(owner, places)
+	root:CreateDivider()
+	root:CreateButton("Anywhere (clear every condition)", function() p.cond = {}; ns.Presets.Changed() end)
 end
 
 local function RolesText()
@@ -232,9 +255,7 @@ local function PresetMenu(owner, root)
 		function() p.auto = not p.auto; ns.Presets.Changed() end)
 	root:CreateDivider()
 	root:CreateButton("Rename", function()
-		Select(p.id)
-		ConfigUI.frame.nameBox:SetFocus()
-		if ConfigUI.frame.nameBox.HighlightText then ConfigUI.frame.nameBox:HighlightText() end
+		W.Prompt("Rename the preset", p.name, function(name) p.name = name; ns.Presets.Changed() end)
 	end)
 	root:CreateButton("Duplicate", function() Select(ns.Presets.New(p.name .. " (copy)", p).id) end)
 	root:CreateButton("Preparation checklist", function() ns.Prep.Show(p.id) end)
@@ -251,7 +272,7 @@ end
 
 local function CreateListButton(parent, i)
 	local b = CreateFrame("Button", nil, parent)
-	b:SetSize(LEFT_W, LIST_ROW_H - 2)
+	b:SetSize((parent:GetWidth() or LEFT_W), LIST_ROW_H - 2)
 	b:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(i - 1) * LIST_ROW_H)
 	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	b:RegisterForDrag("LeftButton")
@@ -309,6 +330,17 @@ local function CreateListButton(parent, i)
 	b:SetScript("OnClick", function(self, button)
 		if button == "RightButton" then W.OpenMenu(self, PresetMenu) else Select(self.presetId) end
 	end)
+	b:SetScript("OnEnter", function(self)
+		local p = ns.Presets.Get(self.presetId)
+		if not p then return end
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(p.name)
+		GameTooltip:AddLine(p.auto and ("Automatic: " .. ns.Context.DescribeCond(p.cond)) or "Manual only", 1, 1, 1, true)
+		GameTooltip:AddLine("Right-click: rename, duplicate, delete...", 0.6, 0.6, 0.6)
+		GameTooltip:AddLine("Drag onto another preset to reorder: the first automatic preset that matches wins.", 0.6, 0.6, 0.6, true)
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	b:SetScript("OnDragStart", function(self)
 		ConfigUI.dragId = self.presetId
 		ConfigUI.frame.dropLine:Show()
@@ -451,12 +483,52 @@ local function AddTyped()
 	f.itemBox:ClearFocus()
 end
 
+-- Header band under the title bar, with a line under it: the window's
+-- title area for the current tab.
+local function CreateHeader(f)
+	if f.TopTileStreaks then f.TopTileStreaks:Hide() end
+	local h = CreateFrame("Frame", nil, f)
+	h:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -22)
+	h:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -22)
+	h:SetHeight(HEADER_H)
+	h.bg = h:CreateTexture(nil, "BACKGROUND", nil, 1)
+	h.bg:SetAllPoints()
+	h.bg:SetColorTexture(0, 0, 0, 0.35)
+	h.line = h:CreateTexture(nil, "ARTWORK")
+	h.line:SetHeight(1)
+	h.line:SetPoint("BOTTOMLEFT")
+	h.line:SetPoint("BOTTOMRIGHT")
+	h.line:SetColorTexture(1, 0.82, 0, 0.35)
+	return h
+end
+
+-- Footer band at the bottom of a page, with a line above it.
+local function CreateFooter(page)
+	local foot = CreateFrame("Frame", nil, page)
+	foot:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 4, 4)
+	foot:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -4, 4)
+	foot:SetHeight(FOOTER_H)
+	foot.bg = foot:CreateTexture(nil, "BACKGROUND", nil, 1)
+	foot.bg:SetAllPoints()
+	foot.bg:SetColorTexture(0, 0, 0, 0.35)
+	foot.line = foot:CreateTexture(nil, "ARTWORK")
+	foot.line:SetHeight(1)
+	foot.line:SetPoint("TOPLEFT")
+	foot.line:SetPoint("TOPRIGHT")
+	foot.line:SetColorTexture(1, 0.82, 0, 0.35)
+	return foot
+end
+
+local BODY_TOP = -(22 + HEADER_H + 8)
+local BODY_BOTTOM = 4 + FOOTER_H + 6
+
 function ConfigUI.Create()
 	if ConfigUI.frame then return ConfigUI.frame end
 	local f = CreateFrame("Frame", "ShConsumsConfig", UIParent, "ButtonFrameTemplate")
 	ConfigUI.frame = f
 	if ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(f) end
 	if ButtonFrameTemplate_HideButtonBar then ButtonFrameTemplate_HideButtonBar(f) end
+	if f.Inset then f.Inset:Hide() end
 	f:SetSize(WIDTH, HEIGHT)
 	f:SetPoint("CENTER")
 	f:SetFrameStrata("HIGH")
@@ -471,6 +543,7 @@ function ConfigUI.Create()
 	table.insert(UISpecialFrames, "ShConsumsConfig")
 	f:Hide()
 	f:SetScript("OnShow", function() ConfigUI.Refresh() end)
+	f.header = CreateHeader(f)
 
 	-- pages, switched by the tabs under the window
 	local page = CreateFrame("Frame", nil, f)
@@ -492,12 +565,28 @@ function ConfigUI.Create()
 	f.Tabs = f.tabs
 	if PanelTemplates_SetNumTabs then pcall(PanelTemplates_SetNumTabs, f, #f.tabs) end
 
-	-- left column
-	f.listTitle = W.Text(page, "GameFontNormal")
-	f.listTitle:SetPoint("TOPLEFT", 14, -32)
-	f.list = CreateFrame("Frame", nil, page)
-	f.list:SetSize(LEFT_W, LIST_ROWS * LIST_ROW_H)
-	f.list:SetPoint("TOPLEFT", f.listTitle, "BOTTOMLEFT", 0, -6)
+	-- header: the selected preset and its state; where the character is
+	f.hTitle = W.Text(page, "GameFontNormalLarge")
+	f.hTitle:SetPoint("TOPLEFT", f.header, "TOPLEFT", 12, -6)
+	f.hTitle:SetWidth(360)
+	f.hTitle:SetJustifyH("LEFT")
+	f.hSub = W.Text(page, "GameFontHighlightSmall")
+	f.hSub:SetPoint("TOPLEFT", f.hTitle, "BOTTOMLEFT", 0, -3)
+	f.hSub:SetWidth(360)
+	f.hSub:SetJustifyH("LEFT")
+	f.context = W.Text(page, "GameFontDisableSmall")
+	f.context:SetPoint("TOPRIGHT", f.header, "TOPRIGHT", -12, -8)
+	f.context:SetWidth(300)
+	f.context:SetJustifyH("RIGHT")
+
+	-- left: the presets of the class, in a panel
+	f.listPanel = W.Panel(page)
+	f.listPanel:SetPoint("TOPLEFT", page, "TOPLEFT", 10, BODY_TOP)
+	f.listPanel:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 10, BODY_BOTTOM)
+	f.listPanel:SetWidth(LEFT_W)
+	f.list = CreateFrame("Frame", nil, f.listPanel)
+	f.list:SetPoint("TOPLEFT", f.listPanel, "TOPLEFT", 5, -5)
+	f.list:SetSize(LEFT_W - 10, LIST_ROWS * LIST_ROW_H)
 	f.dropLine = f.list:CreateTexture(nil, "OVERLAY")
 	f.dropLine:SetHeight(2)
 	f.dropLine:SetColorTexture(1, 0.82, 0, 1)
@@ -511,73 +600,31 @@ function ConfigUI.Create()
 			f.dropLine:SetPoint("TOPRIGHT", target, "TOPRIGHT", 0, 1)
 		end
 	end)
-	f.listHint = W.Text(page, "GameFontDisableSmall",
-		"Right-click a preset for its actions. Drag to reorder: the first automatic preset that matches wins.")
-	f.listHint:SetPoint("TOPLEFT", f.list, "BOTTOMLEFT", 0, -6)
-	f.listHint:SetWidth(LEFT_W)
-	f.listHint:SetJustifyH("LEFT")
-	f.new = W.Button(page, "New preset", LEFT_W, 22)
-	f.new:SetPoint("TOPLEFT", f.listHint, "BOTTOMLEFT", 0, -8)
-	f.new:SetScript("OnClick", function() Select(ns.Presets.New("New preset").id) end)
-	f.prep = W.Button(page, "Preparation checklist", LEFT_W, 22)
-	f.prep:SetPoint("TOPLEFT", f.new, "BOTTOMLEFT", 0, -4)
-	f.prep:SetScript("OnClick", function() ns.Prep.Show(ConfigUI.selected) end)
-	f.context = W.Text(page, "GameFontDisableSmall")
-	f.context:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 14, 10)
-	f.context:SetWidth(LEFT_W)
-	f.context:SetJustifyH("LEFT")
+	f.new = W.Button(f.listPanel, "New preset", LEFT_W - 10, 22)
+	f.new:SetPoint("BOTTOMLEFT", f.listPanel, "BOTTOMLEFT", 5, 6)
+	f.new:SetScript("OnClick", function()
+		W.Prompt("Name of the new preset", "New preset", function(name) Select(ns.Presets.New(name).id) end)
+	end)
 
-	-- right side: the selected preset
-	local x = 14 + LEFT_W + 16
-	local right = CreateFrame("Frame", nil, page)
-	f.right = right
-	right:SetPoint("TOPLEFT", f, "TOPLEFT", x, -30)
-	right:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 10)
-	f.nameBox = CreateFrame("EditBox", nil, right, "InputBoxTemplate")
-	f.nameBox:SetSize(220, 22)
-	f.nameBox:SetPoint("TOPLEFT", right, "TOPLEFT", 6, -4)
-	f.nameBox:SetAutoFocus(false)
-	f.nameBox:SetMaxLetters(40)
-	local function SaveName(self)
-		local p = Selected()
-		local text = self:GetText()
-		if p and text and text:match("%S") and text ~= p.name then p.name = text; ns.Presets.Changed() end
-		self:ClearFocus()
-	end
-	f.nameBox:SetScript("OnEnterPressed", SaveName)
-	f.nameBox:SetScript("OnEditFocusLost", SaveName)
-	f.nameBox:SetScript("OnEscapePressed", function(self) self:ClearFocus(); ConfigUI.Refresh() end)
-	f.autoText = W.Text(right, "GameFontHighlightSmall")
-	f.autoText:SetPoint("LEFT", f.nameBox, "RIGHT", 14, 0)
+	-- right: activation, then the consumables in a panel
+	local x = 10 + LEFT_W + 12
+	f.actLabel = W.Text(page, "GameFontNormal", "Activation")
+	f.actLabel:SetPoint("TOPLEFT", page, "TOPLEFT", x, BODY_TOP - 4)
+	f.activation = W.DropButton(page, 290, ActivationMenu)
+	f.activation:SetPoint("LEFT", f.actLabel, "LEFT", 96, 0)
+	f.actStatus = W.Text(page, "GameFontHighlightSmall")
+	f.actStatus:SetPoint("LEFT", f.activation, "RIGHT", 10, 0)
 
-	local condW = 114
-	f.condGroup = W.Button(right, "", condW)
-	f.condGroup:SetPoint("TOPLEFT", f.nameBox, "BOTTOMLEFT", -6, -10)
-	f.condGroup:SetScript("OnClick", function(self) W.OpenMenu(self, CondMenu("group", ns.Context.GROUPS, "Group")) end)
-	f.condInstance = W.Button(right, "", condW)
-	f.condInstance:SetPoint("LEFT", f.condGroup, "RIGHT", 4, 0)
-	f.condInstance:SetScript("OnClick", function(self) W.OpenMenu(self, CondMenu("instance", ns.Context.INSTANCE_KINDS, "Instance type")) end)
-	f.condSize = W.Button(right, "", condW)
-	f.condSize:SetPoint("LEFT", f.condInstance, "RIGHT", 4, 0)
-	f.condSize:SetScript("OnClick", function(self) W.OpenMenu(self, CondMenu("size", SizeEntries(), "Raid size")) end)
-	f.condPlaces = W.Button(right, "", condW)
-	f.condPlaces:SetPoint("LEFT", f.condSize, "RIGHT", 4, 0)
-	f.condPlaces:SetScript("OnClick", function(self) W.OpenMenu(self, PlacesMenu) end)
-	f.condText = W.Text(right, "GameFontDisableSmall")
-	f.condText:SetPoint("TOPLEFT", f.condGroup, "BOTTOMLEFT", 2, -4)
-	f.condText:SetPoint("RIGHT", right, "RIGHT", -4, 0)
-	f.condText:SetJustifyH("LEFT")
-
-	f.itemsTitle = W.Text(right, "GameFontNormal", "Consumables")
-	f.itemsTitle:SetPoint("TOPLEFT", f.condText, "BOTTOMLEFT", -2, -14)
-	f.add = W.Button(right, "Add consumable", 120)
-	f.add:SetPoint("LEFT", f.itemsTitle, "RIGHT", 12, 0)
+	f.itemsTitle = W.Text(page, "GameFontNormal", "Consumables")
+	f.itemsTitle:SetPoint("TOPLEFT", f.actLabel, "BOTTOMLEFT", 0, -18)
+	f.add = W.Button(page, "Add consumable", 120)
+	f.add:SetPoint("LEFT", f.itemsTitle, "LEFT", 96, 0)
 	f.add:SetScript("OnClick", function(self) W.OpenMenu(self, PickerMenu) end)
-	f.wowsims = W.Button(right, "From WoWSims", 104)
+	f.wowsims = W.Button(page, "From WoWSims", 104)
 	f.wowsims:SetPoint("LEFT", f.add, "RIGHT", 4, 0)
 	f.wowsims:SetScript("OnClick", function(self) W.OpenMenu(self, WowSimsMenu) end)
-	f.itemBox = CreateFrame("EditBox", nil, right, "InputBoxTemplate")
-	f.itemBox:SetSize(90, 20)
+	f.itemBox = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
+	f.itemBox:SetSize(84, 20)
 	f.itemBox:SetPoint("LEFT", f.wowsims, "RIGHT", 12, 0)
 	f.itemBox:SetAutoFocus(false)
 	f.itemBox:SetScript("OnEnterPressed", AddTyped)
@@ -591,39 +638,41 @@ function ConfigUI.Create()
 	f.itemBox:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.itemBox:SetScript("OnReceiveDrag", DropCursorItem)
 	f.itemBox:SetScript("OnMouseDown", DropCursorItem)
-	f.itemAdd = W.Button(right, "Add", 44)
+	f.itemAdd = W.Button(page, "Add", 44)
 	f.itemAdd:SetPoint("LEFT", f.itemBox, "RIGHT", 4, 0)
 	f.itemAdd:SetScript("OnClick", AddTyped)
 
-	f.scroll = CreateFrame("ScrollFrame", nil, right, "UIPanelScrollFrameTemplate")
-	f.scroll:SetPoint("TOPLEFT", f.itemsTitle, "BOTTOMLEFT", 0, -10)
-	f.scroll:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", -26, 34)
+	f.itemsPanel = W.Panel(page)
+	f.itemsPanel:SetPoint("TOPLEFT", page, "TOPLEFT", x, BODY_TOP - 58)
+	f.itemsPanel:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -12, BODY_BOTTOM)
+	f.scroll = CreateFrame("ScrollFrame", nil, f.itemsPanel, "UIPanelScrollFrameTemplate")
+	f.scroll:SetPoint("TOPLEFT", f.itemsPanel, "TOPLEFT", 6, -6)
+	f.scroll:SetPoint("BOTTOMRIGHT", f.itemsPanel, "BOTTOMRIGHT", -28, 6)
+	f.content = CreateFrame("Frame", nil, f.scroll)
+	f.content:SetSize(WIDTH - x - 12 - 36, ITEM_ROW_H)
+	f.scroll:SetScrollChild(f.content)
 	-- dropping an item from the bags anywhere on the list adds it
-	f.drop = CreateFrame("Button", nil, right)
+	f.drop = CreateFrame("Button", nil, f.itemsPanel)
 	f.drop:SetAllPoints(f.scroll)
 	f.drop:SetFrameLevel(math.max(0, (tonumber(f.scroll:GetFrameLevel()) or 1) - 1))
 	f.drop:SetScript("OnReceiveDrag", DropCursorItem)
 	f.drop:SetScript("OnClick", DropCursorItem)
-	f.content = CreateFrame("Frame", nil, f.scroll)
-	f.content:SetSize(WIDTH - x - 50, ITEM_ROW_H)
-	f.scroll:SetScrollChild(f.content)
 	f.empty = W.Text(f.content, "GameFontDisable", "No consumable yet: Add consumable, or start from WoWSims.")
 	f.empty:SetPoint("TOPLEFT", 4, -6)
+	f.none = W.Text(page, "GameFontDisable", "Create a preset with New preset.")
+	f.none:SetPoint("CENTER", page, "CENTER", LEFT_W / 2, 0)
 
-	-- shopping summary; the details are in the preparation checklist
-	f.shopTitle = W.Text(right, "GameFontNormal", "Shopping")
-	f.shopTitle:SetPoint("BOTTOMLEFT", right, "BOTTOMLEFT", 0, 10)
-	f.shop = W.Text(right, "GameFontHighlightSmall")
+	-- footer: the selected preset's shopping
+	f.footer = CreateFooter(page)
+	f.shopTitle = W.Text(f.footer, "GameFontNormal", "Shopping")
+	f.shopTitle:SetPoint("LEFT", f.footer, "LEFT", 10, 0)
+	f.shop = W.Text(f.footer, "GameFontHighlightSmall")
 	f.shop:SetPoint("LEFT", f.shopTitle, "RIGHT", 10, 0)
-	f.shop:SetJustifyH("LEFT")
-	f.bankSeen = W.Text(right, "GameFontDisableSmall")
+	f.bankSeen = W.Text(f.footer, "GameFontDisableSmall")
 	f.bankSeen:SetPoint("LEFT", f.shop, "RIGHT", 10, 0)
-	f.shopOpen = W.Button(right, "Checklist", 80, 20)
-	f.shopOpen:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", -4, 6)
+	f.shopOpen = W.Button(f.footer, "Preparation checklist", 160, 20)
+	f.shopOpen:SetPoint("RIGHT", f.footer, "RIGHT", -8, 0)
 	f.shopOpen:SetScript("OnClick", function() ns.Prep.Show(ConfigUI.selected) end)
-
-	f.none = W.Text(right, "GameFontDisable", "Create a preset with New preset.")
-	f.none:SetPoint("CENTER")
 
 	ConfigUI.SelectPage(1)
 	return f
@@ -640,16 +689,6 @@ function ConfigUI.SelectPage(i)
 		elseif PanelTemplates_DeselectTab then pcall(PanelTemplates_DeselectTab, tab) end
 	end
 	ConfigUI.Refresh()
-end
-
-local function CondButtonText(label, set, all)
-	if not set or next(set) == nil then return label .. ": any" end
-	local n = 0
-	for _ in pairs(set) do n = n + 1 end
-	if n == 1 and all then
-		for _, e in ipairs(all) do if set[e.key] then return e.label end end
-	end
-	return label .. ": " .. n
 end
 
 -- "12/20 ready, 3 in bank, 5 to get"
@@ -670,12 +709,18 @@ local function ShoppingText(p)
 	return table.concat(parts, ", ")
 end
 
+-- "Raid group · Raid instance", "Anywhere", "Manual only"
+local function ActivationText(p)
+	if not p.auto then return W.Color(ORANGE, "Manual only") end
+	local text = ns.Context.DescribeCond(p.cond)
+	if text == "anywhere" then return "Anywhere" end
+	return (text:gsub(", ", " · "))
+end
+
 function ConfigUI.Refresh()
 	local f = ConfigUI.frame
 	if not f or not f:IsShown() then return end
 	if ConfigUI.page == 2 then return ConfigUI.RefreshOptions() end
-	local class = UnitClass("player")
-	f.listTitle:SetText("Presets - " .. (class or ""))
 	local mine = ns.Presets.Mine()
 	if not Selected() or Selected().class ~= (ns.ClassInfo()) then
 		local active = ns.Presets.Active()
@@ -707,23 +752,30 @@ function ConfigUI.Refresh()
 		.. (active and (active.name .. (how == "forced" and " (forced)" or "")) or "none"))
 
 	local p = Selected()
-	f.right:SetShown(true)
 	local hasPreset = p ~= nil
-	for _, w in ipairs({ f.nameBox, f.autoText, f.condGroup, f.condInstance, f.condSize, f.condPlaces, f.condText,
-		f.itemsTitle, f.add, f.wowsims, f.itemBox, f.itemAdd, f.scroll, f.drop, f.shopTitle, f.shop, f.bankSeen, f.shopOpen }) do
+	for _, w in ipairs({ f.actLabel, f.activation, f.actStatus, f.itemsTitle, f.add, f.wowsims, f.itemBox, f.itemAdd,
+		f.itemsPanel, f.footer }) do
 		w:SetShown(hasPreset)
 	end
 	f.none:SetShown(not hasPreset)
-	if not p then return end
+	if not p then
+		f.hTitle:SetText("Presets - " .. (UnitClass("player") or ""))
+		f.hSub:SetText(W.Color(GREY, "no preset yet"))
+		return
+	end
 
-	if not f.nameBox:HasFocus() then f.nameBox:SetText(p.name) end
-	f.autoText:SetText(p.auto and "Activates automatically when:" or W.Color(ORANGE, "Manual only (force it in the list)"))
-	f.condGroup:SetText(CondButtonText("Group", p.cond.group, ns.Context.GROUPS))
-	f.condInstance:SetText(CondButtonText("Instance", p.cond.instance, ns.Context.INSTANCE_KINDS))
-	f.condSize:SetText(CondButtonText("Size", p.cond.size, SizeEntries()))
-	f.condPlaces:SetText(CondButtonText("Places", p.cond.places))
-	local matches = ns.Context.Matches(p.cond)
-	f.condText:SetText(ns.Context.DescribeCond(p.cond) .. "  -  " .. (matches and W.Color(GREEN, "matches here") or W.Color(GREY, "not here")))
+	f.hTitle:SetText(p.name)
+	local state
+	if p == active then state = how == "forced" and W.Color(ORANGE, "Active (forced)") or W.Color(GREEN, "Active")
+	elseif not p.auto then state = W.Color(GREY, "Manual only: force it in the list to use it")
+	else state = W.Color(GREY, "Not active here") end
+	f.hSub:SetText(state)
+	f.activation:SetText(ActivationText(p))
+	if p.auto then
+		f.actStatus:SetText(ns.Context.Matches(p.cond) and W.Color(GREEN, "matches here") or W.Color(GREY, "not here"))
+	else
+		f.actStatus:SetText("")
+	end
 
 	local conflicts = ns.Presets.Conflicts(p)
 	for i, e in ipairs(p.items) do
@@ -753,16 +805,54 @@ function ConfigUI.Refresh()
 	f.empty:SetShown(#p.items == 0)
 
 	f.shop:SetText(ShoppingText(p))
-	local seen = ns.char.bankSeen
-	f.bankSeen:SetText(seen and "" or W.Color(ORANGE, "open your bank once to count it"))
+	f.bankSeen:SetText(ns.char.bankSeen and "" or W.Color(ORANGE, "open your bank once to count it"))
 end
 
 -------------------------------------------------------------------------------
--- Options page (second tab)
+-- Options page (second tab): three sections in panels
 -------------------------------------------------------------------------------
-local function Radio(parent, label, onClick)
-	local cb = W.Check(parent, label, function() onClick() ; ConfigUI.RefreshOptions() end)
-	return cb
+local function RolesMenu(owner, root)
+	root:CreateRadio("My talents (" .. (function()
+		local names = {}
+		for _, r in ipairs(ns.Catalog.ROLES) do if ns.Catalog.SpecRoles()[r.key] then names[#names + 1] = r.label end end
+		return table.concat(names, ", ")
+	end)() .. ")", function() return ns.char.roles == nil end, function() ns.char.roles = nil; ConfigUI.RefreshOptions() end)
+	root:CreateDivider()
+	root:CreateTitle("Or these roles")
+	for _, r in ipairs(ns.Catalog.ROLES) do
+		root:CreateCheckbox(r.label, function() return ns.char.roles ~= nil and ns.char.roles[r.key] or false end, function()
+			local set = {}
+			for k, v in pairs(ns.Catalog.ActiveRoles()) do set[k] = v end
+			set[r.key] = not set[r.key] or nil
+			ns.char.roles = set
+			ConfigUI.RefreshOptions()
+		end)
+	end
+end
+
+local function PlacementMenu(_, root)
+	local s = ns.settings
+	for _, e in ipairs({ { "sheet", "Beside the character sheet" }, { "float", "Floating (drag it to move it)" } }) do
+		root:CreateRadio(e[2], function() return s.placement == e[1] end, function()
+			s.placement = e[1]; ns.TrackerUI.Place(); ns.TrackerUI.Refresh(); ConfigUI.RefreshOptions()
+		end)
+	end
+end
+
+local function WarnMenu(_, root)
+	for _, m in ipairs({ 2, 5, 10, 15, 30 }) do
+		root:CreateRadio(m .. " minutes", function() return ns.settings.warnMinutes == m end, function()
+			ns.settings.warnMinutes = m; ns.TrackerUI.Refresh(); ConfigUI.RefreshOptions()
+		end)
+	end
+end
+
+-- Label on the left, control 140 px further.
+local function Row(parent, anchor, label, control, dy)
+	local text = W.Text(parent, "GameFontHighlightSmall", label)
+	text:SetPoint("TOPLEFT", anchor, "TOPLEFT", 12, dy)
+	control:SetPoint("LEFT", text, "LEFT", 140, 0)
+	return text
 end
 
 function ConfigUI.CreateOptionsPage(f)
@@ -771,102 +861,91 @@ function ConfigUI.CreateOptionsPage(f)
 	page:Hide()
 	local o = {}
 	ConfigUI.options = o
-	local s = function() return ns.settings end
+	local colW = (WIDTH - 30) / 2
 
-	o.offered = W.Text(page, "GameFontNormal", "Consumables offered when adding")
-	o.offered:SetPoint("TOPLEFT", 20, -36)
-	o.fromTalents = Radio(page, "", function() ns.char.roles = nil end)
-	o.fromTalents:SetPoint("TOPLEFT", o.offered, "BOTTOMLEFT", 0, -8)
-	o.roles = {}
-	local prev = o.fromTalents
-	for i, r in ipairs(ns.Catalog.ROLES) do
-		local cb = W.Check(page, r.label, function(checked)
-			local set = {}
-			for k, v in pairs(ns.Catalog.ActiveRoles()) do set[k] = v end
-			set[r.key] = checked or nil
-			ns.char.roles = set
-			ConfigUI.RefreshOptions()
-		end)
-		cb.key = r.key
-		if i == 1 then cb:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 20, -2)
-		else cb:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -2) end
-		prev = cb
-		o.roles[i] = cb
-	end
-	o.showAll = W.Check(page, "Show all consumables (every class and role, every rank)", function(checked)
+	o.title = W.Text(page, "GameFontNormalLarge", "Options")
+	o.title:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -28)
+	o.sub = W.Text(page, "GameFontHighlightSmall", "Shared by every preset of this character")
+	o.sub:SetPoint("TOPLEFT", o.title, "BOTTOMLEFT", 0, -3)
+
+	-- item picker
+	o.pickerTitle = W.Heading(page, "Item picker")
+	o.pickerTitle:SetPoint("TOPLEFT", page, "TOPLEFT", 12, BODY_TOP - 2)
+	o.picker = W.Panel(page)
+	o.picker:SetPoint("TOPLEFT", o.pickerTitle, "BOTTOMLEFT", -2, -8)
+	o.picker:SetSize(colW, 104)
+	o.pickerTitle.line:SetWidth(colW - 4)
+	o.roles = W.DropButton(o.picker, 180, RolesMenu)
+	Row(o.picker, o.picker, "Offer consumables for", o.roles, -14)
+	o.showAll = W.Check(o.picker, "Show all consumables (every class, role and rank)", function(checked)
 		ns.char.showAll = checked or nil
 		ConfigUI.RefreshOptions()
 	end)
-	o.showAll:SetPoint("TOPLEFT", o.fromTalents, "BOTTOMLEFT", 0, -(4 * 26 + 10))
-	o.lower = W.Check(page, "Show lower ranks", function(checked)
+	o.showAll:SetPoint("TOPLEFT", o.picker, "TOPLEFT", 8, -40)
+	o.lower = W.Check(o.picker, "Show lower ranks", function(checked)
 		ns.char.allLevels = checked or nil
 		ConfigUI.RefreshOptions()
 	end)
 	o.lower:SetPoint("TOPLEFT", o.showAll, "BOTTOMLEFT", 0, -2)
 
-	o.tracker = W.Text(page, "GameFontNormal", "Tracker")
-	o.tracker:SetPoint("TOPLEFT", o.lower, "BOTTOMLEFT", 0, -20)
-	o.sheet = Radio(page, "Beside the character sheet", function()
-		s().placement = "sheet"; ns.TrackerUI.Place(); ns.TrackerUI.Refresh()
-	end)
-	o.sheet:SetPoint("TOPLEFT", o.tracker, "BOTTOMLEFT", 0, -8)
-	o.float = Radio(page, "Floating (drag it to move it)", function()
-		s().placement = "float"; ns.TrackerUI.Place(); ns.TrackerUI.Refresh()
-	end)
-	o.float:SetPoint("TOPLEFT", o.sheet, "BOTTOMLEFT", 0, -2)
-	o.lock = W.Check(page, "Lock the floating tracker", function(checked)
-		s().trackerLocked = checked
+	-- tracker
+	o.trackerTitle = W.Heading(page, "Tracker")
+	o.trackerTitle:SetPoint("TOPLEFT", o.picker, "BOTTOMLEFT", 2, -18)
+	o.trackerTitle.line:SetWidth(colW - 4)
+	o.tracker = W.Panel(page)
+	o.tracker:SetPoint("TOPLEFT", o.trackerTitle, "BOTTOMLEFT", -2, -8)
+	o.tracker:SetSize(colW, 104)
+	o.placement = W.DropButton(o.tracker, 180, PlacementMenu)
+	Row(o.tracker, o.tracker, "Placement", o.placement, -14)
+	o.lock = W.Check(o.tracker, "Lock the floating tracker", function(checked)
+		ns.settings.trackerLocked = checked
 		ConfigUI.RefreshOptions()
 	end)
-	o.lock:SetPoint("TOPLEFT", o.float, "BOTTOMLEFT", 20, -2)
-	o.rebuffTitle = W.Text(page, "GameFontNormal", "Rebuff button")
-	o.rebuffTitle:SetPoint("TOPLEFT", o.offered, "TOPLEFT", 340, 0)
-	o.rebuff = W.Check(page, "Show the rebuff button (hidden in combat)", function(checked)
-		s().rebuffShown = checked
+	o.lock:SetPoint("TOPLEFT", o.tracker, "TOPLEFT", 8, -40)
+	o.warn = W.DropButton(o.tracker, 180, WarnMenu)
+	Row(o.tracker, o.tracker, "Orange when less than", o.warn, -76)
+
+	-- rebuff button
+	o.rebuffTitle = W.Heading(page, "Rebuff button")
+	o.rebuffTitle:SetPoint("TOPLEFT", page, "TOPLEFT", 18 + colW, BODY_TOP - 2)
+	o.rebuffTitle.line:SetWidth(colW - 4)
+	o.rebuffPanel = W.Panel(page)
+	o.rebuffPanel:SetPoint("TOPLEFT", o.rebuffTitle, "BOTTOMLEFT", -2, -8)
+	o.rebuffPanel:SetSize(colW, 236)
+	o.rebuff = W.Check(o.rebuffPanel, "Show the rebuff button (hidden in combat)", function(checked)
+		ns.settings.rebuffShown = checked
 		ns.Rebuff.ApplyShown()
 		ConfigUI.RefreshOptions()
 	end)
-	o.rebuff:SetPoint("TOPLEFT", o.rebuffTitle, "BOTTOMLEFT", 0, -8)
-	o.rebuffLock = W.Check(page, "Lock it (else right-drag moves it)", function(checked)
-		s().rebuffLocked = checked
+	o.rebuff:SetPoint("TOPLEFT", o.rebuffPanel, "TOPLEFT", 8, -10)
+	o.rebuffLock = W.Check(o.rebuffPanel, "Lock it (otherwise right-drag moves it)", function(checked)
+		ns.settings.rebuffLocked = checked
 	end)
-	o.rebuffLock:SetPoint("TOPLEFT", o.rebuff, "BOTTOMLEFT", 20, -2)
-	o.rebuffMove = W.Button(page, "Move", 90, 22)
-	o.rebuffMove:SetPoint("TOPLEFT", o.rebuffLock, "BOTTOMLEFT", 0, -4)
+	o.rebuffLock:SetPoint("TOPLEFT", o.rebuff, "BOTTOMLEFT", 0, -2)
+	o.rebuffMove = W.Button(o.rebuffPanel, "Move", 100, 22)
+	o.rebuffMove:SetPoint("TOPLEFT", o.rebuffLock, "BOTTOMLEFT", 4, -8)
 	o.rebuffMove:SetScript("OnClick", function() ns.Rebuff.SetMoving(not ns.Rebuff.mover:IsShown()) end)
-	o.rebuffReset = W.Button(page, "Reset position", 110, 22)
+	o.rebuffReset = W.Button(o.rebuffPanel, "Reset position", 120, 22)
 	o.rebuffReset:SetPoint("LEFT", o.rebuffMove, "RIGHT", 6, 0)
 	o.rebuffReset:SetScript("OnClick", function() ns.Rebuff.ResetPosition() end)
-	o.rebuffHelp = W.Text(page, "GameFontDisableSmall", "One press per consumable, out of combat: weapon stones first "
-		.. "(standing), then the food, then elixirs and flasks while eating, then the foods that stack with Well Fed. "
-		.. "A key can be bound in Key Bindings > AddOns > " .. ns.DISPLAY_NAME .. ".")
-	o.rebuffHelp:SetPoint("TOPLEFT", o.rebuffMove, "BOTTOMLEFT", -20, -10)
-	o.rebuffHelp:SetWidth(320)
+	o.binding = W.Text(o.rebuffPanel, "GameFontHighlightSmall")
+	o.binding:SetPoint("TOPLEFT", o.rebuffMove, "BOTTOMLEFT", 0, -12)
+	o.rebuffHelp = W.Text(o.rebuffPanel, "GameFontDisableSmall", "One press per consumable, out of combat: weapon "
+		.. "stones first (standing), then the food, then elixirs and flasks while eating, then the foods that stack "
+		.. "with Well Fed.")
+	o.rebuffHelp:SetPoint("TOPLEFT", o.binding, "BOTTOMLEFT", 0, -10)
+	o.rebuffHelp:SetWidth(colW - 24)
 	o.rebuffHelp:SetJustifyH("LEFT")
-	o.warnLabel = W.Text(page, "GameFontHighlightSmall", "Time left shown in orange under:")
-	o.warnLabel:SetPoint("TOPLEFT", o.lock, "BOTTOMLEFT", -20, -12)
-	o.warn = {}
-	local prevWarn
-	for i, m in ipairs({ 2, 5, 10, 15, 30 }) do
-		local cb = Radio(page, m .. " min", function() s().warnMinutes = m; ns.TrackerUI.Refresh() end)
-		cb.minutes = m
-		if i == 1 then cb:SetPoint("TOPLEFT", o.warnLabel, "BOTTOMLEFT", 0, -4)
-		else cb:SetPoint("LEFT", prevWarn, "RIGHT", 60, 0) end
-		prevWarn = cb
-		o.warn[i] = cb
-	end
 	return page
 end
 
 function ConfigUI.RefreshOptions()
 	local o = ConfigUI.options
 	if not o then return end
-	local spec, names = ns.Catalog.SpecRoles(), {}
-	for _, r in ipairs(ns.Catalog.ROLES) do if spec[r.key] then names[#names + 1] = r.label end end
-	o.fromTalents.label:SetText("From my talents (" .. table.concat(names, ", ") .. ")")
-	o.fromTalents:SetChecked(ns.char.roles == nil)
+	local names = {}
 	local roles = ns.Catalog.ActiveRoles()
-	for _, cb in ipairs(o.roles) do cb:SetChecked(roles[cb.key] or false) end
+	for _, r in ipairs(ns.Catalog.ROLES) do if roles[r.key] then names[#names + 1] = r.label end end
+	o.roles:SetText(ns.char.roles == nil and "My talents" or (#names > 0 and table.concat(names, ", ") or "nothing"))
 	o.showAll:SetChecked(ns.char.showAll)
 	o.lower:SetChecked(ns.char.allLevels)
 	-- "Show all" includes the lower ranks: greyed, its own state kept
@@ -875,15 +954,17 @@ function ConfigUI.RefreshOptions()
 		if ns.char.showAll then o.lower.label:SetTextColor(0.5, 0.5, 0.5) else o.lower.label:SetTextColor(1, 1, 1) end
 	end
 	local s = ns.settings
-	o.sheet:SetChecked(s.placement == "sheet")
-	o.float:SetChecked(s.placement == "float")
+	o.placement:SetText(s.placement == "float" and "Floating" or "Beside the character sheet")
 	o.lock:SetChecked(s.trackerLocked)
 	o.lock:SetEnabled(s.placement == "float")
-	for _, cb in ipairs(o.warn) do cb:SetChecked(s.warnMinutes == cb.minutes) end
+	o.warn:SetText((s.warnMinutes or 5) .. " minutes")
 	o.rebuff:SetChecked(s.rebuffShown ~= false)
 	o.rebuffLock:SetChecked(s.rebuffLocked)
 	o.rebuffLock:SetEnabled(s.rebuffShown ~= false)
 	o.rebuffMove:SetText(ns.Rebuff.mover and ns.Rebuff.mover:IsShown() and "Done" or "Move")
+	local key = GetBindingKey and GetBindingKey("CLICK ShConsumsRebuffButton:LeftButton")
+	o.binding:SetText("Key: " .. (key and W.Color("ffffff", key)
+		or W.Color(GREY, "not bound (Key Bindings > AddOns > " .. ns.DISPLAY_NAME .. ")")))
 end
 
 function ConfigUI.Show() ConfigUI.Create():Show() end

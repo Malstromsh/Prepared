@@ -118,3 +118,84 @@ function W.ToggleSet(holder, field, key)
 	if holder[field][key] then holder[field][key] = nil else holder[field][key] = true end
 	if next(holder[field]) == nil then holder[field] = nil end
 end
+
+-------------------------------------------------------------------------------
+-- Panels and dropdown-like buttons
+-------------------------------------------------------------------------------
+-- A sunken panel that frames one element of a window (a list, a section).
+function W.Panel(parent)
+	local ok, p = pcall(CreateFrame, "Frame", nil, parent, "InsetFrameTemplate")
+	if ok and p then return p end
+	p = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+	if p.SetBackdrop then
+		p:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+			edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+		p:SetBackdropColor(0, 0, 0, 0.45)
+		p:SetBackdropBorderColor(0.45, 0.45, 0.45, 0.9)
+	end
+	return p
+end
+
+-- A flat button that reads as a dropdown: current value and an arrow; it
+-- opens generator's menu under itself.
+function W.DropButton(parent, width, generator)
+	local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+	b:SetSize(width, 22)
+	if b.SetBackdrop then
+		b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+		b:SetBackdropColor(0, 0, 0, 0.55)
+		b:SetBackdropBorderColor(0.4, 0.4, 0.4, 1)
+	end
+	b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	b.label:SetPoint("LEFT", 8, 0)
+	b.label:SetPoint("RIGHT", b, "RIGHT", -22, 0)
+	b.label:SetJustifyH("LEFT")
+	if b.label.SetWordWrap then b.label:SetWordWrap(false) end
+	b.arrow = b:CreateTexture(nil, "ARTWORK")
+	b.arrow:SetSize(16, 16)
+	b.arrow:SetPoint("RIGHT", -3, 0)
+	b.arrow:SetTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up")
+	b:SetHighlightTexture("Interface\\Buttons\\UI-Listbox-Highlight2", "ADD")
+	function b:SetText(t) self.label:SetText(t); self.text = t end
+	b:SetScript("OnClick", function(self) W.OpenMenu(self, generator) end)
+	return b
+end
+
+-- A section title with a thin line under it.
+function W.Heading(parent, text)
+	local h = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	h:SetText(text)
+	h.line = parent:CreateTexture(nil, "ARTWORK")
+	h.line:SetHeight(1)
+	h.line:SetColorTexture(1, 0.82, 0, 0.25)
+	h.line:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -3)
+	return h
+end
+
+-- Asks for a line of text (a name); onAccept(text). Without the game's
+-- dialogs (tests) the default is accepted.
+function W.Prompt(text, default, onAccept)
+	if not (StaticPopup_Show and StaticPopupDialogs) then return onAccept(default) end
+	StaticPopupDialogs.SHCONSUMS_PROMPT = StaticPopupDialogs.SHCONSUMS_PROMPT or {
+		button1 = ACCEPT or "Accept", button2 = CANCEL or "Cancel", hasEditBox = true, maxLetters = 40,
+		timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+		OnShow = function(self, data)
+			local box = self.editBox or self.EditBox
+			if box then box:SetText(data.default or ""); box:HighlightText(); box:SetFocus() end
+		end,
+		OnAccept = function(self, data)
+			local box = self.editBox or self.EditBox
+			local value = box and box:GetText()
+			if value and value:match("%S") then data.onAccept(value) end
+		end,
+		EditBoxOnEnterPressed = function(self, data)
+			local popup = self:GetParent()
+			local value = self:GetText()
+			if value and value:match("%S") then data.onAccept(value) end
+			popup:Hide()
+		end,
+		EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+	}
+	StaticPopupDialogs.SHCONSUMS_PROMPT.text = text
+	StaticPopup_Show("SHCONSUMS_PROMPT", nil, nil, { default = default, onAccept = onAccept })
+end

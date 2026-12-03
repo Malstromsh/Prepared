@@ -23,22 +23,30 @@ function RUN()
 	check(p ~= nil and ns.ConfigUI.selected == p.id, "New selects the preset")
 	check(not f.none:IsShown(), "editor shown")
 
-	-- rename
-	f.nameBox:SetText("Raid feral")
-	f.nameBox.scripts.OnEnterPressed(f.nameBox)
-	eq(p.name, "Raid feral", "renamed")
+	eq(f.hTitle.text, "New preset", "header shows the preset")
 
-	-- condition menus
-	f.condInstance:Click()
+	-- rename from the right-click menu (the dialog is accepted as is in the tests)
+	local renamePrompt = nil
+	ns.Widgets.Prompt = function(text, default, onAccept) renamePrompt = text; onAccept("Raid feral") end
+	ns.ConfigUI.listButtons[1]:Click("RightButton")
+	WOW.MenuClick("Rename")
+	eq(p.name, "Raid feral", "renamed")
+	WOW.Advance(1)
+	eq(f.hTitle.text, "Raid feral", "header follows")
+
+	-- activation: one menu with a submenu per condition
+	eq(f.activation.text, "Anywhere", "activation summary")
+	f.activation:Click()
+	eq(WOW.MenuEntry("Raid instance").parent, "Instance type", "instance submenu")
 	WOW.MenuClick("Raid instance")
 	check(p.cond.instance and p.cond.instance.raid, "instance condition set")
-	f.condSize:Click()
+	f.activation:Click()
 	WOW.MenuClick("20 players")
 	check(p.cond.size and p.cond.size[20], "size condition set")
+	check(WOW.MenuEntry("Here: Searing Gorge") ~= nil, "places submenu offers here")
 	WOW.Advance(1)
-	eq(f.condSize.text, "20 players", "size button text")
-	f.condPlaces:Click()
-	check(WOW.MenuEntry("Here: Searing Gorge") ~= nil, "places menu offers here")
+	check(f.activation.text:find("Raid instance") and f.activation.text:find("20 players"), "summary: " .. tostring(f.activation.text))
+	check(f.actStatus.text:find("not here"), "not matching here")
 
 	-- picker
 	f.add:Click()
@@ -144,14 +152,22 @@ function RUN()
 	f.tabs[2]:Click()
 	check(f.optionsPage:IsShown() and not f.presetsPage:IsShown(), "options tab")
 	local o = ns.ConfigUI.options
-	o.float:Click()
+	eq(o.placement.text, "Beside the character sheet", "placement shown")
+	o.placement:Click()
+	WOW.MenuClick("Floating")
 	eq(tracker:GetParent(), UIParent, "floating tracker")
-	check(o.float:GetChecked() and not o.sheet:GetChecked(), "placement radios")
-	o.roles[3]:SetChecked(true); o.roles[3]:Click() -- Caster damage
+	eq(o.placement.text, "Floating", "placement updated")
+	eq(o.roles.text, "My talents", "roles from talents")
+	o.roles:Click()
+	WOW.MenuClick("Caster damage")
 	check(ns.char.roles and ns.char.roles.C and ns.char.roles.P, "role added by hand")
-	check(not o.fromTalents:GetChecked(), "no longer from talents")
+	check(o.roles.text:find("Caster damage"), "roles shown: " .. tostring(o.roles.text))
+	o.warn:Click()
+	WOW.MenuClick("10 minutes")
+	eq(ns.settings.warnMinutes, 10, "warning time")
 	o.showAll:SetChecked(true); o.showAll:Click()
 	check(not o.lower.enabled, "lower ranks greyed under show all")
+	check(o.binding.text:find("not bound"), "key binding shown")
 	f.tabs[1]:Click()
 
 	-- delete from the right-click menu
