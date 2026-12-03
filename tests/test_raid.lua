@@ -26,7 +26,10 @@ function RUN()
 
 	-- defaults for a feral druid (physical + tank)
 	local cfg = ns.RaidBuffs.Settings(p)
-	eq(table.concat(cfg.blessings, ","), "kings,might,light,sanctuary,wisdom", "tank blessings by priority")
+	eq(table.concat(cfg.blessings, ","), "kings,might,wisdom", "tank blessings by priority")
+	p.raid.blessings = { "kings", "light", "might", "sanctuary", "wisdom" } -- an older preset
+	cfg = ns.RaidBuffs.Settings(p)
+	eq(table.concat(cfg.blessings, ","), "kings,might,wisdom", "Light and Sanctuary dropped: not on Forever")
 	check(not cfg.off.ai, "druid uses mana: Intellect expected")
 
 	eq(#ns.RaidBuffs.Rows(p), 0, "solo: no raid buffs")
@@ -40,7 +43,7 @@ function RUN()
 	check(r.ai and r.mark and r.spirit, "Intellect, Mark, Spirit expected")
 	check(not r.bshout, "no warrior in my party: no Battle Shout")
 	check(r.kings.state == "missing" and r.might.state == "missing", "2 paladins: Kings and Might expected")
-	eq(r.light.state, "surplus", "Light: not enough paladins")
+	eq(r.wisdom.state, "surplus", "Wisdom: not enough paladins")
 	eq(r.healthstone.state, "healthstone", "warlock and no healthstone")
 
 	-- buffs on
@@ -52,21 +55,23 @@ function RUN()
 	eq(r.fort.state, "active", "Fortitude on")
 	eq(r.kings.state, "active", "Kings on")
 	eq(r.might.state, "missing", "Might still missing (Wisdom instead)")
-	eq(r.wisdom.state, "active", "Wisdom, listed further down: shown as a bonus")
+	eq(r.wisdom.state, "active", "Wisdom, third in the list: shown as a bonus")
 	check(r.salvation == nil, "no Salvation on Forever")
 	WOW.state.bags[9421] = 1
 	check(rowsByKey(p).healthstone == nil, "healthstone in the bags")
 
 	-- unticked buff, priority change
 	cfg.off.spirit = true
-	cfg.blessings = { "might", "kings", "light" }
+	cfg.blessings = { "might", "kings" }
 	r = rowsByKey(p)
 	check(not r.spirit, "Spirit turned off")
 	check(r.might.state == "missing" and r.kings.state == "active", "both expected with 2 paladins")
-	eq(r.light.state, "surplus", "the third waits for a third paladin")
+	eq(r.wisdom.state, "notwanted", "Wisdom off the list: not wanted")
+	cfg.blessings = { "might", "kings", "wisdom" }
 	roster[#roster + 1] = { "PALADIN", 5 }
 	WOW.Fire("GROUP_ROSTER_UPDATE"); WOW.Advance(1)
-	eq(rowsByKey(p).light.state, "missing", "3 paladins: the first 3 blessings")
+	eq(rowsByKey(p).wisdom.state, "active", "3 paladins: the 3 blessings")
+	cfg.blessings = { "might", "kings" }
 
 	-- the tracker shows the section
 	CharacterFrame:Show()
@@ -83,7 +88,7 @@ function RUN()
 	ns.ConfigUI.Show()
 	local f = ShConsumsConfig
 	ns.ConfigUI.selected = p.id; ns.ConfigUI.Refresh()
-	check(f.raid.text:find("Might > Kings > Light"), "summary: " .. tostring(f.raid.text))
+	check(f.raid.text:find("Might > Kings"), "summary: " .. tostring(f.raid.text))
 	f.raid:Click()
 	WOW.MenuClick("Arcane Intellect")
 	check(cfg.off.ai, "Intellect turned off from the menu")

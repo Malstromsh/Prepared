@@ -100,7 +100,7 @@ end
 -- Raid buffs of the selected preset: which ones to expect and the
 -- blessings by priority (the first ones, one per paladin).
 local SHORT = { fort = "Fort", mark = "Mark", ai = "Int", spirit = "Spirit", bshout = "Shout", healthstone = "Stone",
-	kings = "Kings", might = "Might", wisdom = "Wisdom", light = "Light", sanctuary = "Sanct." }
+	kings = "Kings", might = "Might", wisdom = "Wisdom" }
 local BUFF_KEYS = { "fort", "mark", "ai", "spirit", "bshout", "healthstone" }
 
 local RaidMenu
@@ -147,7 +147,7 @@ RaidMenu = function(owner, root)
 	end
 end
 
--- "Fort, Mark, Int · Kings > Might > Light"
+-- "Fort, Mark, Int · Kings > Might > Wisdom"
 local function RaidText(p)
 	local cfg = ns.RaidBuffs.Settings(p)
 	local buffs, blessings = {}, {}

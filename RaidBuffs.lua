@@ -5,8 +5,10 @@
 --   the Wild (druid), Battle Shout (warrior of the same party), and the
 --   paladin blessings: the preset lists them by priority, and as many are
 --   expected as there are paladins (one blessing per paladin and class).
--- A healthstone is expected when a warlock is in the group. (Forever has
--- no Blessing of Salvation.)
+-- A healthstone is expected when a warlock is in the group. Forever's
+-- paladins have three raid blessings: Kings, Might and Wisdom (no Light,
+-- Sanctuary or Salvation). Spell ids: the Forever client's, as EllesmereUI
+-- lists them (FOREVER_BUFF_FAMILIES).
 -- Read out of combat like the consumables. Whether the game lets addons
 -- read the player's own auras in combat (a battle resurrection) is probed
 -- in combat and kept in ShConsumsDB.probe; when it does, they are read in
@@ -33,13 +35,10 @@ local FAMILIES = {
 		ids = { 19740, 19834, 19835, 19836, 19837, 19838, 25291, 25782, 25916 } },
 	wisdom = { label = "Blessing of Wisdom", class = "PALADIN", blessing = true,
 		ids = { 19742, 19850, 19852, 19853, 19854, 25290, 25894, 25918 } },
-	light = { label = "Blessing of Light", class = "PALADIN", blessing = true, ids = { 19977, 19978, 19979, 25890 } },
-	sanctuary = { label = "Blessing of Sanctuary", class = "PALADIN", blessing = true,
-		ids = { 20911, 20912, 20913, 20914, 25899 } },
 }
 RaidBuffs.FAMILIES = FAMILIES
 RaidBuffs.BUFF_ORDER = { "fort", "mark", "ai", "spirit", "bshout" }
-RaidBuffs.BLESSINGS = { "kings", "might", "wisdom", "light", "sanctuary" }
+RaidBuffs.BLESSINGS = { "kings", "might", "wisdom" }
 
 local MANA_CLASSES = { PALADIN = true, PRIEST = true, SHAMAN = true, MAGE = true, WARLOCK = true, DRUID = true, HUNTER = true }
 local HEALTHSTONE_IDS = { 5512, 19004, 19005, 5511, 19006, 19007, 5509, 19008, 19009, 5510, 19010, 19011, 9421, 19012, 19013 }
@@ -61,9 +60,8 @@ function RaidBuffs.Defaults(class)
 	if not MANA_CLASSES[class] then off.ai = true; off.spirit = true end
 	if roles.C or roles.H then off.bshout = true end
 	local blessings
-	if roles.T then blessings = { "kings", "might", "light", "sanctuary", "wisdom" }
-	elseif roles.P then blessings = { "kings", "might", "light", "wisdom", "sanctuary" }
-	else blessings = { "kings", "wisdom", "light", "might", "sanctuary" } end
+	if roles.T or roles.P then blessings = { "kings", "might", "wisdom" }
+	else blessings = { "kings", "wisdom", "might" } end
 	return { off = off, blessings = blessings }
 end
 
@@ -74,7 +72,7 @@ function RaidBuffs.Settings(p)
 	p.raid.never = nil -- older versions
 	p.raid.blessings = p.raid.blessings or {}
 	for i = #p.raid.blessings, 1, -1 do
-		if not FAMILIES[p.raid.blessings[i]] then table.remove(p.raid.blessings, i) end -- Salvation
+		if not FAMILIES[p.raid.blessings[i]] then table.remove(p.raid.blessings, i) end -- not on Forever
 	end
 	return p.raid
 end
