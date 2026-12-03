@@ -170,7 +170,8 @@ CharacterFrame.shown = false
 GameTooltip = CreateFrame("GameTooltip", "GameTooltip")
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, msg) table.insert(WOW.chat, msg) end }
 SlashCmdList = {}
-function ChatEdit_InsertLink(link) return false end
+function GetCursorInfo() if WOW.cursorItem then return "item", WOW.cursorItem end end
+function ClearCursor() WOW.cursorItem = nil end
 
 -- Menu API: records the generated menu so tests can click its entries.
 MenuUtil = { CreateContextMenu = function(owner, generator)

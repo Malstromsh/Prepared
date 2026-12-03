@@ -167,7 +167,7 @@ function Tracker.Row(e, now)
 				if r then rec, row.via = r, o.id break end
 			end
 		end
-		if not rec and kind == "food" then rec = Alive(snap.wellFed, now) end
+		if not rec and kind == "food" and not ns.Catalog.Stacks(e.id) then rec = Alive(snap.wellFed, now) end
 	else
 		row.state = "unknown"
 		return row

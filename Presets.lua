@@ -168,7 +168,7 @@ function Presets.Conflicts(p)
 			if i ~= j and ca and cb then
 				local clash = (ca.g and ca.g == cb.g)
 					or (ca.k == "flask" and cb.k == "flask")
-					or (ca.k == "food" and cb.k == "food")
+					or (ca.k == "food" and cb.k == "food" and not (ns.Catalog.Stacks(a.id) or ns.Catalog.Stacks(b.id)))
 					or (ns.Catalog.WEAPON_KINDS[ca.k] and ca.k == cb.k and (a.slot or "mh") == (b.slot or "mh"))
 				if clash then
 					out[i] = out[i] or {}

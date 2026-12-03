@@ -147,6 +147,12 @@ function Catalog.List(kind, showAll)
 	return out
 end
 
+-- True for a consumable that stacks with the one-per-kind picks (a food
+-- buff that is not Well Fed, such as Dragonbreath Chili or a rum).
+function Catalog.Stacks(id)
+	return ns.WOWSIMS_STACKING and ns.WOWSIMS_STACKING[id] or false
+end
+
 -- Every consumable of the same exclusive group (they do not stack).
 function Catalog.GroupMembers(c)
 	local out = {}

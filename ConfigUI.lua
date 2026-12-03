@@ -98,8 +98,7 @@ local function PickerMenu(_, root)
 			local sub = root:CreateButton(string.format("%s (%d)", kind.label, #list))
 			if sub.SetScrollMode then pcall(sub.SetScrollMode, sub, 480) end
 			for _, c in ipairs(list) do
-				local text = ns.Catalog.Name(c.id)
-				if c.s then text = text .. "  " .. W.Color(GREY, c.s) end
+				local text = "|T" .. ns.Catalog.Icon(c.id) .. ":16:16:0:0:64:64:5:59:5:59|t " .. ns.Catalog.Name(c.id)
 				local cb = sub:CreateCheckbox(text, function() return InPreset(p, c.id) ~= nil end, function()
 					local index = InPreset(p, c.id)
 					if index then ns.Presets.RemoveItem(p, index) else ns.Presets.AddItem(p, c.id) end
@@ -231,6 +230,8 @@ local function CreateItemRow(parent, i)
 		if d then W.ItemTooltip(self, d) end
 	end)
 	row.hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	row.hover:SetScript("OnReceiveDrag", function() ConfigUI.DropCursorItem() end)
+	row.hover:SetScript("OnMouseDown", function() ConfigUI.DropCursorItem() end)
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetSize(24, 24)
 	row.icon:SetPoint("LEFT", 2, 0)
@@ -285,12 +286,30 @@ local function ParseItem(text)
 	return tonumber(text:match("item:(%d+)")) or tonumber(text:match("^%s*(%d+)%s*$"))
 end
 
-local function AddTyped()
-	local f, p = ConfigUI.frame, Selected()
-	local id = ParseItem(f.itemBox:GetText())
-	if not p or not id then return ns.Print("type an item ID or shift-click an item into the box") end
+local function AddItemId(id)
+	local p = Selected()
+	if not (p and id) then return false end
 	ns.Catalog.AddCustom(id)
 	ns.Presets.AddItem(p, id)
+	return true
+end
+
+-- An item held on the cursor (picked up from the bags) is added and put back.
+local function DropCursorItem()
+	if not GetCursorInfo then return false end
+	local kind, id = GetCursorInfo()
+	if kind ~= "item" or not tonumber(id) then return false end
+	ClearCursor()
+	return AddItemId(tonumber(id))
+end
+ConfigUI.DropCursorItem = DropCursorItem
+
+local function AddTyped()
+	local f = ConfigUI.frame
+	if DropCursorItem() then return end
+	local id = ParseItem(f.itemBox:GetText())
+	if not id then return ns.Print("type an item ID, or drag an item from your bags onto the list") end
+	AddItemId(id)
 	f.itemBox:SetText("")
 	f.itemBox:ClearFocus()
 end
@@ -427,44 +446,46 @@ function ConfigUI.Create()
 	f.itemBox:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText("Other item")
-		GameTooltip:AddLine("Item ID, or shift-click an item while this box has focus, then Enter.", 1, 1, 1, true)
+		GameTooltip:AddLine("Item ID then Enter, or drag an item from your bags onto this box or the list.", 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	f.itemBox:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	f.itemBox:SetScript("OnReceiveDrag", DropCursorItem)
+	f.itemBox:SetScript("OnMouseDown", DropCursorItem)
 	f.itemAdd = W.Button(right, "Add", 44)
 	f.itemAdd:SetPoint("LEFT", f.itemBox, "RIGHT", 4, 0)
 	f.itemAdd:SetScript("OnClick", AddTyped)
 
 	f.scroll = CreateFrame("ScrollFrame", nil, right, "UIPanelScrollFrameTemplate")
 	f.scroll:SetPoint("TOPLEFT", f.itemsTitle, "BOTTOMLEFT", 0, -10)
-	f.scroll:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", -26, 120)
+	f.scroll:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", -26, 34)
+	-- dropping an item from the bags anywhere on the list adds it
+	f.drop = CreateFrame("Button", nil, right)
+	f.drop:SetAllPoints(f.scroll)
+	f.drop:SetFrameLevel(math.max(0, (tonumber(f.scroll:GetFrameLevel()) or 1) - 1))
+	f.drop:SetScript("OnReceiveDrag", DropCursorItem)
+	f.drop:SetScript("OnClick", DropCursorItem)
 	f.content = CreateFrame("Frame", nil, f.scroll)
 	f.content:SetSize(WIDTH - x - 50, ITEM_ROW_H)
 	f.scroll:SetScrollChild(f.content)
 	f.empty = W.Text(f.content, "GameFontDisable", "No consumable yet: Add consumable, or start from WoWSims.")
 	f.empty:SetPoint("TOPLEFT", 4, -6)
 
-	f.shopTitle = W.Text(right, "GameFontNormal", "Shopping list")
-	f.shopTitle:SetPoint("TOPLEFT", f.scroll, "BOTTOMLEFT", 0, -10)
-	f.bankSeen = W.Text(right, "GameFontDisableSmall")
-	f.bankSeen:SetPoint("LEFT", f.shopTitle, "RIGHT", 10, 0)
+	-- shopping summary; the details are in the preparation checklist
+	f.shopTitle = W.Text(right, "GameFontNormal", "Shopping")
+	f.shopTitle:SetPoint("BOTTOMLEFT", right, "BOTTOMLEFT", 0, 10)
 	f.shop = W.Text(right, "GameFontHighlightSmall")
-	f.shop:SetPoint("TOPLEFT", f.shopTitle, "BOTTOMLEFT", 0, -6)
-	f.shop:SetPoint("RIGHT", right, "RIGHT", -8, 0)
+	f.shop:SetPoint("LEFT", f.shopTitle, "RIGHT", 10, 0)
 	f.shop:SetJustifyH("LEFT")
-	f.shop:SetJustifyV("TOP")
+	f.bankSeen = W.Text(right, "GameFontDisableSmall")
+	f.bankSeen:SetPoint("LEFT", f.shop, "RIGHT", 10, 0)
+	f.shopOpen = W.Button(right, "Checklist", 80, 20)
+	f.shopOpen:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", -4, 6)
+	f.shopOpen:SetScript("OnClick", function() ns.Prep.Show(ConfigUI.selected) end)
 
 	f.none = W.Text(right, "GameFontDisable", "Create a preset with New.")
 	f.none:SetPoint("CENTER")
 
-	-- shift-click an item link into the item box
-	if ChatEdit_InsertLink then
-		hooksecurefunc("ChatEdit_InsertLink", function(link)
-			if f.itemBox:IsVisible() and f.itemBox:HasFocus() and type(link) == "string" then
-				f.itemBox:SetText(link)
-			end
-		end)
-	end
 	return f
 end
 
@@ -478,24 +499,22 @@ local function CondButtonText(label, set, all)
 	return label .. ": " .. n
 end
 
+-- "12/20 ready, 3 in bank, 5 to get"
 local function ShoppingText(p)
-	local lines = {}
+	local total, ready, bank, get = 0, 0, 0, 0
 	for _, r in ipairs(ns.Presets.Shopping(p)) do
 		if (r.want or 0) > 0 then
-			local name = ns.Catalog.Name(r.id)
-			local state
-			if r.need == 0 then state = W.Color(GREEN, "ok")
-			else
-				local how = {}
-				if r.fromBank > 0 then how[#how + 1] = W.Color(ORANGE, r.fromBank .. " from bank") end
-				if r.toGet > 0 then how[#how + 1] = W.Color(RED, r.toGet .. " to get") end
-				state = table.concat(how, ", ")
-			end
-			lines[#lines + 1] = string.format("%s: %d/%d in bags, %d in bank - %s", name, r.bags, r.want, r.bank, state)
+			total = total + 1
+			if r.need == 0 then ready = ready + 1 end
+			if r.fromBank > 0 then bank = bank + 1 end
+			if r.toGet > 0 then get = get + 1 end
 		end
 	end
-	if #lines == 0 then return W.Color(GREY, "Set how many to carry with the carry boxes.") end
-	return table.concat(lines, "\n")
+	if total == 0 then return W.Color(GREY, "set the carry counts") end
+	local parts = { W.Color(ready == total and GREEN or "ffffff", ready .. "/" .. total .. " ready") }
+	if bank > 0 then parts[#parts + 1] = W.Color(ORANGE, bank .. " in bank") end
+	if get > 0 then parts[#parts + 1] = W.Color(RED, get .. " to get") end
+	return table.concat(parts, ", ")
 end
 
 function ConfigUI.Refresh()
@@ -532,7 +551,7 @@ function ConfigUI.Refresh()
 	f.right:SetShown(true)
 	local hasPreset = p ~= nil
 	for _, w in ipairs({ f.nameBox, f.auto, f.condGroup, f.condInstance, f.condSize, f.condPlaces, f.condText,
-		f.itemsTitle, f.add, f.wowsims, f.itemBox, f.itemAdd, f.scroll, f.shopTitle, f.shop, f.bankSeen }) do
+		f.itemsTitle, f.add, f.wowsims, f.itemBox, f.itemAdd, f.scroll, f.drop, f.shopTitle, f.shop, f.bankSeen, f.shopOpen }) do
 		w:SetShown(hasPreset)
 	end
 	f.none:SetShown(not hasPreset)
@@ -577,7 +596,7 @@ function ConfigUI.Refresh()
 
 	f.shop:SetText(ShoppingText(p))
 	local seen = ns.char.bankSeen
-	f.bankSeen:SetText(seen and date and ("bank seen " .. date("%d/%m %H:%M", seen)) or W.Color(ORANGE, "open your bank once to count it"))
+	f.bankSeen:SetText(seen and "" or W.Color(ORANGE, "open your bank once to count it"))
 end
 
 function ConfigUI.Show() ConfigUI.Create():Show() end

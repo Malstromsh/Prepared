@@ -55,7 +55,23 @@ function RUN()
 	row.want.scripts.OnEnterPressed(row.want)
 	eq(p.items[1].want, 4, "carry count saved")
 	WOW.Advance(1)
-	check(f.shop.text:find("4 to get"), "shopping list text")
+	check(f.shop.text:find("0/2 ready") and f.shop.text:find("2 to get"), "shopping summary: " .. tostring(f.shop.text))
+
+	-- an item dragged from the bags onto the list
+	WOW.cursorItem = 13928 + 0
+	WOW.cursorItem = 12451 -- Juju Power
+	f.drop.scripts.OnReceiveDrag(f.drop)
+	eq(p.items[3].id, 12451, "item dropped on the list")
+	check(WOW.cursorItem == nil, "cursor cleared")
+	WOW.cursorItem = 12460 -- Juju Might, dropped on the item box
+	f.itemBox.scripts.OnReceiveDrag(f.itemBox)
+	eq(p.items[4].id, 12460, "item dropped on the box")
+	ns.Presets.RemoveItem(p, 4); ns.Presets.RemoveItem(p, 3)
+
+	-- picker entries carry the icon, not the stats
+	f.add:Click()
+	local entry = WOW.MenuEntry("Elixir of the Grizzly")
+	check(entry.text:find("|T") and not entry.text:find("Strength"), "picker text: icon and name")
 
 	-- typed item id
 	f.itemBox:SetText("|cffffffff|Hitem:777777::::|h[Thing]|h|r")

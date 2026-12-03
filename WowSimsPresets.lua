@@ -30,3 +30,6 @@ ns.WOWSIMS_PRESETS = {
 	{ cls = 1, spec = "DPS", name = "Arms", items = { { 20452 }, { 260814 }, { 10646 }, { 12451 }, { 12460 }, { 5206 }, { 8410 }, { 13452 }, { 13442 }, { 12404, "mh" } } },
 	{ cls = 1, spec = "Protection", name = "Default", items = { { 20452 }, { 9421 }, { 260814 }, { 3241, "mh" }, { 10646 }, { 17048 }, { 12451 }, { 12460 }, { 5206 }, { 8410 }, { 13452 }, { 9088 }, { 250335 }, { 13445 }, { 250943 } } },
 }
+-- Consumables the simulator picks as extras, beside the one flask, food, etc. of each kind:
+-- they stack with them (Dragonbreath Chili or Rumsey Rum beside a Well Fed food).
+ns.WOWSIMS_STACKING = { [5206] = true, [8410] = true, [8411] = true, [8412] = true, [8423] = true, [10309] = true, [10310] = true, [10646] = true, [12217] = true, [12451] = true, [12460] = true, [17048] = true, [18269] = true, [21151] = true }

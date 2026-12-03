@@ -89,6 +89,13 @@ function RUN()
 	local conflicts = ns.Presets.Conflicts(default)
 	check(conflicts[1] and conflicts[2], "mongoose and grizzly do not stack")
 	check(not conflicts[3], "food alone is fine")
+	local chili = ns.Presets.AddItem(default, 12217) -- Dragonbreath Chili stacks with Well Fed
+	conflicts = ns.Presets.Conflicts(default)
+	check(not conflicts[#default.items], "chili stacks with the food")
+	ns.Presets.AddItem(default, 13931) -- Nightfin Soup: a second Well Fed food
+	conflicts = ns.Presets.Conflicts(default)
+	check(conflicts[3] and conflicts[#default.items], "two Well Fed foods do not stack")
+	table.remove(default.items); table.remove(default.items)
 	ns.Presets.RemoveItem(default, 2)
 
 	-- shopping: bank counted while open, remembered after

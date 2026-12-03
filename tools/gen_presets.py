@@ -53,8 +53,12 @@ class Ids:
             self.snake.setdefault(s, c["id"])
             self.snake[s + "_" + str(c["id"])] = c["id"]
 
+EXTRAS = set()  # ids picked as extras: they stack with the one-per-kind picks
+
 def add(picks, field, ids, missing):
     field = field.lower()
+    if field == "extra":
+        EXTRAS.update(i for i in ids if i)
     if field in SKIP: return
     if field not in FIELDS:
         missing.add("field " + field); return
@@ -165,6 +169,9 @@ def main():
         parts = ", ".join("{ %d%s }" % (i, ', "%s"' % slot if slot else "") for i, slot in items)
         print("\t{ cls = %d, spec = %s, name = %s, items = { %s } }," % (cls, lua_str(spec), lua_str(name), parts))
     print("}")
+    print("-- Consumables the simulator picks as extras, beside the one flask, food, etc. of each kind:")
+    print("-- they stack with them (Dragonbreath Chili or Rumsey Rum beside a Well Fed food).")
+    print("ns.WOWSIMS_STACKING = { " + ", ".join("[%d] = true" % i for i in sorted(EXTRAS)) + " }")
 
 if __name__ == "__main__":
     main()
