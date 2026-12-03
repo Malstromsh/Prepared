@@ -93,6 +93,7 @@ C_Item = {
 		if includeBank and (WOW.bankOpen or S.bankCountsWhenClosed) then n = n + (S.bank[id] or 0) end
 		return n
 	end,
+	GetItemMaxStackSizeByID = function(id) return WOW.items[id] and WOW.items[id].stack end,
 	GetItemSpell = function(id) local it = WOW.items[id]; if it then return it.spell, it.spellID end end,
 }
 function GetWeaponEnchantInfo()

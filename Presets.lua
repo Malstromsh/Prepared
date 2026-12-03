@@ -82,7 +82,8 @@ end
 function Presets.AddItem(p, itemID)
 	for _, e in ipairs(p.items) do if e.id == itemID then return e end end
 	local c = ns.Catalog.Get(itemID)
-	local e = { id = itemID, want = 1 }
+	local e = { id = itemID }
+	Presets.SetDefaultWant(e)
 	if c and ns.Catalog.WEAPON_KINDS[c.k] then
 		-- second stone of the same kind goes to the off hand
 		e.slot = "mh"
@@ -96,7 +97,49 @@ function Presets.AddItem(p, itemID)
 	return e
 end
 
--- Default count to carry for an evening, by kind (the player adjusts it).
+-- Stack size of an item, or nil while the client has not loaded it.
+function Presets.StackSize(id)
+	local n
+	if C_Item and C_Item.GetItemMaxStackSizeByID then
+		local ok, v = pcall(C_Item.GetItemMaxStackSizeByID, id)
+		if ok then n = v end
+	end
+	if not n and GetItemInfo then n = select(8, GetItemInfo(id)) end
+	n = tonumber(ns.Public(n))
+	if n and n > 0 then return n end
+	if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+	return nil
+end
+
+-- A new item carries one stack. Until the client knows the stack size, a
+-- count by kind stands in and stackPending asks for the stack once loaded
+-- (Presets.OnItemInfo); editing the count clears it.
+function Presets.SetDefaultWant(e)
+	local stack = Presets.StackSize(e.id)
+	if stack then
+		e.want, e.stackPending = stack, nil
+	else
+		local c = ns.Catalog.Get(e.id)
+		e.want, e.stackPending = Presets.DEFAULT_WANT[c and c.k or "other"] or 1, true
+	end
+end
+
+function Presets.OnItemInfo(_, itemID)
+	itemID = tonumber(itemID)
+	if not itemID then return end
+	local stack, changed = nil, false
+	for _, p in ipairs(ns.db.presets) do
+		for _, e in ipairs(p.items) do
+			if e.stackPending and e.id == itemID then
+				stack = stack or Presets.StackSize(itemID)
+				if stack then e.want, e.stackPending, changed = stack, nil, true end
+			end
+		end
+	end
+	if changed then Presets.Changed() end
+end
+
+-- Count to carry while the stack size is unknown, by kind.
 Presets.DEFAULT_WANT = { flask = 2, elixir = 4, food = 4, weapon = 4, imbue = 4, scroll = 2, potion = 5,
 	explosive = 10, conjured = 1, other = 2, device = 1, herb = 5, bandage = 10 }
 
@@ -111,8 +154,9 @@ function Presets.ImportWowSims(p, sim)
 			if e.id == id and (e.slot or "mh") == (slot or e.slot or "mh") then exists = true end
 		end
 		if not exists then
-			local c = ns.Catalog.Get(id)
-			table.insert(p.items, { id = id, slot = slot, want = Presets.DEFAULT_WANT[c and c.k or "other"] or 1 })
+			local e = { id = id, slot = slot }
+			Presets.SetDefaultWant(e)
+			table.insert(p.items, e)
 			added = added + 1
 		end
 	end
@@ -241,5 +285,6 @@ function Presets.OnLogin()
 	Presets.Resolve()
 	Presets.announce = true
 	ns.Context.Listen(Presets.Changed)
+	ns.On("GET_ITEM_INFO_RECEIVED", Presets.OnItemInfo)
 end
 ns.RegisterModule(Presets)

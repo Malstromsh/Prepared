@@ -2,6 +2,8 @@
 local TITANS, MONGOOSE, DENSE_WEIGHT = 13510, 13452, 12643
 
 function SETUP()
+	WOW.items[MONGOOSE] = { name = "Elixir of the Mongoose", stack = 20 }
+	WOW.items[DENSE_WEIGHT] = { name = "Dense Weightstone", stack = 20 }
 	WOW.state.bags[TITANS] = 2
 	WOW.state.bags[MONGOOSE] = 1
 	WOW.state.bank[MONGOOSE] = 2
@@ -26,8 +28,13 @@ function RUN()
 	eq(#p.items, #bear.items, "every WoWSims item imported")
 	local byId = {}
 	for _, e in ipairs(p.items) do byId[e.id] = e end
-	eq(byId[TITANS].want, 2, "flask: carry 2 by default")
-	eq(byId[MONGOOSE].want, 4, "elixir: carry 4 by default")
+	eq(byId[MONGOOSE].want, 20, "elixir: one stack")
+	eq(byId[TITANS].want, 2, "flask not loaded yet: count by kind")
+	check(byId[TITANS].stackPending, "flask waits for its stack size")
+	WOW.items[TITANS] = { name = "Flask of the Titans", stack = 5 }
+	WOW.Fire("GET_ITEM_INFO_RECEIVED", TITANS, true)
+	eq(byId[TITANS].want, 5, "flask: one stack once loaded")
+	byId[TITANS].want, byId[MONGOOSE].want = 2, 4 -- the counts the checklist checks below
 	eq(byId[DENSE_WEIGHT].slot, "mh", "weightstone on the main hand")
 	eq(ns.Presets.ImportWowSims(p, bear), 0, "a second import adds nothing")
 	check(chatContains("added from WoWSims"), "import reported")

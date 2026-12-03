@@ -213,6 +213,7 @@ local function SaveWant(box)
 	local e = p and row.index and p.items[row.index]
 	if not e then return end
 	e.want = math.max(0, tonumber(box:GetText()) or 0)
+	e.stackPending = nil
 	box:ClearFocus()
 	ns.Presets.Changed()
 end
