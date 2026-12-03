@@ -38,6 +38,16 @@ function RUN()
 	local shown = {}
 	for _, row in ipairs(ns.TrackerUI.rows) do if row:IsShown() and row.data then shown[row.data.id] = true end end
 	check(not shown[MONGOOSE] and shown[STEW], "active elixir hidden, missing food shown")
+	-- everything up: the tracker hides instead of "All buffs up"
+	local Rows = ns.Tracker.Rows
+	ns.Tracker.Rows = function(q) local r = Rows(q); for _, d in ipairs(r) do d.state = "active" end; return r end
+	look.showRaid = false
+	ns.TrackerUI.Refresh()
+	check(not tracker:IsShown(), "all up: tracker hidden")
+	ns.Tracker.Rows = Rows
+	ns.TrackerUI.Refresh()
+	check(tracker:IsShown(), "something due again: shown")
+	look.showRaid = true
 	look.onlyDue = false
 
 	-- no title

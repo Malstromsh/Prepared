@@ -182,6 +182,16 @@ function TrackerUI.Create()
 		elapsed = 0
 		TrackerUI.Refresh()
 	end)
+	-- hidden because all is up, its own timer stops: this one brings it back
+	-- when a buff starts fading
+	local watch, since = CreateFrame("Frame"), 0
+	watch:SetScript("OnUpdate", function(_, dt)
+		if not TrackerUI.allUp then return end
+		since = since + (dt or 0)
+		if since < 2 then return end
+		since = 0
+		TrackerUI.Refresh()
+	end)
 	TrackerUI.Place()
 	return f
 end
@@ -242,7 +252,9 @@ function TrackerUI.UpdateShown(p)
 	if not f then return false end
 	if p == nil then p = ns.Presets.Active() end
 	local want = true
-	if ns.settings.hideNoPreset and not p and not ns.ConfigUI.SettingsOpen() then want = false end
+	local settingsOpen = ns.ConfigUI.SettingsOpen()
+	if ns.settings.hideNoPreset and not p and not settingsOpen then want = false end
+	if TrackerUI.allUp and not settingsOpen then want = false end
 	if ns.settings.placement == "float" and ns.Look().hideInCombat and ns.InCombat() then want = false end
 	if want ~= (f:IsShown() and true or false) then f:SetShown(want) end
 	return want
@@ -451,6 +463,18 @@ function TrackerUI.Refresh()
 	local f = TrackerUI.frame
 	if not f then return end
 	local p, how = ns.Presets.Active()
+	-- docked to a closed character sheet: nothing to draw
+	local parent = f:GetParent()
+	if parent and not parent:IsVisible() then return end
+	local look = ns.Look()
+	local rows = ns.Tracker.Rows(p)
+	local raid = look.showRaid and ns.RaidBuffs and ns.RaidBuffs.Rows(p) or {}
+	-- "only what needs a refresh" and nothing needs it: hidden (shown with
+	-- an "All buffs up" line while the Settings tab is open)
+	local due = false
+	for _, d in ipairs(rows) do if DUE_STATES[d.state] then due = true break end end
+	for _, d in ipairs(raid) do if DUE_STATES[d.state] then due = true break end end
+	TrackerUI.allUp = p ~= nil and look.onlyDue and not due
 	if not TrackerUI.UpdateShown(p or false) or not f:IsVisible() then return end
 	local title, sub
 	if p then
@@ -459,8 +483,6 @@ function TrackerUI.Refresh()
 	else
 		title, sub = ns.DISPLAY_NAME, "no preset for here"
 	end
-	local look = ns.Look()
-	local raid = look.showRaid and ns.RaidBuffs and ns.RaidBuffs.Rows(p) or {}
 	local fetch, get = 0, 0
 	for _, r in ipairs(ns.Presets.Shopping(p)) do
 		fetch, get = fetch + (r.fromBank > 0 and 1 or 0), get + ((r.toGet > 0 or r.ask > 0) and 1 or 0)
@@ -474,7 +496,7 @@ function TrackerUI.Refresh()
 	end
 	-- "all buffs up" only with a preset
 	local icon = ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON
-	local h = Draw(f, title, sub, ns.Tracker.Rows(p), raid, shopText, look, GetTime(), p ~= nil, icon)
+	local h = Draw(f, title, sub, rows, raid, shopText, look, GetTime(), p ~= nil, icon)
 	if ns.RowClicks then ns.RowClicks.Update() end
 	-- the rebuff button docked under the tracker follows its height
 	if h ~= f.lastHeight then

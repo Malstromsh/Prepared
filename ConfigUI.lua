@@ -1525,7 +1525,7 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Row("Width", o.width)
 	o.showTitle = s:Check(Look(s.panel, "Show the title (preset name, settings button)", "showTitle"))
 	o.showRaid = s:Check(Look(s.panel, "Show the raid buffs", "showRaid"))
-	o.onlyDue = s:Check(Look(s.panel, "Only what needs a refresh (missing or fading)", "onlyDue"))
+	o.onlyDue = s:Check(Look(s.panel, "Only what needs a refresh (hidden when all is up)", "onlyDue"))
 	o.compact = s:Check(Look(s.panel, "Compact: icons and times only", "compact"))
 	o.shopCapital = s:Check(Look(s.panel, "Shopping line in capital cities only", "shopCapitalOnly"))
 	o.trackerHelp = s:Help("The active preset's consumables with their time left, and the raid buffs in a group.",
