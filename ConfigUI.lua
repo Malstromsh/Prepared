@@ -96,7 +96,11 @@ local function PickerEntry(menu, p, c)
 		cb:SetTooltip(function(tooltip)
 			if tooltip.SetItemByID then tooltip:SetItemByID(c.id) end
 			if c.gn then
-				tooltip:AddLine("Does not stack with another " .. c.gn .. " " .. (c.k == "scroll" and "scroll" or "elixir"), 1, 0.6, 0.2, true)
+				local what = (c.k == "scroll" and "scroll") or (c.k == "elixir" and "elixir") or "consumable"
+				tooltip:AddLine("Does not stack with another " .. c.gn .. " " .. what, 1, 0.6, 0.2, true)
+			end
+			if c.k == "food" and ns.Catalog.Stacks(c.id) then
+				tooltip:AddLine("Stacks with a Well Fed food", 0.4, 0.87, 0.4, true)
 			end
 			if #ns.Catalog.Equivalents(c.id) > 1 then
 				tooltip:AddLine("Any Improved Healthstone rank counts", 0.6, 0.8, 1, true)

@@ -161,10 +161,14 @@ function Catalog.List(kind, showAll, allLevels)
 	return out
 end
 
--- True for a consumable that stacks with the one-per-kind picks (a food
--- buff that is not Well Fed, such as Dragonbreath Chili or a rum).
+-- True for a consumable that stacks with the one-per-kind picks: a food
+-- buff that is not Well Fed, such as Dragonbreath Chili, a rum (the rums do
+-- not stack with each other: their group) or a holiday hit food. WoWSims
+-- picks them as extras, and its groups of foods sit outside the food pick.
 function Catalog.Stacks(id)
-	return ns.WOWSIMS_STACKING and ns.WOWSIMS_STACKING[id] or false
+	if ns.WOWSIMS_STACKING and ns.WOWSIMS_STACKING[id] then return true end
+	local c = byId[id]
+	return c and c.k == "food" and c.g ~= nil or false
 end
 
 -- Ids that are the same consumable as id (same kind and name), id included.
@@ -224,7 +228,8 @@ end
 local SECTIONED = { elixir = true, scroll = true, food = true }
 function Catalog.Section(c)
 	if not SECTIONED[c.k] then return nil end
-	if c.gn and c.k ~= "food" then return c.gn end
+	if c.gn then return c.gn end
+	if c.k == "food" and Catalog.Stacks(c.id) then return "Stacks with Well Fed" end
 	return Catalog.StatLabels(c)[1] or "Other"
 end
 

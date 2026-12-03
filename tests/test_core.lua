@@ -44,6 +44,9 @@ function RUN()
 	eq(majors, 1, "one Major Healthstone whatever the talent rank")
 	eq(ns.Catalog.Section(ns.Catalog.Get(MONGOOSE)), "Critical Strike", "mongoose under critical strike")
 	eq(ns.Catalog.Section(ns.Catalog.Get(SQUID)), "Crit", "squid under crit")
+	eq(ns.Catalog.Section(ns.Catalog.Get(21151)), "Rum", "rums apart from the stamina foods")
+	eq(ns.Catalog.Section(ns.Catalog.Get(12217)), "Stacks with Well Fed", "chili apart")
+	check(ns.Catalog.Stacks(21114), "Rumsey Rum Dark stacks with food")
 	ns.char.roles = { C = true }
 	check(not names(ns.Catalog.List("elixir"))[MONGOOSE], "manual roles: caster")
 	ns.char.roles = nil
@@ -102,6 +105,15 @@ function RUN()
 	local conflicts = ns.Presets.Conflicts(default)
 	check(conflicts[1] and conflicts[2], "mongoose and grizzly do not stack")
 	check(not conflicts[3], "food alone is fine")
+	local stew = ns.Presets.New("Stew and rum")
+	ns.Presets.AddItem(stew, 250068) -- Savory Turtle Stew, stamina
+	ns.Presets.AddItem(stew, 21151)  -- Rumsey Rum Black Label, stamina
+	check(next(ns.Presets.Conflicts(stew)) == nil, "rum stacks with a stamina food")
+	ns.Presets.AddItem(stew, 21114)  -- Rumsey Rum Dark
+	local rc = ns.Presets.Conflicts(stew)
+	check(rc[2] and rc[3] and not rc[1], "two rums do not stack, the stew is fine")
+	ns.Presets.Delete(stew.id)
+	ns.Presets.Force(nil)
 	local chili = ns.Presets.AddItem(default, 12217) -- Dragonbreath Chili stacks with Well Fed
 	conflicts = ns.Presets.Conflicts(default)
 	check(not conflicts[#default.items], "chili stacks with the food")
