@@ -15,7 +15,7 @@ ns.ADDON = ADDON or "ShConsums"
 -- Name shown in the game (windows, chat, options, key bindings); the addon
 -- list keeps the folder's name.
 ns.DISPLAY_NAME = "Consumables"
-ns.VERSION = "0.4.0"
+ns.VERSION = "0.5.0"
 ns.SCHEMA = 1
 
 ns.DEFAULT_SETTINGS = {
@@ -27,6 +27,15 @@ ns.DEFAULT_SETTINGS = {
 	rebuffLocked = false,
 	rebuffPlacement = "free", -- "free" (dragged by its header) or "tracker" (under the tracker)
 }
+
+-- Appearance of the tracker and the rebuff button (Appearance tab).
+ns.LOOK_DEFAULTS = {
+	bg = { 0, 0, 0, 0.75 }, border = { 0.4, 0.4, 0.4, 0.9 }, borderShown = true,
+	scale = 1, width = 214, side = "right", -- side of the character sheet when docked
+	showTitle = true, showRaid = true, onlyDue = false, hideInCombat = false,
+	rebuffSize = 40, rebuffAnchor = "below", rebuffHeader = true, rebuffPreview = true,
+}
+function ns.Look() return ns.settings.look end
 
 -------------------------------------------------------------------------------
 -- Secret values (Forever / modern client): never compare or do math on them.
@@ -129,6 +138,8 @@ function ns.InitDB()
 	db.custom = db.custom or {}
 	db.settings = db.settings or {}
 	Defaults(db.settings, ns.DEFAULT_SETTINGS)
+	db.settings.look = db.settings.look or {}
+	Defaults(db.settings.look, ns.LOOK_DEFAULTS)
 	if db.settings.rebuffPlacement == "sheet" then db.settings.rebuffPlacement = "tracker" end -- 0.4 name
 	db.chars = db.chars or {}
 	local key = ns.CharKey()

@@ -150,6 +150,7 @@ local function NewObject(kind, name, parent)
 	function f:GetStringWidth() return #(self.text or "") * 6 end
 	function f:SetSize(w, h) self.width, self.height = w, h end
 	function f:SetHeight(h) self.height = h end
+	function f:SetWidth(w) self.width = w end
 	function f:GetWidth() return self.width end
 	function f:GetHeight() return self.height end
 	function f:SetTexture(t) self.texture = t end
@@ -157,6 +158,9 @@ local function NewObject(kind, name, parent)
 	function f:SetColorTexture() end
 	function f:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
 	function f:GetFrameStrata() return "MEDIUM" end
+	function f:SetPoint(...) self.point = { ... } end
+	function f:ClearAllPoints() self.point = nil end
+	function f:SetScale(v) self.scale = v end
 	function f:SetCooldown(start, duration) self.cd = { start, duration } end
 	function f:Clear() self.cd = nil end
 	function f:SetAttribute(k, v) self.attrs = self.attrs or {}; self.attrs[k] = v end

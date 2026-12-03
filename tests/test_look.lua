@@ -1,0 +1,92 @@
+-- Appearance: tracker look and filters, rebuff button size, anchor, preview.
+local MONGOOSE, STEW, RUM, DENSE = 13452, 250068, 21151, 12643
+
+function SETUP()
+	for _, id in ipairs({ MONGOOSE, STEW, RUM, DENSE }) do WOW.state.bags[id] = 5 end
+end
+
+function RUN()
+	login()
+	local ns = ShConsums
+	local look = ns.Look()
+	eq(look.width, 214, "defaults")
+	local p = ns.Presets.New("Raid")
+	for _, id in ipairs({ MONGOOSE, RUM, STEW, DENSE }) do ns.Presets.AddItem(p, id) end
+	ns.Presets.Force(p.id)
+	CharacterFrame:Show()
+	local tracker = ShConsumsTracker
+
+	-- width and scale
+	look.width, look.scale = 250, 1.1
+	ns.TrackerUI.ApplyLook()
+	eq(tracker:GetWidth(), 250, "tracker width")
+	eq(tracker.scale, 1.1, "tracker scale")
+	eq(ns.TrackerUI.rows[1]:GetWidth(), 238, "rows follow the width")
+
+	-- docked on the left of the sheet
+	look.side = "left"
+	ns.TrackerUI.Place()
+	eq(tracker.point[1], "TOPRIGHT", "left side: anchored by its right")
+	eq(tracker.point[3], "TOPLEFT", "to the sheet's left")
+	look.side = "right"; ns.TrackerUI.Place()
+
+	-- only what needs a refresh
+	WOW.state.auras[17538] = { expirationTime = WOW.now + 3600, duration = 3600 }
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	look.onlyDue = true
+	ns.TrackerUI.Refresh()
+	local shown = {}
+	for _, row in ipairs(ns.TrackerUI.rows) do if row:IsShown() and row.data then shown[row.data.id] = true end end
+	check(not shown[MONGOOSE] and shown[STEW], "active elixir hidden, missing food shown")
+	look.onlyDue = false
+
+	-- no title
+	look.showTitle = false
+	ns.TrackerUI.ApplyLook()
+	check(not tracker.title:IsShown(), "title hidden")
+	look.showTitle = true; ns.TrackerUI.ApplyLook()
+
+	-- rebuff button: size, preview of the next one
+	local frame, b = ShConsumsRebuff, ShConsumsRebuffButton
+	look.rebuffSize = 48
+	ns.Rebuff.ApplyLook()
+	eq(b:GetWidth(), 48, "button size")
+	local action = ns.Rebuff.Next()
+	eq(action.id, RUM, "next: the rum")
+	eq(ns.Rebuff.AfterNext(action), DENSE, "after it: the weightstone")
+	check(frame.preview:IsShown() and frame.preview.texture == 1000 + DENSE, "preview icon")
+	look.rebuffPreview = false
+	ns.Rebuff.ApplyLook()
+	check(not frame.preview:IsShown(), "preview off")
+	look.rebuffHeader = false
+	ns.Rebuff.ApplyLook()
+	check(not frame.header:IsShown(), "header off")
+
+	-- the side of the tracker
+	ns.settings.rebuffPlacement = "tracker"
+	tracker.GetLeft = function() return 500 end
+	tracker.GetTop = function() return 400 end
+	tracker.GetWidth = function() return 250 end
+	tracker.GetHeight = function() return 100 end
+	look.rebuffAnchor = "right"
+	ns.Rebuff.Place()
+	check(frame.point[1] == "TOPLEFT" and frame.point[4] == 754 and frame.point[5] == 400, "right of the tracker")
+	look.rebuffAnchor = "above"
+	ns.Rebuff.Place()
+	check(frame.point[1] == "BOTTOMLEFT" and frame.point[5] == 404, "above the tracker")
+
+	-- the Appearance tab
+	ns.ConfigUI.Show()
+	local f = ShConsumsConfig
+	f.tabs[3]:Click()
+	check(f.lookPage:IsShown() and not f.presetsPage:IsShown(), "appearance tab")
+	local o = ns.ConfigUI.look
+	o.width:Click()
+	WOW.MenuClick("Narrow")
+	eq(look.width, 180, "width from the menu")
+	eq(tracker.width, 180, "applied")
+	o.onlyDue:SetChecked(true); o.onlyDue:Click()
+	check(look.onlyDue, "only due from the checkbox")
+	o.reset:Click()
+	check(look.width == 214 and look.onlyDue == false and look.rebuffHeader == true, "default look")
+end

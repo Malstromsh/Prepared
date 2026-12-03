@@ -77,6 +77,33 @@ function Rebuff.Eating()
 	return GetTime() < Rebuff.eatingPending or ns.Tracker.snapshot.eating == true
 end
 
+-- Every due consumable in the bags, in the order of the presses: { { row,
+-- phase }, ... } (phase, then preset order); second value: something due is
+-- missing from the bags.
+function Rebuff.Plan(p)
+	local plan, missingInBags = {}, false
+	for index, row in ipairs(ns.Tracker.Rows(p)) do
+		if row.c and DUE[row.state] then
+			if row.bags <= 0 then missingInBags = true
+			else plan[#plan + 1] = { row = row, phase = Phase(row), index = index } end
+		end
+	end
+	table.sort(plan, function(a, b)
+		if a.phase ~= b.phase then return a.phase < b.phase end
+		return a.index < b.index
+	end)
+	return plan, missingInBags
+end
+
+-- The consumable after the next one, for the small preview icon.
+function Rebuff.AfterNext(action)
+	local p = ns.Presets.Active()
+	if not p or not action or action.kind ~= "use" then return nil end
+	for _, step in ipairs(Rebuff.Plan(p)) do
+		if step.row.id ~= action.id or (step.row.entry.slot ~= action.row.entry.slot) then return step.row.id end
+	end
+end
+
 -- Next action: { kind = "use", row = row, macro = ... }, { kind = "confirm",
 -- macro = ... } or nil when nothing is due; second value: why nothing
 -- ("combat", "no preset", "done", "missing in bags", "eating").
@@ -88,19 +115,15 @@ function Rebuff.Next()
 	end
 	local p = ns.Presets.Active()
 	if not p then return nil, "no preset" end
-	local rows = ns.Tracker.Rows(p)
+	local plan, missingInBags = Rebuff.Plan(p)
 	local eating = Rebuff.Eating()
-	local best, bestPhase, missingInBags, waiting = nil, 99, false, false
-	for _, row in ipairs(rows) do
-		if row.c and DUE[row.state] then
-			local phase = Phase(row)
-			if row.bags <= 0 then
-				missingInBags = true
-			elseif eating and phase ~= PHASE_DRINK then
-				waiting = true -- would cancel the meal (or is the meal): after it
-			elseif phase < bestPhase then
-				best, bestPhase = row, phase
-			end
+	local best, bestPhase, waiting
+	for _, step in ipairs(plan) do
+		if eating and step.phase ~= PHASE_DRINK then
+			waiting = true -- would cancel the meal (or is the meal): after it
+		else
+			best, bestPhase = step.row, step.phase
+			break
 		end
 	end
 	if not best then
@@ -225,6 +248,24 @@ function Rebuff.Create()
 	b.label:SetPoint("TOP", b, "BOTTOM", 0, -2)
 	b:SetScript("PreClick", PreClick)
 	b:SetScript("PostClick", PostClick)
+	-- without the header, right-drag moves it
+	b:RegisterForDrag("RightButton")
+	b:SetScript("OnDragStart", function()
+		if ns.InCombat() or ns.Look().rebuffHeader or ns.settings.rebuffLocked or ns.settings.rebuffPlacement == "tracker" then return end
+		f:StartMoving()
+	end)
+	b:SetScript("OnDragStop", function()
+		f:StopMovingOrSizing()
+		local point, _, rel, x, y = f:GetPoint(1)
+		ns.settings.rebuffPos = { point, rel, x, y }
+	end)
+	-- the consumable after this one, smaller, beside it
+	f.preview = f:CreateTexture(nil, "ARTWORK")
+	f.preview:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	f.previewBorder = f:CreateTexture(nil, "BORDER")
+	f.previewBorder:SetColorTexture(0, 0, 0, 0.8)
+	f.previewBorder:SetPoint("TOPLEFT", f.preview, "TOPLEFT", -1, 1)
+	f.previewBorder:SetPoint("BOTTOMRIGHT", f.preview, "BOTTOMRIGHT", 1, -1)
 	b:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		local action, why = Rebuff.Next()
@@ -247,8 +288,30 @@ function Rebuff.Create()
 	end)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-	Rebuff.Place()
+	Rebuff.ApplyLook()
 	return f
+end
+
+-- Size, header and preview from the Appearance settings (out of combat:
+-- the frame is protected).
+function Rebuff.ApplyLook()
+	local f, b = Rebuff.frame, Rebuff.button
+	if not f or ns.InCombat() then return end
+	local look = ns.Look()
+	local size = tonumber(look.rebuffSize) or SIZE
+	local small = math.floor(size * 0.5)
+	local preview = look.rebuffPreview
+	f:SetSize(size + 8 + (preview and (small + 4) or 0), size + (look.rebuffHeader and (HEADER + 6) or 8))
+	f.header:SetShown(look.rebuffHeader)
+	b:SetSize(size, size)
+	b:ClearAllPoints()
+	if look.rebuffHeader then b:SetPoint("TOPLEFT", f.header, "BOTTOMLEFT", 4, -2)
+	else b:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -4) end
+	f.preview:SetSize(small, small)
+	f.preview:ClearAllPoints()
+	f.preview:SetPoint("BOTTOMLEFT", b, "BOTTOMRIGHT", 4, 0)
+	Rebuff.Place()
+	Rebuff.Refresh()
 end
 
 -- Free: where the player dragged it. Tracker: under the tracker, docked to
@@ -261,9 +324,14 @@ function Rebuff.Place()
 	f:ClearAllPoints()
 	local tracker = ns.TrackerUI and ns.TrackerUI.frame
 	if ns.settings.rebuffPlacement == "tracker" and tracker and tracker:IsVisible() then
-		local left, top, _, height = Rebuff.ScreenRect(tracker)
+		local left, top, width, height = Rebuff.ScreenRect(tracker)
 		if left then
-			f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top - height - 4)
+			-- the side of the tracker it sits on (Appearance tab)
+			local side = ns.Look().rebuffAnchor
+			if side == "above" then f:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left, top + 4)
+			elseif side == "left" then f:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", left - 4, top)
+			elseif side == "right" then f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left + width + 4, top)
+			else f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top - height - 4) end
 			return
 		end
 	end
@@ -308,6 +376,11 @@ function Rebuff.Refresh()
 		b.count:SetText("")
 		b.label:SetText(W.Color("999999", "eating"))
 	end
+	local afterId = ns.Look().rebuffPreview and Rebuff.AfterNext(action)
+	local f = Rebuff.frame
+	f.preview:SetShown(afterId and true or false)
+	f.previewBorder:SetShown(afterId and true or false)
+	if afterId then f.preview:SetTexture(ns.Catalog.Icon(afterId)) end
 	-- the item's cooldown (elixirs share one): pressing does nothing until it ends
 	if b.cooldown then
 		local start, duration = ItemCooldown(id)

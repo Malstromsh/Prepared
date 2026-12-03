@@ -8,12 +8,13 @@ local W = ns.Widgets
 local TrackerUI = { name = "TrackerUI", rows = {} }
 ns.TrackerUI = TrackerUI
 
-local WIDTH, ROW_HEIGHT, ICON = 214, 18, 16
+local ROW_HEIGHT, ICON = 18, 16
+local function Width() return (ns.Look() and ns.Look().width) or 214 end
 local GOLD, GREY, ORANGE, RED, GREEN = "ffd100", "808080", "ff9933", "ff4040", "66dd66"
 
 local function CreateRow(parent, i)
 	local row = CreateFrame("Button", nil, parent)
-	row:SetSize(WIDTH - 12, ROW_HEIGHT)
+	row:SetSize(Width() - 12, ROW_HEIGHT)
 	row:SetPoint("TOPLEFT", parent.content, "TOPLEFT", 0, -(i - 1) * ROW_HEIGHT)
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetSize(ICON, ICON)
@@ -79,7 +80,7 @@ function TrackerUI.Create()
 	if TrackerUI.frame then return TrackerUI.frame end
 	local f = CreateFrame("Frame", "ShConsumsTracker", UIParent, "BackdropTemplate")
 	TrackerUI.frame = f
-	f:SetSize(WIDTH, 60)
+	f:SetSize(Width(), 60)
 	f:SetFrameStrata("MEDIUM")
 	f:SetClampedToScreen(true)
 	if f.SetBackdrop then
@@ -106,10 +107,9 @@ function TrackerUI.Create()
 	end)
 	f.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.content = CreateFrame("Frame", nil, f)
-	f.content:SetPoint("TOPLEFT", f.sub, "BOTTOMLEFT", 0, -4)
-	f.content:SetSize(WIDTH - 12, ROW_HEIGHT)
+	f.content:SetSize(Width() - 12, ROW_HEIGHT)
 	f.footer = CreateFrame("Button", nil, f)
-	f.footer:SetSize(WIDTH - 16, 14)
+	f.footer:SetSize(Width() - 16, 14)
 	f.footer.text = W.Text(f.footer, "GameFontNormalSmall")
 	f.footer.text:SetAllPoints()
 	f.footer.text:SetJustifyH("LEFT")
@@ -201,8 +201,12 @@ function TrackerUI.Place()
 	if ns.settings.placement == "sheet" and CharacterFrame then
 		f:SetParent(CharacterFrame)
 		f:SetFrameStrata(CharacterFrame:GetFrameStrata() or "MEDIUM")
-		local ok, tabs = pcall(TrackerUI.SideTabsWidth)
-		f:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", (ok and tabs or TABS_FALLBACK) + 4, -2)
+		if ns.Look().side == "left" then
+			f:SetPoint("TOPRIGHT", CharacterFrame, "TOPLEFT", -4, -2)
+		else
+			local ok, tabs = pcall(TrackerUI.SideTabsWidth)
+			f:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", (ok and tabs or TABS_FALLBACK) + 4, -2)
+		end
 		f:Show()
 	else
 		f:SetParent(UIParent)
@@ -213,6 +217,33 @@ function TrackerUI.Place()
 		f:Show()
 	end
 end
+
+-- Colors, border, scale, width and title from the Appearance settings.
+function TrackerUI.ApplyLook()
+	local f = TrackerUI.frame
+	if not f then return end
+	local look = ns.Look()
+	if f.SetBackdrop then
+		f:SetBackdropColor(unpack(look.bg))
+		local b = look.border
+		f:SetBackdropBorderColor(b[1], b[2], b[3], look.borderShown and b[4] or 0)
+	end
+	f:SetScale(look.scale or 1)
+	f:SetWidth(Width())
+	f.content:SetWidth(Width() - 12)
+	f.footer:SetWidth(Width() - 16)
+	for _, row in ipairs(TrackerUI.rows) do row:SetWidth(Width() - 12) end
+	f.title:SetShown(look.showTitle)
+	f.sub:SetShown(look.showTitle)
+	f.gear:SetShown(look.showTitle)
+	f.content:ClearAllPoints()
+	if look.showTitle then f.content:SetPoint("TOPLEFT", f.sub, "BOTTOMLEFT", 0, -4)
+	else f.content:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -7) end
+	TrackerUI.Refresh()
+end
+
+-- Lines worth showing with "only what needs a refresh".
+local DUE_STATES = { missing = true, low = true, other = true, notwanted = true, healthstone = true }
 
 local function RowRight(d, now)
 	if d.state == "stock" or d.state == "unknown" then
@@ -238,21 +269,29 @@ function TrackerUI.Refresh()
 		f.sub:SetText("no preset for here")
 	end
 	-- slots: the consumables, then a "Raid buffs" header and the raid buffs
+	local look = ns.Look()
 	local rows, now = ns.Tracker.Rows(p), GetTime()
 	local slots = {}
-	for _, d in ipairs(rows) do slots[#slots + 1] = d end
-	local raid = ns.RaidBuffs and ns.RaidBuffs.Rows(p) or {}
-	if #raid > 0 then
-		slots[#slots + 1] = "header"
-		for _, d in ipairs(raid) do slots[#slots + 1] = d end
+	for _, d in ipairs(rows) do
+		if not look.onlyDue or DUE_STATES[d.state] then slots[#slots + 1] = d end
 	end
+	local raid = look.showRaid and ns.RaidBuffs and ns.RaidBuffs.Rows(p) or {}
+	local raidShown = {}
+	for _, d in ipairs(raid) do
+		if not look.onlyDue or DUE_STATES[d.state] then raidShown[#raidShown + 1] = d end
+	end
+	if #raidShown > 0 then
+		slots[#slots + 1] = "header"
+		for _, d in ipairs(raidShown) do slots[#slots + 1] = d end
+	end
+	if #slots == 0 and look.onlyDue and p then slots[1] = "allup" end
 	for i, d in ipairs(slots) do
 		local row = TrackerUI.rows[i] or CreateRow(f, i)
 		TrackerUI.rows[i] = row
-		if d == "header" then
+		if d == "header" or d == "allup" then
 			row.data = nil
 			row.icon:SetTexture(nil)
-			row.name:SetText(W.Color(GOLD, "Raid buffs"))
+			row.name:SetText(d == "header" and W.Color(GOLD, "Raid buffs") or W.Color(GREEN, "All buffs up"))
 			row.right:SetText("")
 		elseif d.raid then
 			row.data = d
@@ -285,7 +324,7 @@ function TrackerUI.Refresh()
 	for _, r in ipairs(ns.Presets.Shopping(p)) do
 		fetch, get = fetch + (r.fromBank > 0 and 1 or 0), get + ((r.toGet > 0 or r.ask > 0) and 1 or 0)
 	end
-	local h = 7 + 14 + 12 + 4 + #rows * ROW_HEIGHT + 6
+	local h = (look.showTitle and (7 + 14 + 12 + 4) or 7) + #rows * ROW_HEIGHT + 6
 	if fetch + get > 0 then
 		local parts = {}
 		if fetch > 0 then parts[#parts + 1] = fetch .. " in bank" end
@@ -314,6 +353,14 @@ function TrackerUI.OnLogin()
 	ns.Presets.Listen(TrackerUI.Refresh)
 	ns.Stock.Listen(TrackerUI.Refresh)
 	ns.On("GET_ITEM_INFO_RECEIVED", ns.Debounce(0.3, TrackerUI.Refresh))
+	TrackerUI.ApplyLook()
+	-- the floating tracker can hide in combat (it is not a protected frame)
+	ns.On("PLAYER_REGEN_DISABLED", function()
+		if ns.Look().hideInCombat and ns.settings.placement == "float" then TrackerUI.frame:Hide() end
+	end)
+	ns.On("PLAYER_REGEN_ENABLED", function()
+		if ns.settings.placement == "float" and not TrackerUI.frame:IsShown() then TrackerUI.frame:Show(); TrackerUI.Refresh() end
+	end)
 	if CharacterFrame and CharacterFrame.HookScript then
 		CharacterFrame:HookScript("OnShow", function()
 			-- the tabs have their final place once the sheet is laid out

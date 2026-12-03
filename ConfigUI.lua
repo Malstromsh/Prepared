@@ -611,8 +611,10 @@ function ConfigUI.Create()
 	page:SetAllPoints(f)
 	f.presetsPage = page
 	f.optionsPage = ConfigUI.CreateOptionsPage(f)
+	f.lookPage = ConfigUI.CreateLookPage(f)
+	f.pages = { f.presetsPage, f.optionsPage, f.lookPage }
 	f.tabs = {}
-	for i, label in ipairs({ "Presets", "Options" }) do
+	for i, label in ipairs({ "Presets", "Options", "Appearance" }) do
 		local ok, tab = pcall(CreateFrame, "Button", "ShConsumsConfigTab" .. i, f, "PanelTabButtonTemplate")
 		if not ok then tab = CreateFrame("Button", "ShConsumsConfigTab" .. i, f, "UIPanelButtonTemplate"); tab:SetSize(100, 24) end
 		tab:SetText(label)
@@ -746,8 +748,7 @@ end
 function ConfigUI.SelectPage(i)
 	local f = ConfigUI.frame
 	ConfigUI.page = i
-	f.presetsPage:SetShown(i == 1)
-	f.optionsPage:SetShown(i == 2)
+	for j, page in ipairs(f.pages) do page:SetShown(i == j) end
 	for j, tab in ipairs(f.tabs) do
 		if j == i then
 			if PanelTemplates_SelectTab then pcall(PanelTemplates_SelectTab, tab) end
@@ -786,6 +787,7 @@ function ConfigUI.Refresh()
 	local f = ConfigUI.frame
 	if not f or not f:IsShown() then return end
 	if ConfigUI.page == 2 then return ConfigUI.RefreshOptions() end
+	if ConfigUI.page == 3 then return ConfigUI.RefreshLook() end
 	local mine = ns.Presets.Mine()
 	if not Selected() or Selected().class ~= (ns.ClassInfo()) then
 		local active = ns.Presets.Active()
@@ -1060,6 +1062,140 @@ function ConfigUI.RefreshOptions()
 	local key = GetBindingKey and GetBindingKey("CLICK ShConsumsRebuffButton:LeftButton")
 	o.binding:SetText("Key: " .. (key and W.Color("ffffff", key)
 		or W.Color(GREY, "not bound (Key Bindings > AddOns > " .. ns.DISPLAY_NAME .. ")")))
+end
+
+-------------------------------------------------------------------------------
+-- Appearance page (third tab): the tracker and the rebuff button
+-------------------------------------------------------------------------------
+local function LookChanged()
+	ns.TrackerUI.Place()
+	ns.TrackerUI.ApplyLook()
+	ns.Rebuff.ApplyLook()
+	if ns.RowClicks then ns.RowClicks.Update() end
+	ConfigUI.RefreshLook()
+end
+
+local function ChoiceMenu(field, choices)
+	return function(_, root)
+		for _, c in ipairs(choices) do
+			root:CreateRadio(c[2], function() return ns.Look()[field] == c[1] end,
+				function() ns.Look()[field] = c[1]; LookChanged() end)
+		end
+	end
+end
+
+local LOOK_CHOICES = {
+	scale = { { 0.8, "80%" }, { 0.9, "90%" }, { 1, "100%" }, { 1.1, "110%" }, { 1.25, "125%" } },
+	width = { { 180, "Narrow (180)" }, { 214, "Normal (214)" }, { 250, "Wide (250)" }, { 300, "Wider (300)" } },
+	side = { { "right", "Right of the character sheet" }, { "left", "Left of the character sheet" } },
+	rebuffSize = { { 32, "Small (32)" }, { 40, "Normal (40)" }, { 48, "Large (48)" }, { 56, "Larger (56)" } },
+	rebuffAnchor = { { "below", "Below the tracker" }, { "above", "Above the tracker" },
+		{ "left", "Left of the tracker" }, { "right", "Right of the tracker" } },
+}
+
+local function ChoiceText(field)
+	for _, c in ipairs(LOOK_CHOICES[field]) do if ns.Look()[field] == c[1] then return c[2] end end
+	return tostring(ns.Look()[field])
+end
+
+local function LookCheck(parent, label, field)
+	return W.Check(parent, label, function(checked) ns.Look()[field] = checked; LookChanged() end)
+end
+
+function ConfigUI.CreateLookPage(f)
+	local page = CreateFrame("Frame", nil, f)
+	page:SetAllPoints(f)
+	page:Hide()
+	local o = {}
+	ConfigUI.look = o
+	local colW = (WIDTH - 30) / 2
+
+	o.title = W.Text(page, "GameFontNormalLarge", "Appearance")
+	o.title:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -28)
+	o.sub = W.Text(page, "GameFontHighlightSmall", "The tracker and the rebuff button")
+	o.sub:SetPoint("TOPLEFT", o.title, "BOTTOMLEFT", 0, -3)
+
+	-- tracker
+	o.trackerTitle = W.Heading(page, "Tracker")
+	o.trackerTitle:SetPoint("TOPLEFT", page, "TOPLEFT", 12, BODY_TOP - 2)
+	o.trackerTitle.line:SetWidth(colW - 4)
+	o.tracker = W.Panel(page)
+	o.tracker:SetPoint("TOPLEFT", o.trackerTitle, "BOTTOMLEFT", -2, -8)
+	o.tracker:SetSize(colW, 330)
+	o.bg = W.Swatch(o.tracker, function() return ns.Look().bg end, function(c) ns.Look().bg = c; ns.TrackerUI.ApplyLook() end)
+	Row(o.tracker, o.tracker, "Background", o.bg, -14)
+	o.border = W.Swatch(o.tracker, function() return ns.Look().border end, function(c) ns.Look().border = c; ns.TrackerUI.ApplyLook() end)
+	Row(o.tracker, o.tracker, "Border", o.border, -40)
+	o.borderShown = LookCheck(o.tracker, "", "borderShown")
+	o.borderShown:SetPoint("LEFT", o.border, "RIGHT", 10, 0)
+	o.scale = W.DropButton(o.tracker, 160, ChoiceMenu("scale", LOOK_CHOICES.scale))
+	Row(o.tracker, o.tracker, "Scale", o.scale, -66)
+	o.width = W.DropButton(o.tracker, 160, ChoiceMenu("width", LOOK_CHOICES.width))
+	Row(o.tracker, o.tracker, "Width", o.width, -92)
+	o.side = W.DropButton(o.tracker, 160, ChoiceMenu("side", LOOK_CHOICES.side))
+	Row(o.tracker, o.tracker, "Docked", o.side, -118)
+	o.showTitle = LookCheck(o.tracker, "Show the title (preset name, settings button)", "showTitle")
+	o.showTitle:SetPoint("TOPLEFT", o.tracker, "TOPLEFT", 8, -146)
+	o.showRaid = LookCheck(o.tracker, "Show the raid buffs", "showRaid")
+	o.showRaid:SetPoint("TOPLEFT", o.showTitle, "BOTTOMLEFT", 0, -2)
+	o.onlyDue = LookCheck(o.tracker, "Only what needs a refresh (missing or fading)", "onlyDue")
+	o.onlyDue:SetPoint("TOPLEFT", o.showRaid, "BOTTOMLEFT", 0, -2)
+	o.hideInCombat = LookCheck(o.tracker, "Hide the floating tracker in combat", "hideInCombat")
+	o.hideInCombat:SetPoint("TOPLEFT", o.onlyDue, "BOTTOMLEFT", 0, -2)
+	o.reset = W.Button(o.tracker, "Default look", 120, 22)
+	o.reset:SetPoint("BOTTOMLEFT", o.tracker, "BOTTOMLEFT", 10, 10)
+	o.reset:SetScript("OnClick", function()
+		local look = ns.Look()
+		for k, v in pairs(ns.LOOK_DEFAULTS) do
+			if type(v) == "table" then look[k] = { v[1], v[2], v[3], v[4] } else look[k] = v end
+		end
+		LookChanged()
+	end)
+
+	-- rebuff button
+	o.rebuffTitle = W.Heading(page, "Rebuff button")
+	o.rebuffTitle:SetPoint("TOPLEFT", page, "TOPLEFT", 18 + colW, BODY_TOP - 2)
+	o.rebuffTitle.line:SetWidth(colW - 4)
+	o.rebuff = W.Panel(page)
+	o.rebuff:SetPoint("TOPLEFT", o.rebuffTitle, "BOTTOMLEFT", -2, -8)
+	o.rebuff:SetSize(colW, 160)
+	o.size = W.DropButton(o.rebuff, 160, ChoiceMenu("rebuffSize", LOOK_CHOICES.rebuffSize))
+	Row(o.rebuff, o.rebuff, "Size", o.size, -14)
+	o.anchor = W.DropButton(o.rebuff, 160, ChoiceMenu("rebuffAnchor", LOOK_CHOICES.rebuffAnchor))
+	Row(o.rebuff, o.rebuff, "With the tracker", o.anchor, -40)
+	o.header = LookCheck(o.rebuff, "Show the header (drag, close)", "rebuffHeader")
+	o.header:SetPoint("TOPLEFT", o.rebuff, "TOPLEFT", 8, -68)
+	o.preview = LookCheck(o.rebuff, "Show the next one (small icon)", "rebuffPreview")
+	o.preview:SetPoint("TOPLEFT", o.header, "BOTTOMLEFT", 0, -2)
+	o.rebuffHelp = W.Text(o.rebuff, "GameFontDisableSmall",
+		"\"With the tracker\" applies when its placement (Options tab) is under the tracker. Without the header, right-drag moves it.")
+	o.rebuffHelp:SetPoint("TOPLEFT", o.preview, "BOTTOMLEFT", 4, -8)
+	o.rebuffHelp:SetWidth(colW - 24)
+	o.rebuffHelp:SetJustifyH("LEFT")
+	return page
+end
+
+function ConfigUI.RefreshLook()
+	local o = ConfigUI.look
+	if not o then return end
+	local look = ns.Look()
+	o.bg:Refresh()
+	o.border:Refresh()
+	o.borderShown:SetChecked(look.borderShown)
+	o.scale:SetText(ChoiceText("scale"))
+	o.width:SetText(ChoiceText("width"))
+	o.side:SetText(ChoiceText("side"))
+	o.side:SetEnabled(ns.settings.placement == "sheet")
+	o.showTitle:SetChecked(look.showTitle)
+	o.showRaid:SetChecked(look.showRaid)
+	o.onlyDue:SetChecked(look.onlyDue)
+	o.hideInCombat:SetChecked(look.hideInCombat)
+	o.hideInCombat:SetEnabled(ns.settings.placement == "float")
+	o.size:SetText(ChoiceText("rebuffSize"))
+	o.anchor:SetText(ChoiceText("rebuffAnchor"))
+	o.anchor:SetEnabled(ns.settings.rebuffPlacement == "tracker")
+	o.header:SetChecked(look.rebuffHeader)
+	o.preview:SetChecked(look.rebuffPreview)
 end
 
 function ConfigUI.Show() ConfigUI.Create():Show() end

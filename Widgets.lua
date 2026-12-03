@@ -231,3 +231,41 @@ function W.ToggleButton(parent, offText, onText, width, height)
 	b:SetOn(false)
 	return b
 end
+
+-- A color swatch: get() returns { r, g, b, a }, set(color) stores it. A
+-- click opens the game's color picker (with opacity).
+function W.Swatch(parent, get, set)
+	local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+	b:SetSize(36, 18)
+	if b.SetBackdrop then
+		b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+		b:SetBackdropColor(0, 0, 0, 1)
+		b:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
+	end
+	b.color = b:CreateTexture(nil, "ARTWORK")
+	b.color:SetPoint("TOPLEFT", 2, -2)
+	b.color:SetPoint("BOTTOMRIGHT", -2, 2)
+	function b:Refresh()
+		local c = get()
+		self.color:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
+	end
+	b:SetScript("OnClick", function(self)
+		local c = get()
+		local old = { c[1], c[2], c[3], c[4] }
+		local function apply()
+			local r, g, bl = ColorPickerFrame:GetColorRGB()
+			local a = old[4]
+			if ColorPickerFrame.GetColorAlpha then a = ColorPickerFrame:GetColorAlpha()
+			elseif OpacitySliderFrame then a = 1 - OpacitySliderFrame:GetValue() end
+			set({ r, g, bl, a })
+			self:Refresh()
+		end
+		if not (ColorPickerFrame and ColorPickerFrame.SetupColorPickerAndShow) then return end
+		ColorPickerFrame:SetupColorPickerAndShow({
+			r = old[1], g = old[2], b = old[3], opacity = old[4], hasOpacity = old[4] ~= nil,
+			swatchFunc = apply, opacityFunc = apply,
+			cancelFunc = function() set(old); self:Refresh() end,
+		})
+	end)
+	return b
+end
