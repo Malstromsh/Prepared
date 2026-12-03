@@ -7,7 +7,8 @@
 --   3. while eating: flasks, elixirs and the other buffs;
 --   4. once fed: scrolls and the foods that stack with Well Fed (chili,
 --      rums), which would cancel the meal.
--- A consumable is due when it is missing, ends within the warning time, or
+-- A consumable is due when it is missing, has less than a share of its
+-- duration left (Tracker.RefreshAt: 5 min of an hour by default), or
 -- (weapons) another enchant is on the hand. Items not in the bags are
 -- skipped. When the game asks to replace a weapon enchant, the next press
 -- confirms it.

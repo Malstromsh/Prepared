@@ -20,7 +20,7 @@ ns.SCHEMA = 1
 
 ns.DEFAULT_SETTINGS = {
 	placement = "sheet", -- "sheet" (beside the character sheet), "float" or "both"
-	warnMinutes = 5,     -- a buff with less time left is shown in orange
+	refreshShare = 12,   -- a buff is due again under 1/12 of its duration (orange, rebuff button)
 	trackerLocked = false,
 	rebuffShown = true,  -- the one-button rebuff
 	rebuffLocked = false,

@@ -839,10 +839,21 @@ local function PlacementMenu(_, root)
 	end
 end
 
+-- Share of a buff's duration under which it is due again.
+local SHARES = {
+	{ 20, "1/20 of its duration (3 min of 1 h)" },
+	{ 12, "1/12 of its duration (5 min of 1 h)" },
+	{ 6, "1/6 of its duration (10 min of 1 h)" },
+	{ 4, "1/4 of its duration (15 min of 1 h)" },
+}
+local SHARE_LABEL = { [20] = "1/20 of its duration", [12] = "1/12 of its duration", [6] = "1/6 of its duration",
+	[4] = "1/4 of its duration" }
+
 local function WarnMenu(_, root)
-	for _, m in ipairs({ 2, 5, 10, 15, 30 }) do
-		root:CreateRadio(m .. " minutes", function() return ns.settings.warnMinutes == m end, function()
-			ns.settings.warnMinutes = m; ns.TrackerUI.Refresh(); ConfigUI.RefreshOptions()
+	root:CreateTitle("Due again (orange, rebuff button) under")
+	for _, m in ipairs(SHARES) do
+		root:CreateRadio(m[2], function() return (ns.settings.refreshShare or 12) == m[1] end, function()
+			ns.settings.refreshShare = m[1]; ns.TrackerUI.Refresh(); ns.Rebuff.Refresh(); ConfigUI.RefreshOptions()
 		end)
 	end
 end
@@ -903,7 +914,7 @@ function ConfigUI.CreateOptionsPage(f)
 	end)
 	o.lock:SetPoint("TOPLEFT", o.tracker, "TOPLEFT", 8, -40)
 	o.warn = W.DropButton(o.tracker, 180, WarnMenu)
-	Row(o.tracker, o.tracker, "Orange when less than", o.warn, -76)
+	Row(o.tracker, o.tracker, "Refresh a buff under", o.warn, -76)
 
 	-- rebuff button
 	o.rebuffTitle = W.Heading(page, "Rebuff button")
@@ -962,7 +973,7 @@ function ConfigUI.RefreshOptions()
 	o.placement:SetText(s.placement == "float" and "Floating" or "Beside the character sheet")
 	o.lock:SetChecked(s.trackerLocked)
 	o.lock:SetEnabled(s.placement == "float")
-	o.warn:SetText((s.warnMinutes or 5) .. " minutes")
+	o.warn:SetText(SHARE_LABEL[s.refreshShare or 12] or ("1/" .. (s.refreshShare or 12)))
 	o.rebuff:SetChecked(s.rebuffShown ~= false)
 	o.rebuffPlace:SetText(s.rebuffPlacement == "sheet" and "With the character sheet" or "Free")
 	o.rebuffLock:SetChecked(s.rebuffLocked)

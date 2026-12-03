@@ -168,10 +168,25 @@ function RUN()
 	eq(rows[2].state, "active", "food via Well Fed")
 	eq(rows[3].state, "active", "weightstone on main hand")
 	eq(rows[4].state, "other", "off hand has another enchant")
-	WOW.Advance(1000)
+	WOW.Advance(1080)
 	rows = ns.Tracker.Rows(default)
-	eq(rows[3].state, "low", "weightstone under 5 minutes")
+	eq(rows[3].state, "low", "weightstone under 1/12 of 30 min")
 	eq(rows[2].state, "missing", "food expired")
+
+	-- due again under a share of the buff's duration (1/12)
+	WOW.state.auras[1250986] = { expirationTime = WOW.now + 100, duration = 900 } -- 15 min buff, 1:40 left
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	eq(ns.Tracker.Rows(default)[1].state, "active", "15 min buff: not due with 1:40 left")
+	WOW.Advance(40)
+	eq(ns.Tracker.Rows(default)[1].state, "low", "15 min buff: due under 1:15")
+	WOW.state.auras[1250986] = { expirationTime = WOW.now + 250, duration = 3600 }
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	eq(ns.Tracker.Rows(default)[1].state, "low", "1 h buff: due under 5 min")
+	ns.settings.refreshShare = 20
+	eq(ns.Tracker.Rows(default)[1].state, "active", "1/20: not yet with 4 min left")
+	ns.settings.refreshShare = 12
+	WOW.state.auras[1250986] = { expirationTime = WOW.now + 3000 }
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
 
 	-- combat: no reading, the last one counts down
 	WOW.state.combat = true

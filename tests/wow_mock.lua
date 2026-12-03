@@ -105,7 +105,7 @@ C_UnitAuras = {
 		local a = S.auras[id]
 		if not a then return nil end
 		if S.secretAuras then return { expirationTime = SECRET } end
-		return { spellId = id, expirationTime = a.expirationTime, icon = a.icon, name = a.name }
+		return { spellId = id, expirationTime = a.expirationTime, duration = a.duration, icon = a.icon, name = a.name }
 	end,
 	GetAuraDataByIndex = function(_, i)
 		local list = {}

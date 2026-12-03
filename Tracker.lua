@@ -33,7 +33,14 @@ local function MayBeHidden(spellID)
 	return not ok or ns.IsSecret(secret) or secret and true or false
 end
 
--- { expires = absolute time, 0 = no end, nil = unknown } or nil when absent.
+-- Full duration in seconds of an aura field, or nil when unknown.
+local function Duration(v)
+	v = tonumber(ns.Public(v))
+	return v and v > 0 and v or nil
+end
+
+-- { expires = absolute time, 0 = no end, nil = unknown; duration } or nil
+-- when absent.
 local function ReadAura(spellID)
 	if not (C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID) then return nil end
 	local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, spellID)
@@ -41,7 +48,7 @@ local function ReadAura(spellID)
 	if ns.IsSecret(aura) then return { expires = nil } end
 	local exp = ns.Public(aura.expirationTime)
 	if type(exp) ~= "number" then return { expires = nil } end
-	return { expires = exp > 0 and exp or 0 }
+	return { expires = exp > 0 and exp or 0, duration = Duration(aura.duration) }
 end
 
 local function ReadWellFed()
@@ -52,7 +59,8 @@ local function ReadWellFed()
 		local icon, name = ns.Public(aura.icon), ns.Public(aura.name)
 		if icon == WELL_FED_ICON or (name and WELL_FED_NAMES[name]) then
 			local exp = ns.Public(aura.expirationTime)
-			return { expires = type(exp) == "number" and (exp > 0 and exp or 0) or nil, spellID = ns.Public(aura.spellId) }
+			return { expires = type(exp) == "number" and (exp > 0 and exp or 0) or nil, spellID = ns.Public(aura.spellId),
+				duration = Duration(aura.duration) }
 		end
 	end
 end
@@ -106,13 +114,29 @@ end
 function Tracker.Snapshot()
 	if ns.InCombat() then return end
 	local snap = Tracker.snapshot
-	snap.weapons = Tracker.ReadWeapons()
+	-- the game gives a weapon enchant's time left, not its duration: the
+	-- longest time left seen since it was applied, at least 30 minutes
+	-- (stones, oils and poisons)
+	local weapons, now = Tracker.ReadWeapons(), GetTime()
+	for slot, keys in pairs(weapons) do
+		for key, rec in pairs(keys) do
+			local old = snap.weapons[slot] and snap.weapons[slot][key]
+			local left = rec.expires - now
+			local duration = math.max(left, 1800)
+			if old and old.id == rec.id and old.duration and old.expires and rec.expires <= old.expires + 1 then
+				duration = math.max(duration, old.duration)
+			end
+			rec.duration = duration
+		end
+	end
+	snap.weapons = weapons
 	local restricted = AurasRestricted()
 	local auras, old = {}, snap.auras
 	for spellID in pairs(SpellsOf(ns.Presets.Active())) do
 		local rec = ReadAura(spellID)
 		if rec and rec.expires == nil and old[spellID] then
 			rec.expires = old[spellID].expires -- end time hidden: keep the known one
+			rec.duration = old[spellID].duration
 		elseif not rec and restricted and MayBeHidden(spellID) then
 			rec = old[spellID]
 		end
@@ -139,8 +163,16 @@ local function Alive(rec, now)
 	return rec
 end
 
+-- Seconds left under which a buff is due again: a share of its full
+-- duration (settings.refreshShare: 12 = 1/12, 5 min of an hour, 1:15 of a
+-- 15 min rum), an hour assumed when the duration is unknown.
+function Tracker.RefreshAt(rec)
+	local share = tonumber(ns.settings.refreshShare) or 12
+	return (rec and rec.duration or 3600) / share
+end
+
 -- Row of one preset item:
---   state   : "active", "low" (less than warnMinutes left), "missing",
+--   state   : "active", "low" (time to refresh: Tracker.RefreshAt), "missing",
 --             "other" (another enchant on that weapon), "stock" (no buff,
 --             carried only) or "unknown" (no buff known for the item)
 --   expires : absolute end time, 0 = no end, nil = unknown
@@ -175,7 +207,7 @@ function Tracker.Row(e, now)
 	if not rec then row.state = "missing" return row end
 	row.expires = rec.expires
 	local left = rec.expires and rec.expires > 0 and (rec.expires - now) or nil
-	row.state = (left and left < (ns.settings.warnMinutes or 0) * 60) and "low" or "active"
+	row.state = (left and left < Tracker.RefreshAt(rec)) and "low" or "active"
 	return row
 end
 
