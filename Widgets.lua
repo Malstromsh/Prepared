@@ -196,8 +196,9 @@ end
 
 -- Asks for a line of text (a name); onAccept(text). Without the game's
 -- dialogs (tests) the default is accepted.
--- A text to copy (a link): shown selected in a dialog's box, Ctrl+C then
--- Enter or Escape. The box keeps the text whatever is typed.
+-- A text to copy (a link): shown selected in a dialog's box; Ctrl+C copies
+-- and closes it (Enter or Escape close it too). The box keeps the text
+-- whatever is typed.
 function W.CopyBox(text, value)
 	if not (StaticPopup_Show and StaticPopupDialogs) then return ns.Print(value) end
 	StaticPopupDialogs.SHCONSUMS_COPY = StaticPopupDialogs.SHCONSUMS_COPY or {
@@ -205,7 +206,26 @@ function W.CopyBox(text, value)
 		timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 		OnShow = function(self, data)
 			local box = self.editBox or self.EditBox
-			if box then box:SetText(data.value); box:HighlightText(); box:SetFocus() end
+			if not box then return end
+			box:SetText(data.value); box:HighlightText(); box:SetFocus()
+			-- closes itself once copied (Ctrl+C, Cmd+C on a Mac); the popups'
+			-- boxes are shared, so the hook acts only while this dialog shows
+			box.shcCopyPopup = self
+			if not box.shcCopyHooked then
+				box.shcCopyHooked = true
+				box:HookScript("OnKeyDown", function(b, key)
+					local popup = b.shcCopyPopup
+					if not (popup and key == "C") then return end
+					if not (IsControlKeyDown() or (IsMetaKeyDown and IsMetaKeyDown())) then return end
+					C_Timer.After(0.05, function()
+						if b.shcCopyPopup == popup and popup:IsShown() then popup:Hide() end
+					end)
+				end)
+			end
+		end,
+		OnHide = function(self)
+			local box = self.editBox or self.EditBox
+			if box then box.shcCopyPopup = nil end
 		end,
 		EditBoxOnTextChanged = function(self, data)
 			if data and self:GetText() ~= data.value then self:SetText(data.value); self:HighlightText() end
@@ -213,7 +233,7 @@ function W.CopyBox(text, value)
 		EditBoxOnEnterPressed = function(self) self:GetParent():Hide() end,
 		EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
 	}
-	StaticPopupDialogs.SHCONSUMS_COPY.text = text .. "\n" .. "Ctrl+C to copy"
+	StaticPopupDialogs.SHCONSUMS_COPY.text = text .. "\n" .. "Ctrl+C to copy (closes by itself)"
 	StaticPopup_Show("SHCONSUMS_COPY", nil, nil, { value = value })
 end
 

@@ -88,9 +88,11 @@ function RUN()
 	eq(handled, "|Hitem:" .. p.items[1].id .. "|h[x]|h", "shift-click: the game's modified click with the link")
 	row.hover.scripts.OnMouseUp(row.hover, "RightButton")
 	local copied
+	local realCopyBox = ns.Widgets.CopyBox
 	ns.Widgets.CopyBox = function(_, value) copied = value end
 	WOW.MenuClick("Wowhead link")
 	eq(copied, "https://www.wowhead.com/forever/item=" .. p.items[1].id, "wowhead link to copy")
+	ns.Widgets.CopyBox = realCopyBox
 	row.hover.scripts.OnMouseUp(row.hover, "RightButton")
 	WOW.MenuClick("In use")
 	check(p.items[1].off, "item turned off")
@@ -265,4 +267,28 @@ function RUN()
 	eq(#ns.Presets.Mine(), 0, "deleted")
 	WOW.Advance(1)
 	check(f.none:IsShown(), "empty again")
+
+	-- the copy dialog closes itself on Ctrl+C
+	StaticPopupDialogs = {}
+	local popup = CreateFrame("Frame")
+	popup.editBox = CreateFrame("EditBox", nil, popup)
+	function popup.editBox:HighlightText() end
+	function popup.editBox:SetFocus() end
+	StaticPopup_Show = function(name, _, _, data)
+		popup.data = data
+		popup:Show()
+		StaticPopupDialogs[name].OnShow(popup, data)
+	end
+	popup:SetScript("OnHide", function(self) StaticPopupDialogs.SHCONSUMS_COPY.OnHide(self) end)
+	ns.Widgets.CopyBox("Thing on Wowhead", "https://example/item=1")
+	eq(popup.editBox.text, "https://example/item=1", "link in the box")
+	popup.editBox.scripts.OnKeyDown(popup.editBox, "C")
+	WOW.Advance(0.1)
+	check(popup:IsShown(), "C alone: stays open")
+	WOW.ctrl = true
+	popup.editBox.scripts.OnKeyDown(popup.editBox, "C")
+	WOW.ctrl = false
+	WOW.Advance(0.1)
+	check(not popup:IsShown() and popup.editBox.shcCopyPopup == nil, "Ctrl+C: closed")
+	StaticPopup_Show, StaticPopupDialogs = nil, nil
 end
