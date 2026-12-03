@@ -89,7 +89,7 @@ function RUN()
 		if row:IsShown() and row.name.text and row.name.text:find("Raid buffs") then header = i end
 		if row.data and row.data.key == "wisdom" then wis = i end
 	end
-	check(header and header == 2, "Raid buffs header after the consumable")
+	check(header and header == 3, "Raid buffs header after the consumables' header and line")
 	check(wis and ns.TrackerUI.rows[wis].right.text:find("not wanted"), "Wisdom line: not wanted")
 
 	-- the editor's raid buffs dropdown

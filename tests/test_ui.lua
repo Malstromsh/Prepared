@@ -134,7 +134,8 @@ function RUN()
 	CharacterFrame:Show()
 	ns.TrackerUI.Refresh()
 	eq(tracker.title.text, "Raid feral", "tracker title")
-	local r1 = ns.TrackerUI.rows[1]
+	check(ns.TrackerUI.rows[1].name.text:find("Consumables"), "Consumables header first")
+	local r1 = ns.TrackerUI.rows[2]
 	check(r1:IsShown() and r1.desaturated ~= true, "row shown")
 	check(r1.right.text:find("x0"), "missing elixir shows the bag count")
 	check(not tracker.footer:IsShown(), "no shopping line outside a capital")

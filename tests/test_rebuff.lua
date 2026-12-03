@@ -189,7 +189,7 @@ function RUN()
 	ns.RowClicks.Update()
 	local clicks = ShConsumsRowClicks
 	check(clicks:IsShown() and clicks.stateDriver == "[combat] 1; 0", "line buttons over the tracker, hidden in combat")
-	local rb = ns.RowClicks.buttons[1]
+	local rb = ns.RowClicks.buttons[2] -- the first line, under the Consumables header
 	check(rb and rb:IsShown(), "a button on the first line")
 	rb.scripts.PreClick(rb)
 	eq(rb:GetAttribute("macrotext1"), "/use [@player] item:" .. MONGOOSE, "first line: the elixir")

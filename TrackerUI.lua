@@ -37,8 +37,22 @@ local function CreateRow(parent, i)
 		W.ItemTooltip(self, d.via or d.id, lines)
 	end)
 	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- a drag on a line moves the tracker (the section headers, the lines
+	-- of the consumables having their use buttons over them)
+	row:RegisterForDrag("LeftButton")
+	row:SetScript("OnDragStart", function()
+		local start = parent:GetScript("OnDragStart")
+		if start then start(parent) end
+	end)
+	row:SetScript("OnDragStop", function()
+		local stop = parent:GetScript("OnDragStop")
+		if stop then stop(parent) end
+	end)
 	return row
 end
+
+-- Section headers in the list (hidden in compact mode, a gap instead).
+local HEADERS = { consheader = "Consumables", header = "Raid buffs" }
 
 local RAID_TEXT = {
 	missing = "Not on you", surplus = "Not expected: fewer paladins than blessings listed",
@@ -366,10 +380,10 @@ local function Layout(f, slots, compact)
 			row:SetWidth(Inner())
 			row:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, -y)
 			y = y + ROW_HEIGHT
-		elseif d == "header" then
+		elseif HEADERS[d] then
 			if col > 0 then y, col = y + CELL_H, 0 end
 			row:Hide()
-			y = y + 4
+			if y > 0 then y = y + 4 end
 		else
 			row:SetPoint("TOPLEFT", f.content, "TOPLEFT", col * CELL_W, -y)
 			col = col + 1
@@ -423,7 +437,10 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon)
 	f.sub:SetText(sub)
 	local slots = {}
 	for _, d in ipairs(rows) do
-		if not look.onlyDue or DUE_STATES[d.state] then slots[#slots + 1] = d end
+		if not look.onlyDue or DUE_STATES[d.state] then
+			if #slots == 0 then slots[1] = "consheader" end
+			slots[#slots + 1] = d
+		end
 	end
 	local raidShown = {}
 	for _, d in ipairs(raid) do
@@ -443,7 +460,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon)
 			if row.icon.SetDesaturated then row.icon:SetDesaturated(false) end
 			row.icon:SetAlpha(1)
 			local e = EMPTY[d]
-			row.name:SetText(e and W.Color(e[2], e[1]) or W.Color(GOLD, "Raid buffs"))
+			row.name:SetText(e and W.Color(e[2], e[1]) or W.Color(GOLD, HEADERS[d] or d))
 			row.right:SetText("")
 			-- compact: no names, an icon tells it
 			if e and look.compact then row.icon:SetTexture(e[3]) end

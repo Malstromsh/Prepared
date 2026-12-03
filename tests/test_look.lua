@@ -61,6 +61,12 @@ function RUN()
 	look.grow = "up"
 	ns.TrackerUI.SavePosition()
 	check(ns.settings.trackerPos[1] == "BOTTOMLEFT" and ns.settings.trackerPos[4] == 380, "grows upward: the bottom stays")
+	-- a drag on a section header moves the tracker
+	ns.TrackerUI.Refresh()
+	tracker.rows[1].scripts.OnDragStart(tracker.rows[1])
+	check(tracker.dragging, "dragged from the Consumables header")
+	tracker.rows[1].scripts.OnDragStop(tracker.rows[1])
+	check(not tracker.dragging, "dropped")
 	look.grow = "down"
 	tracker.GetLeft, tracker.GetTop, tracker.GetBottom = nil, nil, nil
 	ns.settings.placement = "sheet"
@@ -75,12 +81,13 @@ function RUN()
 	-- compact: icons in a grid, no names
 	look.compact = true
 	ns.TrackerUI.ApplyLook()
-	local r1, r2 = ns.TrackerUI.rows[1], ns.TrackerUI.rows[2]
-	check(not r1.name:IsShown() and r1:GetWidth() == 34, "compact cell")
+	local r0, r1, r2 = ns.TrackerUI.rows[1], ns.TrackerUI.rows[2], ns.TrackerUI.rows[3]
+	check(not r0:IsShown(), "compact: no section header")
+	check(not r1.name:IsShown() and r1:GetWidth() == 34 and r1.point[5] == 0, "compact cell, first on top")
 	check(r2.point[4] == 34 and r2.point[5] == 0, "second cell beside the first")
 	look.compact = false
 	ns.TrackerUI.ApplyLook()
-	check(ns.TrackerUI.rows[1].name:IsShown() and ns.TrackerUI.rows[2].point[5] == -20, "back to lines")
+	check(ns.TrackerUI.rows[1].name.text:find("Consumables") and ns.TrackerUI.rows[2].point[5] == -20, "back to lines, under the Consumables header")
 
 	-- rebuff button: size, preview of the next one
 	local frame, b = ShConsumsRebuff, ShConsumsRebuffButton
@@ -193,10 +200,10 @@ function RUN()
 	eq(pv.scale, 1, "a normal tracker fits at full size")
 	local shown = 0
 	for _, row in ipairs(pv.rows) do if row:IsShown() then shown = shown + 1 end end
-	eq(shown, 8, "tracker preview: 5 consumables, the raid header, 2 raid buffs")
-	check(pv.title.text == "Raid night" and pv.rows[1].name.text:find("Titans"), "sample lines")
+	eq(shown, 9, "tracker preview: header and 5 consumables, header and 2 raid buffs")
+	check(pv.title.text == "Raid night" and pv.rows[2].name.text:find("Titans"), "sample lines")
 	o.compact:SetChecked(true); o.compact:Click()
-	check(not pv.rows[1].name:IsShown() and pv.rows[1].width == 34, "preview goes compact")
+	check(not pv.rows[2].name:IsShown() and pv.rows[2].width == 34, "preview goes compact")
 	o.compact:SetChecked(false); o.compact:Click()
 	o.width:Click()
 	WOW.MenuClick("Wider")
