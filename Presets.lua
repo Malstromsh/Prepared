@@ -76,6 +76,19 @@ function Presets.Move(id, dir)
 	Presets.Changed()
 end
 
+-- Moves a preset to the place of another one (drag and drop in the list).
+function Presets.MoveTo(id, targetId)
+	local list, from, to = ns.db.presets
+	for i, p in ipairs(list) do
+		if p.id == id then from = i end
+		if p.id == targetId then to = i end
+	end
+	if not from or not to or from == to then return end
+	local p = table.remove(list, from)
+	table.insert(list, to, p)
+	Presets.Changed()
+end
+
 -------------------------------------------------------------------------------
 -- Items
 -------------------------------------------------------------------------------

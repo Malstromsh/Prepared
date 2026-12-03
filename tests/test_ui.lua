@@ -99,10 +99,13 @@ function RUN()
 	f.itemAdd:Click()
 	eq(p.items[3].id, 777777, "item added from a link")
 
-	-- active preset menu and tracker
-	f.mode:Click()
-	WOW.MenuClick("Force: Raid feral")
-	eq(ns.Presets.Active(), p, "forced from the menu")
+	-- force from the list
+	local b1 = ns.ConfigUI.listButtons[1]
+	b1.force:Click()
+	local active, how = ns.Presets.Active()
+	check(active == p and how == "forced", "forced from the list")
+	WOW.Advance(1)
+	check(b1.force.text:find("Forced"), "force button shows it")
 	CharacterFrame:Show()
 	ns.TrackerUI.Refresh()
 	eq(tracker.title.text, "Raid feral", "tracker title")
@@ -115,20 +118,49 @@ function RUN()
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1.5)
 	check(r1.right.text:find("9:5%d"), "time left shown: " .. tostring(r1.right.text))
 
-	-- options: floating tracker
-	f.options:Click()
-	WOW.MenuClick("Floating")
-	eq(tracker:GetParent(), UIParent, "floating tracker")
-	f.options:Click()
-	WOW.MenuClick("Caster damage")
-	check(ns.char.roles and ns.char.roles.C and ns.char.roles.P, "role added by hand")
+	-- auto checkbox in the list
+	b1.auto:SetChecked(false); b1.auto:Click()
+	check(p.auto == false, "manual only from the list")
+	b1.auto:SetChecked(true); b1.auto:Click()
 
-	-- delete needs shift
-	f.delete:Click()
-	eq(#ns.Presets.Mine(), 1, "delete without shift refused")
-	WOW.shift = true
-	f.delete:Click()
-	eq(#ns.Presets.Mine(), 0, "shift-delete")
+	-- right-click actions: duplicate
+	b1:Click("RightButton")
+	WOW.MenuClick("Duplicate")
+	local mine = ns.Presets.Mine()
+	eq(#mine, 2, "duplicated")
+	eq(mine[1].name, "Raid feral (copy)", "copy first")
+	eq(#mine[1].items, #p.items, "copy has the items")
+	WOW.Advance(1)
+
+	-- drag the original above its copy
+	local rows = ns.ConfigUI.listButtons
+	for _, b in ipairs(rows) do b.IsMouseOver = function() return false end end
+	rows[2].scripts.OnDragStart(rows[2])
+	rows[1].IsMouseOver = function() return true end
+	rows[2].scripts.OnDragStop(rows[2])
+	eq(ns.Presets.Mine()[1], p, "reordered by drag and drop")
+
+	-- options tab
+	f.tabs[2]:Click()
+	check(f.optionsPage:IsShown() and not f.presetsPage:IsShown(), "options tab")
+	local o = ns.ConfigUI.options
+	o.float:Click()
+	eq(tracker:GetParent(), UIParent, "floating tracker")
+	check(o.float:GetChecked() and not o.sheet:GetChecked(), "placement radios")
+	o.roles[3]:SetChecked(true); o.roles[3]:Click() -- Caster damage
+	check(ns.char.roles and ns.char.roles.C and ns.char.roles.P, "role added by hand")
+	check(not o.fromTalents:GetChecked(), "no longer from talents")
+	o.showAll:SetChecked(true); o.showAll:Click()
+	check(not o.lower.enabled, "lower ranks greyed under show all")
+	f.tabs[1]:Click()
+
+	-- delete from the right-click menu
+	WOW.Advance(1)
+	rows[1]:Click("RightButton")
+	WOW.MenuClick("Delete")
+	rows[1]:Click("RightButton")
+	WOW.MenuClick("Delete")
+	eq(#ns.Presets.Mine(), 0, "deleted")
 	WOW.Advance(1)
 	check(f.none:IsShown(), "empty again")
 end
