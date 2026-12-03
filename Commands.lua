@@ -1,5 +1,6 @@
 -- ShConsums - Commands
 -- /shc            open or close the preset editor
+-- /shc prep       preparation checklist (bags and bank against the counts to carry)
 -- /shc list       shopping list of the active preset in the chat
 -- /shc auto       back to the automatic preset
 -- /shc force <n>  force the preset named <n> (start of the name is enough)
@@ -36,6 +37,7 @@ function Commands.Run(msg)
 	local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
 	cmd = (cmd or ""):lower()
 	if cmd == "" or cmd == "config" then ns.ConfigUI.Toggle()
+	elseif cmd == "prep" or cmd == "check" then ns.Prep.Toggle()
 	elseif cmd == "list" then List()
 	elseif cmd == "auto" then ns.Presets.Force(nil)
 	elseif cmd == "force" then Force(rest)
@@ -43,7 +45,7 @@ function Commands.Run(msg)
 		local p, how = ns.Presets.Active()
 		ns.Print("preset: %s (%s); here: %s", p and p.name or "none", how or "-", ns.Context.Describe())
 	else
-		ns.Print("/shc, /shc list, /shc auto, /shc force <name>, /shc status")
+		ns.Print("/shc, /shc prep, /shc list, /shc auto, /shc force <name>, /shc status")
 	end
 end
 

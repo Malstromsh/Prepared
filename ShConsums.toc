@@ -2,13 +2,14 @@
 ## Title: ShConsums
 ## Notes: Consumable presets per activity, buff timers and shopping list
 ## Author: Malström
-## Version: 0.1.0
+## Version: 0.2.0
 ## SavedVariables: ShConsumsDB
 ## AllowLoadGameType: camelot
 ## IconTexture: Interface\Icons\INV_Potion_97
 
 Core.lua
 Data.lua
+WowSimsPresets.lua
 Catalog.lua
 Context.lua
 Presets.lua
@@ -16,5 +17,6 @@ Stock.lua
 Tracker.lua
 Widgets.lua
 TrackerUI.lua
+Prep.lua
 ConfigUI.lua
 Commands.lua

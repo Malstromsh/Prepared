@@ -115,6 +115,28 @@ local function PickerMenu(_, root)
 	end
 end
 
+local function WowSimsMenu(_, root)
+	local p = Selected()
+	if not p then return end
+	local sims = ns.Presets.WowSimsForClass()
+	root:CreateTitle(#sims > 0 and "Add the consumables WoWSims sets up for" or "WoWSims has no setup for this class")
+	for _, sim in ipairs(sims) do
+		local b = root:CreateButton(string.format("%s - %s (%d items)", sim.spec, sim.name, #sim.items), function()
+			local n = ns.Presets.ImportWowSims(p, sim)
+			ns.Print("%d consumables added from WoWSims %s - %s", n, sim.spec, sim.name)
+		end)
+		if b and b.SetTooltip then
+			b:SetTooltip(function(tooltip)
+				tooltip:SetText(sim.spec .. " - " .. sim.name)
+				for _, pick in ipairs(sim.items) do
+					tooltip:AddLine(ns.Catalog.Name(pick[1]) .. (pick[2] and (" (" .. pick[2]:upper() .. ")") or ""), 1, 1, 1)
+				end
+				tooltip:AddLine("Items already in the preset are kept as they are.", 0.6, 0.6, 0.6, true)
+			end)
+		end
+	end
+end
+
 local function ModeMenu(_, root)
 	local _, how = ns.Presets.Active()
 	local auto = ns.Presets.Match()
@@ -333,8 +355,11 @@ function ConfigUI.Create()
 	f.mode = W.Button(f, "", LEFT_W, 22)
 	f.mode:SetPoint("TOPLEFT", f.activeLabel, "BOTTOMLEFT", 0, -4)
 	f.mode:SetScript("OnClick", function(self) W.OpenMenu(self, ModeMenu) end)
+	f.prep = W.Button(f, "Preparation checklist", LEFT_W, 22)
+	f.prep:SetPoint("TOPLEFT", f.mode, "BOTTOMLEFT", 0, -8)
+	f.prep:SetScript("OnClick", function() ns.Prep.Show(ConfigUI.selected) end)
 	f.options = W.Button(f, "Options", LEFT_W, 22)
-	f.options:SetPoint("TOPLEFT", f.mode, "BOTTOMLEFT", 0, -8)
+	f.options:SetPoint("TOPLEFT", f.prep, "BOTTOMLEFT", 0, -4)
 	f.options:SetScript("OnClick", function(self) W.OpenMenu(self, OptionsMenu) end)
 	f.context = W.Text(f, "GameFontDisableSmall")
 	f.context:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 10)
@@ -387,12 +412,15 @@ function ConfigUI.Create()
 
 	f.itemsTitle = W.Text(right, "GameFontNormal", "Consumables")
 	f.itemsTitle:SetPoint("TOPLEFT", f.condText, "BOTTOMLEFT", -2, -14)
-	f.add = W.Button(right, "Add consumable", 130)
+	f.add = W.Button(right, "Add consumable", 120)
 	f.add:SetPoint("LEFT", f.itemsTitle, "RIGHT", 12, 0)
 	f.add:SetScript("OnClick", function(self) W.OpenMenu(self, PickerMenu) end)
+	f.wowsims = W.Button(right, "From WoWSims", 104)
+	f.wowsims:SetPoint("LEFT", f.add, "RIGHT", 4, 0)
+	f.wowsims:SetScript("OnClick", function(self) W.OpenMenu(self, WowSimsMenu) end)
 	f.itemBox = CreateFrame("EditBox", nil, right, "InputBoxTemplate")
-	f.itemBox:SetSize(130, 20)
-	f.itemBox:SetPoint("LEFT", f.add, "RIGHT", 14, 0)
+	f.itemBox:SetSize(90, 20)
+	f.itemBox:SetPoint("LEFT", f.wowsims, "RIGHT", 12, 0)
 	f.itemBox:SetAutoFocus(false)
 	f.itemBox:SetScript("OnEnterPressed", AddTyped)
 	f.itemBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
@@ -413,7 +441,7 @@ function ConfigUI.Create()
 	f.content = CreateFrame("Frame", nil, f.scroll)
 	f.content:SetSize(WIDTH - x - 50, ITEM_ROW_H)
 	f.scroll:SetScrollChild(f.content)
-	f.empty = W.Text(f.content, "GameFontDisable", "No consumable yet: use Add consumable.")
+	f.empty = W.Text(f.content, "GameFontDisable", "No consumable yet: Add consumable, or start from WoWSims.")
 	f.empty:SetPoint("TOPLEFT", 4, -6)
 
 	f.shopTitle = W.Text(right, "GameFontNormal", "Shopping list")
@@ -504,7 +532,7 @@ function ConfigUI.Refresh()
 	f.right:SetShown(true)
 	local hasPreset = p ~= nil
 	for _, w in ipairs({ f.nameBox, f.auto, f.condGroup, f.condInstance, f.condSize, f.condPlaces, f.condText,
-		f.itemsTitle, f.add, f.itemBox, f.itemAdd, f.scroll, f.shopTitle, f.shop, f.bankSeen }) do
+		f.itemsTitle, f.add, f.wowsims, f.itemBox, f.itemAdd, f.scroll, f.shopTitle, f.shop, f.bankSeen }) do
 		w:SetShown(hasPreset)
 	end
 	f.none:SetShown(not hasPreset)

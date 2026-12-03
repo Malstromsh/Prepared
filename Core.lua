@@ -12,7 +12,7 @@ local ADDON, ns = ...
 _G.ShConsums = ns -- debug access: /dump ShConsums.Presets.Active()
 
 ns.ADDON = ADDON or "ShConsums"
-ns.VERSION = "0.1.0"
+ns.VERSION = "0.2.0"
 ns.SCHEMA = 1
 
 ns.DEFAULT_SETTINGS = {

@@ -96,6 +96,63 @@ function Presets.AddItem(p, itemID)
 	return e
 end
 
+-- Default count to carry for an evening, by kind (the player adjusts it).
+Presets.DEFAULT_WANT = { flask = 2, elixir = 4, food = 4, weapon = 4, imbue = 4, scroll = 2, potion = 5,
+	explosive = 10, conjured = 1, other = 2, device = 1, herb = 5, bandage = 10 }
+
+-- Adds the consumables WoWSims sets up for a spec (WowSimsPresets.lua);
+-- items already in the preset are kept as they are. Returns how many were added.
+function Presets.ImportWowSims(p, sim)
+	local added = 0
+	for _, pick in ipairs(sim.items) do
+		local id, slot = pick[1], pick[2]
+		local exists = false
+		for _, e in ipairs(p.items) do
+			if e.id == id and (e.slot or "mh") == (slot or e.slot or "mh") then exists = true end
+		end
+		if not exists then
+			local c = ns.Catalog.Get(id)
+			table.insert(p.items, { id = id, slot = slot, want = Presets.DEFAULT_WANT[c and c.k or "other"] or 1 })
+			added = added + 1
+		end
+	end
+	Presets.Changed()
+	return added
+end
+
+-- WoWSims setups for the character's class.
+function Presets.WowSimsForClass()
+	local _, classID = ns.ClassInfo()
+	local out = {}
+	for _, sim in ipairs(ns.WOWSIMS_PRESETS or {}) do
+		if sim.cls == classID then out[#out + 1] = sim end
+	end
+	return out
+end
+
+-- Every preset of the class merged: the largest count of each item.
+function Presets.Combined()
+	local merged, order = {}, {}
+	for _, p in ipairs(Presets.Mine()) do
+		for _, e in ipairs(p.items) do
+			local key = e.id .. ":" .. (e.slot or "")
+			if not merged[key] then
+				merged[key] = { id = e.id, slot = e.slot, want = e.want or 0 }
+				order[#order + 1] = merged[key]
+			elseif (e.want or 0) > merged[key].want then
+				merged[key].want = e.want
+			end
+		end
+	end
+	-- the same stone on both hands is carried once per hand: sum per item
+	local byItem, items = {}, {}
+	for _, e in ipairs(order) do
+		if byItem[e.id] then byItem[e.id].want = byItem[e.id].want + e.want
+		else byItem[e.id] = { id = e.id, want = e.want }; items[#items + 1] = byItem[e.id] end
+	end
+	return { id = 0, name = "All my presets", items = items, cond = {} }
+end
+
 function Presets.RemoveItem(p, index)
 	table.remove(p.items, index)
 	Presets.Changed()
@@ -163,9 +220,14 @@ end
 -- Shopping list: what is missing in the bags, and what the bank can cover.
 -------------------------------------------------------------------------------
 function Presets.Shopping(p)
-	local rows = {}
+	local rows, wants, order = {}, {}, {}
 	for _, e in ipairs(p and p.items or {}) do
-		local want = e.want or 0
+		if not wants[e.id] then order[#order + 1] = e.id end
+		wants[e.id] = (wants[e.id] or 0) + (e.want or 0)
+	end
+	for _, id in ipairs(order) do
+		local e = { id = id }
+		local want = wants[id]
 		local bags, bank = ns.Stock.Bags(e.id), ns.Stock.Bank(e.id)
 		local need = math.max(0, want - bags)
 		local fromBank = math.min(need, bank)

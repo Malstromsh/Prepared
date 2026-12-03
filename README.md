@@ -12,10 +12,15 @@ Consumable presets per activity for WoW Forever.
   combat: the tracker reads them out of combat and counts down in combat.
 - **Shopping list**: what is missing in the bags and what the bank can cover (the bank is counted
   each time it is opened; opening it also prints what to take).
+- **Preparation checklist** (`/shc prep`, or the shopping line of the tracker): for the preset being
+  prepared, or every preset combined, each consumable with the count in the bags against the count to
+  carry and what is left: take from the bank or get. It follows the bags live.
+- **WoWSims setups**: "From WoWSims" adds to a preset the consumables the simulator sets up for a spec
+  or build of the class, with a default count to carry per kind, to adjust.
 - **Item picker**: filtered by the character's roles (from the talents, or chosen in Options);
   "Show all consumables" lifts the filter. Other items can be added by ID or link.
 
-Commands: `/shc` (editor), `/shc list`, `/shc status`, `/shc auto`, `/shc force <name>`.
+Commands: `/shc` (editor), `/shc prep`, `/shc list`, `/shc status`, `/shc auto`, `/shc force <name>`.
 
 ## Data
 
@@ -24,6 +29,12 @@ Commands: `/shc` (editor), `/shc list`, `/shc status`, `/shc auto`, `/shc force 
 
 ```sh
 python3 tools/gen_data.py <wowsims-forever>/assets/database/db.json > Data.lua
+```
+
+`WowSimsPresets.lua` (the consumables of each spec and build) by `tools/gen_presets.py`:
+
+```sh
+python3 tools/gen_presets.py <wowsims-forever checkout> > WowSimsPresets.lua
 ```
 
 ## Tests
