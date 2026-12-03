@@ -157,6 +157,8 @@ local function NewObject(kind, name, parent)
 	function f:SetColorTexture() end
 	function f:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
 	function f:GetFrameStrata() return "MEDIUM" end
+	function f:SetAttribute(k, v) self.attrs = self.attrs or {}; self.attrs[k] = v end
+	function f:GetAttribute(k) return self.attrs and self.attrs[k] end
 	function f:CreateFontString() return NewObject("FontString", nil, self) end
 	function f:CreateTexture() return NewObject("Texture", nil, self) end
 	table.insert(WOW.frames, f)
@@ -171,6 +173,10 @@ CharacterFrame.shown = false
 GameTooltip = CreateFrame("GameTooltip", "GameTooltip")
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, msg) table.insert(WOW.chat, msg) end }
 SlashCmdList = {}
+function RegisterStateDriver(f, state, cond) f.stateDriver = cond end
+function UnregisterStateDriver(f) f.stateDriver = nil end
+STATICPOPUP_NUMDIALOGS = 4
+for i = 1, 4 do local p = CreateFrame("Frame", "StaticPopup" .. i); p.shown = false end
 function GetCursorInfo() if WOW.cursorItem then return "item", WOW.cursorItem end end
 function ClearCursor() WOW.cursorItem = nil end
 

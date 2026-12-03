@@ -819,6 +819,24 @@ function ConfigUI.CreateOptionsPage(f)
 		ConfigUI.RefreshOptions()
 	end)
 	o.lock:SetPoint("TOPLEFT", o.float, "BOTTOMLEFT", 20, -2)
+	o.rebuffTitle = W.Text(page, "GameFontNormal", "Rebuff button")
+	o.rebuffTitle:SetPoint("TOPLEFT", o.offered, "TOPLEFT", 340, 0)
+	o.rebuff = W.Check(page, "Show the rebuff button (hidden in combat)", function(checked)
+		s().rebuffShown = checked
+		ns.Rebuff.ApplyShown()
+		ConfigUI.RefreshOptions()
+	end)
+	o.rebuff:SetPoint("TOPLEFT", o.rebuffTitle, "BOTTOMLEFT", 0, -8)
+	o.rebuffLock = W.Check(page, "Lock it (right-drag moves it)", function(checked)
+		s().rebuffLocked = checked
+	end)
+	o.rebuffLock:SetPoint("TOPLEFT", o.rebuff, "BOTTOMLEFT", 20, -2)
+	o.rebuffHelp = W.Text(page, "GameFontDisableSmall", "One press per consumable, out of combat: weapon stones first "
+		.. "(standing), then the food, then elixirs and flasks while eating, then the foods that stack with Well Fed. "
+		.. "A key can be bound in Key Bindings > AddOns > ShConsums.")
+	o.rebuffHelp:SetPoint("TOPLEFT", o.rebuffLock, "BOTTOMLEFT", -20, -8)
+	o.rebuffHelp:SetWidth(320)
+	o.rebuffHelp:SetJustifyH("LEFT")
 	o.warnLabel = W.Text(page, "GameFontHighlightSmall", "Time left shown in orange under:")
 	o.warnLabel:SetPoint("TOPLEFT", o.lock, "BOTTOMLEFT", -20, -12)
 	o.warn = {}
@@ -856,6 +874,9 @@ function ConfigUI.RefreshOptions()
 	o.lock:SetChecked(s.trackerLocked)
 	o.lock:SetEnabled(s.placement == "float")
 	for _, cb in ipairs(o.warn) do cb:SetChecked(s.warnMinutes == cb.minutes) end
+	o.rebuff:SetChecked(s.rebuffShown ~= false)
+	o.rebuffLock:SetChecked(s.rebuffLocked)
+	o.rebuffLock:SetEnabled(s.rebuffShown ~= false)
 end
 
 function ConfigUI.Show() ConfigUI.Create():Show() end
