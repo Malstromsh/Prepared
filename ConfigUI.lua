@@ -429,9 +429,96 @@ local function StepButton(row, text, dir)
 	return b
 end
 
--- from the right edge: remove 0-22, hand 26-62, + 68-88, count 94-128, - 134-154
-local KEEP_CENTER = 111 -- the count's middle, from the right edge of a row
-local NAME_RIGHT = 160
+-- from the right edge: remove 0-22, + 28-48, count 56-86, - 94-114
+local KEEP_CENTER = 71 -- the count's middle, from the right edge of a row
+local NAME_RIGHT = 120
+
+-- Right-click menu of a consumable line: in use, weapon hand, how many to
+-- keep, order, link, remove.
+local function ItemMenu(owner, root)
+	local p = Selected()
+	local index = owner.index
+	local e = p and index and p.items[index]
+	if not e then return end
+	local c = ns.Catalog.Get(e.id)
+	root:CreateTitle(ns.Catalog.Name(e.id))
+	root:CreateCheckbox("In use (tracked, bought)", function() return not e.off end, function()
+		e.off = not e.off or nil
+		ns.Presets.Changed()
+	end)
+	if c and ns.Catalog.WEAPON_KINDS[c.k] then
+		root:CreateRadio("Main hand", function() return e.slot ~= "oh" end, function() e.slot = "mh"; ns.Presets.Changed() end)
+		root:CreateRadio("Off hand", function() return e.slot == "oh" end, function() e.slot = "oh"; ns.Presets.Changed() end)
+	end
+	local stack = ns.Presets.StackSize(e.id)
+	if stack and stack > 1 then
+		local keep = root:CreateButton("Keep in bags")
+		for n = 1, 4 do
+			local count = n * stack
+			keep:CreateRadio(n .. (n == 1 and " stack (" or " stacks (") .. count .. ")",
+				function() return (e.want or 0) == count end,
+				function() e.want, e.stackPending = count, nil; ns.Presets.Changed() end)
+		end
+		keep:CreateRadio("None (track only)", function() return (e.want or 0) == 0 end,
+			function() e.want, e.stackPending = 0, nil; ns.Presets.Changed() end)
+	end
+	root:CreateDivider()
+	local n = #p.items
+	local top = root:CreateButton("Move to the top", function() ns.Presets.MoveItem(p, index, 1) end)
+	local bottom = root:CreateButton("Move to the bottom", function() ns.Presets.MoveItem(p, index, n) end)
+	if index == 1 and top.SetEnabled then top:SetEnabled(false) end
+	if index == n and bottom.SetEnabled then bottom:SetEnabled(false) end
+	root:CreateButton("Link in chat", function()
+		local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+		local _, link = info(e.id)
+		if link and ChatEdit_InsertLink and not ChatEdit_InsertLink(link) and ChatFrame_OpenChat then ChatFrame_OpenChat(link) end
+	end)
+	root:CreateDivider()
+	root:CreateButton(W.Color(RED, "Remove"), function() ns.Presets.RemoveItem(p, index) end)
+end
+
+-- The line being dragged follows the cursor as a shadow (icon and name);
+-- the list scrolls near its edges.
+local AUTOSCROLL_EDGE, AUTOSCROLL_SPEED = 24, 260
+function ConfigUI.DragGhost()
+	if ConfigUI.ghost then return ConfigUI.ghost end
+	local g = CreateFrame("Frame", nil, UIParent)
+	g:SetFrameStrata("TOOLTIP")
+	g:SetSize(260, ITEM_ROW_H)
+	g.bg = g:CreateTexture(nil, "BACKGROUND")
+	g.bg:SetAllPoints()
+	g.bg:SetColorTexture(0, 0, 0, 0.75)
+	g.icon = g:CreateTexture(nil, "ARTWORK")
+	g.icon:SetSize(22, 22)
+	g.icon:SetPoint("LEFT", 4, 0)
+	g.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	g.text = W.Text(g, "GameFontNormal")
+	g.text:SetPoint("LEFT", g.icon, "RIGHT", 6, 0)
+	g.text:SetPoint("RIGHT", -6, 0)
+	g.text:SetJustifyH("LEFT")
+	if g.text.SetWordWrap then g.text:SetWordWrap(false) end
+	g:Hide()
+	g:SetScript("OnUpdate", function(self, elapsed)
+		local x, y = GetCursorPosition()
+		local scale = UIParent:GetEffectiveScale()
+		self:ClearAllPoints()
+		self:SetPoint("LEFT", UIParent, "BOTTOMLEFT", x / scale + 14, y / scale)
+		local f = ConfigUI.frame
+		local s = f and f.scroll
+		if not s then return end
+		local top, bottom = s:GetTop(), s:GetBottom()
+		local cy = y / (s:GetEffectiveScale() or 1)
+		if not (top and bottom) then return end
+		local current, range = s:GetVerticalScroll() or 0, s:GetVerticalScrollRange() or 0
+		if cy > top - AUTOSCROLL_EDGE and cy < top + AUTOSCROLL_EDGE * 2 and current > 0 then
+			s:SetVerticalScroll(math.max(0, current - AUTOSCROLL_SPEED * (elapsed or 0)))
+		elseif cy < bottom + AUTOSCROLL_EDGE and cy > bottom - AUTOSCROLL_EDGE * 2 and current < range then
+			s:SetVerticalScroll(math.min(range, current + AUTOSCROLL_SPEED * (elapsed or 0)))
+		end
+	end)
+	ConfigUI.ghost = g
+	return g
+end
 
 local function CreateItemRow(parent, i)
 	local row = CreateFrame("Frame", nil, parent)
@@ -443,29 +530,34 @@ local function CreateItemRow(parent, i)
 	row.highlight:SetColorTexture(1, 1, 1, 0.07)
 	row.highlight:Hide()
 	row.hover = CreateFrame("Frame", nil, row)
-	row.hover:SetPoint("TOPLEFT", row, "TOPLEFT", 26, 0)
+	row.hover:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
 	row.hover:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -NAME_RIGHT, 0)
 	row.hover:EnableMouse(true)
 	row.hover:SetScript("OnEnter", function(self)
 		local d = self:GetParent().id
 		if d and not ConfigUI.itemDrag then
-			W.ItemTooltip(self, d, { { "Drag to reorder (the tracker follows this order).", 0.6, 0.6, 0.6 } })
+			W.ItemTooltip(self, d, { { "Right-click: options. Drag: reorder (the tracker follows this order).", 0.6, 0.6, 0.6 } })
 		end
 	end)
 	row.hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	-- drag the line to move it in the list
+	-- drag the line to move it in the list; its shadow follows the cursor
 	row.hover:RegisterForDrag("LeftButton")
 	row.hover:SetScript("OnDragStart", function(self)
 		local r = self:GetParent()
 		if not r.index then return end
 		GameTooltip:Hide()
 		ConfigUI.itemDrag = r.index
-		r:SetAlpha(0.5)
+		r:SetAlpha(0.4)
+		local g = ConfigUI.DragGhost()
+		g.icon:SetTexture(r.icon:GetTexture())
+		g.text:SetText(r.name:GetText())
+		g:Show()
 	end)
 	row.hover:SetScript("OnDragStop", function(self)
 		local from = ConfigUI.itemDrag
 		ConfigUI.itemDrag = nil
 		self:GetParent():SetAlpha(1)
+		ConfigUI.DragGhost():Hide()
 		ConfigUI.frame.itemDropLine:Hide()
 		local target = ConfigUI.ItemRowUnderMouse()
 		local p = Selected()
@@ -475,27 +567,15 @@ local function CreateItemRow(parent, i)
 	end)
 	row.hover:SetScript("OnReceiveDrag", function() ConfigUI.DropCursorItem() end)
 	row.hover:SetScript("OnMouseDown", function() ConfigUI.DropCursorItem() end)
-	-- unticked: kept in the list, ignored by the tracker and the shopping
-	row.on = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
-	row.on:SetSize(24, 24)
-	row.on:SetPoint("LEFT", 0, 0)
-	row.on:SetScript("OnClick", function(self)
-		local p, index = Selected(), self:GetParent().index
-		local e = p and index and p.items[index]
-		if not e then return end
-		e.off = not self:GetChecked() or nil
-		ns.Presets.Changed()
+	row.hover:SetScript("OnMouseUp", function(self, button)
+		if button == "RightButton" and self:GetParent().index then
+			GameTooltip:Hide()
+			W.OpenMenu(self:GetParent(), ItemMenu)
+		end
 	end)
-	row.on:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText("In use")
-		GameTooltip:AddLine("Untick to keep the item in the list without tracking or buying it.", 1, 1, 1, true)
-		GameTooltip:Show()
-	end)
-	row.on:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetSize(24, 24)
-	row.icon:SetPoint("LEFT", 26, 0)
+	row.icon:SetPoint("LEFT", 2, 0)
 	row.name = W.Text(row, "GameFontHighlight")
 	row.name:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 6, 0)
 	row.name:SetPoint("RIGHT", row, "RIGHT", -NAME_RIGHT, 0)
@@ -512,24 +592,11 @@ local function CreateItemRow(parent, i)
 		local p, index = Selected(), self:GetParent().index
 		if p and index then ns.Presets.RemoveItem(p, index) end
 	end)
-	row.slot = W.Button(row, "MH", 36, 20)
-	row.slot:SetPoint("RIGHT", row, "RIGHT", -26, 0)
-	row.slot:SetScript("OnClick", function(self)
-		local p, index = Selected(), self:GetParent().index
-		local e = p and index and p.items[index]
-		if not e then return end
-		e.slot = e.slot == "oh" and "mh" or "oh"
-		ns.Presets.Changed()
-	end)
-	row.slot:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Weapon: main hand / off hand"); GameTooltip:Show()
-	end)
-	row.slot:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	row.plus = StepButton(row, "+", 1)
-	row.plus:SetPoint("RIGHT", row, "RIGHT", -68, 0)
+	row.plus:SetPoint("RIGHT", row, "RIGHT", -28, 0)
 	row.want = ns.Skin.Track("editbox", CreateFrame("EditBox", nil, row, "InputBoxTemplate"))
 	row.want:SetSize(30, 20)
-	row.want:SetPoint("RIGHT", row, "RIGHT", -96, 0)
+	row.want:SetPoint("RIGHT", row, "RIGHT", -56, 0)
 	row.want:SetJustifyH("CENTER")
 	row.want:SetAutoFocus(false)
 	row.want:SetNumeric(true)
@@ -540,7 +607,7 @@ local function CreateItemRow(parent, i)
 	row.want:SetScript("OnEnter", WantTooltip)
 	row.want:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	row.minus = StepButton(row, "-", -1)
-	row.minus:SetPoint("RIGHT", row, "RIGHT", -134, 0)
+	row.minus:SetPoint("RIGHT", row, "RIGHT", -94, 0)
 	return row
 end
 
@@ -978,7 +1045,6 @@ function ConfigUI.Refresh()
 		row.index, row.id = i, e.id
 		local c = ns.Catalog.Get(e.id)
 		row.icon:SetTexture(ns.Catalog.Icon(e.id))
-		row.on:SetChecked(not e.off)
 		if row.icon.SetDesaturated then row.icon:SetDesaturated(e.off and true or false) end
 		row.icon:SetAlpha(e.off and 0.5 or 1)
 		row.name:SetText(e.off and W.Color(GREY, ns.Catalog.Name(e.id)) or ns.Catalog.Name(e.id))
@@ -986,12 +1052,13 @@ function ConfigUI.Refresh()
 		if conflicts[i] then
 			info = W.Color(ORANGE, "does not stack with " .. table.concat(conflicts[i], ", "))
 		end
-		if e.off then info = W.Color(GREY, "not in use") end
+		-- weapon stones and oils: the hand, set from the right-click menu
+		if c and ns.Catalog.WEAPON_KINDS[c.k] then
+			info = W.Color(GOLD, e.slot == "oh" and "Off hand" or "Main hand") .. "  " .. info
+		end
+		if e.off then info = W.Color(GREY, "not in use (right-click to turn on)") end
 		row.info:SetText(info)
 		if not row.want:HasFocus() then row.want:SetText(tostring(e.want or 0)) end
-		local weapon = c and ns.Catalog.WEAPON_KINDS[c.k]
-		row.slot:SetShown(weapon and true or false)
-		if weapon then row.slot:SetText(e.slot == "oh" and "OH" or "MH") end
 		row:Show()
 	end
 	for i = #p.items + 1, #ConfigUI.itemRows do ConfigUI.itemRows[i]:Hide(); ConfigUI.itemRows[i].index = nil end

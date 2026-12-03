@@ -78,13 +78,16 @@ function RUN()
 	check(f.shop.text:find("0/2 ready") and f.shop.text:find("2 to get"), "shopping summary: " .. tostring(f.shop.text))
 
 	-- an item turned off stays in the list but is ignored
-	row.on:SetChecked(false); row.on:Click()
+	row.hover.scripts.OnMouseUp(row.hover, "RightButton")
+	check(WOW.MenuEntry("Move to the top") and WOW.MenuEntry("Link in chat"), "right-click menu")
+	WOW.MenuClick("In use")
 	check(p.items[1].off, "item turned off")
 	WOW.Advance(1)
 	check(row.info.text:find("not in use"), "row shows it")
 	check(f.shop.text:find("0/1 ready"), "not counted in shopping: " .. tostring(f.shop.text))
 	eq(#ns.Tracker.Rows(p), 1, "not tracked")
-	row.on:SetChecked(true); row.on:Click()
+	row.hover.scripts.OnMouseUp(row.hover, "RightButton")
+	WOW.MenuClick("In use")
 	check(not p.items[1].off, "turned back on")
 
 	-- an item dragged from the bags onto the list
@@ -174,6 +177,17 @@ function RUN()
 	WOW.Advance(1)
 	for _, r in ipairs(rowsUI) do r.IsMouseOver = function() return false end end
 	f.scroll.IsMouseOver = function() return false end
+
+	-- right-click: how many to keep by stacks, move to the bottom
+	for _, it in ipairs(p.items) do WOW.items[it.id] = WOW.items[it.id] or { name = "x" }; WOW.items[it.id].stack = 20 end
+	row1.hover.scripts.OnMouseUp(row1.hover, "RightButton")
+	WOW.MenuClick("3 stacks (60)")
+	eq(p.items[1].want, 60, "keep 3 stacks from the menu")
+	local movedId = p.items[1].id
+	row1.hover.scripts.OnMouseUp(row1.hover, "RightButton")
+	WOW.MenuClick("Move to the bottom")
+	eq(p.items[#p.items].id, movedId, "moved to the bottom")
+	WOW.Advance(1)
 
 	-- keep in bags: -/+ by stack, Shift by one
 	local e1 = p.items[1]
