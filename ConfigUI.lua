@@ -1378,7 +1378,7 @@ function ConfigUI.CreateSettingsPage(f)
 	o.scroll = scroll
 	scroll:SetPoint("TOPLEFT", page, "TOPLEFT", 8, BODY_TOP + 4)
 	scroll:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -30, 10)
-	W.SmoothScroll(scroll, 50)
+	W.SmoothScroll(scroll, 70)
 	local content = CreateFrame("Frame", nil, scroll)
 	local width = WIDTH - 60
 	content:SetSize(width, 100)
