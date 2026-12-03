@@ -347,7 +347,7 @@ local function CreateListButton(parent, i)
 	b.activeBar:SetColorTexture(0.4, 0.87, 0.4, 1)
 	b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
 
-	b.force = W.Button(b, "Force", 48, 18)
+	b.force = W.ToggleButton(b, "Force", "Forced", 52, 18)
 	b.force:SetPoint("RIGHT", b, "RIGHT", -2, 0)
 	b.force:SetScript("OnClick", function(self)
 		local id = self:GetParent().presetId
@@ -806,7 +806,7 @@ function ConfigUI.Refresh()
 			b.cond:SetText(cond)
 			b.activeBar:SetShown(isActive)
 			b.auto:SetChecked(q.auto)
-			b.force:SetText(forced and W.Color(ORANGE, "Forced") or "Force")
+			b.force:SetOn(forced)
 			b.bg:SetColorTexture(1, 0.82, 0, q.id == ConfigUI.selected and 0.18 or 0.04)
 			b:Show()
 		elseif b then

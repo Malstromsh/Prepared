@@ -199,3 +199,35 @@ function W.Prompt(text, default, onAccept)
 	StaticPopupDialogs.SHCONSUMS_PROMPT.text = text
 	StaticPopup_Show("SHCONSUMS_PROMPT", nil, nil, { default = default, onAccept = onAccept })
 end
+
+-- A small two-state button: flat and grey when off, filled orange when on
+-- (labels for each state).
+function W.ToggleButton(parent, offText, onText, width, height)
+	local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+	b:SetSize(width or 52, height or 18)
+	b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	b.label:SetPoint("CENTER")
+	b:SetHighlightTexture("Interface\\Buttons\\WHITE8X8", "ADD")
+	local hl = b:GetHighlightTexture()
+	if hl and hl.SetVertexColor then hl:SetVertexColor(1, 1, 1, 0.12) end
+	function b:SetOn(on)
+		self.on = on and true or false
+		if self.SetBackdrop then
+			self:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+			if self.on then
+				self:SetBackdropColor(0.9, 0.45, 0.05, 0.95)
+				self:SetBackdropBorderColor(1, 0.75, 0.3, 1)
+			else
+				self:SetBackdropColor(0, 0, 0, 0.35)
+				self:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.8)
+			end
+		end
+		self.label:SetText(self.on and onText or offText)
+		if self.label.SetTextColor then
+			if self.on then self.label:SetTextColor(1, 1, 1) else self.label:SetTextColor(0.6, 0.6, 0.6) end
+		end
+		self.text = self.label:GetText()
+	end
+	b:SetOn(false)
+	return b
+end
