@@ -101,6 +101,29 @@ function RUN()
 	o.reset:Click()
 	check(look.width == 214 and look.onlyDue == false and look.rebuffHeader == true, "default look")
 
+	-- previews beside the settings follow them
+	local pv = o.trackerPreview
+	local shown = 0
+	for _, row in ipairs(pv.rows) do if row:IsShown() then shown = shown + 1 end end
+	eq(shown, 8, "tracker preview: 5 consumables, the raid header, 2 raid buffs")
+	check(pv.title.text == "Raid night" and pv.rows[1].name.text:find("Titans"), "sample lines")
+	o.compact:SetChecked(true); o.compact:Click()
+	check(not pv.rows[1].name:IsShown() and pv.rows[1].width == 34, "preview goes compact")
+	o.compact:SetChecked(false); o.compact:Click()
+	o.width:Click()
+	WOW.MenuClick("Wider")
+	check(pv.scale < 1 and o.trackerScale.text:find("shown at"), "wide tracker scaled down to fit")
+	o.reset:Click()
+	ns.settings.rebuffPlacement = "tracker"
+	look.rebuffAnchor = "left"
+	ns.ConfigUI.RefreshSettings()
+	local rp = o.rebuffPreview
+	check(rp.tracker:IsShown() and rp.tracker.point[1] == "TOPLEFT" and rp.tracker.point[3] == "TOPRIGHT", "stand-in tracker right of the button")
+	ns.settings.rebuffPlacement = "free"
+	ns.ConfigUI.RefreshSettings()
+	check(not rp.tracker:IsShown(), "free: no stand-in tracker")
+	check(o.pickerCount.text:find("consumables offered"), "item picker count")
+
 	-- vertical resize, right-click on the grip: default height
 	f.grip.scripts.OnMouseDown(f.grip, "LeftButton")
 	f:SetHeight(700)

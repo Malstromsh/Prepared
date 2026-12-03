@@ -292,12 +292,11 @@ function Rebuff.Create()
 	return f
 end
 
--- Size, header and preview from the Appearance settings (out of combat:
+-- Size, header and preview from the Settings tab (out of combat:
 -- the frame is protected).
-function Rebuff.ApplyLook()
-	local f, b = Rebuff.frame, Rebuff.button
-	if not f or ns.InCombat() then return end
-	local look = ns.Look()
+-- Sizes and places the parts of a rebuff frame (the real one or the
+-- preview): header, button, the next one's icon.
+local function Arrange(f, b, look)
 	local size = tonumber(look.rebuffSize) or SIZE
 	local small = math.floor(size * 0.5)
 	local preview = look.rebuffPreview
@@ -310,8 +309,114 @@ function Rebuff.ApplyLook()
 	f.preview:SetSize(small, small)
 	f.preview:ClearAllPoints()
 	f.preview:SetPoint("BOTTOMLEFT", b, "BOTTOMRIGHT", 4, 0)
+end
+
+function Rebuff.ApplyLook()
+	local f, b = Rebuff.frame, Rebuff.button
+	if not f or ns.InCombat() then return end
+	Arrange(f, b, ns.Look())
 	Rebuff.Place()
 	Rebuff.Refresh()
+end
+
+-------------------------------------------------------------------------------
+-- Preview in the Settings tab: a look-alike (not the secure button), with a
+-- stand-in tracker when it follows the tracker, on the chosen side.
+-------------------------------------------------------------------------------
+function Rebuff.CreatePreview(parent)
+	local pv = CreateFrame("Frame", nil, parent)
+	pv.tracker = CreateFrame("Frame", nil, pv, "BackdropTemplate")
+	pv.tracker:SetSize(96, 64)
+	if pv.tracker.SetBackdrop then
+		pv.tracker:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+			edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+		pv.tracker:SetBackdropColor(0, 0, 0, 0.5)
+		pv.tracker:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.8)
+	end
+	pv.tracker.text = W.Text(pv.tracker, "GameFontDisableSmall", "Tracker")
+	pv.tracker.text:SetPoint("CENTER")
+
+	local f = CreateFrame("Frame", nil, pv)
+	pv.box = f
+	local h = CreateFrame("Frame", nil, f, "BackdropTemplate")
+	f.header = h
+	h:SetPoint("TOPLEFT")
+	h:SetPoint("TOPRIGHT")
+	h:SetHeight(HEADER)
+	if h.SetBackdrop then
+		h:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
+		h:SetBackdropColor(0, 0, 0, 0.6)
+	end
+	h.text = W.Text(h, "GameFontNormalSmall", "Buffs")
+	h.text:SetPoint("LEFT", 3, 0)
+	if h.text.SetFont then
+		local font, _, flags = h.text:GetFont()
+		if font then h.text:SetFont(font, 9, flags) end
+	end
+	h.close = h:CreateTexture(nil, "ARTWORK")
+	h.close:SetSize(HEADER, HEADER)
+	h.close:SetPoint("RIGHT", 0, 0)
+	h.close:SetTexture("Interface\\Buttons\\UI-StopButton")
+	local b = CreateFrame("Frame", nil, f)
+	pv.button = b
+	b.icon = b:CreateTexture(nil, "ARTWORK")
+	b.icon:SetAllPoints()
+	b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	b.icon:SetTexture(ns.Catalog.Icon(21151)) -- a rum: an instant buff, first
+	b.count = W.Text(b, "NumberFontNormal", "4")
+	b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+	f.preview = f:CreateTexture(nil, "ARTWORK")
+	f.preview:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	f.preview:SetTexture(ns.Catalog.Icon(12404)) -- then a weapon stone
+	f.previewBorder = f:CreateTexture(nil, "BORDER")
+	f.previewBorder:SetColorTexture(0, 0, 0, 0.8)
+	f.previewBorder:SetPoint("TOPLEFT", f.preview, "TOPLEFT", -1, 1)
+	f.previewBorder:SetPoint("BOTTOMRIGHT", f.preview, "BOTTOMRIGHT", 1, -1)
+	return pv
+end
+
+-- Lays the preview out in room x room pixels or less; returns its height.
+function Rebuff.DrawPreview(pv, room)
+	local look = ns.Look()
+	local f, t = pv.box, pv.tracker
+	Arrange(f, pv.button, look)
+	f.preview:SetShown(look.rebuffPreview and true or false)
+	f.previewBorder:SetShown(look.rebuffPreview and true or false)
+	f:SetAlpha(ns.settings.rebuffShown == false and 0.35 or 1)
+	f:ClearAllPoints()
+	t:ClearAllPoints()
+	local fw, fh = f:GetWidth(), f:GetHeight()
+	local tw, th = t:GetWidth(), t:GetHeight()
+	local w, h
+	if ns.settings.rebuffPlacement ~= "tracker" then
+		t:Hide()
+		f:SetPoint("TOPLEFT", pv, "TOPLEFT", 0, 0)
+		w, h = fw, fh
+	else
+		t:Show()
+		local side = look.rebuffAnchor
+		if side == "above" then
+			f:SetPoint("TOPLEFT", pv, "TOPLEFT", 0, 0)
+			t:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -4)
+			w, h = math.max(fw, tw), fh + 4 + th
+		elseif side == "left" then
+			f:SetPoint("TOPLEFT", pv, "TOPLEFT", 0, 0)
+			t:SetPoint("TOPLEFT", f, "TOPRIGHT", 4, 0)
+			w, h = fw + 4 + tw, math.max(fh, th)
+		elseif side == "right" then
+			t:SetPoint("TOPLEFT", pv, "TOPLEFT", 0, 0)
+			f:SetPoint("TOPLEFT", t, "TOPRIGHT", 4, 0)
+			w, h = fw + 4 + tw, math.max(fh, th)
+		else
+			t:SetPoint("TOPLEFT", pv, "TOPLEFT", 0, 0)
+			f:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -4)
+			w, h = math.max(fw, tw), fh + 4 + th
+		end
+	end
+	local scale = math.min(1, room / math.max(w, h))
+	pv:SetScale(scale)
+	pv:SetSize(w, h)
+	return h * scale
 end
 
 -- Free: where the player dragged it. Tracker: under the tracker, docked to

@@ -70,13 +70,11 @@ local function RaidRight(d, now)
 	return W.Color(d.state == "low" and ORANGE or "ffffff", left)
 end
 
-function TrackerUI.Create()
-	if TrackerUI.frame then return TrackerUI.frame end
-	local f = CreateFrame("Frame", "ShConsumsTracker", UIParent, "BackdropTemplate")
-	TrackerUI.frame = f
+-- The parts shared by the tracker and its preview (Settings tab): backdrop,
+-- title, subtitle, settings button, content, shopping line.
+local function BuildFrame(f)
+	f.rows = {}
 	f:SetSize(Width(), 60)
-	f:SetFrameStrata("MEDIUM")
-	f:SetClampedToScreen(true)
 	if f.SetBackdrop then
 		f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
 			edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
@@ -95,7 +93,6 @@ function TrackerUI.Create()
 	f.gear:SetSize(16, 16)
 	f.gear:SetPoint("TOPRIGHT", -6, -6)
 	f.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
-	f.gear:SetScript("OnClick", function() ns.ConfigUI.Toggle() end)
 	f.gear:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(ns.DISPLAY_NAME .. " presets"); GameTooltip:Show()
 	end)
@@ -107,6 +104,17 @@ function TrackerUI.Create()
 	f.footer.text = W.Text(f.footer, "GameFontNormalSmall")
 	f.footer.text:SetAllPoints()
 	f.footer.text:SetJustifyH("LEFT")
+end
+
+function TrackerUI.Create()
+	if TrackerUI.frame then return TrackerUI.frame end
+	local f = CreateFrame("Frame", "ShConsumsTracker", UIParent, "BackdropTemplate")
+	TrackerUI.frame = f
+	BuildFrame(f)
+	TrackerUI.rows = f.rows
+	f:SetFrameStrata("MEDIUM")
+	f:SetClampedToScreen(true)
+	f.gear:SetScript("OnClick", function() ns.ConfigUI.Toggle() end)
 	f.footer:SetScript("OnClick", function()
 		local p = ns.Presets.Active()
 		ns.Prep.Show(p and p.id)
@@ -212,28 +220,34 @@ function TrackerUI.Place()
 	end
 end
 
--- Colors, border, scale, width and title from the Appearance settings.
-function TrackerUI.ApplyLook()
-	local f = TrackerUI.frame
-	if not f then return end
-	local look = ns.Look()
+-- Colors, border, width and title from the Settings tab.
+local ConfigPreview = function() if ns.ConfigUI and ns.ConfigUI.RefreshPreviews then ns.ConfigUI.RefreshPreviews() end end
+local function ApplyFrameLook(f, look)
 	if f.SetBackdrop then
 		f:SetBackdropColor(unpack(look.bg))
 		local b = look.border
 		f:SetBackdropBorderColor(b[1], b[2], b[3], look.borderShown and b[4] or 0)
 	end
-	f:SetScale(look.scale or 1)
 	f:SetWidth(Width())
 	f.content:SetWidth(Width() - 12)
 	f.footer:SetWidth(Width() - 16)
-	for _, row in ipairs(TrackerUI.rows) do row.compact = nil end -- laid out again
+	for _, row in ipairs(f.rows) do row.compact = nil end -- laid out again
 	f.title:SetShown(look.showTitle)
 	f.sub:SetShown(look.showTitle)
 	f.gear:SetShown(look.showTitle)
 	f.content:ClearAllPoints()
 	if look.showTitle then f.content:SetPoint("TOPLEFT", f.sub, "BOTTOMLEFT", 0, -4)
 	else f.content:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -7) end
+end
+
+function TrackerUI.ApplyLook()
+	local f = TrackerUI.frame
+	if not f then return end
+	local look = ns.Look()
+	ApplyFrameLook(f, look)
+	f:SetScale(look.scale or 1)
 	TrackerUI.Refresh()
+	if ConfigPreview then ConfigPreview() end
 end
 
 -- Lines worth showing with "only what needs a refresh".
@@ -272,7 +286,7 @@ end
 local function Layout(f, slots, compact)
 	local y, col, cols = 0, 0, math.max(1, math.floor((Width() - 12) / CELL_W))
 	for i, d in ipairs(slots) do
-		local row = TrackerUI.rows[i]
+		local row = f.rows[i]
 		LayoutRow(row, compact)
 		row:ClearAllPoints()
 		if not compact then
@@ -318,25 +332,16 @@ local function RowRight(d, now)
 	return W.Color(d.state == "low" and ORANGE or "ffffff", left)
 end
 
-function TrackerUI.Refresh()
-	local f = TrackerUI.frame
-	if not f or not f:IsVisible() then return end
-	local p, how = ns.Presets.Active()
-	if p then
-		f.title:SetText(p.name)
-		f.sub:SetText(how == "forced" and W.Color(ORANGE, "forced") or ("auto: " .. ns.Context.DescribeCond(p.cond)))
-	else
-		f.title:SetText(ns.DISPLAY_NAME)
-		f.sub:SetText("no preset for here")
-	end
-	-- slots: the consumables, then a "Raid buffs" header and the raid buffs
-	local look = ns.Look()
-	local rows, now = ns.Tracker.Rows(p), GetTime()
+-- Fills a tracker frame (the real one or the preview): title, the lines
+-- (consumables, then the raid buffs under a header), the shopping line;
+-- sets and returns its height.
+local function Draw(f, title, sub, rows, raid, shopText, look, now, allUp)
+	f.title:SetText(title)
+	f.sub:SetText(sub)
 	local slots = {}
 	for _, d in ipairs(rows) do
 		if not look.onlyDue or DUE_STATES[d.state] then slots[#slots + 1] = d end
 	end
-	local raid = look.showRaid and ns.RaidBuffs and ns.RaidBuffs.Rows(p) or {}
 	local raidShown = {}
 	for _, d in ipairs(raid) do
 		if not look.onlyDue or DUE_STATES[d.state] then raidShown[#raidShown + 1] = d end
@@ -345,10 +350,10 @@ function TrackerUI.Refresh()
 		slots[#slots + 1] = "header"
 		for _, d in ipairs(raidShown) do slots[#slots + 1] = d end
 	end
-	if #slots == 0 and look.onlyDue and p then slots[1] = "allup" end
+	if #slots == 0 and look.onlyDue and allUp then slots[1] = "allup" end
 	for i, d in ipairs(slots) do
-		local row = TrackerUI.rows[i] or CreateRow(f, i)
-		TrackerUI.rows[i] = row
+		local row = f.rows[i] or CreateRow(f, i)
+		f.rows[i] = row
 		if d == "header" or d == "allup" then
 			row.data = nil
 			row.icon:SetTexture(nil)
@@ -386,19 +391,12 @@ function TrackerUI.Refresh()
 		end
 		row:Show()
 	end
-	for i = #slots + 1, #TrackerUI.rows do TrackerUI.rows[i]:Hide(); TrackerUI.rows[i].data = nil end
+	for i = #slots + 1, #f.rows do f.rows[i]:Hide(); f.rows[i].data = nil end
 	local contentH = Layout(f, slots, look.compact)
 
-	local fetch, get = 0, 0
-	for _, r in ipairs(ns.Presets.Shopping(p)) do
-		fetch, get = fetch + (r.fromBank > 0 and 1 or 0), get + ((r.toGet > 0 or r.ask > 0) and 1 or 0)
-	end
 	local h = (look.showTitle and (7 + 14 + 12 + 4) or 7) + contentH + 6
-	if fetch + get > 0 and (not look.shopCapitalOnly or TrackerUI.InCapital()) then
-		local parts = {}
-		if fetch > 0 then parts[#parts + 1] = fetch .. " in bank" end
-		if get > 0 then parts[#parts + 1] = get .. " to get" end
-		f.footer.text:SetText(W.Color(ORANGE, "Shopping: " .. table.concat(parts, ", ")))
+	if shopText then
+		f.footer.text:SetText(W.Color(ORANGE, shopText))
 		f.footer:ClearAllPoints()
 		f.footer:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, -contentH - 2)
 		f.footer:Show()
@@ -407,12 +405,77 @@ function TrackerUI.Refresh()
 		f.footer:Hide()
 	end
 	f:SetHeight(h)
+	return h
+end
+
+local function ShopShown(look) return not look.shopCapitalOnly or TrackerUI.InCapital() end
+
+function TrackerUI.Refresh()
+	local f = TrackerUI.frame
+	if not f or not f:IsVisible() then return end
+	local p, how = ns.Presets.Active()
+	local title, sub
+	if p then
+		title = p.name
+		sub = how == "forced" and W.Color(ORANGE, "forced") or ("auto: " .. ns.Context.DescribeCond(p.cond))
+	else
+		title, sub = ns.DISPLAY_NAME, "no preset for here"
+	end
+	local look = ns.Look()
+	local raid = look.showRaid and ns.RaidBuffs and ns.RaidBuffs.Rows(p) or {}
+	local fetch, get = 0, 0
+	for _, r in ipairs(ns.Presets.Shopping(p)) do
+		fetch, get = fetch + (r.fromBank > 0 and 1 or 0), get + ((r.toGet > 0 or r.ask > 0) and 1 or 0)
+	end
+	local shopText
+	if fetch + get > 0 and ShopShown(look) then
+		local parts = {}
+		if fetch > 0 then parts[#parts + 1] = fetch .. " in bank" end
+		if get > 0 then parts[#parts + 1] = get .. " to get" end
+		shopText = "Shopping: " .. table.concat(parts, ", ")
+	end
+	-- "all buffs up" only with a preset
+	local h = Draw(f, title, sub, ns.Tracker.Rows(p), raid, shopText, look, GetTime(), p ~= nil)
 	if ns.RowClicks then ns.RowClicks.Update() end
 	-- the rebuff button docked under the tracker follows its height
 	if h ~= f.lastHeight then
 		f.lastHeight = h
 		if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
 	end
+end
+
+-------------------------------------------------------------------------------
+-- Preview in the Settings tab: the same drawing with sample lines, one of
+-- each state, so every setting shows its effect. Scaled down to fit when
+-- wider than the room given.
+-------------------------------------------------------------------------------
+function TrackerUI.CreatePreview(parent)
+	local f = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+	BuildFrame(f)
+	f.gear:EnableMouse(false)
+	f.footer:EnableMouse(false)
+	return f
+end
+
+function TrackerUI.DrawPreview(f, room)
+	local look, now = ns.Look(), GetTime()
+	ApplyFrameLook(f, look)
+	local scale = math.min(look.scale or 1, room / Width())
+	f:SetScale(scale)
+	local rows = {
+		{ id = 13510, state = "active", expires = now + 6120, bags = 3, entry = { want = 5 } },
+		{ id = 13452, state = "low", expires = now + 150, bags = 4, entry = { want = 10 } },
+		{ id = 20452, state = "missing", bags = 6, entry = { want = 10 } },
+		{ id = 12404, state = "active", expires = now + 1500, bags = 8, entry = { want = 10, slot = "mh" } },
+		{ id = 21151, state = "missing", bags = 0, entry = { want = 5 } },
+	}
+	local raid = look.showRaid and {
+		{ raid = true, key = "fort", label = "Fortitude", state = "active", expires = now + 1500 },
+		{ raid = true, key = "kings", label = "Blessing of Kings", state = "missing" },
+	} or {}
+	Draw(f, "Raid night", "auto: in a raid", rows, raid,
+		ShopShown(look) and "Shopping: 1 in bank, 1 to get" or nil, look, now, true)
+	return scale
 end
 
 function TrackerUI.OnLogin()

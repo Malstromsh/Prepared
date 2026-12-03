@@ -1022,7 +1022,7 @@ end
 
 -- Builds a section: a heading, then a panel whose rows are stacked by
 -- Row/Check/Add; Done sizes the panel and returns the y under it.
-local ROW_H, CONTROL_X = 26, 190
+local ROW_H, CONTROL_X, PREVIEW_X = 26, 190, 440
 local function Section(content, title, y, width)
 	local s = { y = 10 }
 	s.heading = W.Heading(content, title)
@@ -1047,6 +1047,19 @@ local function Section(content, title, y, width)
 		control:SetPoint("TOPLEFT", self.panel, "TOPLEFT", x or 12, -self.y)
 		self.y = self.y + (height or ROW_H)
 		return control
+	end
+	-- a preview of the element on the right, beside its settings
+	function s:Preview(frame)
+		local line = self.panel:CreateTexture(nil, "ARTWORK")
+		line:SetColorTexture(1, 1, 1, 0.08)
+		line:SetWidth(1)
+		line:SetPoint("TOPLEFT", self.panel, "TOPLEFT", PREVIEW_X - 14, -10)
+		line:SetPoint("BOTTOMLEFT", self.panel, "BOTTOMLEFT", PREVIEW_X - 14, 10)
+		local caption = W.Text(self.panel, "GameFontDisableSmall", "Preview")
+		caption:SetPoint("TOPLEFT", self.panel, "TOPLEFT", PREVIEW_X, -8)
+		frame:SetPoint("TOPLEFT", self.panel, "TOPLEFT", PREVIEW_X, -24)
+		self.room = width - PREVIEW_X - 14
+		return frame, self.room
 	end
 	function s:Done()
 		self.panel:SetHeight(self.y + 6)
@@ -1094,6 +1107,11 @@ function ConfigUI.CreateSettingsPage(f)
 		ns.char.allLevels = checked or nil
 		ConfigUI.RefreshSettings()
 	end), 20)
+	o.pickerPreview, o.pickerRoom = s:Preview(CreateFrame("Frame", nil, s.panel))
+	o.pickerPreview:SetSize(o.pickerRoom, 60)
+	o.pickerCount = W.Text(o.pickerPreview, "GameFontHighlightSmall")
+	o.pickerCount:SetPoint("TOPLEFT", 0, 0)
+	o.pickerIcons = {}
 	y = s:Done()
 
 	-- tracker: where, when, and how it looks
@@ -1124,6 +1142,9 @@ function ConfigUI.CreateSettingsPage(f)
 	o.onlyDue = s:Check(Look(s.panel, "Only what needs a refresh (missing or fading)", "onlyDue"))
 	o.compact = s:Check(Look(s.panel, "Compact: icons and times only", "compact"))
 	o.shopCapital = s:Check(Look(s.panel, "Shopping line in capital cities only", "shopCapitalOnly"))
+	o.trackerPreview, o.trackerRoom = s:Preview(ns.TrackerUI.CreatePreview(s.panel))
+	o.trackerScale = W.Text(s.panel, "GameFontDisableSmall")
+	o.trackerScale:SetPoint("LEFT", s.panel, "TOPLEFT", PREVIEW_X + 48, -14)
 	y = s:Done()
 
 	-- rebuff button
@@ -1155,8 +1176,9 @@ function ConfigUI.CreateSettingsPage(f)
 	o.rebuffHelp = s:Add(W.Text(s.panel, "GameFontDisableSmall", "Shown out of combat when something is due. One press "
 		.. "per consumable: first the instant buffs that would cancel a meal (scrolls, rums, chili...), then weapon "
 		.. "stones (standing), then the food, then elixirs and flasks while eating. The cooldown on the icon tells "
-		.. "when a press works again."), 44)
-	o.rebuffHelp:SetWidth(sw - 24)
+		.. "when a press works again."), 56)
+	o.rebuffHelp:SetWidth(PREVIEW_X - 40)
+	o.rebuffPreview, o.rebuffRoom = s:Preview(ns.Rebuff.CreatePreview(s.panel))
 	o.rebuffHelp:SetJustifyH("LEFT")
 	y = s:Done()
 
@@ -1224,6 +1246,47 @@ function ConfigUI.RefreshSettings()
 	local key = GetBindingKey and GetBindingKey("CLICK ShConsumsRebuffButton:LeftButton")
 	o.binding:SetText("Key: " .. (key and W.Color("ffffff", key)
 		or W.Color(GREY, "not bound (Key Bindings > AddOns > " .. ns.DISPLAY_NAME .. ")")))
+	ConfigUI.RefreshPreviews()
+end
+
+-- The previews beside the settings: what the item picker offers, the
+-- tracker with sample lines, the rebuff button.
+local ICON_STEP, PICKER_KINDS = 18, { "flask", "elixir", "food", "weapon", "scroll", "potion" }
+function ConfigUI.RefreshPreviews()
+	local o = ConfigUI.options
+	if not o or not ConfigUI.frame or not ConfigUI.frame:IsShown() or ConfigUI.page ~= 2 then return end
+	-- item picker: how many it offers, the first ones of the main kinds
+	local total, icons = 0, {}
+	for _, kind in ipairs(ns.Catalog.KINDS) do
+		total = total + #ns.Catalog.List(kind.key, ns.char.showAll, ns.char.allLevels)
+	end
+	for _, kind in ipairs(PICKER_KINDS) do
+		for _, c in ipairs(ns.Catalog.List(kind, ns.char.showAll, ns.char.allLevels)) do icons[#icons + 1] = c.id end
+	end
+	o.pickerCount:SetText(total .. " consumables offered")
+	local perRow = math.floor(o.pickerRoom / ICON_STEP)
+	for i = 1, math.max(#icons, #o.pickerIcons) do
+		local t = o.pickerIcons[i]
+		if i <= math.min(#icons, perRow * 2) then
+			if not t then
+				t = o.pickerPreview:CreateTexture(nil, "ARTWORK")
+				t:SetSize(16, 16)
+				t:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+				t:SetPoint("TOPLEFT", o.pickerPreview, "TOPLEFT", ((i - 1) % perRow) * ICON_STEP,
+					-16 - math.floor((i - 1) / perRow) * ICON_STEP)
+				o.pickerIcons[i] = t
+			end
+			t:SetTexture(ns.Catalog.Icon(icons[i]))
+			t:Show()
+		elseif t then
+			t:Hide()
+		end
+	end
+	-- tracker and rebuff button
+	local scale = ns.TrackerUI.DrawPreview(o.trackerPreview, o.trackerRoom)
+	local real = ns.Look().scale or 1
+	o.trackerScale:SetText(scale < real - 0.01 and string.format("(shown at %d%%)", math.floor(scale * 100 + 0.5)) or "")
+	ns.Rebuff.DrawPreview(o.rebuffPreview, o.rebuffRoom)
 end
 
 function ConfigUI.Show() ConfigUI.Create():Show() end
