@@ -136,10 +136,20 @@ PickerMenu = function(owner, root)
 		ns.char.showAll = not ns.char.showAll or nil
 		return W.ReopenMenu(owner, PickerMenu)
 	end)
-	root:CreateCheckbox("Show lower ranks", function() return ns.char.allLevels or false end, function()
+	local lower = root:CreateCheckbox("Show lower ranks", function() return ns.char.allLevels or false end, function()
 		ns.char.allLevels = not ns.char.allLevels or nil
 		return W.ReopenMenu(owner, PickerMenu)
 	end)
+	-- "Show all" already includes the lower ranks: greyed, its own state kept
+	if showAll and lower then
+		if lower.SetEnabled then lower:SetEnabled(false) end
+		if lower.SetTooltip then
+			lower:SetTooltip(function(tooltip)
+				tooltip:SetText("Show lower ranks")
+				tooltip:AddLine("Included in Show all consumables.", 1, 1, 1, true)
+			end)
+		end
+	end
 	root:CreateDivider()
 	for _, kind in ipairs(ns.Catalog.KINDS) do
 		local list = ns.Catalog.List(kind.key, showAll, allLevels)
@@ -195,7 +205,8 @@ local function ModeMenu(_, root)
 	end
 end
 
-local function OptionsMenu(_, root)
+local OptionsMenu
+OptionsMenu = function(owner, root)
 	local s = ns.settings
 	local roles = root:CreateButton("Consumables offered")
 	roles:CreateRadio("From my talents (" .. (function()
@@ -212,10 +223,13 @@ local function OptionsMenu(_, root)
 			ns.char.roles = set
 		end)
 	end
-	root:CreateCheckbox("Show all consumables", function() return ns.char.showAll or false end,
-		function() ns.char.showAll = not ns.char.showAll or nil end)
-	root:CreateCheckbox("Show lower ranks", function() return ns.char.allLevels or false end,
+	root:CreateCheckbox("Show all consumables", function() return ns.char.showAll or false end, function()
+		ns.char.showAll = not ns.char.showAll or nil
+		return W.ReopenMenu(owner, OptionsMenu)
+	end)
+	local lower = root:CreateCheckbox("Show lower ranks", function() return ns.char.allLevels or false end,
 		function() ns.char.allLevels = not ns.char.allLevels or nil end)
+	if ns.char.showAll and lower and lower.SetEnabled then lower:SetEnabled(false) end
 	root:CreateDivider()
 	root:CreateTitle("Tracker")
 	root:CreateRadio("Beside the character sheet", function() return s.placement == "sheet" end,
