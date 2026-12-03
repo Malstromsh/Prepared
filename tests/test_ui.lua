@@ -247,8 +247,18 @@ function RUN()
 	eq(o.roles.text, "My talents", "roles from talents")
 	o.roles:Click()
 	WOW.MenuClick("Caster damage")
-	check(ns.char.roles and ns.char.roles.C and ns.char.roles.P, "role added by hand")
-	check(o.roles.text:find("Caster damage"), "roles shown: " .. tostring(o.roles.text))
+	check(ns.char.roles and ns.char.roles.C and not ns.char.roles.P and not ns.char.roles.T, "from my talents: only the role clicked")
+	eq(o.roles.text, "Caster damage", "roles shown")
+	local function ClickRole(label)
+		o.roles:Click()
+		for _, e in ipairs(WOW.lastMenu.entries) do
+			if e.kind == "checkbox" and e.text == label then return e.setSelected(e.data) end
+		end
+	end
+	ClickRole("Tank")
+	check(ns.char.roles.C and ns.char.roles.T, "then roles add up")
+	ClickRole("Tank")
+	check(ns.char.roles.C and not ns.char.roles.T, "and untick")
 	o.warn:Click()
 	WOW.MenuClick("1/6 of its duration")
 	eq(ns.settings.refreshShare, 6, "refresh share")

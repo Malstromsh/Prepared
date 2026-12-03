@@ -196,6 +196,18 @@ end
 
 -- Asks for a line of text (a name); onAccept(text). Without the game's
 -- dialogs (tests) the default is accepted.
+-- A yes / no question; onAccept runs on yes.
+function W.Confirm(text, onAccept)
+	if not (StaticPopup_Show and StaticPopupDialogs) then return onAccept() end
+	StaticPopupDialogs.SHCONSUMS_CONFIRM = StaticPopupDialogs.SHCONSUMS_CONFIRM or {
+		button1 = YES or "Yes", button2 = NO or "No",
+		OnAccept = function(_, data) if data and data.onAccept then data.onAccept() end end,
+		timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+	}
+	StaticPopupDialogs.SHCONSUMS_CONFIRM.text = text
+	StaticPopup_Show("SHCONSUMS_CONFIRM", nil, nil, { onAccept = onAccept })
+end
+
 -- A text to copy (a link): shown selected in a dialog's box; Ctrl+C copies
 -- and closes it (Enter or Escape close it too). The box keeps the text
 -- whatever is typed.

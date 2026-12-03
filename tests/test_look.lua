@@ -98,7 +98,13 @@ function RUN()
 	eq(tracker.width, 180, "applied")
 	o.onlyDue:SetChecked(true); o.onlyDue:Click()
 	check(look.onlyDue, "only due from the checkbox")
+	local asked
+	local Confirm = ns.Widgets.Confirm
+	ns.Widgets.Confirm = function(text, onAccept) asked = onAccept end
 	o.reset:Click()
+	check(asked and look.width ~= 214, "default look: asks first")
+	asked()
+	ns.Widgets.Confirm = Confirm
 	check(look.width == 214 and look.onlyDue == false and look.rebuffHeader == true, "default look")
 
 	-- a setting that does not apply reads as disabled

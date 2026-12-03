@@ -1106,8 +1106,9 @@ local function RolesMenu(owner, root)
 	root:CreateTitle("Or these roles")
 	for _, r in ipairs(ns.Catalog.ROLES) do
 		root:CreateCheckbox(r.label, function() return ns.char.roles ~= nil and ns.char.roles[r.key] or false end, function()
+			-- from "My talents": a choice by hand starts with the role clicked
 			local set = {}
-			for k, v in pairs(ns.Catalog.ActiveRoles()) do set[k] = v end
+			if ns.char.roles then for k, v in pairs(ns.char.roles) do set[k] = v end end
 			set[r.key] = not set[r.key] or nil
 			ns.char.roles = set
 			ConfigUI.RefreshSettings()
@@ -1506,13 +1507,13 @@ function ConfigUI.CreateSettingsPage(f)
 
 	o.reset = W.Button(content, "Default look", 140, 22)
 	o.reset:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -y)
-	o.reset:SetScript("OnClick", function()
+	o.reset:SetScript("OnClick", function() W.Confirm("Back to the default look of the tracker and the rebuff button?", function()
 		local look = ns.Look()
 		for k, v in pairs(ns.LOOK_DEFAULTS) do
 			if type(v) == "table" then look[k] = { v[1], v[2], v[3], v[4] } else look[k] = v end
 		end
 		LookChanged()
-	end)
+	end) end)
 	content:SetHeight(y + 40)
 	return page
 end
