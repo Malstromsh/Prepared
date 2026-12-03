@@ -111,6 +111,10 @@ function RUN()
 	check(o.side.enabled and o.side.arrow:IsShown() and o.side.rowLabel.color[1] == 1, "enabled again when docked")
 	check(o.lock.label.color[1] == 0.5, "floating-only checkbox greyed when docked")
 
+	-- "?" beside the headings instead of grey paragraphs
+	check(o.rebuffHelp and o.rebuffHelp.lines[1]:find("each press") and o.trackerHelp and o.generalHelp, "help buttons")
+	o.rebuffHelp.scripts.OnEnter(o.rebuffHelp)
+
 	-- binding the rebuff key from the settings
 	local CMD = "CLICK ShConsumsRebuffButton:LeftButton"
 	WOW.bindings.F = "TOGGLEAUTORUN"

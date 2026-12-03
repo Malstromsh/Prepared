@@ -1058,6 +1058,27 @@ local function Section(content, title, y, width)
 	s.heading = W.Heading(content, title)
 	s.heading:SetPoint("TOPLEFT", content, "TOPLEFT", 10, -y)
 	s.heading.line:SetWidth(width - 4)
+	-- a "?" beside the heading: what the element is for, in a tooltip
+	function s:Help(first, ...)
+		local lines = { ... }
+		local b = CreateFrame("Button", nil, content)
+		b:SetSize(18, 18)
+		b:SetPoint("LEFT", self.heading, "RIGHT", 6, 0)
+		b.text = W.Text(b, "GameFontNormal", "(?)")
+		b.text:SetPoint("CENTER")
+		b.text:SetAlpha(0.7)
+		b:SetScript("OnEnter", function(btn)
+			btn.text:SetAlpha(1)
+			GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+			GameTooltip:SetText(title)
+			GameTooltip:AddLine(first, 1, 1, 1, true)
+			for _, line in ipairs(lines) do GameTooltip:AddLine(line, 0.75, 0.75, 0.75, true) end
+			GameTooltip:Show()
+		end)
+		b:SetScript("OnLeave", function(btn) btn.text:SetAlpha(0.7); GameTooltip:Hide() end)
+		b.lines = { first, ... }
+		return b
+	end
 	s.panel = W.Panel(content)
 	s.panel:SetPoint("TOPLEFT", s.heading, "BOTTOMLEFT", -2, -8)
 	s.panel:SetWidth(width)
@@ -1254,6 +1275,9 @@ function ConfigUI.CreateSettingsPage(f)
 		ns.char.allLevels = checked or nil
 		ConfigUI.RefreshSettings()
 	end))
+	o.generalHelp = s:Help("Look: the classic look, or EllesmereUI's for its users.",
+		"Item picker: the list behind Add consumable in the Presets tab. It offers what suits your roles "
+		.. "(from your talents, or chosen here) and the best ranks for your level; Show all lifts every filter.")
 	y = s:Done()
 
 	-- tracker: where, when, and how it looks
@@ -1291,6 +1315,10 @@ function ConfigUI.CreateSettingsPage(f)
 	o.compact = s:Check(Look(s.panel, "Compact: icons and times only", "compact"))
 	o.shopCapital = s:Check(Look(s.panel, "Shopping line in capital cities only", "shopCapitalOnly"))
 	o.trackerPreview, o.trackerRoom = s:Preview(ns.TrackerUI.CreatePreview(s.panel))
+	o.trackerHelp = s:Help("The active preset's consumables with their time left, and the raid buffs in a group.",
+		"Beside the character sheet (shown with it) or floating anywhere. A missing consumable stays greyed "
+		.. "with the count in your bags; click a line to use it out of combat.",
+		"A buff turns orange when it needs a refresh (Refresh a buff under).")
 	o.trackerScale = W.Text(s.panel, "GameFontDisableSmall")
 	o.trackerScale:SetPoint("LEFT", s.panel, "TOPLEFT", PREVIEW_X + 48, -14)
 	y = s:Done()
@@ -1322,16 +1350,13 @@ function ConfigUI.CreateSettingsPage(f)
 	o.preview = s:Check(Look(s.panel, "Show the next one (small icon)", "rebuffPreview"))
 	o.bindKey = KeyBinder(s.panel, REBUFF_COMMAND, DROP_W)
 	s:Row("Key", o.bindKey)
-	o.bindHint = W.Text(s.panel, "GameFontDisableSmall", "click to set, right-click to clear")
-	o.bindHint:SetPoint("TOPLEFT", o.bindKey, "BOTTOMLEFT", 2, -2)
-	s.y = s.y + 10
-	o.rebuffHelp = s:Add(W.Text(s.panel, "GameFontDisableSmall", "Shown out of combat when something is due. One press "
-		.. "per consumable: first the instant buffs that would cancel a meal (scrolls, rums, chili...), then weapon "
-		.. "stones (standing), then the food, then elixirs and flasks while eating. The cooldown on the icon tells "
-		.. "when a press works again."), 56)
-	o.rebuffHelp:SetWidth(PREVIEW_X - 40)
 	o.rebuffPreview, o.rebuffRoom = s:Preview(ns.Rebuff.CreatePreview(s.panel))
-	o.rebuffHelp:SetJustifyH("LEFT")
+	o.rebuffHelp = s:Help("One button, or its key, for all the rebuffs: each press uses the next consumable due "
+		.. "in the active preset, out of combat.",
+		"Order: first the instant buffs that would cancel a meal (scrolls, rums, chili...), then weapon stones "
+		.. "and oils (standing), then the food, then elixirs and flasks while eating.",
+		"Shown only when something is due. The cooldown on the icon tells when a press works again; when the "
+		.. "game asks to replace a weapon enchant, the next press confirms it.")
 	y = s:Done()
 
 	o.reset = W.Button(content, "Default look", 140, 22)
