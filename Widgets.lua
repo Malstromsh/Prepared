@@ -66,9 +66,14 @@ local function CloseOpenMenu()
 	openMenu, openOwner = nil, nil
 end
 
-function W.OpenMenu(owner, generator)
+-- force: open even if this button's menu was just closed (a reopen).
+function W.OpenMenu(owner, generator, force)
 	if not (MenuUtil and MenuUtil.CreateContextMenu) then
 		return ns.Print("menus are not available on this client")
+	end
+	if force then
+		CloseOpenMenu()
+		closedOwner = nil
 	end
 	local isOpen = openOwner == owner and ((openMenu and openMenu.IsShown and openMenu:IsShown())
 		or (not openMenu and Menu and Menu.GetManager and Menu.GetManager():IsAnyMenuOpen()))
@@ -97,6 +102,14 @@ function W.OpenMenu(owner, generator)
 	openMenu, openOwner = menu, owner
 	if menu and menu.HookScript then menu:HookScript("OnHide", function() MenuClosed(owner) end) end
 	return menu
+end
+
+-- Rebuilds an open menu whose content depends on an option just changed
+-- in it (a filter): called from the entry's callback, whose return value
+-- (MenuResponse.CloseAll) closes the menu; it opens again on the next frame.
+function W.ReopenMenu(owner, generator)
+	C_Timer.After(0, function() W.OpenMenu(owner, generator, true) end)
+	return MenuResponse and MenuResponse.CloseAll or nil
 end
 
 -- Toggles key in a set stored at holder[field]; an emptied set is removed.

@@ -125,15 +125,21 @@ local function Sections(list)
 	return out
 end
 
-local function PickerMenu(_, root)
+local PickerMenu
+PickerMenu = function(owner, root)
 	local p = Selected()
 	if not p then return end
 	local showAll, allLevels = ns.char.showAll, ns.char.allLevels
 	root:CreateTitle(showAll and "All consumables" or ("For: " .. RolesText()))
-	root:CreateCheckbox("Show all consumables", function() return ns.char.showAll or false end,
-		function() ns.char.showAll = not ns.char.showAll or nil end)
-	root:CreateCheckbox("Show lower ranks", function() return ns.char.allLevels or false end,
-		function() ns.char.allLevels = not ns.char.allLevels or nil end)
+	-- the filters change the lists: rebuild the menu
+	root:CreateCheckbox("Show all consumables", function() return ns.char.showAll or false end, function()
+		ns.char.showAll = not ns.char.showAll or nil
+		return W.ReopenMenu(owner, PickerMenu)
+	end)
+	root:CreateCheckbox("Show lower ranks", function() return ns.char.allLevels or false end, function()
+		ns.char.allLevels = not ns.char.allLevels or nil
+		return W.ReopenMenu(owner, PickerMenu)
+	end)
 	root:CreateDivider()
 	for _, kind in ipairs(ns.Catalog.KINDS) do
 		local list = ns.Catalog.List(kind.key, showAll, allLevels)
