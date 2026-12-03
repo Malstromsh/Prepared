@@ -68,6 +68,16 @@ function RUN()
 	WOW.Advance(1)
 	check(f.shop.text:find("0/2 ready") and f.shop.text:find("2 to get"), "shopping summary: " .. tostring(f.shop.text))
 
+	-- an item turned off stays in the list but is ignored
+	row.on:SetChecked(false); row.on:Click()
+	check(p.items[1].off, "item turned off")
+	WOW.Advance(1)
+	check(row.info.text:find("not in use"), "row shows it")
+	check(f.shop.text:find("0/1 ready"), "not counted in shopping: " .. tostring(f.shop.text))
+	eq(#ns.Tracker.Rows(p), 1, "not tracked")
+	row.on:SetChecked(true); row.on:Click()
+	check(not p.items[1].off, "turned back on")
+
 	-- an item dragged from the bags onto the list
 	WOW.cursorItem = 13928 + 0
 	WOW.cursorItem = 12451 -- Juju Power

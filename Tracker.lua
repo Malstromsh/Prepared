@@ -91,7 +91,7 @@ end
 -- it does not stack with (another elixir of the group counts as done).
 local function SpellsOf(p)
 	local spells = {}
-	for _, e in ipairs(p and p.items or {}) do
+	for _, e in ipairs(ns.Presets.Enabled(p)) do
 		local c = ns.Catalog.Get(e.id)
 		if c and c.b then spells[c.b] = true end
 		for _, o in ipairs(ns.Catalog.GroupMembers(c)) do
@@ -181,7 +181,7 @@ end
 
 function Tracker.Rows(p)
 	local now, rows = Now(), {}
-	for _, e in ipairs(p and p.items or {}) do rows[#rows + 1] = Tracker.Row(e, now) end
+	for _, e in ipairs(ns.Presets.Enabled(p)) do rows[#rows + 1] = Tracker.Row(e, now) end
 	return rows
 end
 

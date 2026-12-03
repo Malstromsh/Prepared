@@ -178,7 +178,7 @@ end
 function Presets.Combined()
 	local merged, order = {}, {}
 	for _, p in ipairs(Presets.Mine()) do
-		for _, e in ipairs(p.items) do
+		for _, e in ipairs(Presets.Enabled(p)) do
 			local key = e.id .. ":" .. (e.slot or "")
 			if not merged[key] then
 				merged[key] = { id = e.id, slot = e.slot, want = e.want or 0 }
@@ -197,6 +197,16 @@ function Presets.Combined()
 	return { id = 0, name = "All my presets", items = items, cond = {} }
 end
 
+-- Items of a preset that are not turned off (e.off: kept in the list for
+-- later, ignored everywhere else).
+function Presets.Enabled(p)
+	local out = {}
+	for _, e in ipairs(p and p.items or {}) do
+		if not e.off then out[#out + 1] = e end
+	end
+	return out
+end
+
 function Presets.RemoveItem(p, index)
 	table.remove(p.items, index)
 	Presets.Changed()
@@ -206,9 +216,9 @@ end
 function Presets.Conflicts(p)
 	local out = {}
 	for i, a in ipairs(p.items) do
-		local ca = ns.Catalog.Get(a.id)
+		local ca = not a.off and ns.Catalog.Get(a.id)
 		for j, b in ipairs(p.items) do
-			local cb = ns.Catalog.Get(b.id)
+			local cb = not b.off and ns.Catalog.Get(b.id)
 			if i ~= j and ca and cb then
 				local clash = (ca.g and ca.g == cb.g)
 					or (ca.k == "flask" and cb.k == "flask")
@@ -265,7 +275,7 @@ end
 -------------------------------------------------------------------------------
 function Presets.Shopping(p)
 	local rows, wants, order = {}, {}, {}
-	for _, e in ipairs(p and p.items or {}) do
+	for _, e in ipairs(Presets.Enabled(p)) do
 		if not wants[e.id] then order[#order + 1] = e.id end
 		wants[e.id] = (wants[e.id] or 0) + (e.want or 0)
 	end

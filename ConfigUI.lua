@@ -286,7 +286,7 @@ local function CreateItemRow(parent, i)
 	row:SetSize(parent:GetWidth() or 470, ITEM_ROW_H)
 	row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(i - 1) * ITEM_ROW_H)
 	row.hover = CreateFrame("Frame", nil, row)
-	row.hover:SetPoint("TOPLEFT")
+	row.hover:SetPoint("TOPLEFT", row, "TOPLEFT", 26, 0)
 	row.hover:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -150, 0)
 	row.hover:EnableMouse(true)
 	row.hover:SetScript("OnEnter", function(self)
@@ -296,9 +296,27 @@ local function CreateItemRow(parent, i)
 	row.hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	row.hover:SetScript("OnReceiveDrag", function() ConfigUI.DropCursorItem() end)
 	row.hover:SetScript("OnMouseDown", function() ConfigUI.DropCursorItem() end)
+	-- unticked: kept in the list, ignored by the tracker and the shopping
+	row.on = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+	row.on:SetSize(24, 24)
+	row.on:SetPoint("LEFT", 0, 0)
+	row.on:SetScript("OnClick", function(self)
+		local p, index = Selected(), self:GetParent().index
+		local e = p and index and p.items[index]
+		if not e then return end
+		e.off = not self:GetChecked() or nil
+		ns.Presets.Changed()
+	end)
+	row.on:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText("In use")
+		GameTooltip:AddLine("Untick to keep the item in the list without tracking or buying it.", 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	row.on:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetSize(24, 24)
-	row.icon:SetPoint("LEFT", 2, 0)
+	row.icon:SetPoint("LEFT", 26, 0)
 	row.name = W.Text(row, "GameFontHighlight")
 	row.name:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 6, 0)
 	row.name:SetPoint("RIGHT", row, "RIGHT", -150, 0)
@@ -642,11 +660,15 @@ function ConfigUI.Refresh()
 		row.index, row.id = i, e.id
 		local c = ns.Catalog.Get(e.id)
 		row.icon:SetTexture(ns.Catalog.Icon(e.id))
-		row.name:SetText(ns.Catalog.Name(e.id))
+		row.on:SetChecked(not e.off)
+		if row.icon.SetDesaturated then row.icon:SetDesaturated(e.off and true or false) end
+		row.icon:SetAlpha(e.off and 0.5 or 1)
+		row.name:SetText(e.off and W.Color(GREY, ns.Catalog.Name(e.id)) or ns.Catalog.Name(e.id))
 		local info = c and c.s or (c and ns.Catalog.KIND_LABEL[c.k]) or ""
 		if conflicts[i] then
 			info = W.Color(ORANGE, "does not stack with " .. table.concat(conflicts[i], ", "))
 		end
+		if e.off then info = W.Color(GREY, "not in use") end
 		row.info:SetText(info)
 		if not row.want:HasFocus() then row.want:SetText(tostring(e.want or 0)) end
 		local weapon = c and ns.Catalog.WEAPON_KINDS[c.k]
