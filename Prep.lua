@@ -82,6 +82,7 @@ function Prep.Create()
 	Prep.frame = f
 	f:SetSize(WIDTH, 120)
 	f:SetFrameStrata("MEDIUM")
+	f:SetToplevel(true) -- clicked: above the other windows
 	f:SetClampedToScreen(true)
 	if f.SetBackdrop then
 		f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",

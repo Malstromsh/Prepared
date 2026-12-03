@@ -717,7 +717,9 @@ function ConfigUI.Create()
 	if f.Inset then f.Inset:Hide() end
 	f:SetSize(WIDTH, ns.settings.configHeight or HEIGHT)
 	f:SetPoint("CENTER")
-	f:SetFrameStrata("HIGH")
+	-- the same layer as the game's windows: clicking one of them brings it
+	-- above, clicking this one brings it back (SetToplevel)
+	f:SetFrameStrata("MEDIUM")
 	f:SetToplevel(true)
 	f:SetClampedToScreen(true)
 	f:SetMovable(true)
