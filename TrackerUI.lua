@@ -382,7 +382,15 @@ end
 -- Fills a tracker frame (the real one or the preview): title, the lines
 -- (consumables, then the raid buffs under a header), the shopping line;
 -- sets and returns its height.
-local function Draw(f, title, sub, rows, raid, shopText, look, now, allUp, icon)
+-- An empty tracker still says why: no preset, no consumable in it, or (only
+-- what needs a refresh) all buffs up.
+local EMPTY = {
+	nopreset = { "No preset for here", GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
+	noitems = { "No consumable in this preset", GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
+	allup = { "All buffs up", GREEN, "Interface\\RaidFrame\\ReadyCheck-Ready" },
+}
+
+local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon)
 	f.title:SetText(title)
 	f.titleIcon:SetTexture(icon or ns.ICON)
 	f.sub:SetText(sub)
@@ -398,16 +406,20 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, allUp, icon)
 		slots[#slots + 1] = "header"
 		for _, d in ipairs(raidShown) do slots[#slots + 1] = d end
 	end
-	if #slots == 0 and look.onlyDue and allUp then slots[1] = "allup" end
+	if #slots == 0 then slots[1] = EMPTY[empty] and empty or "allup" end
 	for i, d in ipairs(slots) do
 		local row = f.rows[i] or CreateRow(f, i)
 		f.rows[i] = row
-		if d == "header" or d == "allup" then
+		if type(d) == "string" then
 			row.data = nil
 			row.icon:SetTexture(nil)
-			row.name:SetText(d == "header" and W.Color(GOLD, "Raid buffs") or W.Color(GREEN, "All buffs up"))
+			if row.icon.SetDesaturated then row.icon:SetDesaturated(false) end
+			row.icon:SetAlpha(1)
+			local e = EMPTY[d]
+			row.name:SetText(e and W.Color(e[2], e[1]) or W.Color(GOLD, "Raid buffs"))
 			row.right:SetText("")
-			if d == "allup" and look.compact then row.icon:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready") end
+			-- compact: no names, an icon tells it
+			if e and look.compact then row.icon:SetTexture(e[3]) end
 		elseif d.raid then
 			row.data = d
 			local fam = ns.RaidBuffs.FAMILIES[d.key]
@@ -481,7 +493,7 @@ function TrackerUI.Refresh()
 		title = p.name
 		sub = how == "forced" and W.Color(ORANGE, "forced") or ("auto: " .. ns.Context.DescribeCond(p.cond))
 	else
-		title, sub = ns.DISPLAY_NAME, "no preset for here"
+		title, sub = ns.DISPLAY_NAME, "" -- the line below says there is no preset
 	end
 	local fetch, get = 0, 0
 	for _, r in ipairs(ns.Presets.Shopping(p)) do
@@ -496,7 +508,8 @@ function TrackerUI.Refresh()
 	end
 	-- "all buffs up" only with a preset
 	local icon = ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON
-	local h = Draw(f, title, sub, rows, raid, shopText, look, GetTime(), p ~= nil, icon)
+	local empty = (not p and "nopreset") or ((#rows == 0 and #raid == 0) and "noitems") or "allup"
+	local h = Draw(f, title, sub, rows, raid, shopText, look, GetTime(), empty, icon)
 	if ns.RowClicks then ns.RowClicks.Update() end
 	-- the rebuff button docked under the tracker follows its height
 	if h ~= f.lastHeight then
@@ -535,7 +548,7 @@ function TrackerUI.DrawPreview(f, room)
 		{ raid = true, key = "kings", label = "Blessing of Kings", state = "missing" },
 	} or {}
 	Draw(f, "Raid night", "auto: in a raid", rows, raid,
-		ShopShown(look) and "Shopping: 1 in bank, 1 to get" or nil, look, now, true, ns.ICON)
+		ShopShown(look) and "Shopping: 1 in bank, 1 to get" or nil, look, now, "allup", ns.ICON)
 	return scale
 end
 
