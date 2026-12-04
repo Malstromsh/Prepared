@@ -48,6 +48,7 @@ function Minimap.ToggleTracker()
 	ns.TrackerUI.Refresh()
 	ns.TrackerUI.UpdateShown()
 	ns.Rebuff.Refresh()
+	if ns.ConfigUI.RefreshSettings then ns.ConfigUI.RefreshSettings() end
 	ns.Print(ns.char.hidden and "tracker and rebuff button hidden (right-click the minimap button or /cons show)"
 		or "tracker and rebuff button shown")
 end

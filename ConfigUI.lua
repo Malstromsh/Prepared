@@ -1869,6 +1869,10 @@ function ConfigUI.CreateSettingsPage(f)
 
 	-- tracker: where, when, and how it looks
 	s = Section(content, "Tracker", y, sw)
+	-- the minimap button's right-click, here too (shown anyway while this tab is open)
+	o.trackerShown = s:Check(W.Check(s.panel, "Show the tracker and the rebuff button on this character", function(checked)
+		if (not checked) ~= (ns.char.hidden and true or false) then ns.Minimap.ToggleTracker() end
+	end))
 	o.placement = W.DropButton(s.panel, DROP_W, PlacementMenu)
 	s:Row("Placement", o.placement)
 	o.side = W.DropButton(s.panel, DROP_W, ChoiceMenu("side", LOOK_CHOICES.side))
@@ -2020,6 +2024,7 @@ function ConfigUI.RefreshSettings()
 	o.lower:SetChecked(ns.char.allLevels)
 	o.lower:SetEnabled(not ns.char.showAll) -- "Show all" includes the lower ranks
 	-- tracker
+	o.trackerShown:SetChecked(not ns.char.hidden)
 	o.placement:SetText(s.placement == "float" and "Floating" or "Beside the character sheet")
 	o.side:SetText(ChoiceText("side"))
 	o.side:SetEnabled(s.placement == "sheet")
