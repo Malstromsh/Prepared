@@ -10,6 +10,10 @@ function RUN()
 	local ns = ShConsums
 	local look = ns.Look()
 	eq(look.width, 214, "defaults")
+	check(ns.settings.placement == "float" and ns.settings.rebuffPlacement == "tracker", "defaults: floating tracker, button with it")
+	-- the rest of this test starts docked, the button free
+	ns.settings.placement, ns.settings.rebuffPlacement = "sheet", "free"
+	ns.TrackerUI.Place(); ns.Rebuff.Place()
 	local p = ns.Presets.New("Raid")
 	for _, id in ipairs({ MONGOOSE, RUM, STEW, DENSE }) do ns.Presets.AddItem(p, id) end
 	ns.Presets.Force(p.id)

@@ -13,6 +13,8 @@ end
 function RUN()
 	login()
 	local ns = ShConsums
+	ns.settings.placement, ns.settings.rebuffPlacement = "sheet", "free" -- this test starts docked, the button free
+	ns.TrackerUI.Place(); ns.Rebuff.Place()
 	local p = ns.Presets.New("Raid")
 	for _, id in ipairs({ MONGOOSE, RUM, STEW, TITANS, DENSE, SCROLL }) do ns.Presets.AddItem(p, id) end
 	ns.Presets.Changed()

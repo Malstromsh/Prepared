@@ -20,13 +20,13 @@ ns.VERSION = "0.5.0"
 ns.SCHEMA = 1
 
 ns.DEFAULT_SETTINGS = {
-	placement = "sheet", -- "sheet" (beside the character sheet), "float" or "both"
+	placement = "float", -- "float" (anywhere on screen) or "sheet" (beside the character sheet)
 	refreshShare = 12,   -- a buff is due again under 1/12 of its duration (orange, rebuff button)
 	refreshMin = 120,    -- ... and never with less than this many seconds left
 	trackerLocked = false,
 	rebuffShown = true,  -- the one-button rebuff
 	rebuffLocked = false,
-	rebuffPlacement = "free", -- "free" (dragged by its header) or "tracker" (under the tracker)
+	rebuffPlacement = "tracker", -- "tracker" (follows the tracker) or "free" (dragged by its header)
 }
 
 -- Appearance of the tracker and the rebuff button (Appearance tab).

@@ -20,8 +20,8 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
   another consumable already gives (and names it), its tooltip says why; the item picker and
   "Replace with" show what an item would add to the preset; the info button beside "Consumables"
   sums up what the preset gives.
-- **Tracker**: the active preset's consumables with the time left, beside the character sheet or
-  floating. A missing consumable stays in the list, greyed, with the count in the bags. An elixir
+- **Tracker**: the active preset's consumables with the time left, floating (by default) or beside
+  the character sheet. A missing consumable stays in the list, greyed, with the count in the bags. An elixir
   of the same exclusive group (they do not stack) counts as done. Auras are hidden from addons in
   combat: the tracker reads them out of combat and counts down in combat.
 - **Shopping list**: what is missing in the bags and what the bank can cover (the bank is counted
@@ -36,8 +36,8 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
   weapon stones and oils (standing), the Well Fed food, then flasks and elixirs while eating. A
   consumable is due when it is missing or has less than a share of its duration left. When the game
   asks to replace a weapon enchant, the next press confirms it. The button shows the item's cooldown,
-  is shown only when something is due, hides in combat, is dragged by its header (X turns it off,
-  `/cons button` back on) or follows the tracker on the character sheet.
+  is shown only when something is due, hides in combat, follows the tracker (by default) or is
+  dragged by its header (X turns it off, `/cons button` back on).
 - **Raid buffs** (in a group): a section of the tracker lists the class buffs the group can give
   (Fortitude, Divine Spirit, Arcane Intellect, Mark of the Wild, Battle Shout from the own party) and
   the paladin blessings, by priority, as many expected as there are paladins. A blessing not listed

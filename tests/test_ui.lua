@@ -11,6 +11,8 @@ function RUN()
 	local ns = ShConsums
 	local tracker = ShConsumsTracker
 	check(tracker ~= nil, "tracker created")
+	ns.settings.placement, ns.settings.rebuffPlacement = "sheet", "free" -- this test starts docked
+	ns.TrackerUI.Place(); ns.Rebuff.Place()
 	eq(tracker:GetParent(), CharacterFrame, "docked to the character sheet")
 
 	-- config window
