@@ -21,7 +21,7 @@ function Prep.Target()
 	local id = ns.char.prepTarget
 	if id == 0 then return ns.Presets.Combined() end
 	local p = id and ns.Presets.Get(id)
-	if p and p.class == (ns.ClassInfo()) then return p end
+	if p and ns.Presets.Visible(p) then return p end
 	return (ns.Presets.Active()) or ns.Presets.Mine()[1]
 end
 

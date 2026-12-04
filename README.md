@@ -11,7 +11,8 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
   its state and its activation conditions (click: edit). With Auto, a preset activates by itself
   when its conditions match (group type, instance type, raid size, places); the first matching
   preset in the list wins. Off: only when forced. Forced: everywhere (`/cons force <name>`,
-  `/cons auto`).
+  `/cons auto`). Shared with (in the presets menu): all characters of the class (default), only
+  this character, or all characters (a consumable of another class is left out on the others).
 - **Stacking**: what each consumable really adds, by the rules WoWSims Forever simulates (its
   ruling R-0054, from in-game checks): one elixir of each exclusive group (the first in the list;
   the five 25 stat + 2% crit elixirs share one), each stat of the elixirs, scrolls, Jujus and Bogling

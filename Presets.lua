@@ -27,13 +27,38 @@ function Presets.Get(id)
 end
 
 -- Presets of the character's class, in priority order.
+-- Who sees a preset (p.scope): its class (nil, the default), only the
+-- character who made it ("char", p.owner = "Name-Realm"), or every
+-- character ("all").
+function Presets.Visible(p)
+	if not p then return false end
+	if p.scope == "all" then return true end
+	if p.scope == "char" then return p.owner == ns.CharKey() end
+	return p.class == (ns.ClassInfo())
+end
+
 function Presets.Mine()
-	local class = ns.ClassInfo()
 	local out = {}
 	for _, p in ipairs(ns.db.presets) do
-		if p.class == class then out[#out + 1] = p end
+		if Presets.Visible(p) then out[#out + 1] = p end
 	end
 	return out
+end
+
+-- scope: "char", "class" or "all". Taken from this character: its name for
+-- "char", its class for "class".
+function Presets.SetScope(p, scope)
+	p.scope = (scope == "char" or scope == "all") and scope or nil
+	p.owner = scope == "char" and ns.CharKey() or nil
+	if scope == "class" or scope == "char" then p.class = (ns.ClassInfo()) end
+	Presets.Changed()
+end
+
+-- False for an item another class only can use (a preset for every
+-- character): kept in the list, left out of the tracker and the shopping.
+function Presets.ForMyClass(id)
+	local c = ns.Catalog.Get(id)
+	return not c or ns.Catalog.UsableByClass(c)
 end
 
 function Presets.New(name, copyFrom)
@@ -42,6 +67,7 @@ function Presets.New(name, copyFrom)
 	db.nextId = db.nextId + 1
 	if copyFrom then
 		p.auto = copyFrom.auto
+		p.scope, p.owner = copyFrom.scope, copyFrom.owner
 		for k, set in pairs(copyFrom.cond or {}) do
 			p.cond[k] = {}
 			for v in pairs(set) do p.cond[k][v] = true end
@@ -63,14 +89,14 @@ function Presets.Delete(id)
 	Presets.Changed()
 end
 
--- Moves a preset up (-1) or down (+1) among the presets of its class.
+-- Moves a preset up (-1) or down (+1) among the presets this character sees.
 function Presets.Move(id, dir)
 	local list = ns.db.presets
 	local index
 	for i, p in ipairs(list) do if p.id == id then index = i break end end
 	if not index then return end
-	local class, j = list[index].class, index + dir
-	while list[j] and list[j].class ~= class do j = j + dir end
+	local j = index + dir
+	while list[j] and not Presets.Visible(list[j]) do j = j + dir end
 	if not list[j] then return end
 	list[index], list[j] = list[j], list[index]
 	Presets.Changed()
@@ -215,7 +241,7 @@ end
 function Presets.Enabled(p)
 	local out = {}
 	for _, e in ipairs(p and p.items or {}) do
-		if not e.off then out[#out + 1] = e end
+		if not e.off and Presets.ForMyClass(e.id) then out[#out + 1] = e end
 	end
 	return out
 end
@@ -268,6 +294,7 @@ end
 -- Returns the active preset and how it was chosen ("forced" / "auto").
 function Presets.Resolve()
 	local forced = ns.char.forced and Presets.Get(ns.char.forced)
+	if not Presets.Visible(forced) then forced = nil end
 	local active, how
 	if forced then active, how = forced, "forced"
 	else

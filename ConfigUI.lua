@@ -474,13 +474,34 @@ local function IconMenu(_, root)
 	for _, c in ipairs(ICON_CHOICES) do Choice(c[1], c[2]) end
 end
 
+-- "Shared with": who sees the preset.
+function ConfigUI.ScopeMenu(root, p)
+	local sub = root:CreateButton("Shared with")
+	local className = UnitClass("player") or "class"
+	local me = UnitName("player") or "this character"
+	for _, e in ipairs({ { "char", "Only " .. me }, { "class", "All " .. className .. "s" }, { "all", "All characters" } }) do
+		local key = e[1]
+		sub:CreateRadio(e[2], function() return (p.scope or "class") == key end,
+			function() ns.Presets.SetScope(p, key) end)
+	end
+	if sub.SetTooltip then
+		sub:SetTooltip(function(tooltip)
+			tooltip:SetText("Shared with")
+			tooltip:AddLine("Which of your characters see this preset. For all characters, a consumable of "
+				.. "another class is left out on the others.", 1, 1, 1, true)
+		end)
+	end
+end
+
 local function PresetsMenu(_, root)
 	local mine = ns.Presets.Mine()
 	local active, how = ns.Presets.Active()
 	root:CreateTitle("Presets - " .. (UnitClass("player") or ""))
 	for _, q in ipairs(mine) do
 		local id = q.id
-		root:CreateRadio(IconText(ConfigUI.PresetIcon(q), q.name) .. "   " .. PresetState(q, active, how),
+		local shared = q.scope == "char" and W.Color(GREY, "  - this character")
+			or (q.scope == "all" and W.Color(GREY, "  - all characters")) or ""
+		root:CreateRadio(IconText(ConfigUI.PresetIcon(q), q.name) .. "   " .. PresetState(q, active, how) .. shared,
 			function() return ConfigUI.selected == id end, function() Select(id) end)
 	end
 	if #mine == 0 then root:CreateTitle(W.Color(GREY, "none yet")) end
@@ -493,6 +514,7 @@ local function PresetsMenu(_, root)
 		W.Prompt("Rename the preset", p.name, function(name) p.name = name; ns.Presets.Changed() end)
 	end)
 	root:CreateButton("Duplicate", function() Select(ns.Presets.New(p.name .. " (copy)", p).id) end)
+	ConfigUI.ScopeMenu(root, p)
 	if #mine > 1 then
 		-- the order is the priority between automatic presets
 		local up = root:CreateButton("Move up (checked first)", function() ns.Presets.Move(p.id, -1) end)
@@ -1374,7 +1396,7 @@ function ConfigUI.Refresh()
 	if ConfigUI.page == PAGE_SETTINGS then return ConfigUI.RefreshSettings() end
 	if ConfigUI.page == PAGE_RAID then return ConfigUI.RefreshRaid() end
 	local mine = ns.Presets.Mine()
-	if not Selected() or Selected().class ~= (ns.ClassInfo()) then
+	if not Selected() or not ns.Presets.Visible(Selected()) then
 		local active = ns.Presets.Active()
 		ConfigUI.selected = active and active.id or (mine[1] and mine[1].id) or nil
 	end
@@ -1441,7 +1463,8 @@ function ConfigUI.Refresh()
 		if c and ns.Catalog.WEAPON_KINDS[c.k] then
 			info = W.Color(GOLD, e.slot == "oh" and "Off hand" or "Main hand") .. "  " .. info
 		end
-		if e.off then info = W.Color(GREY, "disabled (right-click to enable)") end
+		if e.off then info = W.Color(GREY, "disabled (right-click to enable)")
+		elseif not ns.Presets.ForMyClass(e.id) then info = W.Color(GREY, "not for your class: left out here") end
 		row.info:SetText(info)
 		if not row.want:HasFocus() then row.want:SetText(tostring(e.want or 0)) end
 		row:Show()

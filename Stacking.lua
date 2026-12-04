@@ -103,7 +103,7 @@ end
 function Stacking.PresetIds(p)
 	local ids = {}
 	for _, e in ipairs(p and p.items or {}) do
-		if not e.off then ids[#ids + 1] = e.id end
+		if not e.off and ns.Presets.ForMyClass(e.id) then ids[#ids + 1] = e.id end
 	end
 	return ids
 end
@@ -159,7 +159,7 @@ end
 function Stacking.SwapIds(p, index, newId)
 	local ids = {}
 	for i, e in ipairs(p and p.items or {}) do
-		if not e.off then ids[#ids + 1] = (i == index) and newId or e.id end
+		if not e.off and (i == index or ns.Presets.ForMyClass(e.id)) then ids[#ids + 1] = (i == index) and newId or e.id end
 	end
 	return ids
 end
