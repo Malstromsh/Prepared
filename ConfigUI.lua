@@ -576,8 +576,11 @@ local function ItemMenu(owner, root)
 			replace:CreateTitle(sec.label)
 			for _, alt in ipairs(sec.items) do
 				local altId = alt.id
+				-- its stats, as the list shows them, rather than its level
+				local stats = alt.s and alt.s ~= "" and alt.s or ""
+				if #stats > 40 then stats = stats:sub(1, 38) .. "..." end
 				local b = replace:CreateButton("|T" .. ns.Catalog.Icon(altId) .. ICON_CROP .. ns.Catalog.Name(altId)
-					.. W.Color(GREY, "  " .. (alt.lvl or 0)), function() ConfigUI.ReplaceItem(p, index, altId) end)
+					.. (stats ~= "" and W.Color(GREY, "  " .. stats) or ""), function() ConfigUI.ReplaceItem(p, index, altId) end)
 				if b and b.SetTooltip then
 					b:SetTooltip(function(tooltip) if tooltip.SetItemByID then tooltip:SetItemByID(altId) end end)
 				end
