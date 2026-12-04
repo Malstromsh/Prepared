@@ -134,6 +134,7 @@ local function Defaults(target, defaults)
 end
 
 function ns.InitDB()
+	ns.newInstall = ShConsumsDB == nil
 	ShConsumsDB = ShConsumsDB or {}
 	local db = ShConsumsDB
 	db.schema = db.schema or ns.SCHEMA

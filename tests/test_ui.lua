@@ -15,11 +15,29 @@ function RUN()
 	ns.TrackerUI.Place(); ns.Rebuff.Place()
 	eq(tracker:GetParent(), CharacterFrame, "docked to the character sheet")
 
+	-- a new install: the tracker's line opens the window
+	CharacterFrame:Show()
+	ns.TrackerUI.Refresh()
+	local first = tracker.rows[1]
+	check(first.empty == "setup" and first.name.text:find("click to set one up"), "new install: the tracker says to set up")
+	first:Click()
+	check(ShConsumsConfig and ShConsumsConfig:IsShown(), "its line opens the window")
+	ShConsumsConfig:Hide()
+	CharacterFrame:Hide()
+
 	-- config window
 	ns.Commands.Run("")
 	local f = ShConsumsConfig
 	check(f:IsShown(), "/shc opens the editor")
 	check(f.none:IsShown(), "no preset yet")
+	check(#f.welcome.sims == #ns.Presets.WowSimsForClass() and #f.welcome.sims > 0, "welcome: a start per WoWSims setup")
+	f.welcome.sims[1]:Click()
+	local started = ns.Presets.Mine()[1]
+	check(started and #started.items > 0 and ns.ConfigUI.selected == started.id, "started from WoWSims: " .. tostring(started and started.name))
+	ns.Presets.Delete(started.id)
+	ns.ConfigUI.selected = nil
+	ns.ConfigUI.Refresh()
+	check(f.none:IsShown(), "no preset again")
 	f.new:Click()
 	local p = ns.Presets.Mine()[1]
 	check(p ~= nil and ns.ConfigUI.selected == p.id, "New selects the preset")

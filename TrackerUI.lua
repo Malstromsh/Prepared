@@ -34,8 +34,20 @@ local function CreateRow(parent, i)
 	row.right = W.Text(row, "GameFontHighlightSmall")
 	row.name = W.Text(row, "GameFontHighlightSmall")
 	if row.name.SetWordWrap then row.name:SetWordWrap(false) end
+	-- the empty tracker's line opens the window (a new install: set up)
+	row:SetScript("OnClick", function(self)
+		if self.empty == "setup" or self.empty == "nopreset" then ns.ConfigUI.Show() end
+	end)
 	row:SetScript("OnEnter", function(self)
-		if not self.data then return end
+		if not self.data then
+			if self.empty == "setup" or self.empty == "nopreset" then
+				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+				GameTooltip:SetText(ns.DISPLAY_NAME)
+				GameTooltip:AddLine("Click: choose the consumables to keep up (/cons).", 1, 1, 1, true)
+				GameTooltip:Show()
+			end
+			return
+		end
 		if self.data.raid then return TrackerUI.RaidTooltip(self, self.data) end
 		local d, lines = self.data, {}
 		if d.via then lines[#lines + 1] = { "Covered by " .. ns.Catalog.Name(d.via) .. " (they do not stack)", 0.4, 0.87, 0.4 } end
@@ -281,7 +293,7 @@ function TrackerUI.Place()
 		f:SetFrameStrata("MEDIUM")
 		local pos = ns.settings.trackerPos
 		if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
-		else f:SetPoint("RIGHT", UIParent, "RIGHT", -260, 120) end
+		else f:SetPoint("CENTER", UIParent, "CENTER", 0, 0) end -- a new install: in sight, to move
 		TrackerUI.UpdateShown()
 	end
 end
@@ -435,6 +447,7 @@ end
 -- An empty tracker still says why: no preset, no consumable in it, or (only
 -- what needs a refresh) all buffs up.
 local EMPTY = {
+	setup = { "No preset yet: click to set one up", GOLD, "Interface\\Icons\\INV_Potion_62" },
 	nopreset = { "No preset for here", GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
 	noitems = { "No consumable in this preset", GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
 	allup = { "All buffs up", GREEN, "Interface\\RaidFrame\\ReadyCheck-Ready" },
@@ -466,6 +479,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon)
 		f.rows[i] = row
 		if type(d) == "string" then
 			row.data = nil
+			row.empty = EMPTY[d] and d or nil
 			row.icon:SetTexture(nil)
 			if row.icon.SetDesaturated then row.icon:SetDesaturated(false) end
 			row.icon:SetAlpha(1)
@@ -578,7 +592,7 @@ function TrackerUI.Refresh()
 	end
 	-- "all buffs up" only with a preset
 	local icon = ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON
-	local empty = (not p and #raid == 0 and "nopreset") or ((#rows == 0 and #raid == 0) and "noitems") or "allup"
+	local empty = (not p and #raid == 0 and (#ns.Presets.Mine() == 0 and "setup" or "nopreset")) or ((#rows == 0 and #raid == 0) and "noitems") or "allup"
 	local h = Draw(f, title, sub, rows, raid, shopText, look, GetTime(), empty, icon)
 	if ns.RowClicks then ns.RowClicks.Update() end
 	-- the rebuff button docked under the tracker follows its height

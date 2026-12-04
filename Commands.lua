@@ -90,5 +90,15 @@ function Commands.OnLogin()
 	SLASH_SHCONSUMS4 = "/sc"
 	SlashCmdList.SHCONSUMS = Commands.Run
 	ns.SafeCall("RegisterOptions", RegisterOptions)
+	-- a new install: one line in the chat, once
+	if ns.newInstall then
+		C_Timer.After(6, function()
+			ns.Print("type |cffffd100/cons|r to choose the consumables to keep up. The tracker is in the "
+				.. "middle of your screen: drag it where you like.")
+		end)
+	end
 end
+
+-- The addon compartment (the game's addons button by the minimap).
+function ShConsums_OnAddonCompartmentClick() ns.ConfigUI.Toggle() end
 ns.RegisterModule(Commands)

@@ -336,6 +336,72 @@ local function NewPreset()
 	W.Prompt("Name of the new preset", "New preset", function(name) Select(ns.Presets.New(name).id) end)
 end
 
+-- "Feral cat", "Beast Mastery" (the hunters' DPS builds), "Holy - Raid".
+function ConfigUI.SimLabel(sim)
+	if sim.spec == "DPS" then return sim.name end
+	if sim.name == "Default" then return sim.spec end
+	return sim.spec .. " - " .. sim.name
+end
+
+-- A first preset from a WoWSims setup, active everywhere until told where.
+function ConfigUI.StartFromWowSims(sim)
+	local p = ns.Presets.New(ConfigUI.SimLabel(sim))
+	local n = ns.Presets.ImportWowSims(p, sim)
+	Select(p.id)
+	ns.Print("preset %s made with the %d consumables WoWSims sets up. It is active everywhere until you "
+		.. "choose where (the dropdown under its name): raids, dungeons...", p.name, n)
+end
+
+local WELCOME_W = 440
+function ConfigUI.CreateWelcome(f, page)
+	local w = CreateFrame("Frame", nil, page)
+	w:SetSize(WELCOME_W, 300)
+	w:SetPoint("TOP", page, "TOP", 0, -(22 + HEADER_H + 16))
+	f.welcome, f.none = w, w
+	w.title = W.Text(w, "GameFontNormalLarge", "Welcome to " .. ns.DISPLAY_NAME)
+	w.title:SetPoint("TOP", w, "TOP", 0, 0)
+	w.text = W.Text(w, "GameFontHighlight",
+		"A preset is the list of consumables to keep up for an activity: raids, dungeons, farming. "
+		.. "The tracker shows their time left, the rebuff button uses the next one due, and the shopping "
+		.. "line says what to buy.")
+	w.text:SetWidth(WELCOME_W)
+	w.text:SetJustifyH("CENTER")
+	w.text:SetPoint("TOP", w.title, "BOTTOM", 0, -12)
+	w.start = W.Text(w, "GameFontNormal", "Start with what WoWSims sets up for your class:")
+	w.start:SetPoint("TOP", w.text, "BOTTOM", 0, -18)
+	w.sims = {}
+	local sims = ns.Presets.WowSimsForClass()
+	local bw, gap = 210, 8
+	for i, sim in ipairs(sims) do
+		local b = W.Button(w, ConfigUI.SimLabel(sim), bw, 24)
+		local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
+		-- one column centred when alone on its line
+		local x = (i == #sims and col == 0) and 0 or (col == 0 and -(bw + gap) / 2 or (bw + gap) / 2)
+		b:SetPoint("TOP", w.start, "BOTTOM", x, -10 - row * 30)
+		b:SetScript("OnClick", function() ConfigUI.StartFromWowSims(sim) end)
+		b:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetText(ConfigUI.SimLabel(sim))
+			for _, pick in ipairs(sim.items) do
+				GameTooltip:AddLine(ns.Catalog.Name(pick[1]) .. (pick[2] and (" (" .. pick[2]:upper() .. ")") or ""), 1, 1, 1)
+			end
+			GameTooltip:AddLine("A preset with these consumables, to adjust as you like.", 0.6, 0.6, 0.6, true)
+			GameTooltip:Show()
+		end)
+		b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		w.sims[i] = b
+	end
+	local rows = math.ceil(#sims / 2)
+	w.orText = W.Text(w, "GameFontDisable", #sims > 0 and "or" or "")
+	w.orText:SetPoint("TOP", w.start, "BOTTOM", 0, -10 - rows * 30 - 4)
+	f.new = W.Button(w, "Empty preset", 140, 24)
+	f.new:SetPoint("TOP", w.orText, "BOTTOM", 0, -6)
+	f.new:SetScript("OnClick", NewPreset)
+	if #sims == 0 then w.start:SetText("Make your first preset:") end
+	w.hint = W.Text(w, "GameFontDisableSmall", "Open this window any time with /cons, or the gear on the tracker.")
+	w.hint:SetPoint("TOP", f.new, "BOTTOM", 0, -18)
+end
+
 -- "active", "forced", "auto: raid instance", "manual only"
 local function PresetState(q, active, how)
 	if q == active then return how == "forced" and W.Color(ORANGE, "forced") or W.Color(GREEN, "active") end
@@ -1073,9 +1139,9 @@ function ConfigUI.Create()
 	end)
 	f.activation:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
-	f.new = W.Button(page, "New preset", 140, 24)
-	f.new:SetPoint("CENTER", page, "CENTER", 0, -24)
-	f.new:SetScript("OnClick", NewPreset)
+	-- no preset yet for the class (a new install): a welcome, and a start
+	-- from what WoWSims sets up for the class in one click
+	ConfigUI.CreateWelcome(f, page)
 
 	-- body: the consumables in a panel, the title a little inside its edge
 	local x, labelX, controlX = 12, 18, 124
@@ -1149,8 +1215,6 @@ function ConfigUI.Create()
 	f.drop:SetScript("OnClick", DropCursorItem)
 	f.empty = W.Text(f.content, "GameFontDisable", "No consumable yet: Add consumable, From WoWSims, or drop an item here.")
 	f.empty:SetPoint("TOPLEFT", 4, -6)
-	f.none = W.Text(page, "GameFontDisable", "No preset yet for your class.")
-	f.none:SetPoint("BOTTOM", f.new, "TOP", 0, 10)
 	-- column header over the counts
 	f.keepHeader = W.Text(page, "GameFontDisableSmall", "keep in bags")
 	f.keepHeader:SetPoint("BOTTOM", f.itemsPanel, "TOPRIGHT", -(28 + KEEP_CENTER), 3)
