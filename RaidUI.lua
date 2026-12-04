@@ -71,6 +71,36 @@ local function SmallButton(parent, template, fallback)
 	return b
 end
 
+-- A section's "Reset" (at its heading's right, as on the Settings tab):
+-- asks first, saying what goes back to its default.
+local function ResetButton(content, s, what, reset)
+	local b = W.Button(content, "Reset", 64, 18)
+	b:SetPoint("BOTTOMRIGHT", s.panel, "TOPRIGHT", 0, 6)
+	b:SetScript("OnClick", function()
+		W.Confirm("Back to the defaults?\n" .. what, function()
+			reset()
+			ns.Presets.Changed()
+			ns.TrackerUI.Refresh()
+			ConfigUI.RefreshRaid()
+		end)
+	end)
+	return b
+end
+
+-- What the defaults are, from the class and roles (RaidBuffs.Defaults).
+function ConfigUI.ResetRaid(which)
+	local cfg = ns.RaidBuffs.Settings()
+	local defaults = ns.RaidBuffs.Defaults(ns.ClassInfo())
+	if which == "tracker" then
+		ns.Look().showRaid = ns.LOOK_DEFAULTS.showRaid
+		ns.settings.raidNoPreset = nil
+	elseif which == "buffs" then
+		cfg.off = defaults.off
+	elseif which == "blessings" then
+		cfg.blessings = defaults.blessings
+	end
+end
+
 function ConfigUI.CreateRaidPage(f)
 	local page = CreateFrame("Frame", nil, f)
 	page:SetAllPoints(f)
@@ -110,6 +140,8 @@ function ConfigUI.CreateRaidPage(f)
 	s:Help("The tracker lists the buffs below in a group, under the consumables.",
 		"Only what the group can give: Fortitude with a priest in the group, Battle Shout with a warrior in your party.",
 		"Without an active preset, the tracker shows only the raid buffs (Also when no preset is active).")
+	o.trackerReset = ResetButton(content, s, "Raid buffs shown in the tracker, not without an active preset.",
+		function() ConfigUI.ResetRaid("tracker") end)
 	y = s:Done()
 
 	-- the buffs
@@ -138,6 +170,9 @@ function ConfigUI.CreateRaidPage(f)
 	end
 	s:Help("Expected when someone in the group can give it; untick a buff you do not want asked for.",
 		"A healthstone is expected in your bags when a warlock is in the group; untick it if you do not use them.")
+	o.buffsReset = ResetButton(content, s, "Every buff expected, but those your class has no use for "
+		.. "(Intellect and Spirit without mana, Battle Shout for casters and healers).",
+		function() ConfigUI.ResetRaid("buffs") end)
 	y = s:Done()
 
 	-- the blessings
@@ -245,6 +280,8 @@ function ConfigUI.CreateRaidPage(f)
 	s:Add(o.addBlessing, ROW + 2, 12)
 	s:Help("One blessing per paladin: with two paladins in the group, the first two of the list are expected. Drag a line to reorder.",
 		"The others show only when on you. A blessing missing from the list shows as not wanted when a paladin could give the right one.")
+	o.blessingsReset = ResetButton(content, s, "Kings, then Might, then Wisdom; Wisdom before Might for casters and healers.",
+		function() ConfigUI.ResetRaid("blessings") end)
 	y = s:Done()
 	content:SetHeight(y - 6)
 

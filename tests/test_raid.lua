@@ -138,6 +138,20 @@ function RUN()
 	o.show:SetChecked(false); o.show:Click()
 	check(not ns.Look().showRaid and not o.noPreset:IsEnabled(), "tracker toggle; without a preset greyed")
 	o.show:SetChecked(true); o.show:Click()
+	-- resets, asked first
+	local Confirm = ns.Widgets.Confirm
+	ns.Widgets.Confirm = function(text, onAccept) onAccept() end
+	cfg.off.fort = true
+	o.buffsReset:Click()
+	check(not ns.RaidBuffs.Settings().off.fort, "expected buffs reset")
+	ns.RaidBuffs.Settings().blessings = { "wisdom" }
+	o.blessingsReset:Click()
+	eq(#ns.RaidBuffs.Settings().blessings, 3, "blessings reset")
+	ns.Look().showRaid = false; ns.settings.raidNoPreset = true
+	o.trackerReset:Click()
+	check(ns.Look().showRaid and not ns.settings.raidNoPreset, "tracker part reset")
+	ns.Widgets.Confirm = Confirm
+	cfg = ns.RaidBuffs.Settings()
 	f.tabs[1]:Click()
 
 	-- in-combat probe
