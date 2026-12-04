@@ -137,6 +137,10 @@ end
 function Catalog.Relevant(c, roles)
 	if c.custom then return true end
 	if not Catalog.UsableByClass(c) then return false end
+	-- what WoWSims sets up for the class, whatever the role tags say (a
+	-- spell power elixir for a holy shock retribution paladin, mana regen
+	-- for a hunter, stamina for a warlock)
+	if Catalog.ClassSimPick(c.id, roles) then return true end
 	if not c.r or c.r == "" then return true end
 	for r in c.r:gmatch(".") do if roles[r] then return true end end
 	return false
@@ -161,7 +165,7 @@ function Catalog.List(kind, showAll, allLevels)
 			for _, c in ipairs(out) do if (c.lvl or 0) <= level then usable[#usable + 1] = c end end
 			out = usable
 		else
-			out = Catalog.BestOnly(out)
+			out = Catalog.BestOnly(out, roles)
 		end
 	end
 	table.sort(out, function(a, b)
@@ -278,11 +282,47 @@ local function SimPick(id)
 	return simPicks[id]
 end
 
+-- Roles of WoWSims' specs (its names), as the talent trees give them.
+local SIM_SPEC_ROLES = {
+	Balance = "C", ["Feral bear"] = "PT", ["Feral cat"] = "PT", Restoration = "H", Holy = "H",
+	Retribution = "P", Elemental = "C", Enhancement = "P", Healer = "H",
+	-- per class where the name is shared
+	PALADIN_Protection = "TP", WARRIOR_Protection = "TP",
+	WARRIOR_DPS = "P", HUNTER_DPS = "P", ROGUE_DPS = "P", MAGE_DPS = "C", WARLOCK_DPS = "C", PRIEST_DPS = "C",
+}
+
+-- Consumables WoWSims picks for a spec of the character's class whose
+-- roles meet the given ones (every spec of the class without roles).
+local pickSets = {} -- "CLASS:roles" -> { [itemID] = true }
+function Catalog.ClassSimPick(id, roles)
+	local class, classID = ns.ClassInfo()
+	local keys = {}
+	for r in pairs(roles or {}) do keys[#keys + 1] = r end
+	table.sort(keys)
+	local key = tostring(class) .. ":" .. (roles and table.concat(keys) or "*")
+	local set = pickSets[key]
+	if not set then
+		set = {}
+		for _, sim in ipairs(ns.WOWSIMS_PRESETS or {}) do
+			if sim.cls == classID then
+				local specRoles = SIM_SPEC_ROLES[(class or "") .. "_" .. sim.spec] or SIM_SPEC_ROLES[sim.spec]
+				local meets = not roles or not specRoles
+				if not meets then
+					for r in specRoles:gmatch(".") do if roles[r] then meets = true break end end
+				end
+				if meets then for _, pick in ipairs(sim.items) do set[pick[1]] = true end end
+			end
+		end
+		pickSets[key] = set
+	end
+	return set[id] or false
+end
+
 -- Keeps, in each bucket, the consumables of its two highest levels, drops
 -- what the character cannot use yet and what is far below its level (unless
 -- WoWSims uses it, like Thistle Tea or the rums).
 local LEVEL_GAP = 25
-function Catalog.BestOnly(list)
+function Catalog.BestOnly(list, roles)
 	local level = UnitLevel and tonumber(UnitLevel("player")) or 60
 	local levels = {}
 	for _, c in ipairs(list) do
@@ -300,7 +340,9 @@ function Catalog.BestOnly(list)
 	local out = {}
 	for _, c in ipairs(list) do
 		local l = c.lvl or 0
-		if l <= level and l >= threshold[Catalog.Bucket(c)] and (l >= level - LEVEL_GAP or SimPick(c.id)) then
+		-- a pick of WoWSims for the class stays whatever its rank
+		local classPick = Catalog.ClassSimPick(c.id, roles)
+		if l <= level and (l >= threshold[Catalog.Bucket(c)] or classPick) and (l >= level - LEVEL_GAP or SimPick(c.id)) then
 			out[#out + 1] = c
 		end
 	end
