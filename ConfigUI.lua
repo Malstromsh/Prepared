@@ -170,8 +170,36 @@ end
 
 local ICON_CROP = ":16:16:0:0:64:64:5:59:5:59|t "
 
-local function PickerEntry(menu, p, c)
+-- What a consumable would add to a set of consumables, for the menus:
+-- "Strength +18" (in a light grey), "Intellect +25, Agility covered"
+-- with what is covered, "adds nothing (Juju Power)". Stats as such for the
+-- consumables outside the elixirs' count (flasks, food...).
+local function Short(text) return #text > 44 and (text:sub(1, 42) .. "...") or text end
+function ConfigUI.GainText(ids, id, raid)
+	local c = ns.Catalog.Get(id)
+	if not c then return "" end
+	if not ns.Stacking.CountsWithElixirs(c) then return c.s and W.Color(GREY, Short(c.s)) or "" end
+	local gain, cover = ns.Stacking.Gain(ids, id, raid)
+	if #gain == 0 then
+		return W.Color("e08040", "adds nothing" .. (cover and (" (" .. ns.Stacking.ShortName(cover) .. ")") or ""))
+	end
+	local got, texts, covered = {}, {}, {}
+	for _, g in ipairs(gain) do got[g.label] = true; texts[#texts + 1] = ns.Stacking.PartText(g) end
+	for _, part in ipairs(ns.Stacking.Parts(c)) do
+		if not got[part.label] then covered[#covered + 1] = part.label end
+	end
+	local text = W.Color("a8d8a8", Short(table.concat(texts, ", ")))
+	if #covered > 0 then text = text .. W.Color("e08040", ", " .. table.concat(covered, ", ") .. " covered") end
+	return text
+end
+
+local function PickerEntry(menu, p, c, raid)
 	local text = "|T" .. ns.Catalog.Icon(c.id) .. ICON_CROP .. ns.Catalog.Name(c.id)
+	-- not in the preset yet: what it would add
+	if not InPreset(p, c.id) then
+		local gain = ConfigUI.GainText(ns.Stacking.PresetIds(p), c.id, raid)
+		if gain ~= "" then text = text .. "  " .. gain end
+	end
 	local cb = menu:CreateCheckbox(text, function() return InPreset(p, c.id) ~= nil end, function()
 		local index = InPreset(p, c.id)
 		if index then ns.Presets.RemoveItem(p, index) else ns.Presets.AddItem(p, c.id) end
@@ -257,6 +285,7 @@ PickerMenu = function(owner, root)
 		end
 	end
 	root:CreateDivider()
+	local raid = ns.Stacking.GroupRaid()
 	for _, kind in ipairs(ns.Catalog.KINDS) do
 		local list = ns.Catalog.List(kind.key, showAll, allLevels)
 		if #list > 0 then
@@ -268,10 +297,10 @@ PickerMenu = function(owner, root)
 				for i, section in ipairs(sections) do
 					if i > 1 then sub:CreateDivider() end
 					sub:CreateTitle(section.label)
-					for _, c in ipairs(section.items) do PickerEntry(sub, p, c) end
+					for _, c in ipairs(section.items) do PickerEntry(sub, p, c, raid) end
 				end
 			else
-				for _, c in ipairs(list) do PickerEntry(sub, p, c) end
+				for _, c in ipairs(list) do PickerEntry(sub, p, c, raid) end
 			end
 		end
 	end
@@ -474,6 +503,90 @@ function ConfigUI.HighlightRows()
 	end
 end
 
+-- The stats line of a consumable and its tooltip lines, from the stacking:
+-- what counts in a light grey, what another gives more of in a dark grey
+-- with its name, an elixir its group's first one keeps out in orange.
+local LIGHT, DARK = "c8c8c8", "6e6e6e"
+function ConfigUI.StackingInfo(c, e, r, beats, conflicts, raid)
+	local lines = {}
+	if not c then return "", lines end
+	local S = ns.Stacking
+	if not (r and #r.parts > 0) then
+		-- no stats to weigh: the old line, and its clashes (flask, food, hand)
+		local info = c.s or ns.Catalog.KIND_LABEL[c.k] or ""
+		if conflicts and not e.off then
+			info = W.Color(ORANGE, "does not stack with " .. table.concat(conflicts, ", "))
+			lines[#lines + 1] = { "Does not stack with " .. table.concat(conflicts, ", ") .. ": one at a time.", 1, 0.6, 0.2 }
+		end
+		return info, lines
+	end
+	local texts = {}
+	for _, part in ipairs(r.parts) do
+		if part.by and not r.blockedBy then
+			texts[#texts + 1] = W.Color(DARK, S.PartText(part) .. " (" .. S.ShortName(part.by) .. ")")
+			if type(part.by) == "string" then
+				lines[#lines + 1] = { S.PartText(part) .. ": overwritten by " .. S.ShortName(part.by)
+					.. " (a raid buff the group gives).", 1, 0.6, 0.2 }
+			else
+				lines[#lines + 1] = { S.PartText(part) .. ": not added, " .. ns.Catalog.Name(part.by)
+					.. " gives as much or more (each stat counts its strongest elixir or scroll).", 1, 0.6, 0.2 }
+			end
+		else
+			texts[#texts + 1] = W.Color(r.blockedBy and DARK or LIGHT, S.PartText(part))
+		end
+	end
+	local info = table.concat(texts, W.Color(DARK, ", "))
+	if e.off then return info, lines end
+	if r.blockedBy then
+		local name = S.ShortName(r.blockedBy)
+		info = W.Color(ORANGE, "not applied: " .. name .. " first") .. "  " .. info
+		lines[#lines + 1] = { "Not applied: same group as " .. ns.Catalog.Name(r.blockedBy) .. " (" .. (c.gn or "")
+			.. "), one at a time; the first in the list applies.", 1, 0.6, 0.2 }
+	elseif beats then
+		info = info .. "  " .. W.Color(ORANGE, "(" .. table.concat(beats, ", ") .. " left out)")
+		lines[#lines + 1] = { table.concat(beats, ", ") .. ": same group (" .. (c.gn or "") .. "), left out for this one.", 1, 0.6, 0.2 }
+	elseif conflicts then
+		-- a clash outside the groups (two flasks, two Well Fed foods, one hand)
+		lines[#lines + 1] = { "Does not stack with " .. table.concat(conflicts, ", ") .. ": one at a time.", 1, 0.6, 0.2 }
+		info = W.Color(ORANGE, "does not stack with " .. table.concat(conflicts, ", "))
+	end
+	return info, lines
+end
+
+-- The selected preset's effective stats: what counts once the stacking is
+-- weighed, main stats first.
+function ConfigUI.StatsTooltip(owner)
+	local p = Selected()
+	if not p then return end
+	local raid = ns.Stacking.GroupRaid()
+	local _, totals = ns.Stacking.Evaluate(ns.Stacking.PresetIds(p), raid)
+	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+	GameTooltip:SetText("What the preset gives")
+	local labels = {}
+	for label in pairs(totals) do labels[#labels + 1] = label end
+	table.sort(labels, function(a, b)
+		local ma, mb = ns.Catalog.MainStatOrder(a) or 99, ns.Catalog.MainStatOrder(b) or 99
+		if ma ~= mb then return ma < mb end
+		return a < b
+	end)
+	local pctLabels = { Crit = true, Hit = true, ["Spell hit"] = true, ["Spell crit"] = true, Dodge = true, Parry = true,
+		Block = true, Haste = true, ["Spell haste"] = true, ["Attack speed"] = true, ["Cast speed"] = true }
+	for _, label in ipairs(labels) do
+		GameTooltip:AddDoubleLine(label, string.format("%+g%s", totals[label], pctLabels[label] and "%" or ""), 1, 1, 1, 0.6, 1, 0.6)
+	end
+	if #labels == 0 then GameTooltip:AddLine("No stats from its consumables.", 0.7, 0.7, 0.7) end
+	local over = {}
+	for _, key in pairs(ns.Stacking.RAID_OVERWRITES) do
+		if raid[key] then over[#over + 1] = ns.RaidBuffs.Label(key) end
+	end
+	table.sort(over)
+	GameTooltip:AddLine(" ")
+	GameTooltip:AddLine("Each stat of the elixirs, scrolls and Jujus counts its strongest one, one 2% crit only, "
+		.. "one elixir of each group" .. (#over > 0 and ("; under " .. table.concat(over, ", ") .. " (your group), their "
+		.. "stat counts the raid buff's") or "") .. ". Rules: WoWSims Forever (ruling R-0054).", 0.7, 0.7, 0.7, true)
+	GameTooltip:Show()
+end
+
 -- Next or previous multiple of the stack (by one with Shift).
 function ConfigUI.StepWant(want, stack, dir, single)
 	want, stack = want or 0, math.max(1, stack or 1)
@@ -569,6 +682,9 @@ local function ItemMenu(owner, root)
 	local inPreset = {}
 	for _, o in ipairs(p.items) do inPreset[o.id] = true end
 	local alts = ns.Catalog.Alternatives(e.id, inPreset, 3, ns.char.showAll)
+	-- the preset without this one, to weigh each alternative in its place
+	local others, raid = {}, ns.Stacking.GroupRaid()
+	for _, id in ipairs(ns.Stacking.PresetIds(p)) do if id ~= e.id then others[#others + 1] = id end end
 	if #alts > 0 then
 		local replace = root:CreateButton("Replace with")
 		for i, sec in ipairs(alts) do
@@ -576,11 +692,11 @@ local function ItemMenu(owner, root)
 			replace:CreateTitle(sec.label)
 			for _, alt in ipairs(sec.items) do
 				local altId = alt.id
-				-- its stats, as the list shows them, rather than its level
-				local stats = alt.s and alt.s ~= "" and alt.s or ""
-				if #stats > 40 then stats = stats:sub(1, 38) .. "..." end
+				-- what it would add in place of this one (the stats, for what
+				-- does not count with the elixirs)
+				local gain = ConfigUI.GainText(others, altId, raid)
 				local b = replace:CreateButton("|T" .. ns.Catalog.Icon(altId) .. ICON_CROP .. ns.Catalog.Name(altId)
-					.. (stats ~= "" and W.Color(GREY, "  " .. stats) or ""), function() ConfigUI.ReplaceItem(p, index, altId) end)
+					.. (gain ~= "" and ("  " .. gain) or ""), function() ConfigUI.ReplaceItem(p, index, altId) end)
 				if b and b.SetTooltip then
 					b:SetTooltip(function(tooltip) if tooltip.SetItemByID then tooltip:SetItemByID(altId) end end)
 				end
@@ -677,7 +793,10 @@ local function CreateItemRow(parent, i)
 	row.hover:SetScript("OnEnter", function(self)
 		local d = self:GetParent().id
 		if d and not ConfigUI.itemDrag then
-			W.ItemTooltip(self, d, { { "Right-click: options. Shift-click: link in chat. Drag: reorder (the tracker follows this order).", 0.6, 0.6, 0.6 } })
+			local lines = {}
+			for _, l in ipairs(self:GetParent().stackLines or {}) do lines[#lines + 1] = l end
+			lines[#lines + 1] = { "Right-click: options. Shift-click: link in chat. Drag: reorder (the tracker follows this order).", 0.6, 0.6, 0.6 }
+			W.ItemTooltip(self, d, lines)
 		end
 	end)
 	row.hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -971,8 +1090,19 @@ function ConfigUI.Create()
 	f.raid = W.DropButton(page, WIDTH - 12 - x - 96, RaidMenu)
 	f.raid:SetPoint("LEFT", f.raidLabel, "LEFT", 96, 0)
 	f.itemsTitle:SetPoint("TOPLEFT", f.raidLabel, "BOTTOMLEFT", 0, -18)
+	-- the preset's effective stats (WoWSims' stacking rules)
+	local okInfo, info = pcall(CreateFrame, "Button", nil, page, "UIPanelInfoButton")
+	if not okInfo or not info then
+		info = CreateFrame("Button", nil, page)
+		info:SetSize(16, 16)
+		W.Text(info, "GameFontNormalSmall", "(?)"):SetPoint("CENTER")
+	end
+	f.statsInfo = info
+	info:SetPoint("LEFT", f.itemsTitle, "RIGHT", 3, 0)
+	info:SetScript("OnEnter", function(self) ConfigUI.StatsTooltip(self) end)
+	info:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.add = W.Button(page, "Add consumable", 120)
-	f.add:SetPoint("LEFT", f.itemsTitle, "LEFT", 96, 0)
+	f.add:SetPoint("LEFT", f.itemsTitle, "LEFT", 112, 0) -- clear of the info button
 	f.add:SetScript("OnClick", function(self) W.OpenMenu(self, PickerMenu) end)
 	f.wowsims = W.Button(page, "From WoWSims", 104)
 	f.wowsims:SetPoint("LEFT", f.add, "RIGHT", 4, 0)
@@ -1177,7 +1307,7 @@ function ConfigUI.Refresh()
 
 	local p = Selected()
 	local hasPreset = p ~= nil
-	for _, w in ipairs({ f.presetIcon, f.mode, f.statePill, f.activation, f.raidLabel, f.raid, f.itemsTitle, f.add, f.wowsims,
+	for _, w in ipairs({ f.presetIcon, f.mode, f.statePill, f.activation, f.raidLabel, f.raid, f.itemsTitle, f.statsInfo, f.add, f.wowsims,
 		f.itemBox, f.itemAdd, f.itemsPanel, f.shopTitle, f.shop, f.bankSeen, f.shopOpen, f.keepHeader }) do
 		w:SetShown(hasPreset)
 	end
@@ -1209,6 +1339,17 @@ function ConfigUI.Refresh()
 	f.raid:SetText(RaidText(p))
 
 	local conflicts = ns.Presets.Conflicts(p)
+	-- what each consumable really adds (WoWSims' stacking rules), with the
+	-- raid buffs the group gives
+	local raid = ns.Stacking.GroupRaid()
+	local stacking = ns.Stacking.Evaluate(ns.Stacking.PresetIds(p), raid)
+	local beaten = {} -- group winner id -> names of the ones it blocks
+	for id, r in pairs(stacking) do
+		if r.blockedBy then
+			beaten[r.blockedBy] = beaten[r.blockedBy] or {}
+			table.insert(beaten[r.blockedBy], ns.Stacking.ShortName(id))
+		end
+	end
 	for i, e in ipairs(p.items) do
 		local row = ConfigUI.itemRows[i] or CreateItemRow(f.content, i)
 		ConfigUI.itemRows[i] = row
@@ -1218,10 +1359,8 @@ function ConfigUI.Refresh()
 		if row.icon.SetDesaturated then row.icon:SetDesaturated(e.off and true or false) end
 		row.icon:SetAlpha(e.off and 0.5 or 1)
 		row.name:SetText(e.off and W.Color(GREY, ns.Catalog.Name(e.id)) or ns.Catalog.Name(e.id))
-		local info = c and c.s or (c and ns.Catalog.KIND_LABEL[c.k]) or ""
-		if conflicts[i] then
-			info = W.Color(ORANGE, "does not stack with " .. table.concat(conflicts[i], ", "))
-		end
+		local info, lines = ConfigUI.StackingInfo(c, e, stacking[e.id], beaten[e.id], conflicts[i], raid)
+		row.stackLines = lines
 		-- weapon stones and oils: the hand, set from the right-click menu
 		if c and ns.Catalog.WEAPON_KINDS[c.k] then
 			info = W.Color(GOLD, e.slot == "oh" and "Off hand" or "Main hand") .. "  " .. info

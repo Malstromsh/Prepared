@@ -12,6 +12,14 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
   when its conditions match (group type, instance type, raid size, places); the first matching
   preset in the list wins. Off: only when forced. Forced: everywhere (`/cons force <name>`,
   `/cons auto`).
+- **Stacking**: what each consumable really adds, by the rules WoWSims Forever simulates (its
+  ruling R-0054, from in-game checks): one elixir of each exclusive group (the first in the list;
+  the five 25 stat + 2% crit elixirs share one), each stat of the elixirs, scrolls, Jujus and Bogling
+  Root counted at its strongest amount only, one 2% crit, and Arcane Intellect, Divine Spirit and
+  Power Word: Fortitude overwriting their stat when the group gives them. Each line greys what
+  another consumable already gives (and names it), its tooltip says why; the item picker and
+  "Replace with" show what an item would add to the preset; the info button beside "Consumables"
+  sums up what the preset gives.
 - **Tracker**: the active preset's consumables with the time left, beside the character sheet or
   floating. A missing consumable stays in the list, greyed, with the count in the bags. An elixir
   of the same exclusive group (they do not stack) counts as done. Auras are hidden from addons in

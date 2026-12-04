@@ -17,6 +17,7 @@ Presets.lua
 Stock.lua
 Tracker.lua
 RaidBuffs.lua
+Stacking.lua
 Widgets.lua
 Skin.lua
 TrackerUI.lua
