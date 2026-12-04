@@ -562,7 +562,7 @@ function ConfigUI.StackingInfo(c, e, r, beats, conflicts, raid)
 		local info = c.s or ns.Catalog.KIND_LABEL[c.k] or ""
 		if conflicts and not e.off then
 			info = W.Color(ORANGE, "does not stack with " .. table.concat(conflicts, ", "))
-			lines[#lines + 1] = { "Does not stack with " .. table.concat(conflicts, ", ") .. ": one at a time.", 1, 0.6, 0.2 }
+			lines[#lines + 1] = { "Does not stack with " .. table.concat(conflicts, ", "), 1, 0.6, 0.2 }
 		end
 		return info, lines
 	end
@@ -571,11 +571,9 @@ function ConfigUI.StackingInfo(c, e, r, beats, conflicts, raid)
 		if part.by and not r.blockedBy then
 			texts[#texts + 1] = W.Color(DARK, S.PartText(part) .. " (" .. S.ShortName(part.by) .. ")")
 			if type(part.by) == "string" then
-				lines[#lines + 1] = { S.PartText(part) .. ": overwritten by " .. S.ShortName(part.by)
-					.. " (a raid buff the group gives).", 1, 0.6, 0.2 }
+				lines[#lines + 1] = { S.PartText(part) .. ": replaced by " .. S.ShortName(part.by), 1, 0.6, 0.2 }
 			else
-				lines[#lines + 1] = { S.PartText(part) .. ": not added, " .. ns.Catalog.Name(part.by)
-					.. " gives as much or more (each stat counts its strongest elixir or scroll).", 1, 0.6, 0.2 }
+				lines[#lines + 1] = { S.PartText(part) .. ": " .. ns.Catalog.Name(part.by) .. " gives as much or more", 1, 0.6, 0.2 }
 			end
 		else
 			texts[#texts + 1] = W.Color(r.blockedBy and DARK or LIGHT, S.PartText(part))
@@ -586,14 +584,13 @@ function ConfigUI.StackingInfo(c, e, r, beats, conflicts, raid)
 	if r.blockedBy then
 		local name = S.ShortName(r.blockedBy)
 		info = W.Color(ORANGE, "not applied: " .. name .. " first") .. "  " .. info
-		lines[#lines + 1] = { "Not applied: same group as " .. ns.Catalog.Name(r.blockedBy) .. " (" .. (c.gn or "")
-			.. "), one at a time; the first in the list applies.", 1, 0.6, 0.2 }
+		lines[#lines + 1] = { "Not applied: " .. ns.Catalog.Name(r.blockedBy) .. " comes first (same group)", 1, 0.6, 0.2 }
 	elseif beats then
 		info = info .. "  " .. W.Color(ORANGE, "(" .. table.concat(beats, ", ") .. " left out)")
-		lines[#lines + 1] = { table.concat(beats, ", ") .. ": same group (" .. (c.gn or "") .. "), left out for this one.", 1, 0.6, 0.2 }
+		lines[#lines + 1] = { table.concat(beats, ", ") .. " left out (same group)", 1, 0.6, 0.2 }
 	elseif conflicts then
 		-- a clash outside the groups (two flasks, two Well Fed foods, one hand)
-		lines[#lines + 1] = { "Does not stack with " .. table.concat(conflicts, ", ") .. ": one at a time.", 1, 0.6, 0.2 }
+		lines[#lines + 1] = { "Does not stack with " .. table.concat(conflicts, ", "), 1, 0.6, 0.2 }
 		info = W.Color(ORANGE, "does not stack with " .. table.concat(conflicts, ", "))
 	end
 	return info, lines
@@ -621,15 +618,6 @@ function ConfigUI.StatsTooltip(owner)
 		GameTooltip:AddDoubleLine(label, string.format("%+g%s", totals[label], pctLabels[label] and "%" or ""), 1, 1, 1, 0.6, 1, 0.6)
 	end
 	if #labels == 0 then GameTooltip:AddLine("No stats from its consumables.", 0.7, 0.7, 0.7) end
-	local over = {}
-	for _, key in pairs(ns.Stacking.RAID_OVERWRITES) do
-		if raid[key] then over[#over + 1] = ns.RaidBuffs.Label(key) end
-	end
-	table.sort(over)
-	GameTooltip:AddLine(" ")
-	GameTooltip:AddLine("Each stat of the elixirs, scrolls and Jujus counts its strongest one, one 2% crit only, "
-		.. "one elixir of each group" .. (#over > 0 and ("; under " .. table.concat(over, ", ") .. " (your group), their "
-		.. "stat counts the raid buff's") or "") .. ". Rules: WoWSims Forever (ruling R-0054).", 0.7, 0.7, 0.7, true)
 	GameTooltip:Show()
 end
 
@@ -838,7 +826,7 @@ local function CreateItemRow(parent, i)
 		if d and not ConfigUI.itemDrag then
 			local lines = {}
 			for _, l in ipairs(self:GetParent().stackLines or {}) do lines[#lines + 1] = l end
-			lines[#lines + 1] = { "Right-click: options. Shift-click: link in chat. Drag: reorder (the tracker follows this order).", 0.6, 0.6, 0.6 }
+			lines[#lines + 1] = { "Right-click: options. Drag: reorder.", 0.6, 0.6, 0.6 }
 			W.ItemTooltip(self, d, lines)
 		end
 	end)
