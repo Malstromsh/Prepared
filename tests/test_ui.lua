@@ -87,6 +87,17 @@ function RUN()
 	WOW.shift = true; row.hover.scripts.OnMouseUp(row.hover, "LeftButton"); WOW.shift = false
 	eq(handled, "|Hitem:" .. p.items[1].id .. "|h[x]|h", "shift-click: the game's modified click with the link")
 	row.hover.scripts.OnMouseUp(row.hover, "RightButton")
+	-- alternatives in the menu: replace keeps the place and the count
+	local first = p.items[1]
+	local alts = ns.Catalog.Alternatives(first.id, { [first.id] = true }, 3)
+	check(#alts >= 1 and #alts <= 2 and #alts[1].items <= 3, "alternatives: up to 3 per section, 2 sections")
+	local altId = alts[1].items[1].id
+	local wantBefore = first.want
+	ns.ConfigUI.ReplaceItem(p, 1, altId)
+	check(p.items[1].id == altId and p.items[1].want == wantBefore, "replaced in place, count kept")
+	ns.ConfigUI.ReplaceItem(p, 1, first.id == altId and first.id or MONGOOSE)
+	row.hover.scripts.OnMouseUp(row.hover, "RightButton")
+	check(WOW.MenuEntry("Replace with"), "Replace with in the menu")
 	local copied
 	local realCopyBox = ns.Widgets.CopyBox
 	ns.Widgets.CopyBox = function(_, value) copied = value end

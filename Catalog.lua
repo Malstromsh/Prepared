@@ -420,6 +420,71 @@ function Catalog.BestOnly(list, roles)
 	return out
 end
 
+-- Alternatives to a consumable, for the "Replace with" menu: per section it
+-- shows in (two at most: its own, then a main stat it also gives), up to
+-- `per` consumables of the same kind: first its other ranks (closest level
+-- first, lower ones included: cheaper), then the others of the section,
+-- highest level first. Only what the character can use at its level and
+-- what suits its roles ("Show all": any role); `exclude` (a set of ids,
+-- the preset's) left out. { { label, items = { c, ... } }, ... }
+function Catalog.Alternatives(id, exclude, per, showAll)
+	local c = byId[id]
+	if not c then return {} end
+	per = per or 3
+	local level = UnitLevel and tonumber(UnitLevel("player")) or 60
+	local roles = Catalog.ActiveRoles()
+	local sections = Catalog.Sections(c) or { Catalog.KIND_LABEL[c.k] or c.k }
+	local bucket, family = Catalog.Bucket(c), Catalog.Family(c)
+	-- far below the character's level: left out, but for the rank just
+	-- under this one (a cheaper Fire Protection Potion)
+	local floor = level - LEVEL_GAP
+	local lowerRank
+	for _, o in pairs(byId) do
+		if o.k == c.k and Catalog.Family(o) == family and (o.lvl or 0) < (c.lvl or 0)
+			and (not lowerRank or (o.lvl or 0) > (lowerRank.lvl or 0)) then
+			lowerRank = o
+		end
+	end
+	local out, shown = {}, {}
+	for i = 1, math.min(2, #sections) do
+		local label = sections[i]
+		local pool = {}
+		for _, o in pairs(byId) do
+			if o.k == c.k and o.id ~= c.id and Catalog.Equivalents(o.id)[1] == o.id and not (exclude and exclude[o.id])
+				and not shown[o.id] and (o.lvl or 0) <= level and ((o.lvl or 0) >= floor or o == lowerRank
+					or ((Catalog.Family(o) == family or Catalog.Bucket(o) == bucket) and (o.lvl or 0) >= (c.lvl or 0)))
+				and (showAll or Catalog.Relevant(o, roles)) then
+				local inSection = true
+				if Catalog.Sections(c) then
+					inSection = false
+					for _, l in ipairs(Catalog.Sections(o) or {}) do if l == label then inSection = true break end end
+				end
+				if inSection then pool[#pool + 1] = o end
+			end
+		end
+		-- its other ranks first (same family), then what replaces it (same
+		-- bucket), then the rest of the section; ranks by closest level
+		local function Rank(o)
+			if Catalog.Family(o) == family then return 0 end
+			return Catalog.Bucket(o) == bucket and 1 or 2
+		end
+		table.sort(pool, function(a, b)
+			local ra, rb = Rank(a), Rank(b)
+			if ra ~= rb then return ra < rb end
+			if ra < 2 then
+				local da, db = math.abs((a.lvl or 0) - (c.lvl or 0)), math.abs((b.lvl or 0) - (c.lvl or 0))
+				if da ~= db then return da < db end
+			end
+			if (a.lvl or 0) ~= (b.lvl or 0) then return (a.lvl or 0) > (b.lvl or 0) end
+			return a.n < b.n
+		end)
+		local items = {}
+		for j = 1, math.min(per, #pool) do items[j] = pool[j]; shown[pool[j].id] = true end
+		if #items > 0 then out[#out + 1] = { label = label, items = items } end
+	end
+	return out
+end
+
 -- Every consumable of the same exclusive group (they do not stack).
 function Catalog.GroupMembers(c)
 	local out = {}

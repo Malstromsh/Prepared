@@ -69,6 +69,17 @@ function RUN()
 	eq(ns.Catalog.Section(ns.Catalog.Get(13455)), "Protection", "stoneshield: protection")
 	eq(ns.Catalog.Section(ns.Catalog.Get(18253)), "Health and mana", "rejuvenation: health and mana")
 	check(ns.Catalog.Stacks(21114), "Rumsey Rum Dark stacks with food")
+	-- alternatives: other ranks first, then the section; the main stat too
+	ns.char.roles = { P = true }
+	local mg = ns.Catalog.Alternatives(MONGOOSE, {}, 3)
+	check(mg[1].label == "Critical Strike" and mg[2] and mg[2].label == "Agility", "mongoose: crit, then agility")
+	local agi = {}
+	for _, o in ipairs(mg[2].items) do agi[o.n] = true end
+	check(agi["Elixir of Greater Agility"], "an agility alternative: Greater Agility")
+	local gfp = ns.Catalog.Alternatives(13457, {}, 3) -- Greater Fire Protection
+	eq(gfp[1].items[1].n, "Fire Protection Potion", "protection potion: its other rank first")
+	ns.char.roles = nil
+
 	-- explosives needing Engineering: only for engineers (Ez-Thro for all)
 	GetNumSkillLines = function() return #WOW.skills end
 	GetSkillLineInfo = function(i) return WOW.skills[i] end

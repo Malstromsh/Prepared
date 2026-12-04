@@ -517,6 +517,18 @@ end
 local KEEP_CENTER = 71 -- the count's middle, from the right edge of a row
 local NAME_RIGHT = 120
 
+-- Another consumable in place of one, keeping its place in the list, its
+-- count to keep, its hand and whether it is in use.
+function ConfigUI.ReplaceItem(p, index, newId)
+	local e = p and p.items[index]
+	if not e or e.id == newId then return end
+	for _, o in ipairs(p.items) do if o.id == newId then return end end
+	e.id = newId
+	local c = ns.Catalog.Get(newId)
+	if not (c and ns.Catalog.WEAPON_KINDS[c.k]) then e.slot = nil end
+	ns.Presets.Changed()
+end
+
 -- Right-click menu of a consumable line: in use, weapon hand, how many to
 -- keep, order, link, remove.
 local function ItemMenu(owner, root)
@@ -545,6 +557,25 @@ local function ItemMenu(owner, root)
 		end
 		keep:CreateRadio("None (track only)", function() return (e.want or 0) == 0 end,
 			function() e.want, e.stackPending = 0, nil; ns.Presets.Changed() end)
+	end
+	-- alternatives: its other ranks, the others of its sections
+	local inPreset = {}
+	for _, o in ipairs(p.items) do inPreset[o.id] = true end
+	local alts = ns.Catalog.Alternatives(e.id, inPreset, 3, ns.char.showAll)
+	if #alts > 0 then
+		local replace = root:CreateButton("Replace with")
+		for i, sec in ipairs(alts) do
+			if i > 1 then replace:CreateDivider() end
+			replace:CreateTitle(sec.label)
+			for _, alt in ipairs(sec.items) do
+				local altId = alt.id
+				local b = replace:CreateButton("|T" .. ns.Catalog.Icon(altId) .. ICON_CROP .. ns.Catalog.Name(altId)
+					.. W.Color(GREY, "  " .. (alt.lvl or 0)), function() ConfigUI.ReplaceItem(p, index, altId) end)
+				if b and b.SetTooltip then
+					b:SetTooltip(function(tooltip) if tooltip.SetItemByID then tooltip:SetItemByID(altId) end end)
+				end
+			end
+		end
 	end
 	root:CreateDivider()
 	local n = #p.items
