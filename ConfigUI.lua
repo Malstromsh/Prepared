@@ -11,6 +11,7 @@ ns.ConfigUI = ConfigUI
 
 local WIDTH, HEIGHT = 520, 540
 local DRAWER_W = 240 -- the previews, beside the window on the Settings tab
+ConfigUI.DRAWER_W = DRAWER_W
 local HEADER_H, FOOTER_H = 58, 40 -- header band under the title bar, footer band
 local PAGE_RAID, PAGE_SETTINGS = 2, 3 -- the tabs: Presets, Raid buffs, Settings
 ConfigUI.PAGE_RAID, ConfigUI.PAGE_SETTINGS = PAGE_RAID, PAGE_SETTINGS
@@ -1280,8 +1281,8 @@ function ConfigUI.SelectPage(i)
 		local S = ns.Skin.On() and ns.Skin.Handle()
 		if S and S.SetTabSelection and tab.skinned then pcall(S.SetTabSelection, tab, j == i) end
 	end
-	-- kept on screen with the previews' drawer on the Settings tab
-	if f.SetClampRectInsets then f:SetClampRectInsets(0, i == PAGE_SETTINGS and DRAWER_W or 0, 0, 0) end
+	-- kept on screen with the previews' drawer (Settings and Raid buffs tabs)
+	if f.SetClampRectInsets then f:SetClampRectInsets(0, (i == PAGE_SETTINGS or i == PAGE_RAID) and DRAWER_W or 0, 0, 0) end
 	ConfigUI.Refresh()
 	ConfigUI.SettingsShownChanged()
 end

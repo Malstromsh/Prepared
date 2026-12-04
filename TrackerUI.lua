@@ -601,7 +601,9 @@ function TrackerUI.CreatePreview(parent)
 	return f
 end
 
-function TrackerUI.DrawPreview(f, room)
+-- opts (the Raid buffs tab): rows = its consumable lines, raid = its raid
+-- buff lines (shown when the tracker shows raid buffs).
+function TrackerUI.DrawPreview(f, room, opts)
 	local look, now = ns.Look(), GetTime()
 	ApplyFrameLook(f, look)
 	local scale = math.min(look.scale or 1, room / Width())
@@ -613,10 +615,11 @@ function TrackerUI.DrawPreview(f, room)
 		{ id = 12404, state = "active", expires = now + 1500, duration = 1800, bags = 8, entry = { want = 10, slot = "mh" } },
 		{ id = 21151, state = "missing", bags = 0, entry = { want = 5 } },
 	}
-	local raid = look.showRaid and {
+	local raid = look.showRaid and ((opts and opts.raid) or {
 		{ raid = true, key = "fort", label = "Fortitude", state = "active", expires = now + 1500, duration = 1800 },
 		{ raid = true, key = "kings", label = "Blessing of Kings", state = "missing" },
-	} or {}
+	}) or {}
+	if opts and opts.rows then rows = opts.rows end
 	Draw(f, "Raid night", "", rows, raid,
 		ShopShown(look) and "Shopping: 1 in bank, 1 to get" or nil, look, now, "allup", ns.ICON)
 	return scale

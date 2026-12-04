@@ -95,6 +95,13 @@ function RaidBuffs.Settings()
 	return raid
 end
 
+-- Moves a blessing to another place in the priority.
+function RaidBuffs.MoveBlessingTo(from, to)
+	local list = RaidBuffs.Settings().blessings
+	if not list[from] or not list[to] or from == to then return end
+	table.insert(list, to, table.remove(list, from))
+end
+
 -- Moves a blessing up (-1) or down (+1) in the priority.
 function RaidBuffs.MoveBlessing(index, dir)
 	local list = RaidBuffs.Settings().blessings

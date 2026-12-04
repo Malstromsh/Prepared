@@ -145,10 +145,19 @@ function ConfigUI.CreateRaidPage(f)
 	o.paladins:SetPoint("TOPLEFT", s.panel, "TOPLEFT", 12, -s.y - 2)
 	s.y = s.y + 18
 	o.blessings = {}
+	o.dropLine = s.panel:CreateTexture(nil, "OVERLAY")
+	o.dropLine:SetHeight(2)
+	o.dropLine:SetColorTexture(1, 0.82, 0, 1)
+	o.dropLine:Hide()
 	for i = 1, #ns.RaidBuffs.BLESSINGS do
-		local row = CreateFrame("Frame", nil, s.panel)
+		local row = CreateFrame("Button", nil, s.panel)
+		row.index = i
 		row:SetSize(sw - 16, ROW - 2)
 		s:Add(row, ROW, 8)
+		row.highlight = row:CreateTexture(nil, "BACKGROUND")
+		row.highlight:SetAllPoints()
+		row.highlight:SetColorTexture(1, 1, 1, 0.06)
+		row.highlight:Hide()
 		row.rank = W.Text(row, "GameFontNormal", i .. ".")
 		row.rank:SetPoint("LEFT", row, "LEFT", 4, 0)
 		row.icon = Icon(row, 18)
@@ -157,21 +166,66 @@ function ConfigUI.CreateRaidPage(f)
 		row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
 		row.remove = ns.Skin.Track("close", SmallButton(row, "UIPanelCloseButton", "x"))
 		row.remove:SetPoint("RIGHT", row, "RIGHT", 0, 0)
-		row.down = SmallButton(row, "UIPanelScrollDownButtonTemplate", "v")
-		row.down:SetPoint("RIGHT", row.remove, "LEFT", -4, 0)
-		row.up = SmallButton(row, "UIPanelScrollUpButtonTemplate", "^")
-		row.up:SetPoint("RIGHT", row.down, "LEFT", -2, 0)
 		row.status = W.Text(row, "GameFontHighlightSmall")
-		row.status:SetPoint("RIGHT", row.up, "LEFT", -10, 0)
-		row.up:SetScript("OnClick", function() ns.RaidBuffs.MoveBlessing(i, -1); ns.Presets.Changed(); ConfigUI.RefreshRaid() end)
-		row.down:SetScript("OnClick", function() ns.RaidBuffs.MoveBlessing(i, 1); ns.Presets.Changed(); ConfigUI.RefreshRaid() end)
+		row.status:SetPoint("RIGHT", row.remove, "LEFT", -10, 0)
 		row.remove:SetScript("OnClick", function()
 			table.remove(ns.RaidBuffs.Settings().blessings, i)
 			ns.Presets.Changed()
 			ConfigUI.RefreshRaid()
 		end)
+		-- drag to reorder, as the consumables: a shadow follows the cursor
+		row:RegisterForDrag("LeftButton")
+		row:SetScript("OnEnter", function(self)
+			if ConfigUI.blessingDrag then return end
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetText(self.name:GetText() or "")
+			GameTooltip:AddLine("Drag: reorder.", 0.6, 0.6, 0.6)
+			GameTooltip:Show()
+		end)
+		row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		row:SetScript("OnDragStart", function(self)
+			GameTooltip:Hide()
+			ConfigUI.blessingDrag = self.index
+			self:SetAlpha(0.4)
+			local g = ConfigUI.DragGhost()
+			g.icon:SetTexture(self.icon:GetTexture())
+			g.text:SetText(self.name:GetText())
+			g:Show()
+		end)
+		row:SetScript("OnDragStop", function(self)
+			local from = ConfigUI.blessingDrag
+			ConfigUI.blessingDrag = nil
+			self:SetAlpha(1)
+			ConfigUI.DragGhost():Hide()
+			o.dropLine:Hide()
+			local target = ConfigUI.BlessingRowUnderMouse()
+			if from and target and target.index ~= from then
+				ns.RaidBuffs.MoveBlessingTo(from, target.index)
+				ns.Presets.Changed()
+			end
+			ConfigUI.RefreshRaid()
+		end)
 		o.blessings[i] = row
 	end
+	-- the hovered line lit; while dragging, where the line would go
+	local hover = CreateFrame("Frame", nil, s.panel)
+	hover:SetScript("OnUpdate", function()
+		local hovered = ConfigUI.BlessingRowUnderMouse()
+		for _, row in ipairs(o.blessings) do
+			local on = row == hovered and not ConfigUI.blessingDrag
+			if row.highlight:IsShown() ~= on then row.highlight:SetShown(on) end
+		end
+		local from = ConfigUI.blessingDrag
+		if from and hovered and hovered.index ~= from then
+			local edge = hovered.index < from and "TOP" or "BOTTOM"
+			o.dropLine:ClearAllPoints()
+			o.dropLine:SetPoint(edge .. "LEFT", hovered, edge .. "LEFT", 0, 0)
+			o.dropLine:SetPoint(edge .. "RIGHT", hovered, edge .. "RIGHT", 0, 0)
+			o.dropLine:Show()
+		elseif o.dropLine:IsShown() then
+			o.dropLine:Hide()
+		end
+	end)
 	o.addBlessing = W.DropButton(s.panel, 200, function(_, root)
 		local cfg = ns.RaidBuffs.Settings()
 		for _, key in ipairs(ns.RaidBuffs.BLESSINGS) do
@@ -188,10 +242,49 @@ function ConfigUI.CreateRaidPage(f)
 	end)
 	o.addBlessing:SetText("Add a blessing")
 	s:Add(o.addBlessing, ROW + 2, 12)
-	s:Help("One blessing per paladin: with two paladins in the group, the first two of the list are expected.",
+	s:Help("One blessing per paladin: with two paladins in the group, the first two of the list are expected. Drag a line to reorder.",
 		"The others show only when on you. A blessing missing from the list shows as not wanted when a paladin could give the right one.")
 	y = s:Done()
 	content:SetHeight(y + 20)
+
+	-- the tracker as it would look in a raid, beside the window
+	local d = CreateFrame("Frame", nil, page, "BackdropTemplate")
+	o.drawer = d
+	d:SetPoint("TOPLEFT", f, "TOPRIGHT", -2, -24)
+	d:SetPoint("BOTTOMLEFT", f, "BOTTOMRIGHT", -2, 6)
+	d:SetWidth(ConfigUI.DRAWER_W)
+	d:EnableMouse(true)
+	if d.SetBackdrop then
+		d:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+			edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+		d:SetBackdropColor(0.05, 0.05, 0.05, 0.92)
+		d:SetBackdropBorderColor(0.5, 0.5, 0.5, 0.9)
+	end
+	ns.Skin.Track("frame", d)
+	o.previewRoom = ConfigUI.DRAWER_W - 24
+	o.previewCaption = W.Heading(d, "Tracker")
+	o.previewCaption:SetPoint("TOPLEFT", d, "TOPLEFT", 12, -12)
+	o.previewCaption.line:SetWidth(o.previewRoom)
+	o.previewNote = W.Text(d, "GameFontDisableSmall", "in a raid with two paladins")
+	o.previewNote:SetPoint("LEFT", o.previewCaption, "RIGHT", 8, 0)
+	-- an unscaled holder: the anchor offsets of a scaled frame are scaled too
+	local holder = CreateFrame("Frame", nil, d)
+	holder:SetSize(1, 1)
+	holder:SetPoint("TOPLEFT", o.previewCaption, "BOTTOMLEFT", 0, -10)
+	o.preview = ns.TrackerUI.CreatePreview(d)
+	o.preview:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+	o.hiddenNote = W.Text(d, "GameFontDisableSmall", "The tracker does not show the raid buffs.")
+	o.hiddenNote:SetPoint("TOPLEFT", o.preview, "BOTTOMLEFT", 0, -10)
+	o.hiddenNote:SetWidth(o.previewRoom)
+	o.hiddenNote:SetJustifyH("LEFT")
+	-- how the tracker draws its lines (compact, only what needs a refresh)
+	-- is the Settings tab's: said here, with a way there
+	o.layoutNote = W.Text(d, "GameFontDisableSmall")
+	o.layoutNote:SetWidth(o.previewRoom)
+	o.layoutNote:SetJustifyH("LEFT")
+	o.layoutLink = W.Button(d, "Tracker settings", 130, 22)
+	o.layoutLink:SetPoint("TOPLEFT", o.layoutNote, "BOTTOMLEFT", 0, -6)
+	o.layoutLink:SetScript("OnClick", function() ConfigUI.SelectPage(ConfigUI.PAGE_SETTINGS) end)
 
 	-- where each buff stands, kept current while the tab is shown
 	local elapsed = 0
@@ -202,6 +295,14 @@ function ConfigUI.CreateRaidPage(f)
 		ConfigUI.RefreshRaid()
 	end)
 	return page
+end
+
+function ConfigUI.BlessingRowUnderMouse()
+	local o = ConfigUI.raidOptions
+	if not o then return end
+	for _, row in ipairs(o.blessings) do
+		if row:IsShown() and row:IsMouseOver() then return row end
+	end
 end
 
 function ConfigUI.RefreshRaid()
@@ -232,9 +333,48 @@ function ConfigUI.RefreshRaid()
 			row.name:SetText(ns.RaidBuffs.Label(key))
 			local expected = (i <= paladins) or (paladins > 0 and "later") or true
 			row.status:SetText(ConfigUI.RaidStatus(key, expected))
-			row.up:SetEnabled(i > 1)
-			row.down:SetEnabled(i < n)
 		end
 	end
 	o.addBlessing:SetShown(n < #ns.RaidBuffs.BLESSINGS)
+	ConfigUI.DrawRaidPreview()
+end
+
+-- Sample lines for the preview: a raid with every class and two paladins.
+local SAMPLES = {
+	fort = { "active", 1500, 1800 }, mark = { "active", 1100, 1800 }, ai = { "low", 90, 1800 },
+	spirit = { "missing" }, bshout = { "active", 80, 120 },
+}
+function ConfigUI.RaidPreviewRows()
+	local cfg, now, out = ns.RaidBuffs.Settings(), GetTime(), {}
+	local function add(key, sample, label)
+		out[#out + 1] = { raid = true, key = key, label = label or ns.RaidBuffs.Label(key), state = sample[1],
+			expires = sample[2] and (now + sample[2]) or nil, duration = sample[3] }
+	end
+	for _, key in ipairs(ns.RaidBuffs.BUFF_ORDER) do
+		if not cfg.off[key] and SAMPLES[key] then add(key, SAMPLES[key]) end
+	end
+	for i, key in ipairs(cfg.blessings) do
+		if i == 1 then add(key, { "active", 600, 900 }) elseif i == 2 then add(key, { "missing" }) end
+	end
+	if not cfg.off.healthstone then add("healthstone", { "healthstone" }, "Healthstone") end
+	return out
+end
+
+function ConfigUI.DrawRaidPreview()
+	local o = ConfigUI.raidOptions
+	if not (o and o.preview and o.drawer:IsVisible()) then return end
+	local now = GetTime()
+	ns.TrackerUI.DrawPreview(o.preview, o.previewRoom, {
+		rows = { { id = 13510, state = "active", expires = now + 6120, duration = 7200, bags = 3, entry = { want = 5 } } },
+		raid = ConfigUI.RaidPreviewRows(),
+	})
+	local look = ns.Look()
+	o.hiddenNote:SetShown(not look.showRaid)
+	o.layoutNote:ClearAllPoints()
+	o.layoutNote:SetPoint("TOPLEFT", look.showRaid and o.preview or o.hiddenNote, "BOTTOMLEFT", 0, -12)
+	local parts = {}
+	if look.compact then parts[#parts + 1] = "compact" end
+	if look.onlyDue then parts[#parts + 1] = "only what needs a refresh" end
+	o.layoutNote:SetText("Layout of the tracker (consumables and raid buffs alike): "
+		.. (#parts > 0 and table.concat(parts, ", ") or "full lines, everything listed") .. ".")
 end

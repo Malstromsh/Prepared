@@ -115,9 +115,21 @@ function RUN()
 	o.buffs.ai.check:SetChecked(false); o.buffs.ai.check:Click()
 	check(cfg.off.ai, "Intellect turned off from the tab")
 	check(o.buffs.ai.status.text:find("Not tracked") or o.buffs.ai.status.text:find("On you"), "Intellect: not tracked")
-	o.blessings[2].up:Click()
-	eq(cfg.blessings[1], "kings", "Kings moved up")
-	check(not o.blessings[1].up:IsEnabled() and o.blessings[1].down:IsEnabled(), "first row: up greyed")
+	-- drag Kings above Might
+	local b1, b2 = o.blessings[1], o.blessings[2]
+	b2.scripts.OnDragStart(b2)
+	b1.IsMouseOver = function() return true end
+	b2.IsMouseOver = function() return false end
+	b2.scripts.OnDragStop(b2)
+	b1.IsMouseOver = nil; b2.IsMouseOver = nil
+	eq(cfg.blessings[1], "kings", "Kings dragged up")
+	check(ns.ConfigUI.blessingDrag == nil and not ns.ConfigUI.DragGhost():IsShown(), "drag over")
+	-- the preview beside the tab: the raid lines from the choices
+	local prev = ns.ConfigUI.RaidPreviewRows()
+	local keys = {}
+	for _, r in ipairs(prev) do keys[r.key] = r.state end
+	check(not keys.ai and keys.kings == "active" and keys.might == "missing", "preview: Intellect off, Kings then Might")
+	check(o.drawer:IsVisible(), "preview drawer shown with the tab")
 	o.blessings[2].remove:Click()
 	eq(#cfg.blessings, 1, "Might removed")
 	o.addBlessing:Click()
