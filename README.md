@@ -82,3 +82,18 @@ python3 tests/run.py
 ```
 
 Runs the addon in Lua 5.1 (lupa) against a mocked WoW API.
+
+## Updating from WoWSims
+
+WoWSims Forever (https://github.com/wowsims/forever, MIT) is updated often and is the reference for
+the consumables, the specs' setups and the stacking rules (its `docs/rulings`). To follow it:
+
+```sh
+python3 tools/update_wowsims.py            # sparse checkout in ../.wowsims-forever
+```
+
+It regenerates `Data.lua` and `WowSimsPresets.lua`, lists the consumables added, removed, regrouped
+or whose stats changed, the rulings and evidence about consumables changed since the last update
+(`tools/WOWSIMS_VERSION`), and runs the tests: `test_wowsims.lua` (every WoWSims pick offered to its
+spec) and `test_stacking.lua` (the ruling R-0054's examples) tell when the addon has to follow.
+
