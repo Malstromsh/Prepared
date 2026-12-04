@@ -220,9 +220,15 @@ function ConfigUI.CreatePasteWindow()
 	f.box:SetHeight(120)
 	f.box:SetScript("OnEscapePressed", function() f:Hide() end)
 	f.scroll:SetScrollChild(f.box)
-	-- a click anywhere in the panel types in the box
+	-- a click anywhere in the panel, the scroll frame or the window types in
+	-- the box (the box itself is only as tall as its text)
+	local function focus() f.box:SetFocus() end
 	panel:EnableMouse(true)
-	panel:SetScript("OnMouseDown", function() f.box:SetFocus() end)
+	panel:SetScript("OnMouseDown", focus)
+	f.scroll:EnableMouse(true)
+	f.scroll:SetScript("OnMouseDown", focus)
+	f:SetScript("OnMouseDown", focus)
+	f.scroll:SetScript("OnSizeChanged", function(self, _, h) f.box:SetHeight(math.max(h or 0, 20)) end)
 	f.ok = W.Button(f, "Next", 120, 24)
 	f.ok:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -4, 12)
 	f.cancel = W.Button(f, CANCEL or "Cancel", 120, 24)
