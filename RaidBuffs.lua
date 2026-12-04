@@ -51,8 +51,10 @@ function RaidBuffs.Label(key)
 end
 
 -------------------------------------------------------------------------------
--- Preset settings: p.raid = { off = { key = true }, blessings = { keys by
--- priority } }; defaults from the class and roles.
+-- The character's raid buffs settings (the Raid buffs tab): ns.char.raid =
+-- { off = { key = true }, blessings = { keys by priority } }; defaults from
+-- the class and roles. Older versions kept them in each preset (p.raid):
+-- the active preset's, else the first one's, are taken over once.
 -------------------------------------------------------------------------------
 function RaidBuffs.Defaults(class)
 	local roles = ns.Catalog.ActiveRoles()
@@ -65,16 +67,40 @@ function RaidBuffs.Defaults(class)
 	return { off = off, blessings = blessings }
 end
 
-function RaidBuffs.Settings(p)
-	if not p then return nil end
-	if not p.raid then p.raid = RaidBuffs.Defaults(p.class) end
-	p.raid.off = p.raid.off or {}
-	p.raid.never = nil -- older versions
-	p.raid.blessings = p.raid.blessings or {}
-	for i = #p.raid.blessings, 1, -1 do
-		if not FAMILIES[p.raid.blessings[i]] then table.remove(p.raid.blessings, i) end -- not on Forever
+local function Copy(raid)
+	local off, blessings = {}, {}
+	for k, v in pairs(raid.off or {}) do off[k] = v end
+	for i, k in ipairs(raid.blessings or {}) do blessings[i] = k end
+	return { off = off, blessings = blessings }
+end
+
+function RaidBuffs.Settings()
+	local char = ns.char
+	if not char then return nil end
+	if not char.raid then
+		local from = ns.Presets and ns.Presets.Active and ns.Presets.Active()
+		from = from and from.raid
+		if not from and ns.Presets and ns.Presets.Mine then
+			for _, q in ipairs(ns.Presets.Mine()) do if q.raid then from = q.raid; break end end
+		end
+		char.raid = from and Copy(from) or RaidBuffs.Defaults(ns.ClassInfo())
 	end
-	return p.raid
+	local raid = char.raid
+	raid.off = raid.off or {}
+	raid.never = nil -- older versions
+	raid.blessings = raid.blessings or {}
+	for i = #raid.blessings, 1, -1 do
+		if not FAMILIES[raid.blessings[i]] then table.remove(raid.blessings, i) end -- not on Forever
+	end
+	return raid
+end
+
+-- Moves a blessing up (-1) or down (+1) in the priority.
+function RaidBuffs.MoveBlessing(index, dir)
+	local list = RaidBuffs.Settings().blessings
+	local to = index + dir
+	if not list[index] or not list[to] then return end
+	list[index], list[to] = list[to], list[index]
 end
 
 -------------------------------------------------------------------------------
@@ -176,12 +202,9 @@ end
 function RaidBuffs.Rows(p)
 	local roster = RaidBuffs.Roster()
 	if not roster then return {} end
-	-- without a preset: only with the setting, and the default choices for
-	-- the character (its class and roles)
-	local cfg
-	if p then cfg = RaidBuffs.Settings(p)
-	elseif ns.settings.raidNoPreset then cfg = RaidBuffs.Defaults(ns.ClassInfo())
-	else return {} end
+	-- without a preset: only with the setting
+	if not p and not ns.settings.raidNoPreset then return {} end
+	local cfg = RaidBuffs.Settings()
 	local snap, now, rows = RaidBuffs.snapshot, GetTime(), {}
 	local function add(key, rec, state)
 		rec = rec or {}
@@ -224,6 +247,25 @@ function RaidBuffs.Rows(p)
 		if n == 0 then rows[#rows + 1] = { raid = true, key = "healthstone", label = "Healthstone", state = "healthstone" } end
 	end
 	return rows
+end
+
+-- Where one buff stands now, for the Raid buffs tab: { group (in one),
+-- count (of its class in the group, its party for Battle Shout), rec (on
+-- the character), left (seconds), stones (healthstones in the bags) }.
+function RaidBuffs.Status(key)
+	local roster = RaidBuffs.Roster()
+	local out = { group = roster ~= nil, count = 0, stones = 0 }
+	if key == "healthstone" then
+		out.count = roster and roster.classes.WARLOCK or 0
+		for _, id in ipairs(HEALTHSTONE_IDS) do out.stones = out.stones + ns.Stock.Bags(id) end
+		return out
+	end
+	local fam = FAMILIES[key]
+	if roster and fam then out.count = (fam.party and roster.party or roster.classes)[fam.class] or 0 end
+	local now = GetTime()
+	out.rec = Alive(RaidBuffs.snapshot[key], now)
+	if out.rec and out.rec.expires and out.rec.expires > 0 then out.left = out.rec.expires - now end
+	return out
 end
 
 function RaidBuffs.OnLogin()

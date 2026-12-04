@@ -121,9 +121,9 @@ function RUN()
 	-- the Appearance tab
 	ns.ConfigUI.Show()
 	local f = ShConsumsConfig
-	f.tabs[2]:Click()
+	f.tabs[3]:Click()
 	check(f.settingsPage:IsShown() and not f.presetsPage:IsShown(), "settings tab")
-	eq(#f.tabs, 2, "two tabs: presets and settings")
+	eq(#f.tabs, 3, "three tabs: presets, raid buffs, settings")
 	local o = ns.ConfigUI.look
 	o.width:Click()
 	WOW.MenuClick("Narrow")

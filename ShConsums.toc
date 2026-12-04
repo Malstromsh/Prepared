@@ -25,4 +25,5 @@ Prep.lua
 Rebuff.lua
 RowClicks.lua
 ConfigUI.lua
+RaidUI.lua
 Commands.lua

@@ -25,10 +25,14 @@ function RUN()
 	ns.Presets.Force(p.id)
 
 	-- defaults for a feral druid (physical + tank)
-	local cfg = ns.RaidBuffs.Settings(p)
+	local cfg = ns.RaidBuffs.Settings()
 	eq(table.concat(cfg.blessings, ","), "kings,might,wisdom", "tank blessings by priority")
-	p.raid.blessings = { "kings", "light", "might", "sanctuary", "wisdom" } -- an older preset
-	cfg = ns.RaidBuffs.Settings(p)
+	check(ns.char.raid == cfg, "kept for the character, not in the preset")
+	ns.char.raid = nil
+	p.raid = { off = { mark = true }, blessings = { "kings", "light", "might", "sanctuary", "wisdom" } } -- an older preset
+	cfg = ns.RaidBuffs.Settings()
+	check(cfg.off.mark and cfg ~= p.raid, "an older preset's choices taken over")
+	cfg.off.mark = nil
 	eq(table.concat(cfg.blessings, ","), "kings,might,wisdom", "Light and Sanctuary dropped: not on Forever")
 	check(not cfg.off.ai, "druid uses mana: Intellect expected")
 
@@ -99,17 +103,30 @@ function RUN()
 	check(header and header == 3, "Raid buffs header after the consumables' header and line")
 	check(wis and ns.TrackerUI.rows[wis].right.text:find("not wanted"), "Wisdom line: not wanted")
 
-	-- the editor's raid buffs dropdown
+	-- the Raid buffs tab
 	ns.ConfigUI.Show()
 	local f = ShConsumsConfig
-	ns.ConfigUI.selected = p.id; ns.ConfigUI.Refresh()
-	check(f.raid.text:find("Might > Kings"), "summary: " .. tostring(f.raid.text))
-	f.raid:Click()
-	WOW.MenuClick("Arcane Intellect")
-	check(cfg.off.ai, "Intellect turned off from the menu")
-	f.raid:Click()
-	WOW.MenuClick("Move down")
+	f.tabs[2]:Click()
+	check(f.raidPage:IsShown() and not f.presetsPage:IsShown(), "raid buffs tab")
+	local o = ns.ConfigUI.raidOptions
+	check(o.blessings[1].name.text == "Blessing of Might" and o.blessings[2].name.text == "Blessing of Kings", "blessings listed by priority")
+	check(not o.blessings[3]:IsShown() and o.addBlessing:IsShown(), "two listed: the third row hidden, Add a blessing")
+	check(o.buffs.fort.status.text:find("On you") or o.buffs.fort.status.text:find("Missing"), "Fortitude status: " .. tostring(o.buffs.fort.status.text))
+	o.buffs.ai.check:SetChecked(false); o.buffs.ai.check:Click()
+	check(cfg.off.ai, "Intellect turned off from the tab")
+	check(o.buffs.ai.status.text:find("Not tracked") or o.buffs.ai.status.text:find("On you"), "Intellect: not tracked")
+	o.blessings[2].up:Click()
 	eq(cfg.blessings[1], "kings", "Kings moved up")
+	check(not o.blessings[1].up:IsEnabled() and o.blessings[1].down:IsEnabled(), "first row: up greyed")
+	o.blessings[2].remove:Click()
+	eq(#cfg.blessings, 1, "Might removed")
+	o.addBlessing:Click()
+	WOW.MenuClick("Blessing of Might")
+	eq(cfg.blessings[2], "might", "Might added back")
+	o.show:SetChecked(false); o.show:Click()
+	check(not ns.Look().showRaid and not o.noPreset:IsEnabled(), "tracker toggle; without a preset greyed")
+	o.show:SetChecked(true); o.show:Click()
+	f.tabs[1]:Click()
 
 	-- in-combat probe
 	WOW.state.combat = true

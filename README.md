@@ -40,13 +40,16 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
   `/cons button` back on) or follows the tracker on the character sheet.
 - **Raid buffs** (in a group): a section of the tracker lists the class buffs the group can give
   (Fortitude, Divine Spirit, Arcane Intellect, Mark of the Wild, Battle Shout from the own party) and
-  the paladin blessings: each preset lists them by priority and expects as many as there are paladins.
-  A blessing not listed shows as not wanted. A healthstone is expected when a warlock is there.
+  the paladin blessings, by priority, as many expected as there are paladins. A blessing not listed
+  shows as not wanted. A healthstone is expected when a warlock is there. All of it is set in the
+  **Raid buffs** tab, for the character (not per preset): shown in the tracker or not, also without a
+  preset, the buffs expected, the blessings' order (arrows), and where each stands now (on you,
+  missing, nobody in the group to give it).
   `/cons probe` tells whether the game lets addons read the player's buffs in combat (probed in the
   first fight with a raid buff on); when it does, they are read in combat too.
-- **Settings** (second tab, one scrolling page with a section per element: general (style, item picker), tracker,
+- **Settings** (third tab, one scrolling page with a section per element: general (style, item picker), tracker,
   rebuff button; live previews of the tracker and the button in a drawer beside the window): tracker placement, refresh threshold, background and border colors, scale, width, side of the
-  character sheet when docked, title, raid buffs, "only what needs a refresh", hidden in combat when
+  character sheet when docked, title, "only what needs a refresh", hidden in combat when
   floating, compact mode (icons and times in a grid), shopping line in capital cities only; rebuff button size, side of the tracker it sits on, header, and a small icon of the
   consumable after the next one.
 - While the Settings tab is open, the tracker and the rebuff button show even when they would hide

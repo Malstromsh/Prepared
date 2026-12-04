@@ -265,7 +265,7 @@ function RUN()
 	eq(ns.Presets.Mine()[1], p, "reordered from the menu")
 
 	-- options tab
-	f.tabs[2]:Click()
+	f.tabs[3]:Click()
 	check(f.settingsPage:IsShown() and not f.presetsPage:IsShown(), "settings tab")
 	local o = ns.ConfigUI.options
 	eq(o.placement.text, "Beside the character sheet", "placement shown")

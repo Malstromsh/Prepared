@@ -1,8 +1,8 @@
 -- ShConsums - ConfigUI
 -- Preset editor. Header: the selected preset (its title opens the menu of
 -- the class's presets, in priority order), its state, auto and force.
--- Body: activation, raid buffs, and the consumables to keep up with the
--- count to keep in the bags. Footer: shopping. Second tab: settings.
+-- Body: the consumables to keep up with the count to keep in the bags.
+-- Footer: shopping. Second tab: raid buffs (RaidUI.lua). Third: settings.
 local _, ns = ...
 local W = ns.Widgets
 
@@ -12,6 +12,8 @@ ns.ConfigUI = ConfigUI
 local WIDTH, HEIGHT = 520, 540
 local DRAWER_W = 240 -- the previews, beside the window on the Settings tab
 local HEADER_H, FOOTER_H = 58, 40 -- header band under the title bar, footer band
+local PAGE_RAID, PAGE_SETTINGS = 2, 3 -- the tabs: Presets, Raid buffs, Settings
+ConfigUI.PAGE_RAID, ConfigUI.PAGE_SETTINGS = PAGE_RAID, PAGE_SETTINGS
 local ITEM_ROW_H = 30
 local GOLD, GREY, ORANGE, RED, GREEN = "ffd100", "999999", "ff9933", "ff4040", "66dd66"
 
@@ -95,67 +97,6 @@ local function ActivationMenu(owner, root)
 	PlacesMenu(owner, places)
 	root:CreateDivider()
 	root:CreateButton("Anywhere (clear every condition)", function() p.cond = {}; ns.Presets.Changed() end)
-end
-
--- Raid buffs of the selected preset: which ones to expect and the
--- blessings by priority (the first ones, one per paladin).
-local SHORT = { fort = "Fort", mark = "Mark", ai = "Int", spirit = "Spirit", bshout = "Shout", healthstone = "Stone",
-	kings = "Kings", might = "Might", wisdom = "Wisdom" }
-local BUFF_KEYS = { "fort", "mark", "ai", "spirit", "bshout", "healthstone" }
-
-local RaidMenu
-RaidMenu = function(owner, root)
-	local p = Selected()
-	if not p then return end
-	local cfg = ns.RaidBuffs.Settings(p)
-	local function changed() ns.Presets.Changed() end
-	local function reopen() ns.Presets.Changed(); return W.ReopenMenu(owner, RaidMenu) end
-	root:CreateTitle("Expected when the group can give it")
-	for _, key in ipairs(BUFF_KEYS) do
-		local fam = ns.RaidBuffs.FAMILIES[key]
-		local label = key == "healthstone" and "Healthstone (warlock)"
-			or (ns.RaidBuffs.Label(key) .. " (" .. fam.class:lower() .. ")")
-		root:CreateCheckbox(label, function() return not cfg.off[key] end,
-			function() cfg.off[key] = not cfg.off[key] or nil; changed() end)
-	end
-	root:CreateDivider()
-	root:CreateTitle("Blessings by priority (the first ones, one per paladin)")
-	for i, key in ipairs(cfg.blessings) do
-		local sub = root:CreateButton(i .. ". " .. ns.RaidBuffs.Label(key))
-		if i > 1 then
-			sub:CreateButton("Move up", function()
-				cfg.blessings[i], cfg.blessings[i - 1] = cfg.blessings[i - 1], cfg.blessings[i]
-				return reopen()
-			end)
-		end
-		if i < #cfg.blessings then
-			sub:CreateButton("Move down", function()
-				cfg.blessings[i], cfg.blessings[i + 1] = cfg.blessings[i + 1], cfg.blessings[i]
-				return reopen()
-			end)
-		end
-		sub:CreateButton("Remove", function() table.remove(cfg.blessings, i); return reopen() end)
-	end
-	local add
-	for _, key in ipairs(ns.RaidBuffs.BLESSINGS) do
-		local listed = false
-		for _, k in ipairs(cfg.blessings) do if k == key then listed = true end end
-		if not listed then
-			add = add or root:CreateButton("Add a blessing")
-			add:CreateButton(ns.RaidBuffs.Label(key), function() table.insert(cfg.blessings, key); return reopen() end)
-		end
-	end
-end
-
--- "Fort, Mark, Int · Kings > Might > Wisdom"
-local function RaidText(p)
-	local cfg = ns.RaidBuffs.Settings(p)
-	local buffs, blessings = {}, {}
-	for _, key in ipairs(BUFF_KEYS) do if not cfg.off[key] then buffs[#buffs + 1] = SHORT[key] end end
-	for _, key in ipairs(cfg.blessings) do blessings[#blessings + 1] = SHORT[key] end
-	local parts = { #buffs > 0 and table.concat(buffs, ", ") or "none" }
-	if #blessings > 0 then parts[#parts + 1] = table.concat(blessings, " > ") end
-	return table.concat(parts, " · ")
 end
 
 local function RolesText()
@@ -1002,6 +943,7 @@ end
 
 local BODY_TOP = -(22 + HEADER_H + 8)
 local BODY_BOTTOM = 4 + FOOTER_H + 6
+ConfigUI.BODY_TOP = BODY_TOP
 
 function ConfigUI.Create()
 	if ConfigUI.frame then return ConfigUI.frame end
@@ -1042,10 +984,11 @@ function ConfigUI.Create()
 	local page = CreateFrame("Frame", nil, f)
 	page:SetAllPoints(f)
 	f.presetsPage = page
+	f.raidPage = ConfigUI.CreateRaidPage(f)
 	f.settingsPage = ConfigUI.CreateSettingsPage(f)
-	f.pages = { f.presetsPage, f.settingsPage }
+	f.pages = { f.presetsPage, f.raidPage, f.settingsPage }
 	f.tabs = {}
-	for i, label in ipairs({ "Presets", "Settings" }) do
+	for i, label in ipairs({ "Presets", "Raid buffs", "Settings" }) do
 		local ok, tab = pcall(CreateFrame, "Button", "ShConsumsConfigTab" .. i, f, "PanelTabButtonTemplate")
 		if not ok then tab = CreateFrame("Button", "ShConsumsConfigTab" .. i, f, "UIPanelButtonTemplate"); tab:SetSize(100, 24) end
 		tab:SetText(label)
@@ -1133,15 +1076,10 @@ function ConfigUI.Create()
 	f.new:SetPoint("CENTER", page, "CENTER", 0, -24)
 	f.new:SetScript("OnClick", NewPreset)
 
-	-- body: the consumables in a panel, then the raid buffs (the tracker's
-	-- order); the labels a little inside the panel's edge
+	-- body: the consumables in a panel, the title a little inside its edge
 	local x, labelX, controlX = 12, 18, 124
 	f.itemsTitle = W.Text(page, "GameFontNormal", "Consumables")
 	f.itemsTitle:SetPoint("TOPLEFT", page, "TOPLEFT", labelX, BODY_TOP - 4)
-	f.raidLabel = W.Text(page, "GameFontNormal", "Raid buffs")
-	f.raidLabel:SetPoint("LEFT", page, "BOTTOMLEFT", labelX, BODY_BOTTOM + 15)
-	f.raid = W.DropButton(page, WIDTH - 12 - controlX, RaidMenu)
-	f.raid:SetPoint("LEFT", f.raidLabel, "LEFT", controlX - labelX, 0)
 	-- the preset's effective stats (WoWSims' stacking rules)
 	local okInfo, info = pcall(CreateFrame, "Button", nil, page, "UIPanelInfoButton")
 	if not okInfo or not info then
@@ -1187,7 +1125,7 @@ function ConfigUI.Create()
 
 	f.itemsPanel = W.Panel(page)
 	f.itemsPanel:SetPoint("TOPLEFT", page, "TOPLEFT", x, BODY_TOP - 36)
-	f.itemsPanel:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -12, BODY_BOTTOM + 32)
+	f.itemsPanel:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -12, BODY_BOTTOM)
 	f.scroll = ns.Skin.Track("scroll", CreateFrame("ScrollFrame", nil, f.itemsPanel, "UIPanelScrollFrameTemplate"))
 	f.scroll:SetPoint("TOPLEFT", f.itemsPanel, "TOPLEFT", 6, -6)
 	f.scroll:SetPoint("BOTTOMRIGHT", f.itemsPanel, "BOTTOMRIGHT", -28, 6)
@@ -1320,7 +1258,7 @@ end
 -- even when they would hide, so their place and look can be seen.
 function ConfigUI.SettingsOpen()
 	local f = ConfigUI.frame
-	return f and f:IsShown() and ConfigUI.page == 2 or false
+	return f and f:IsShown() and ConfigUI.page == PAGE_SETTINGS or false
 end
 
 function ConfigUI.SettingsShownChanged()
@@ -1343,7 +1281,7 @@ function ConfigUI.SelectPage(i)
 		if S and S.SetTabSelection and tab.skinned then pcall(S.SetTabSelection, tab, j == i) end
 	end
 	-- kept on screen with the previews' drawer on the Settings tab
-	if f.SetClampRectInsets then f:SetClampRectInsets(0, i == 2 and DRAWER_W or 0, 0, 0) end
+	if f.SetClampRectInsets then f:SetClampRectInsets(0, i == PAGE_SETTINGS and DRAWER_W or 0, 0, 0) end
 	ConfigUI.Refresh()
 	ConfigUI.SettingsShownChanged()
 end
@@ -1376,7 +1314,8 @@ end
 function ConfigUI.Refresh()
 	local f = ConfigUI.frame
 	if not f or not f:IsShown() then return end
-	if ConfigUI.page == 2 then return ConfigUI.RefreshSettings() end
+	if ConfigUI.page == PAGE_SETTINGS then return ConfigUI.RefreshSettings() end
+	if ConfigUI.page == PAGE_RAID then return ConfigUI.RefreshRaid() end
 	local mine = ns.Presets.Mine()
 	if not Selected() or Selected().class ~= (ns.ClassInfo()) then
 		local active = ns.Presets.Active()
@@ -1388,7 +1327,7 @@ function ConfigUI.Refresh()
 
 	local p = Selected()
 	local hasPreset = p ~= nil
-	for _, w in ipairs({ f.presetIcon, f.mode, f.statePill, f.activation, f.raidLabel, f.raid, f.itemsTitle, f.statsInfo, f.add, f.wowsims,
+	for _, w in ipairs({ f.presetIcon, f.mode, f.statePill, f.activation, f.itemsTitle, f.statsInfo, f.add, f.wowsims,
 		f.itemBox, f.itemAdd, f.itemsPanel, f.shopTitle, f.shop, f.bankSeen, f.shopOpen, f.keepHeader }) do
 		w:SetShown(hasPreset)
 	end
@@ -1417,7 +1356,6 @@ function ConfigUI.Refresh()
 	if f.statePill.SetBackdropColor then f.statePill:SetBackdropColor(color[1], color[2], color[3], 0.2) end
 	f.statePill:SetWidth((tonumber(f.statePill.text:GetStringWidth()) or 40) + 14)
 	f.activation:SetText(p.auto and ActivationText(p) or W.Color(GREY, ActivationText(p)))
-	f.raid:SetText(RaidText(p))
 
 	local conflicts = ns.Presets.Conflicts(p)
 	-- what each consumable really adds (WoWSims' stacking rules), with the
@@ -1617,6 +1555,8 @@ local function Section(content, title, y, width)
 	return s
 end
 
+ConfigUI.Section = Section
+
 local function Look(parent, label, field)
 	return W.Check(parent, label, function(checked) ns.Look()[field] = checked; LookChanged() end)
 end
@@ -1813,22 +1753,6 @@ function ConfigUI.CreateSettingsPage(f)
 	o.width = W.DropButton(s.panel, DROP_W, ChoiceMenu("width", LOOK_CHOICES.width))
 	s:Row("Width", o.width)
 	o.showTitle = s:Check(Look(s.panel, "Show the title (preset name, settings button)", "showTitle"))
-	o.showRaid = s:Check(Look(s.panel, "Show the raid buffs", "showRaid"))
-	o.raidNoPreset = s:Check(W.Check(s.panel, "Show the raid buffs without a preset too", function(checked)
-		ns.settings.raidNoPreset = checked or nil
-		ns.TrackerUI.Refresh()
-		ConfigUI.RefreshSettings()
-	end))
-	o.raidNoPreset:HookScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText("Raid buffs without a preset")
-		GameTooltip:AddLine("When no preset is active, the group's buffs are still checked, with the choices a new "
-			.. "preset would get: every buff your group can give (no Intellect or Spirit without mana, no Battle "
-			.. "Shout for a caster or healer), blessings in your role's order (Kings > Might > Wisdom for a tank "
-			.. "or physical damage, Kings > Wisdom > Might otherwise).", 1, 1, 1, true)
-		GameTooltip:Show()
-	end)
-	o.raidNoPreset:HookScript("OnLeave", function() GameTooltip:Hide() end)
 	o.onlyDue = s:Check(Look(s.panel, "Show only what needs a refresh (hides when all is up)", "onlyDue"))
 	o.compact = s:Check(Look(s.panel, "Use the compact layout (icons and times only)", "compact"))
 	o.shopCapital = s:Check(Look(s.panel, "Show the shopping line in capital cities only", "shopCapitalOnly"))
@@ -1967,9 +1891,6 @@ function ConfigUI.RefreshSettings()
 	o.scale:SetText(ChoiceText("scale"))
 	o.width:SetText(ChoiceText("width"))
 	o.showTitle:SetChecked(look.showTitle)
-	o.showRaid:SetChecked(look.showRaid)
-	o.raidNoPreset:SetChecked(s.raidNoPreset)
-	o.raidNoPreset:SetEnabled(look.showRaid and true or false)
 	o.onlyDue:SetChecked(look.onlyDue)
 	o.compact:SetChecked(look.compact)
 	o.shopCapital:SetChecked(look.shopCapitalOnly)
@@ -2008,7 +1929,7 @@ end
 -- tracker with sample lines, the rebuff button.
 function ConfigUI.RefreshPreviews()
 	local o = ConfigUI.options
-	if not o or not ConfigUI.frame or not ConfigUI.frame:IsShown() or ConfigUI.page ~= 2 then return end
+	if not o or not ConfigUI.frame or not ConfigUI.frame:IsShown() or ConfigUI.page ~= PAGE_SETTINGS then return end
 	-- tracker and rebuff button
 	local scale = ns.TrackerUI.DrawPreview(o.trackerPreview, o.trackerRoom)
 	local real = ns.Look().scale or 1

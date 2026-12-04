@@ -158,6 +158,7 @@ local function NewObject(kind, name, parent)
 	function f:SetChecked(v) self.checked = v and true or false end
 	function f:GetChecked() return self.checked end
 	function f:SetEnabled(v) self.enabled = v and true or false end
+	function f:IsEnabled() return self.enabled ~= false end
 	function f:SetTextColor(r, g, b, a) self.color = { r, g, b, a } end
 	function f:SetBackdropColor(r, g, b, a) self.backdropColor = { r, g, b, a } end
 	function f:SetVerticalScroll(v) self.vscroll = v end

@@ -22,7 +22,7 @@ function RUN()
 	eq(EllesmereUI.registered.name, "ShConsums", "registered with EllesmereUI")
 	ns.ConfigUI.Show()
 	local f = ShConsumsConfig
-	f.tabs[2]:Click()
+	f.tabs[3]:Click()
 	local o = ns.ConfigUI.options
 
 	-- before EllesmereUI hands its handle: classic, nothing painted
@@ -34,10 +34,10 @@ function RUN()
 	o.style:Click()
 	WOW.MenuClick("EllesmereUI")
 	eq(ns.settings.style, "ellesmere", "style saved")
-	check(CALLS.Shell == 1 and CALLS.Tab == 2, "editor window and tabs")
+	check(CALLS.Shell == 1 and CALLS.Tab == 3, "editor window and tabs")
 	check((CALLS.Button or 0) > 3 and (CALLS.Checkbox or 0) > 10 and (CALLS.Font or 0) > 20, "widgets")
 	check(ShConsumsTracker.skinBg ~= nil and ShConsumsTracker.backdropColor[4] == 0, "tracker: panel behind, own backdrop clear")
-	check((CALLS.SquareIcon or 0) >= 1 and (CALLS.ScrollBar or 0) == 2, "rebuff icon and scroll bars")
+	check((CALLS.SquareIcon or 0) >= 1 and (CALLS.ScrollBar or 0) == 3, "rebuff icon and scroll bars")
 	check(not o.bg.enabled and o.style.text == "EllesmereUI", "tracker colors greyed: from the theme")
 	check(o.styleHint.text:find("follow your EllesmereUI theme"), "hint")
 	-- a widget made later is painted at once
