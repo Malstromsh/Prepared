@@ -1117,14 +1117,15 @@ function ConfigUI.Create()
 	f.new:SetPoint("CENTER", page, "CENTER", 0, -24)
 	f.new:SetScript("OnClick", NewPreset)
 
-	-- body: the raid buffs, then the consumables in a panel
-	local x = 12
+	-- body: the consumables in a panel, then the raid buffs (the tracker's
+	-- order); the labels a little inside the panel's edge
+	local x, labelX, controlX = 12, 18, 124
 	f.itemsTitle = W.Text(page, "GameFontNormal", "Consumables")
+	f.itemsTitle:SetPoint("TOPLEFT", page, "TOPLEFT", labelX, BODY_TOP - 4)
 	f.raidLabel = W.Text(page, "GameFontNormal", "Raid buffs")
-	f.raidLabel:SetPoint("TOPLEFT", page, "TOPLEFT", x, BODY_TOP - 4)
-	f.raid = W.DropButton(page, WIDTH - 12 - x - 96, RaidMenu)
-	f.raid:SetPoint("LEFT", f.raidLabel, "LEFT", 96, 0)
-	f.itemsTitle:SetPoint("TOPLEFT", f.raidLabel, "BOTTOMLEFT", 0, -18)
+	f.raidLabel:SetPoint("LEFT", page, "BOTTOMLEFT", labelX, BODY_BOTTOM + 15)
+	f.raid = W.DropButton(page, WIDTH - 12 - controlX, RaidMenu)
+	f.raid:SetPoint("LEFT", f.raidLabel, "LEFT", controlX - labelX, 0)
 	-- the preset's effective stats (WoWSims' stacking rules)
 	local okInfo, info = pcall(CreateFrame, "Button", nil, page, "UIPanelInfoButton")
 	if not okInfo or not info then
@@ -1137,7 +1138,7 @@ function ConfigUI.Create()
 	info:SetScript("OnEnter", function(self) ConfigUI.StatsTooltip(self) end)
 	info:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.add = W.Button(page, "Add consumable", 120)
-	f.add:SetPoint("LEFT", f.itemsTitle, "LEFT", 112, 0) -- clear of the info button
+	f.add:SetPoint("LEFT", f.itemsTitle, "LEFT", controlX - labelX, 0) -- clear of the info button
 	f.add:SetScript("OnClick", function(self) W.OpenMenu(self, PickerMenu) end)
 	f.wowsims = W.Button(page, "From WoWSims", 104)
 	f.wowsims:SetPoint("LEFT", f.add, "RIGHT", 4, 0)
@@ -1162,8 +1163,8 @@ function ConfigUI.Create()
 	f.itemAdd:SetScript("OnClick", AddTyped)
 
 	f.itemsPanel = W.Panel(page)
-	f.itemsPanel:SetPoint("TOPLEFT", page, "TOPLEFT", x, BODY_TOP - 66)
-	f.itemsPanel:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -12, BODY_BOTTOM)
+	f.itemsPanel:SetPoint("TOPLEFT", page, "TOPLEFT", x, BODY_TOP - 36)
+	f.itemsPanel:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -12, BODY_BOTTOM + 32)
 	f.scroll = ns.Skin.Track("scroll", CreateFrame("ScrollFrame", nil, f.itemsPanel, "UIPanelScrollFrameTemplate"))
 	f.scroll:SetPoint("TOPLEFT", f.itemsPanel, "TOPLEFT", 6, -6)
 	f.scroll:SetPoint("BOTTOMRIGHT", f.itemsPanel, "BOTTOMRIGHT", -28, 6)
