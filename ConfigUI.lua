@@ -1166,6 +1166,15 @@ function ConfigUI.Create()
 	f.linkBtn:SetNormalTexture("Interface\\Buttons\\UI-LinkProfession-Up")
 	f.linkBtn:SetPushedTexture("Interface\\Buttons\\UI-LinkProfession-Down")
 	f.linkBtn:SetHighlightTexture("Interface\\Buttons\\UI-LinkProfession-Highlight", "ADD")
+	-- the icon drawn larger than the button (its file has a wide margin):
+	-- the button keeps its size in the row
+	for _, t in ipairs({ f.linkBtn:GetNormalTexture(), f.linkBtn:GetPushedTexture(), f.linkBtn:GetHighlightTexture() }) do
+		if t then
+			t:ClearAllPoints()
+			t:SetPoint("TOPLEFT", f.linkBtn, "TOPLEFT", -6, 6)
+			t:SetPoint("BOTTOMRIGHT", f.linkBtn, "BOTTOMRIGHT", 6, -6)
+		end
+	end
 	f.linkBtn:SetScript("OnClick", function() local p = Selected(); if p then ns.Link.Insert(p) end end)
 	f.linkBtn:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
