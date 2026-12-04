@@ -290,7 +290,7 @@ function Tracker.Row(e, now)
 		return row
 	end
 	if not rec then row.state = "missing" return row end
-	row.expires = rec.expires
+	row.expires, row.duration = rec.expires, rec.duration
 	local left = rec.expires and rec.expires > 0 and (rec.expires - now) or nil
 	row.state = (left and left < Tracker.RefreshAt(rec)) and "low" or "active"
 	return row

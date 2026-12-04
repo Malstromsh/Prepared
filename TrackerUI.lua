@@ -21,6 +21,16 @@ local function CreateRow(parent, i)
 	row:SetPoint("TOPLEFT", parent.content, "TOPLEFT", 0, -(i - 1) * ROW_HEIGHT)
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	-- compact mode: the time left swept over the icon (the time is written
+	-- under it: no numbers, OmniCC told so too)
+	row.cd = CreateFrame("Cooldown", nil, row, "CooldownFrameTemplate")
+	row.cd:SetAllPoints(row.icon)
+	if row.cd.SetDrawEdge then row.cd:SetDrawEdge(false) end
+	if row.cd.SetDrawBling then row.cd:SetDrawBling(false) end
+	if row.cd.SetHideCountdownNumbers then row.cd:SetHideCountdownNumbers(true) end
+	if row.cd.SetReverse then row.cd:SetReverse(true) end
+	row.cd.noCooldownCount = true
+	row.cd:Hide()
 	row.right = W.Text(row, "GameFontHighlightSmall")
 	row.name = W.Text(row, "GameFontHighlightSmall")
 	if row.name.SetWordWrap then row.name:SetWordWrap(false) end
@@ -493,6 +503,20 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon)
 			if look.compact and d.state == "other" then right = W.Color(ORANGE, "!") end
 			row.right:SetText(right)
 		end
+		-- compact: the swipe of a buff with a known end and duration
+		local d2 = type(d) == "table" and d or nil
+		local start = look.compact and d2 and d2.expires and d2.expires > 0 and d2.duration and (d2.expires - d2.duration)
+		if start then
+			if row.cdStart ~= start or row.cdDuration ~= d2.duration then
+				row.cdStart, row.cdDuration = start, d2.duration
+				row.cd:SetCooldown(start, d2.duration)
+			end
+			row.cd:Show()
+		elseif row.cdStart then
+			row.cdStart, row.cdDuration = nil, nil
+			if row.cd.Clear then row.cd:Clear() end
+			row.cd:Hide()
+		end
 		row:Show()
 	end
 	for i = #slots + 1, #f.rows do f.rows[i]:Hide(); f.rows[i].data = nil end
@@ -583,14 +607,14 @@ function TrackerUI.DrawPreview(f, room)
 	local scale = math.min(look.scale or 1, room / Width())
 	f:SetScale(scale)
 	local rows = {
-		{ id = 13510, state = "active", expires = now + 6120, bags = 3, entry = { want = 5 } },
-		{ id = 13452, state = "low", expires = now + 150, bags = 4, entry = { want = 10 } },
+		{ id = 13510, state = "active", expires = now + 6120, duration = 7200, bags = 3, entry = { want = 5 } },
+		{ id = 13452, state = "low", expires = now + 150, duration = 3600, bags = 4, entry = { want = 10 } },
 		{ id = 20452, state = "missing", bags = 6, entry = { want = 10 } },
-		{ id = 12404, state = "active", expires = now + 1500, bags = 8, entry = { want = 10, slot = "mh" } },
+		{ id = 12404, state = "active", expires = now + 1500, duration = 1800, bags = 8, entry = { want = 10, slot = "mh" } },
 		{ id = 21151, state = "missing", bags = 0, entry = { want = 5 } },
 	}
 	local raid = look.showRaid and {
-		{ raid = true, key = "fort", label = "Fortitude", state = "active", expires = now + 1500 },
+		{ raid = true, key = "fort", label = "Fortitude", state = "active", expires = now + 1500, duration = 1800 },
 		{ raid = true, key = "kings", label = "Blessing of Kings", state = "missing" },
 	} or {}
 	Draw(f, "Raid night", "", rows, raid,
