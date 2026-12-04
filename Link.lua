@@ -30,8 +30,10 @@ function Link.Text(p)
 end
 
 -- Clicking the link button takes the focus from the chat box being typed
--- in, which then closes: what it held is kept a moment (the box, its
--- channel, whisper target, text) to open it again as it was.
+-- in, which then closes and falls back to its last channel (/say after a
+-- /w being typed): what it holds is read before, when the pointer comes
+-- onto the button (the box still has the focus), and kept a few seconds
+-- to open it again as it was.
 Link.lastChat = nil
 
 function Link.RememberChat(box)
@@ -53,13 +55,19 @@ local function Reopen(last, text)
 	box:Insert(text)
 end
 
+-- The chat box being typed in, if any (the keyboard's focus).
+function Link.RememberFocus()
+	local box = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+	if box and box.GetAttribute and box:GetAttribute("chatType") then Link.RememberChat(box) else Link.lastChat = nil end
+end
+
 -- Into the chat box being typed in (the one just left by this click, as it
 -- was: a whisper stays a whisper), or a new one.
 function Link.Insert(p)
 	local text = Link.Text(p)
 	local last = Link.lastChat
 	Link.lastChat = nil
-	if last and GetTime() - last.time < 1 and last.box then return Reopen(last, text) end
+	if last and GetTime() - last.time < 5 and last.box then return Reopen(last, text) end
 	if ChatEdit_InsertLink and ChatEdit_InsertLink(text) then return end
 	if ChatFrame_OpenChat then ChatFrame_OpenChat(text) end
 end
@@ -153,11 +161,6 @@ function Link.OnLogin()
 	ns.On("CHAT_MSG_ADDON", Link.OnMessage)
 	if ChatFrame_AddMessageEventFilter then
 		for _, event in ipairs(CHAT_EVENTS) do ChatFrame_AddMessageEventFilter(event, Link.Filter) end
-	end
-	-- the chat boxes: what each held when it lost the focus
-	for i = 1, (NUM_CHAT_WINDOWS or 10) do
-		local box = _G["ChatFrame" .. i .. "EditBox"]
-		if box and box.HookScript then box:HookScript("OnEditFocusLost", Link.RememberChat) end
 	end
 	if EventRegistry and EventRegistry.RegisterCallback then
 		EventRegistry:RegisterCallback("SetItemRef", Link.OnClick, Link)

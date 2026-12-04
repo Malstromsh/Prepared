@@ -19,15 +19,17 @@ function RUN()
 	box:SetAttribute("chatType", "WHISPER")
 	box:SetAttribute("tellTarget", "Friend")
 	box:SetText("look ")
-	ns.Link.RememberChat(box)
+	WOW.focus = box
+	ShConsumsConfig.linkBtn.scripts.OnEnter(ShConsumsConfig.linkBtn)
+	WOW.focus = nil
+	box:SetAttribute("chatType", "SAY") -- the box closed by the click: back to its last channel
 	WOW.chatBox = nil
 	ShConsumsConfig.linkBtn:Click()
 	check(box:GetAttribute("chatType") == "WHISPER" and box:GetAttribute("tellTarget") == "Friend", "the whisper kept")
 	eq(box:GetText(), "look [Consumables: Chat-Bite - Raid MC]", "the link after what was typed")
 	check(WOW.chatBox == nil, "no new chat box")
-	WOW.Advance(2)
 	ns.Link.RememberChat(box)
-	WOW.Advance(2)
+	WOW.Advance(6)
 	ShConsumsConfig.linkBtn:Click()
 	check(WOW.chatBox ~= nil, "long after: a new chat box")
 	WOW.chatBox = "[Consumables: Chat-Bite - Raid MC]"

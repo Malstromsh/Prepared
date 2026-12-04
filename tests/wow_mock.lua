@@ -291,3 +291,5 @@ WOW.chatBox = nil
 function ChatEdit_InsertLink(text) if WOW.chatBox then WOW.chatBox = WOW.chatBox .. text; return true end return false end
 function ChatFrame_OpenChat(text) WOW.chatBox = text end
 function Ambiguate(name) return (name:gsub("%-[^%-]*$", "")) end
+
+function GetCurrentKeyBoardFocus() return WOW.focus end

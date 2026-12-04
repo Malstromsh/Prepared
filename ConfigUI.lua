@@ -1175,6 +1175,7 @@ function ConfigUI.Create()
 	end
 	f.linkBtn:SetScript("OnClick", function() local p = Selected(); if p then ns.Link.Insert(p) end end)
 	f.linkBtn:SetScript("OnEnter", function(self)
+		ns.Link.RememberFocus() -- the chat box being typed in, before the click takes its focus
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText("Link in chat")
 		GameTooltip:AddLine("Those with the addon click it to import the preset, while you are online.", 1, 1, 1, true)
