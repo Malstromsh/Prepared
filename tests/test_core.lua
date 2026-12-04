@@ -52,6 +52,16 @@ function RUN()
 	eq(ns.Catalog.Section(ns.Catalog.Get(SQUID)), "Crit", "squid under crit")
 	eq(ns.Catalog.Section(ns.Catalog.Get(21151)), "Rum", "rums apart from the stamina foods")
 	eq(ns.Catalog.Section(ns.Catalog.Get(12217)), "Stacks with Well Fed", "chili apart")
+	local ms = ns.Catalog.Sections(ns.Catalog.Get(MONGOOSE))
+	check(ms[1] == "Critical Strike" and ms[2] == "Agility" and #ms == 2, "mongoose also under agility")
+	local secs = ns.ConfigUI.PickerSections(ns.Catalog.List("elixir", true, true))
+	local order = {}
+	for i, sec in ipairs(secs) do order[sec.key] = i end
+	check(order.strength == 1 and order.agility == 2 and order.stamina and order.intellect and order.spirit
+		and order.agility < order.intellect and order.spirit < order["critical strike"], "main stats first, in order")
+	local inAgi = false
+	for _, c in ipairs(secs[order.agility].items) do if c.id == MONGOOSE then inAgi = true end end
+	check(inAgi, "mongoose listed under agility")
 	check(ns.Catalog.Stacks(21114), "Rumsey Rum Dark stacks with food")
 	ns.char.roles = { C = true }
 	check(not names(ns.Catalog.List("elixir"))[MONGOOSE], "manual roles: caster")

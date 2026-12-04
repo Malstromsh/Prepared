@@ -194,24 +194,39 @@ local function PickerEntry(menu, p, c)
 end
 
 -- Items of a kind split by the stat they buff (elixirs, scrolls, food):
--- { { label, items }, ... }, alphabetical, "Other" last.
+-- { { label, items }, ... }. The main stats first (Strength, Agility,
+-- Stamina, Intellect, Spirit), then the others alphabetically, the foods
+-- that stack beside Well Fed and "Other" last. An item giving a main stat
+-- besides its own section shows in both (Mongoose: Agility, Critical
+-- Strike).
+local LAST = { ["stacks with well fed"] = 1, other = 2 }
 local function Sections(list)
 	local byKey, out = {}, {}
 	for _, c in ipairs(list) do
-		local label = ns.Catalog.Section(c) or "Other"
-		local key = label:lower()
-		if not byKey[key] then
-			byKey[key] = { label = label:sub(1, 1):upper() .. label:sub(2), items = {} }
-			out[#out + 1] = byKey[key]
+		for _, label in ipairs(ns.Catalog.Sections(c) or { "Other" }) do
+			local key = label:lower()
+			if not byKey[key] then
+				byKey[key] = { key = key, label = label:sub(1, 1):upper() .. label:sub(2), items = {} }
+				out[#out + 1] = byKey[key]
+			end
+			table.insert(byKey[key].items, c)
 		end
-		table.insert(byKey[key].items, c)
+	end
+	local function Rank(s)
+		local main = ns.Catalog.MainStatOrder(s.key)
+		if main then return main end
+		if LAST[s.key] then return 100 + LAST[s.key] end
+		return 50
 	end
 	table.sort(out, function(a, b)
-		if (a.label == "Other") ~= (b.label == "Other") then return b.label == "Other" end
+		local ra, rb = Rank(a), Rank(b)
+		if ra ~= rb then return ra < rb end
 		return a.label < b.label
 	end)
 	return out
 end
+
+ConfigUI.PickerSections = Sections
 
 local PickerMenu
 PickerMenu = function(owner, root)

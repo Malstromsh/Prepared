@@ -243,6 +243,28 @@ function Catalog.Section(c)
 	return Catalog.StatLabels(c)[1] or "Other"
 end
 
+-- The main stats, in the picker's order: their sections come first.
+Catalog.MAIN_STATS = { "Strength", "Agility", "Stamina", "Intellect", "Spirit" }
+local MAIN_STAT = {}
+for i, s in ipairs(Catalog.MAIN_STATS) do MAIN_STAT[s:lower()] = i end
+function Catalog.MainStatOrder(label) return label and MAIN_STAT[label:lower()] end
+
+-- Every section a consumable shows in: its own (Section), then each main
+-- stat it also gives (Elixir of the Mongoose: Critical Strike, and
+-- Agility). Nil for the kinds listed flat.
+function Catalog.Sections(c)
+	local first = Catalog.Section(c)
+	if not first then return nil end
+	local out, seen = { first }, { [first:lower()] = true }
+	for _, label in ipairs(Catalog.StatLabels(c)) do
+		if MAIN_STAT[label:lower()] and not seen[label:lower()] then
+			seen[label:lower()] = true
+			out[#out + 1] = label
+		end
+	end
+	return out
+end
+
 -- Consumables WoWSims picks for some spec: worth offering whatever their level.
 local simPicks
 local function SimPick(id)
