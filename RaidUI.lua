@@ -41,7 +41,7 @@ end
 function ConfigUI.RaidStatus(key, expected)
 	local s = ns.RaidBuffs.Status(key)
 	if key == "healthstone" then
-		if s.stones > 0 then return W.Color(GREEN, "In your bags (" .. s.stones .. ")") end
+		if s.stones > 0 then return W.Color(GREEN, "In your bags") end -- unique item
 		if not s.group then return W.Color(GREY, "Not in a group") end
 		if s.count == 0 then return W.Color(GREY, "No warlock in the group") end
 		return expected and W.Color(RED, "Missing") or W.Color(GREY, "Not tracked")
@@ -136,7 +136,7 @@ function ConfigUI.CreateRaidPage(f)
 		o.buffs[key] = row
 	end
 	s:Help("Expected when someone in the group can give it; untick a buff you do not want asked for.",
-		"A healthstone is expected in your bags when a warlock is in the group.")
+		"A healthstone is expected in your bags when a warlock is in the group; untick it if you do not use them.")
 	y = s:Done()
 
 	-- the blessings
