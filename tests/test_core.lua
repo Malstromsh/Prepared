@@ -69,6 +69,36 @@ function RUN()
 	eq(ns.Catalog.Section(ns.Catalog.Get(13455)), "Protection", "stoneshield: protection")
 	eq(ns.Catalog.Section(ns.Catalog.Get(18253)), "Health and mana", "rejuvenation: health and mana")
 	check(ns.Catalog.Stacks(21114), "Rumsey Rum Dark stacks with food")
+	-- explosives needing Engineering: only for engineers (Ez-Thro for all)
+	GetNumSkillLines = function() return #WOW.skills end
+	GetSkillLineInfo = function(i) return WOW.skills[i] end
+	WOW.skills = { "Herbalism", "Alchemy" }
+	ns.Catalog.ResetProfessions()
+	local ex = names(ns.Catalog.List("explosive"))
+	check(not ex[16005] and ex[18588], "not an engineer: no Dark Iron Bomb, Ez-Thro Dynamite II offered")
+	WOW.skills = { "Engineering" }
+	ns.Catalog.ResetProfessions()
+	check(names(ns.Catalog.List("explosive"))[16005], "engineer: Dark Iron Bomb offered")
+	GetNumSkillLines, GetSkillLineInfo = nil, nil
+	ns.Catalog.ResetProfessions()
+	-- potions by role and mana
+	local function PotionNames()
+		local out = {}
+		for _, c in ipairs(ns.Catalog.List("potion")) do out[c.n] = true end
+		return out
+	end
+	local savedClass = { WOW.class, WOW.className, WOW.classID }
+	WOW.class, WOW.className, WOW.classID = "WARRIOR", "WARRIOR", 1
+	ns.char.roles = { P = true }
+	local pots = PotionNames()
+	check(pots["Major Healing Potion"] and pots["Major Frenzy Potion"], "warrior: healing and frenzy")
+	check(not pots["Major Mana Potion"] and not pots["Major Spellblasting Potion"] and not pots["Major Mender's Potion"],
+		"warrior: no mana, spellblasting or mender's")
+	WOW.class, WOW.className, WOW.classID = savedClass[1], savedClass[2], savedClass[3]
+	ns.char.roles = { C = true }
+	pots = PotionNames()
+	check(pots["Major Mana Potion"] and pots["Major Spellblasting Potion"] and not pots["Major Frenzy Potion"],
+		"caster druid: mana and spellblasting, no frenzy")
 	ns.char.roles = { C = true }
 	check(not names(ns.Catalog.List("elixir"))[MONGOOSE], "manual roles: caster")
 	ns.char.roles = nil

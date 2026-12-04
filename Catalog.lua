@@ -134,15 +134,67 @@ function Catalog.UsableByClass(c)
 	return false
 end
 
+-- Professions a consumable can require (WoWSims' profession IDs), with a
+-- spell of the profession whose name is the skill line's in the client's
+-- language, and the English name as a fallback.
+local PROFESSIONS = { [4] = { spell = 4036, name = "Engineering" } }
+local known -- { [profession ID] = true }, nil until read
+function Catalog.ResetProfessions() known = nil end
+
+-- True when the character has the profession, or when the client does not
+-- say (then nothing is hidden). Many explosives no longer need Engineering
+-- on Forever (Ez-Thro, SAF-T...): only those WoWSims marks need it.
+function Catalog.HasProfession(prof)
+	if not (GetNumSkillLines and GetSkillLineInfo) then return true end
+	if not known then
+		known = {}
+		local names = {}
+		for id, p in pairs(PROFESSIONS) do
+			names[p.name] = id
+			local info = (C_Spell and C_Spell.GetSpellInfo) and C_Spell.GetSpellInfo(p.spell)
+			local localName = (type(info) == "table" and info.name) or (GetSpellInfo and GetSpellInfo(p.spell))
+			if localName then names[localName] = id end
+		end
+		for i = 1, GetNumSkillLines() or 0 do
+			local name = GetSkillLineInfo(i)
+			if name and names[name] then known[names[name]] = true end
+		end
+	end
+	return known[prof] or false
+end
+
+-- Classes with mana: the mana potions are only for them.
+local MANA_CLASS = { DRUID = true, HUNTER = true, MAGE = true, PALADIN = true, PRIEST = true, SHAMAN = true, WARLOCK = true }
+
+-- Roles of a consumable: its tags (from its stats), or for the potions,
+-- from what they are for (Frenzy: physical, Spellblasting: caster,
+-- Mender's: healer). "" for everyone.
+function Catalog.Roles(c)
+	if c.r and c.r ~= "" then return c.r end
+	if c.k ~= "potion" then return "" end
+	local n = c.n
+	if n:find("Frenzy") or n:find("Slaying") then return "PT" end
+	if n:find("Spellblasting") or n:find("Purging") then return "C" end
+	if n:find("Mender") then return "H" end
+	return ""
+end
+
 function Catalog.Relevant(c, roles)
 	if c.custom then return true end
 	if not Catalog.UsableByClass(c) then return false end
+	if c.prof and not Catalog.HasProfession(c.prof) then return false end
+	-- mana potions for the classes with mana
+	if c.k == "potion" and (c.n:find("Mana") or Catalog.Section(c) == "Health and mana")
+		and not MANA_CLASS[ns.ClassInfo() or ""] then
+		return false
+	end
 	-- what WoWSims sets up for the class, whatever the role tags say (a
 	-- spell power elixir for a holy shock retribution paladin, mana regen
 	-- for a hunter, stamina for a warlock)
 	if Catalog.ClassSimPick(c.id, roles) then return true end
-	if not c.r or c.r == "" then return true end
-	for r in c.r:gmatch(".") do if roles[r] then return true end end
+	local tags = Catalog.Roles(c)
+	if tags == "" then return true end
+	for r in tags:gmatch(".") do if roles[r] then return true end end
 	return false
 end
 
@@ -389,5 +441,7 @@ end
 
 function Catalog.OnLogin()
 	Catalog.Build()
+	-- a profession learned or dropped: read again when needed
+	ns.On("SKILL_LINES_CHANGED", Catalog.ResetProfessions)
 end
 ns.RegisterModule(Catalog)
