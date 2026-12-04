@@ -273,3 +273,20 @@ WOW.libs = {
 		Hide = function(self, name) self.shown[name] = false end },
 }
 function LibStub(name) return WOW.libs[name] end
+
+-- chat: addon messages (kept to be delivered by the test), filters, links
+WOW.addonSent = {}
+C_ChatInfo = {
+	RegisterAddonMessagePrefix = function() return true end,
+	SendAddonMessage = function(prefix, text, channel, target)
+		table.insert(WOW.addonSent, { prefix = prefix, text = text, channel = channel, target = target })
+	end,
+}
+WOW.chatFilters = {}
+function ChatFrame_AddMessageEventFilter(event, fn) WOW.chatFilters[event] = fn end
+WOW.itemRefCallbacks = {}
+EventRegistry = { RegisterCallback = function(self, event, fn, owner) table.insert(WOW.itemRefCallbacks, { fn = fn, owner = owner }) end }
+WOW.chatBox = nil
+function ChatEdit_InsertLink(text) if WOW.chatBox then WOW.chatBox = WOW.chatBox .. text; return true end return false end
+function ChatFrame_OpenChat(text) WOW.chatBox = text end
+function Ambiguate(name) return (name:gsub("%-.*", "")) end

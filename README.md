@@ -17,6 +17,10 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
   paste on Discord or on another account; Import... (also on the welcome screen) makes it a new preset
   of this character's class, after saying what it holds (another class, unknown items left out). The
   activation travels with it, but not the places (their names depend on the client's language).
+  Link in chat (presets menu) puts "[Consumables: Name - Preset]" in the chat box: plain text for the
+  server, turned into a link by the addon for those who have it (as ForeverAuras does). A click asks
+  the sender (online) for the preset by addon whisper; it answers with the exported line, and the
+  clicker gets the import confirmation.
 - **Stacking**: what each consumable really adds, by the rules WoWSims Forever simulates (its
   ruling R-0054, from in-game checks): one elixir of each exclusive group (the first in the list;
   the five 25 stat + 2% crit elixirs share one), each stat of the elixirs, scrolls, Jujus and Bogling

@@ -18,6 +18,7 @@ Core.lua
 Data.lua
 WowSimsPresets.lua
 Share.lua
+Link.lua
 Catalog.lua
 Context.lua
 Presets.lua

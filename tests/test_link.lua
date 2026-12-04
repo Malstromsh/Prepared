@@ -1,0 +1,51 @@
+-- A preset linked in the chat, imported with a click (Link.lua).
+function RUN()
+	login()
+	local ns = ShConsums
+	local p = ns.Presets.New("Raid [MC]")
+	ns.Presets.AddItem(p, 13452)
+	ns.Presets.AddItem(p, 13510)
+
+	-- the sender links it
+	ns.Link.Insert(p)
+	eq(WOW.chatBox, "[Consumables: Chat-Bite - Raid MC]", "plain text in the chat box")
+
+	-- a receiver with the addon sees a link of the addon
+	local filter = WOW.chatFilters.CHAT_MSG_PARTY
+	local hide, msg, sender = filter(nil, "CHAT_MSG_PARTY", "need these " .. WOW.chatBox .. " pls", "Chat-Bite-Forever")
+	check(hide == false and sender == "Chat-Bite-Forever", "the message kept, its sender too")
+	check(msg:find("|Haddon:ShConsums:", 1, true) and msg:find("need these", 1, true) and msg:find(" pls", 1, true), "turned into a link: " .. msg)
+	check(select(2, filter(nil, "CHAT_MSG_PARTY", "hello", "X")) == nil, "other messages untouched")
+
+	-- the click asks the sender
+	local link = msg:match("|H(addon:ShConsums:[^|]+)|h")
+	local cb = WOW.itemRefCallbacks[1]
+	cb.fn(cb.owner, link, "", "LeftButton")
+	local ask = table.remove(WOW.addonSent, 1)
+	check(ask and ask.text == "?Raid MC" and ask.target == "Chat-Bite-Forever" and ask.channel == "WHISPER", "asked by whisper")
+
+	-- the sender answers in parts
+	ns.Link.OnMessage("CHAT_MSG_ADDON", "ShConsums", ask.text, "WHISPER", "Chat-Bite-Forever")
+	check(#WOW.addonSent >= 1 and WOW.addonSent[1].text:match("^!1/%d+:SHC1;"), "the answer: the exported line")
+	for _, m in ipairs(WOW.addonSent) do check(#m.text <= 255, "each part fits an addon message") end
+
+	-- the receiver gets it: the import confirmation
+	local Confirm, asked = ns.Widgets.Confirm, nil
+	ns.Widgets.Confirm = function(text, onAccept) asked = text; onAccept() end
+	local n = #ns.Presets.Mine()
+	local parts = WOW.addonSent
+	WOW.addonSent = {}
+	for _, m in ipairs(parts) do ns.Link.OnMessage("CHAT_MSG_ADDON", "ShConsums", m.text, "WHISPER", "Chat-Bite-Forever") end
+	ns.Widgets.Confirm = Confirm
+	check(asked and asked:find("Raid [MC]", 1, true), "the confirmation names it: " .. tostring(asked))
+	eq(#ns.Presets.Mine(), n + 1, "imported")
+
+	-- a preset no longer there (a second later: one answer a second)
+	WOW.Advance(2)
+	ns.Link.Request("Chat-Bite-Forever", "Gone")
+	local q = table.remove(WOW.addonSent, 1)
+	ns.Link.OnMessage("CHAT_MSG_ADDON", "ShConsums", q.text, "WHISPER", "Chat-Bite-Forever")
+	check(WOW.addonSent[1].text == "-Gone", "no such preset: said so")
+	ns.Link.OnMessage("CHAT_MSG_ADDON", "ShConsums", "-Gone", "WHISPER", "Chat-Bite-Forever")
+	check(ns.Link.pending["Chat-Bite-Forever"] == nil, "the request closed")
+end

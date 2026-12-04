@@ -559,6 +559,13 @@ local function PresetsMenu(_, root)
 	root:CreateButton("Duplicate", function() Select(ns.Presets.New(p.name .. " (copy)", p).id) end)
 	ConfigUI.ScopeMenu(root, p)
 	root:CreateButton("Export...", function() ConfigUI.ExportPreset(p) end)
+	local link = root:CreateButton("Link in chat", function() ns.Link.Insert(p) end)
+	if link and link.SetTooltip then
+		link:SetTooltip(function(tooltip)
+			tooltip:SetText("Link in chat")
+			tooltip:AddLine("Those with the addon click it to import the preset, while you are online.", 1, 1, 1, true)
+		end)
+	end
 	if #mine > 1 then
 		-- the order is the priority between automatic presets
 		local up = root:CreateButton("Move up (checked first)", function() ns.Presets.Move(p.id, -1) end)
