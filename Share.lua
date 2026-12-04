@@ -59,12 +59,75 @@ local function Known(id)
 	return info ~= nil and info(id) ~= nil
 end
 
+-------------------------------------------------------------------------------
+-- A WoWSims export (Export > JSON, with the consumables): its player's
+-- "consumables" (ConsumesSpec in proto/common.proto) as a preset. The
+-- chosen ones only: not the "potions" and "conjuredItems" lists (every one
+-- available) nor the item swap's.
+-------------------------------------------------------------------------------
+local SIM_FIELDS = {
+	flaskId = true, foodId = true, conjuredId = true, explosiveId = true,
+	offensivePotId = true, defensivePotId = true, resourcePotId = true,
+	elixirIds = true, extraIds = true,
+	mhImbueId = "mh", mhWeaponImbueId = "mh", ohImbueId = "oh", ohWeaponImbueId = "oh",
+}
+local SIM_CLASSES = { DeathKnight = "DEATHKNIGHT" }
+
+-- The text of the object after "key": {...}, braces counted.
+local function JsonObject(text, key)
+	local start = text:find('"' .. key .. '"%s*:%s*{')
+	if not start then return nil end
+	local open = text:find("{", start, true)
+	local depth = 0
+	for i = open, #text do
+		local c = text:sub(i, i)
+		if c == "{" then depth = depth + 1 elseif c == "}" then
+			depth = depth - 1
+			if depth == 0 then return text:sub(open + 1, i - 1) end
+		end
+	end
+end
+
+function Share.DecodeWowSims(text)
+	local body = JsonObject(text, "consumables")
+	if not body then return nil, "no consumables in this WoWSims export (tick Consumables when exporting)" end
+	local class = text:match('"class"%s*:%s*"Class(%a+)"')
+	class = class and (SIM_CLASSES[class] or class:upper()) or nil
+	local name = "WoWSims"
+	if class then name = name .. " " .. (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class] or class:sub(1, 1) .. class:sub(2):lower()) end
+	local data = { name = name, class = class, auto = true, cond = {}, items = {}, unknown = {}, fromWowSims = true }
+	local seen = {}
+	local function add(id, slot)
+		id = tonumber(id)
+		if not id or id == 0 or seen[id .. (slot or "")] then return end
+		seen[id .. (slot or "")] = true
+		if Known(id) then data.items[#data.items + 1] = { id = id, slot = slot } else data.unknown[#data.unknown + 1] = id end
+	end
+	-- in the export's order
+	for key, value in body:gmatch('"(%w+)"%s*:%s*([^,}]+)') do
+		local field = SIM_FIELDS[key]
+		if field then
+			if value:find("^%s*%[") then
+				-- a list: "elixirIds": [13452, 9187]
+				local list = body:match('"' .. key .. '"%s*:%s*(%b[])')
+				for id in (list or ""):gmatch("%d+") do add(id) end
+			else
+				add(value:match("%d+"), field ~= true and field or nil)
+			end
+		end
+	end
+	if #data.items == 0 and #data.unknown == 0 then return nil, "this WoWSims export has no consumables set" end
+	return data
+end
+
 -- The preset a line describes, or nil and why. data = { name, class, icon,
--- auto, cond, items, unknown = { ids the game does not know } }.
+-- auto, cond, items, unknown = { ids the game does not know } }. A WoWSims
+-- JSON export too.
 function Share.Decode(text)
 	text = tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+	if text:sub(1, 1) == "{" then return Share.DecodeWowSims(text) end
 	local f = Split(text, ";")
-	if f[1] ~= PREFIX then return nil, "not a preset (it starts with " .. PREFIX .. ")" end
+	if f[1] ~= PREFIX then return nil, "neither a preset (it starts with " .. PREFIX .. ") nor a WoWSims JSON export" end
 	if #f ~= 7 then return nil, "the text is cut or changed" end
 	local data = { name = Unescape(f[2]), class = f[3] ~= "" and f[3] or nil, icon = f[4] ~= "" and Unescape(f[4]) or nil,
 		auto = f[5] ~= "0", cond = {}, items = {}, unknown = {} }
@@ -105,7 +168,9 @@ function Share.Import(data)
 	local p = ns.Presets.New(name)
 	p.icon, p.auto, p.cond = data.icon, data.auto, data.cond or {}
 	for _, e in ipairs(data.items) do
-		p.items[#p.items + 1] = { id = e.id, want = e.want, slot = e.slot, off = e.off }
+		local item = { id = e.id, want = e.want, slot = e.slot, off = e.off }
+		if not item.want then ns.Presets.SetDefaultWant(item) end -- WoWSims: a stack
+		p.items[#p.items + 1] = item
 	end
 	ns.Presets.Changed()
 	return p

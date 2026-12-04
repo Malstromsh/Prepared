@@ -362,7 +362,7 @@ function ConfigUI.ImportPreset(text, from)
 		ConfigUI.ShowImport(data, from)
 	end
 	if text then return take(text) end
-	W.Paste("Paste an exported preset (it starts with SHC1):", take)
+	ConfigUI.ShowPaste(take)
 end
 
 -- "Feral cat", "Beast Mastery" (the hunters' DPS builds), "Holy - Raid".

@@ -58,4 +58,44 @@ function RUN()
 	eq(#P.Mine(), n + 1, "imported from the window")
 	local sel = P.Get(ns.ConfigUI.selected)
 	check(sel and sel ~= p and sel ~= q and sel.name:find("imported"), "and selected: " .. tostring(sel and sel.name))
+	RUN_WOWSIMS()
+end
+
+-- a WoWSims JSON export (Export > JSON)
+function RUN_WOWSIMS()
+	local ns = ShConsums
+	local json = [[{
+  "player": {
+    "name": "Player",
+    "class": "ClassDruid",
+    "consumables": {
+      "flaskId": 13511,
+      "foodId": 21023,
+      "mhImbueId": 12404,
+      "potions": [13444, 13446],
+      "elixirIds": [13452, 9187],
+      "extraIds": [999999],
+      "offensivePotId": 13442,
+      "swapMhImbueId": 12643
+    },
+    "equipment": { "items": [ { "id": 1 } ] }
+  }
+}]]
+	local data = assert(ns.Share.Decode(json))
+	eq(data.name, "WoWSims Druid", "named after its class")
+	eq(data.class, "DRUID", "its class")
+	local ids = {}
+	for _, e in ipairs(data.items) do ids[#ids + 1] = e.id .. (e.slot or "") end
+	eq(table.concat(ids, ","), "13511,21023,12404mh,13452,9187,13442", "the chosen consumables, in order, not the lists of every potion nor the swap")
+	check(data.unknown[1] == 999999, "an unknown item left out")
+	local p = ns.Share.Import(data)
+	check(p.items[1].want and p.items[1].want > 0, "a count to keep set")
+	check(not ns.Share.Decode('{"player": {"class": "ClassDruid"}}'), "no consumables: said so")
+	-- the paste window: several lines
+	ns.ConfigUI.ImportPreset()
+	local w = ShConsumsPaste
+	check(w and w:IsShown(), "paste window")
+	w.box:SetText(json)
+	w.ok:Click()
+	check(ShConsumsImport:IsShown() and ShConsumsImport.name.text == "WoWSims Druid", "then the import window")
 end

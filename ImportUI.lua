@@ -129,7 +129,8 @@ function ConfigUI.ShowImport(data, from)
 	f.actHead:SetPoint("TOPLEFT", other and f.warn or f.icon, "BOTTOMLEFT", 0, other and -12 or -14)
 
 	local cond = ns.Context.DescribeCond(data.cond)
-	f.activation:SetText((data.auto and "Automatic, " or W.Color(GREY, "Not automatic (forced by hand), ")) .. cond)
+	f.activation:SetText((data.auto and "Automatic, " or W.Color(GREY, "Not automatic (forced by hand), ")) .. cond
+		.. (data.fromWowSims and W.Color(GREY, " (to set after the import)") or ""))
 
 	f.itemsHead:SetText("Consumables (" .. #data.items .. ")")
 	for i, e in ipairs(data.items) do
@@ -137,7 +138,7 @@ function ConfigUI.ShowImport(data, from)
 		f.rows[i] = row
 		row.icon:SetTexture(ns.Catalog.Icon(e.id))
 		row.name:SetText(ns.Catalog.Name(e.id))
-		row.count:SetText(e.want and e.want > 0 and ("x" .. e.want) or "")
+		row.count:SetText(e.want and e.want > 0 and ("x" .. e.want) or (e.want == nil and W.Color(GREY, "a stack") or ""))
 		local notes = {}
 		if e.slot == "mh" then notes[#notes + 1] = "main hand" elseif e.slot == "oh" then notes[#notes + 1] = "off hand" end
 		if e.off then notes[#notes + 1] = "disabled" end
@@ -167,4 +168,81 @@ function ConfigUI.ShowImport(data, from)
 	f:SetHeight(top + shown * ROW + (n > 0 and 22 or 8) + 48)
 	f:Show()
 	f:Raise()
+end
+
+-------------------------------------------------------------------------------
+-- Where to paste: a preset of this addon (one line) or a WoWSims JSON
+-- export (many lines), hence a box of several lines.
+-------------------------------------------------------------------------------
+function ConfigUI.CreatePasteWindow()
+	local f = CreateFrame("Frame", "ShConsumsPaste", UIParent, "BackdropTemplate")
+	f:SetSize(WIDTH, 230)
+	f:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
+	f:SetFrameStrata("DIALOG")
+	f:SetToplevel(true)
+	f:SetClampedToScreen(true)
+	if f.SetBackdrop then
+		f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+			edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+		f:SetBackdropColor(0.05, 0.05, 0.05, 0.95)
+		f:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
+	end
+	f:SetMovable(true)
+	f:EnableMouse(true)
+	f:RegisterForDrag("LeftButton")
+	f:SetScript("OnDragStart", f.StartMoving)
+	f:SetScript("OnDragStop", f.StopMovingOrSizing)
+	table.insert(UISpecialFrames, "ShConsumsPaste")
+	f:Hide()
+	ns.Skin.Track("frame", f)
+	f.title = W.Text(f, "GameFontNormal", "Import a preset")
+	f.title:SetPoint("TOPLEFT", 12, -10)
+	f.close = ns.Skin.Track("close", CreateFrame("Button", nil, f, "UIPanelCloseButton"))
+	f.close:SetSize(22, 22)
+	f.close:SetPoint("TOPRIGHT", -2, -2)
+	f.hint = W.Text(f, "GameFontHighlightSmall",
+		"Paste a preset shared from " .. ns.DISPLAY_NAME .. " (SHC1...), or a WoWSims export: Export, JSON, with Consumables.")
+	f.hint:SetPoint("TOPLEFT", 12, -30)
+	f.hint:SetPoint("RIGHT", f, "RIGHT", -12, 0)
+	f.hint:SetJustifyH("LEFT")
+	local panel = W.Panel(f)
+	panel:SetPoint("TOPLEFT", 10, -62)
+	panel:SetPoint("BOTTOMRIGHT", -10, 44)
+	f.scroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
+	f.scroll:SetPoint("TOPLEFT", 6, -6)
+	f.scroll:SetPoint("BOTTOMRIGHT", -26, 6)
+	W.ScrollTrack(f.scroll)
+	f.box = CreateFrame("EditBox", nil, f.scroll)
+	f.box:SetMultiLine(true)
+	f.box:SetAutoFocus(false)
+	f.box:SetFontObject(ChatFontNormal or GameFontHighlightSmall)
+	f.box:SetWidth(WIDTH - 60)
+	f.box:SetHeight(120)
+	f.box:SetScript("OnEscapePressed", function() f:Hide() end)
+	f.scroll:SetScrollChild(f.box)
+	-- a click anywhere in the panel types in the box
+	panel:EnableMouse(true)
+	panel:SetScript("OnMouseDown", function() f.box:SetFocus() end)
+	f.ok = W.Button(f, "Next", 120, 24)
+	f.ok:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -4, 12)
+	f.cancel = W.Button(f, CANCEL or "Cancel", 120, 24)
+	f.cancel:SetPoint("BOTTOMLEFT", f, "BOTTOM", 4, 12)
+	f.cancel:SetScript("OnClick", function() f:Hide() end)
+	f.ok:SetScript("OnClick", function()
+		local text = f.box:GetText()
+		if not (text and text:match("%S")) then return end
+		f:Hide()
+		if f.onAccept then f.onAccept(text) end
+	end)
+	ConfigUI.pasteFrame = f
+	return f
+end
+
+function ConfigUI.ShowPaste(onAccept)
+	local f = ConfigUI.pasteFrame or ConfigUI.CreatePasteWindow()
+	f.onAccept = onAccept
+	f.box:SetText("")
+	f:Show()
+	f:Raise()
+	f.box:SetFocus()
 end

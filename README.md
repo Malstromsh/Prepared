@@ -15,7 +15,8 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
   this character, or all characters (a consumable of another class is left out on the others).
 - **Sharing**: Export... in the presets menu gives the preset as a line of text (`SHC1;...`) to
   paste on Discord or on another account; Import... (also on the welcome screen) makes it a new preset
-  of this character's class, after saying what it holds (another class, unknown items left out). The
+  of this character's class, after saying what it holds (another class, unknown items left out) — or a WoWSims export (Export > JSON, with Consumables): the
+  consumables chosen in the sim become a preset (a stack of each to keep). The
   activation travels with it, but not the places (their names depend on the client's language).
   The link button beside the preset's name puts "[Consumables: Name - Preset]" in the chat box: plain text for the
   server, turned into a link by the addon for those who have it (as ForeverAuras does). A click asks
