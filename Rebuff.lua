@@ -438,8 +438,16 @@ function Rebuff.Place()
 	if not f or ns.InCombat() then return end
 	f:ClearAllPoints()
 	local tracker = ns.TrackerUI and ns.TrackerUI.frame
-	if ns.settings.rebuffPlacement == "tracker" and tracker and tracker:IsVisible() then
-		local left, top, width, height = Rebuff.ScreenRect(tracker)
+	if ns.settings.rebuffPlacement == "tracker" and tracker then
+		-- the tracker's place, kept: the tracker hidden on this character,
+		-- the button stays where it was beside it
+		local left, top, width, height
+		if tracker:IsVisible() then
+			left, top, width, height = Rebuff.ScreenRect(tracker)
+			if left then ns.settings.rebuffTrackerRect = { left, top, width, height } end
+		elseif ns.TrackerHidden() and ns.settings.rebuffTrackerRect then
+			left, top, width, height = unpack(ns.settings.rebuffTrackerRect)
+		end
 		if left then
 			Rebuff.SyncLayer()
 			-- the side of the tracker it sits on (Appearance tab)
@@ -480,10 +488,15 @@ function Rebuff.UpdateVisibility()
 	local action, why = Rebuff.Next()
 	-- with the Settings tab open: shown anyway (a placeholder), to see it
 	local show = not ns.ButtonHidden() and (action ~= nil or why == "eating" or ns.ConfigUI.SettingsOpen())
-	-- with the tracker: shown with it; the tracker hidden on purpose, alone in its own place
-	if show and ns.settings.rebuffPlacement == "tracker" and not ns.TrackerHidden() then
-		local tracker = ns.TrackerUI and ns.TrackerUI.frame
-		show = tracker and tracker:IsVisible() or false
+	-- with the tracker: shown with it; the tracker hidden on purpose, where
+	-- it was beside it (docked: with the character sheet)
+	if show and ns.settings.rebuffPlacement == "tracker" then
+		if ns.TrackerHidden() then
+			if ns.settings.placement == "sheet" then show = CharacterFrame and CharacterFrame:IsVisible() or false end
+		else
+			local tracker = ns.TrackerUI and ns.TrackerUI.frame
+			show = tracker and tracker:IsVisible() or false
+		end
 	end
 	f:SetShown(show and true or false)
 end

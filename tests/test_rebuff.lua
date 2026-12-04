@@ -207,11 +207,15 @@ function RUN()
 	-- option: hide the button
 	ns.SetHidden(nil, true)
 	check(not frame:IsShown(), "hidden by the option")
-	-- the tracker hidden, the button shown: alone, in its own place
+	-- the tracker hidden, the button shown: where it was beside the tracker
+	ns.settings.placement = "float"; ns.TrackerUI.Place()
+	ns.settings.rebuffTrackerRect = { 300, 500, 214, 120 }
 	ns.SetHidden(true, false)
 	ns.settings.rebuffPlacement = "tracker"
 	ns.Rebuff.Place(); ns.Rebuff.Refresh()
 	check(frame:IsShown() and not ShConsumsTracker:IsShown(), "button without the tracker")
+	local pt = frame.point
+	check(pt and pt[1] == "TOPLEFT" and pt[4] == 300 and pt[5] == 500 - 120 - 4, "under the tracker's last place")
 	-- older versions: hidden for every character
 	ns.char.buttonHidden = nil
 	ns.settings.rebuffShown = false
