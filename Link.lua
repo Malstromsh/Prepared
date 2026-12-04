@@ -29,9 +29,37 @@ function Link.Text(p)
 	return "[" .. TAG .. ": " .. PlayerName() .. " - " .. p.name:gsub("[%[%]]", "") .. "]"
 end
 
--- Into the chat box being typed in, or a new one.
+-- Clicking the link button takes the focus from the chat box being typed
+-- in, which then closes: what it held is kept a moment (the box, its
+-- channel, whisper target, text) to open it again as it was.
+Link.lastChat = nil
+
+function Link.RememberChat(box)
+	Link.lastChat = {
+		box = box, time = GetTime(), text = box:GetText(),
+		chatType = box:GetAttribute("chatType"), tellTarget = box:GetAttribute("tellTarget"),
+		channelTarget = box:GetAttribute("channelTarget"),
+	}
+end
+
+local function Reopen(last, text)
+	local box = last.box
+	if ChatEdit_ActivateChat then ChatEdit_ActivateChat(box) else box:Show(); box:SetFocus() end
+	box:SetAttribute("chatType", last.chatType)
+	box:SetAttribute("tellTarget", last.tellTarget)
+	box:SetAttribute("channelTarget", last.channelTarget)
+	if box.UpdateHeader then box:UpdateHeader() elseif ChatEdit_UpdateHeader then ChatEdit_UpdateHeader(box) end
+	box:SetText(last.text or "")
+	box:Insert(text)
+end
+
+-- Into the chat box being typed in (the one just left by this click, as it
+-- was: a whisper stays a whisper), or a new one.
 function Link.Insert(p)
 	local text = Link.Text(p)
+	local last = Link.lastChat
+	Link.lastChat = nil
+	if last and GetTime() - last.time < 1 and last.box then return Reopen(last, text) end
 	if ChatEdit_InsertLink and ChatEdit_InsertLink(text) then return end
 	if ChatFrame_OpenChat then ChatFrame_OpenChat(text) end
 end
@@ -125,6 +153,11 @@ function Link.OnLogin()
 	ns.On("CHAT_MSG_ADDON", Link.OnMessage)
 	if ChatFrame_AddMessageEventFilter then
 		for _, event in ipairs(CHAT_EVENTS) do ChatFrame_AddMessageEventFilter(event, Link.Filter) end
+	end
+	-- the chat boxes: what each held when it lost the focus
+	for i = 1, (NUM_CHAT_WINDOWS or 10) do
+		local box = _G["ChatFrame" .. i .. "EditBox"]
+		if box and box.HookScript then box:HookScript("OnEditFocusLost", Link.RememberChat) end
 	end
 	if EventRegistry and EventRegistry.RegisterCallback then
 		EventRegistry:RegisterCallback("SetItemRef", Link.OnClick, Link)

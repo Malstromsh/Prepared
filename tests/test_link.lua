@@ -14,6 +14,24 @@ function RUN()
 	ShConsumsConfig.linkBtn:Click()
 	eq(WOW.chatBox, "[Consumables: Chat-Bite - Raid MC]", "plain text in the chat box")
 
+	-- typing a whisper, then the button: the same box, still a whisper
+	local box = CreateFrame("EditBox")
+	box:SetAttribute("chatType", "WHISPER")
+	box:SetAttribute("tellTarget", "Friend")
+	box:SetText("look ")
+	ns.Link.RememberChat(box)
+	WOW.chatBox = nil
+	ShConsumsConfig.linkBtn:Click()
+	check(box:GetAttribute("chatType") == "WHISPER" and box:GetAttribute("tellTarget") == "Friend", "the whisper kept")
+	eq(box:GetText(), "look [Consumables: Chat-Bite - Raid MC]", "the link after what was typed")
+	check(WOW.chatBox == nil, "no new chat box")
+	WOW.Advance(2)
+	ns.Link.RememberChat(box)
+	WOW.Advance(2)
+	ShConsumsConfig.linkBtn:Click()
+	check(WOW.chatBox ~= nil, "long after: a new chat box")
+	WOW.chatBox = "[Consumables: Chat-Bite - Raid MC]"
+
 	-- a receiver with the addon sees a link of the addon
 	local filter = WOW.chatFilters.CHAT_MSG_PARTY
 	local hide, msg, sender = filter(nil, "CHAT_MSG_PARTY", "need these " .. WOW.chatBox .. " pls", "Chat-Bite-Forever")

@@ -156,6 +156,7 @@ local function NewObject(kind, name, parent)
 	function f:SetParent(p) self.parent = p end
 	function f:GetParent() return self.parent end
 	function f:SetText(t) self.text = t end
+	function f:Insert(t) self.text = (self.text or "") .. t end
 	function f:GetText() return self.text end
 	function f:SetChecked(v) self.checked = v and true or false end
 	function f:GetChecked() return self.checked end
