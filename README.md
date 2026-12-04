@@ -24,8 +24,9 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
 - **First start**: the tracker sits in the middle of the screen with a line to click; the window
   welcomes a class without a preset with one button per WoWSims setup of the class (a preset with its
   consumables, active everywhere until told where) or an empty preset.
-- **Minimap button** (LibDBIcon, hidden from Settings > General): click opens the window, right-click
-  the settings. Minimap button collectors (SexyMap, EllesmereUI...) gather it; info bars (Titan Panel,
+- **Minimap button** (LibDBIcon, hidden from Settings > General): click opens the window on its
+  presets (closes it when already there), right-click hides or shows the tracker and the rebuff button
+  for this character (`/cons hide`, `/cons show`). Minimap button collectors (SexyMap, EllesmereUI...) gather it; info bars (Titan Panel,
   ChocolateBar...) show the active preset and what is due (LibDataBroker). Also in the game's addons
   button by the minimap. Embedded libraries in `Libs/`: LibStub, CallbackHandler-1.0,
   LibDataBroker-1.1, LibDBIcon-1.0.

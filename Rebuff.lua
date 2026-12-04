@@ -483,6 +483,7 @@ function Rebuff.UpdateVisibility()
 	local action, why = Rebuff.Next()
 	-- with the Settings tab open: shown anyway (a placeholder), to see it
 	local show = ns.settings.rebuffShown ~= false and (action ~= nil or why == "eating" or ns.ConfigUI.SettingsOpen())
+	if ns.char.hidden and not ns.ConfigUI.SettingsOpen() then show = false end -- hidden with the tracker
 	if show and ns.settings.rebuffPlacement == "tracker" then
 		local tracker = ns.TrackerUI and ns.TrackerUI.frame
 		show = tracker and tracker:IsVisible() or false

@@ -26,17 +26,30 @@ end
 function Minimap.Tooltip(tooltip)
 	tooltip:AddLine(ns.DISPLAY_NAME)
 	tooltip:AddLine(Minimap.Text(), 1, 1, 1)
-	tooltip:AddLine("Click: open. Right-click: settings.", 0.6, 0.6, 0.6)
+	if ns.char.hidden then tooltip:AddLine("Tracker and rebuff button hidden", 1, 0.6, 0.2) end
+	tooltip:AddLine("Click: presets. Right-click: " .. (ns.char.hidden and "show" or "hide")
+		.. " the tracker.", 0.6, 0.6, 0.6)
 end
 
+-- Click: the window on its Presets tab (closed when already there).
+-- Right-click: the tracker and the rebuff button hidden or shown.
 function Minimap.OnClick(_, button)
+	if button == "RightButton" then return Minimap.ToggleTracker() end
 	local ConfigUI = ns.ConfigUI
-	if button == "RightButton" then
-		ConfigUI.Show()
-		ConfigUI.SelectPage(ConfigUI.PAGE_SETTINGS)
-	else
-		ConfigUI.Toggle()
-	end
+	local f = ConfigUI.frame
+	if f and f:IsShown() and ConfigUI.page == 1 then return f:Hide() end
+	ConfigUI.Show()
+	ConfigUI.SelectPage(1)
+end
+
+-- Hides or shows the tracker and the rebuff button (this character).
+function Minimap.ToggleTracker()
+	ns.char.hidden = not ns.char.hidden or nil
+	ns.TrackerUI.Refresh()
+	ns.TrackerUI.UpdateShown()
+	ns.Rebuff.Refresh()
+	ns.Print(ns.char.hidden and "tracker and rebuff button hidden (right-click the minimap button or /cons show)"
+		or "tracker and rebuff button shown")
 end
 
 -- Shown or hidden from the setting (account-wide, with its place).

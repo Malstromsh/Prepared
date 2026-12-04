@@ -6,6 +6,7 @@
 -- /cons force <n>  force the preset named <n> (start of the name is enough)
 -- /cons status     active preset and where the character is
 -- /cons button     turn the rebuff button on or off; /cons reset puts it back in place
+-- /cons hide|show  hide or show the tracker and the rebuff button (this character)
 local _, ns = ...
 
 local Commands = { name = "Commands" }
@@ -49,6 +50,8 @@ function Commands.Run(msg)
 		ns.Rebuff.Refresh()
 		ns.ConfigUI.RefreshSettings()
 		ns.Print("rebuff button %s", ns.settings.rebuffShown and "on (shown when something is due)" or "off")
+	elseif cmd == "hide" or cmd == "show" then
+		if (cmd == "hide") ~= (ns.char.hidden and true or false) then ns.Minimap.ToggleTracker() end
 	elseif cmd == "reset" then ns.Rebuff.ResetPosition(); ns.Print("rebuff button back to its place")
 	elseif cmd == "auto" then ns.Presets.Force(nil)
 	elseif cmd == "force" then Force(rest)
@@ -56,7 +59,7 @@ function Commands.Run(msg)
 		local p, how = ns.Presets.Active()
 		ns.Print("preset: %s (%s); here: %s", p and p.name or "none", how or "-", ns.Context.Describe())
 	else
-		ns.Print("/cons, /cons prep, /cons list, /cons button, /cons reset, /cons auto, /cons force <name>, /cons status")
+		ns.Print("/cons, /cons prep, /cons list, /cons hide, /cons show, /cons button, /cons reset, /cons auto, /cons force <name>, /cons status")
 	end
 end
 
