@@ -154,6 +154,38 @@ function Stacking.Gain(ids, id, raid)
 	return out, cover
 end
 
+-- The preset's ids with its item at index replaced by newId (what "Replace
+-- with" makes of it: the new one takes the old one's place in the order).
+function Stacking.SwapIds(p, index, newId)
+	local ids = {}
+	for i, e in ipairs(p and p.items or {}) do
+		if not e.off then ids[#ids + 1] = (i == index) and newId or e.id end
+	end
+	return ids
+end
+
+-- What changes from one set of consumables to another: the counted stats
+-- after minus before, { { label, amount (+/-), pct } } (the new one's stats
+-- first), and the evaluation after.
+function Stacking.Delta(before, after, raid, first)
+	local _, a = Stacking.Evaluate(before, raid)
+	local res, b = Stacking.Evaluate(after, raid)
+	local out, seen = {}, {}
+	local function add(id)
+		for _, part in ipairs(Stacking.Parts(ns.Catalog.Get(id))) do
+			if not seen[part.label] then
+				seen[part.label] = true
+				local d = (b[part.label] or 0) - (a[part.label] or 0)
+				if d ~= 0 then out[#out + 1] = { label = part.label, amount = d, pct = part.pct } end
+			end
+		end
+	end
+	if first then add(first) end
+	for _, id in ipairs(before) do add(id) end
+	for _, id in ipairs(after) do add(id) end
+	return out, res
+end
+
 -- "Agility +25" (and "Crit +2%").
 function Stacking.PartText(part)
 	return string.format("%s %+g%s", part.label, part.amount, part.pct and "%" or "")

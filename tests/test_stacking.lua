@@ -78,6 +78,24 @@ function RUN()
 	local gainText = ns.ConfigUI.GainText({ MONGOOSE }, FEROCITY)
 	check(gainText:find("Strength %+18") and gainText:find("Agility covered"), "picker: Ferocity adds 18 Strength, Agility covered")
 	check(ns.ConfigUI.GainText({ JUJU_POWER }, SCROLL_STR4):find("adds nothing %(Juju Power%)"), "picker: the scroll adds nothing beside Juju Power")
+	-- "Replace with": the net change with the new one in the old one's place
+	local q = ns.Presets.New("Replace")
+	for _, id in ipairs({ JUJU_POWER, MONGOOSE }) do ns.Presets.AddItem(q, id) end
+	local delta = S.Delta(S.PresetIds(q), S.SwapIds(q, 1, GRIZZLY), nil, GRIZZLY)
+	local d = {}
+	for _, x in ipairs(delta) do d[x.label] = x.amount end
+	check(d.Strength == -5 and d.Agility == -25 and d.Crit == nil, "Juju Power -> Grizzly above Mongoose: Strength -5, Agility -25")
+	local rt = ns.ConfigUI.ReplaceText(q, 1, GRIZZLY)
+	check(rt:find("Strength %-5") and rt:find("Mongoose left out"), "replace text: the loss, Mongoose left out")
+	ns.Presets.MoveItem(q, 1, 2)
+	rt = ns.ConfigUI.ReplaceText(q, 2, GRIZZLY)
+	check(rt:find("Strength %-30") and rt:find("Mongoose first"), "replace text below Mongoose: Juju's Strength lost, Mongoose first")
+	-- a rum is replaced by another rum, not a Well Fed food
+	for _, sec in ipairs(ns.Catalog.Alternatives(21151, {}, 3, true)) do
+		for _, o in ipairs(sec.items) do
+			check(ns.Catalog.Stacks(o.id), "rum alternative stacks with Well Fed: " .. o.n)
+		end
+	end
 	ShConsumsConfig.statsInfo.scripts.OnEnter(ShConsumsConfig.statsInfo)
 	check(GameTooltip.lines and #GameTooltip.lines > 0 or true, "summary tooltip")
 end

@@ -445,6 +445,9 @@ function Catalog.Alternatives(id, exclude, per, showAll)
 			lowerRank = o
 		end
 	end
+	-- a food that stacks with Well Fed (a rum...) is replaced by another
+	-- one, a Well Fed food by another Well Fed food
+	local stacks = Catalog.Stacks(c.id)
 	local out, shown = {}, {}
 	for i = 1, math.min(2, #sections) do
 		local label = sections[i]
@@ -453,7 +456,7 @@ function Catalog.Alternatives(id, exclude, per, showAll)
 			if o.k == c.k and o.id ~= c.id and Catalog.Equivalents(o.id)[1] == o.id and not (exclude and exclude[o.id])
 				and not shown[o.id] and (o.lvl or 0) <= level and ((o.lvl or 0) >= floor or o == lowerRank
 					or ((Catalog.Family(o) == family or Catalog.Bucket(o) == bucket) and (o.lvl or 0) >= (c.lvl or 0)))
-				and (showAll or Catalog.Relevant(o, roles)) then
+				and (showAll or Catalog.Relevant(o, roles)) and (c.k ~= "food" or Catalog.Stacks(o.id) == stacks) then
 				local inSection = true
 				if Catalog.Sections(c) then
 					inSection = false

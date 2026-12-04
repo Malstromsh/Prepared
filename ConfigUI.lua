@@ -193,6 +193,35 @@ function ConfigUI.GainText(ids, id, raid)
 	return text
 end
 
+-- What replacing the item at index with newId changes, for "Replace with":
+-- the net stats, gains in green and losses in red ("Strength -5, Agility
+-- -25"), and why when a group decides it ("Mongoose first", "Mongoose
+-- left out"). Stats as such for a disabled line.
+function ConfigUI.ReplaceText(p, index, newId, raid)
+	local e, c = p.items[index], ns.Catalog.Get(newId)
+	if not (e and c) then return "" end
+	if e.off then return c.s and W.Color(GREY, Short(c.s)) or "" end
+	local before = ns.Stacking.PresetIds(p)
+	local delta, res = ns.Stacking.Delta(before, ns.Stacking.SwapIds(p, index, newId), raid, newId)
+	local texts = {}
+	for _, d in ipairs(delta) do
+		texts[#texts + 1] = W.Color(d.amount > 0 and "a8d8a8" or "e06060", ns.Stacking.PartText(d))
+	end
+	local text = #texts > 0 and table.concat(texts, W.Color("a8d8a8", ", ")) or W.Color(GREY, "no change")
+	local r = res[newId]
+	local why
+	if r and r.blockedBy then
+		why = ns.Stacking.ShortName(r.blockedBy) .. " first"
+	elseif c.g then
+		for _, id in ipairs(before) do
+			local o = ns.Catalog.Get(id)
+			if id ~= e.id and o and o.g == c.g then why = ns.Stacking.ShortName(id) .. " left out"; break end
+		end
+	end
+	if why then text = text .. W.Color("e08040", " (" .. why .. ")") end
+	return text
+end
+
 local function PickerEntry(menu, p, c, raid)
 	local text = "|T" .. ns.Catalog.Icon(c.id) .. ICON_CROP .. ns.Catalog.Name(c.id)
 	-- not in the preset yet: what it would add
@@ -682,9 +711,7 @@ local function ItemMenu(owner, root)
 	local inPreset = {}
 	for _, o in ipairs(p.items) do inPreset[o.id] = true end
 	local alts = ns.Catalog.Alternatives(e.id, inPreset, 3, ns.char.showAll)
-	-- the preset without this one, to weigh each alternative in its place
-	local others, raid = {}, ns.Stacking.GroupRaid()
-	for _, id in ipairs(ns.Stacking.PresetIds(p)) do if id ~= e.id then others[#others + 1] = id end end
+	local raid = ns.Stacking.GroupRaid()
 	if #alts > 0 then
 		local replace = root:CreateButton("Replace with")
 		for i, sec in ipairs(alts) do
@@ -692,9 +719,8 @@ local function ItemMenu(owner, root)
 			replace:CreateTitle(sec.label)
 			for _, alt in ipairs(sec.items) do
 				local altId = alt.id
-				-- what it would add in place of this one (the stats, for what
-				-- does not count with the elixirs)
-				local gain = ConfigUI.GainText(others, altId, raid)
+				-- what changes with it in this one's place
+				local gain = ConfigUI.ReplaceText(p, index, altId, raid)
 				local b = replace:CreateButton("|T" .. ns.Catalog.Icon(altId) .. ICON_CROP .. ns.Catalog.Name(altId)
 					.. (gain ~= "" and ("  " .. gain) or ""), function() ConfigUI.ReplaceItem(p, index, altId) end)
 				if b and b.SetTooltip then
