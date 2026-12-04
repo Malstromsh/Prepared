@@ -1304,7 +1304,11 @@ function ConfigUI.CreateResizeGrip(f)
 		GameTooltip:Show()
 	end)
 	grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
+	-- the previews' drawers follow the window's height (or keep theirs)
+	f:HookScript("OnSizeChanged", function()
+		if ConfigUI.options and ConfigUI.options.drawer then ConfigUI.FitDrawer(ConfigUI.options.drawer) end
+		if ConfigUI.raidOptions and ConfigUI.raidOptions.drawer then ConfigUI.FitDrawer(ConfigUI.raidOptions.drawer) end
+	end)
 end
 
 -- While the Settings tab is open, the tracker and the rebuff button show
@@ -1927,7 +1931,7 @@ function ConfigUI.CreateDrawer(f, page, o)
 	local d = CreateFrame("Frame", nil, page, "BackdropTemplate")
 	o.drawer = d
 	d:SetPoint("TOPLEFT", f, "TOPRIGHT", -2, -24)
-	d:SetPoint("BOTTOMLEFT", f, "BOTTOMRIGHT", -2, 6)
+	d:SetHeight((tonumber(f:GetHeight()) or HEIGHT) - 30)
 	d:SetWidth(DRAWER_W)
 	d:EnableMouse(true)
 	if d.SetBackdrop then
@@ -2036,6 +2040,22 @@ end
 
 -- The previews beside the settings: the
 -- tracker with sample lines, the rebuff button.
+-- A previews' drawer is as tall as the window, or taller when its previews
+-- need it (a short window): need = the height of its content.
+function ConfigUI.FitDrawer(d, need)
+	local f = ConfigUI.frame
+	if not (f and d) then return end
+	if need then d.need = need end
+	local room = (tonumber(f:GetHeight()) or HEIGHT) - 30
+	local h = math.max(room, d.need or 0)
+	d:ClearAllPoints()
+	d:SetPoint("TOPLEFT", f, "TOPRIGHT", -2, -24)
+	d:SetHeight(h)
+	-- kept on screen, the part under the window included
+	if d:IsVisible() and f.SetClampRectInsets then f:SetClampRectInsets(0, DRAWER_W, 0, -(h - room)) end
+end
+
+local HEADING_H = 14
 function ConfigUI.RefreshPreviews()
 	local o = ConfigUI.options
 	if not o or not ConfigUI.frame or not ConfigUI.frame:IsShown() or ConfigUI.page ~= PAGE_SETTINGS then return end
@@ -2043,7 +2063,9 @@ function ConfigUI.RefreshPreviews()
 	local scale = ns.TrackerUI.DrawPreview(o.trackerPreview, o.trackerRoom)
 	local real = ns.Look().scale or 1
 	o.trackerScale:SetText(scale < real - 0.01 and string.format("(shown at %d%%)", math.floor(scale * 100 + 0.5)) or "")
-	ns.Rebuff.DrawPreview(o.rebuffPreview, o.rebuffRoom)
+	local rebuffH = ns.Rebuff.DrawPreview(o.rebuffPreview, o.rebuffRoom) or 0
+	local trackerH = (tonumber(o.trackerPreview:GetHeight()) or 0) * scale
+	ConfigUI.FitDrawer(o.drawer, 12 + HEADING_H + 10 + trackerH + 18 + HEADING_H + 10 + rebuffH + 16)
 end
 
 function ConfigUI.Show() ConfigUI.Create():Show() end

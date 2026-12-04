@@ -251,7 +251,7 @@ function ConfigUI.CreateRaidPage(f)
 	local d = CreateFrame("Frame", nil, page, "BackdropTemplate")
 	o.drawer = d
 	d:SetPoint("TOPLEFT", f, "TOPRIGHT", -2, -24)
-	d:SetPoint("BOTTOMLEFT", f, "BOTTOMRIGHT", -2, 6)
+	d:SetHeight((tonumber(f:GetHeight()) or 540) - 30)
 	d:SetWidth(ConfigUI.DRAWER_W)
 	d:EnableMouse(true)
 	if d.SetBackdrop then
@@ -377,4 +377,9 @@ function ConfigUI.DrawRaidPreview()
 	if look.onlyDue then parts[#parts + 1] = "only what needs a refresh" end
 	o.layoutNote:SetText("Layout of the tracker (consumables and raid buffs alike): "
 		.. (#parts > 0 and table.concat(parts, ", ") or "full lines, everything listed") .. ".")
+	-- taller than the window when the preview needs it
+	local scale = o.preview.GetScale and tonumber(o.preview:GetScale()) or 1
+	local need = 12 + 14 + 10 + (tonumber(o.preview:GetHeight()) or 0) * scale
+		+ (look.showRaid and 0 or 30) + 12 + 30 + 6 + 22 + 14
+	ConfigUI.FitDrawer(o.drawer, need)
 end

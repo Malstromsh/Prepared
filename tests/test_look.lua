@@ -214,6 +214,16 @@ function RUN()
 	o.bindKey:Click("RightButton")
 	check(GetBindingKey(CMD) == nil and o.bindKey.text:find("Not bound"), "right-click unbinds")
 
+	-- a short window: the previews' drawer grows under it
+	f:SetHeight(440)
+	ns.ConfigUI.RefreshPreviews()
+	check(o.drawer.need and o.drawer.height == math.max(410, o.drawer.need), "drawer: the window's height or its previews'")
+	o.drawer.need = 600
+	ns.ConfigUI.FitDrawer(o.drawer)
+	eq(o.drawer.height, 600, "drawer taller than a short window")
+	f:SetHeight(540)
+	ns.ConfigUI.RefreshPreviews()
+
 	-- previews beside the settings follow them
 	local pv = o.trackerPreview
 	check(pv.content.point[2] == pv.title and pv.content.point[4] == -18, "lines from the left edge, under the title")
