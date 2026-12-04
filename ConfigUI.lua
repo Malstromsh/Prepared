@@ -1226,6 +1226,7 @@ function ConfigUI.Create()
 	f.scroll:SetPoint("TOPLEFT", f.itemsPanel, "TOPLEFT", 6, -6)
 	f.scroll:SetPoint("BOTTOMRIGHT", f.itemsPanel, "BOTTOMRIGHT", -28, 6)
 	W.SmoothScroll(f.scroll, ITEM_ROW_H * 1.5)
+	W.ScrollTrack(f.scroll)
 	f.content = CreateFrame("Frame", nil, f.scroll)
 	f.content:SetSize(WIDTH - x - 12 - 36, ITEM_ROW_H)
 	f.scroll:SetScrollChild(f.content)
@@ -1834,11 +1835,13 @@ function ConfigUI.CreateSettingsPage(f)
 	scroll:SetPoint("TOPLEFT", page, "TOPLEFT", 8, BODY_TOP + 4)
 	scroll:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -30, 10)
 	W.SmoothScroll(scroll, 70)
+	W.ScrollTrack(scroll)
 	local content = CreateFrame("Frame", nil, scroll)
-	local width = WIDTH - 60
+	-- the sections as wide as the scroll frame, its bar just beside them
+	local width = WIDTH - 38
 	content:SetSize(width, 100)
 	scroll:SetScrollChild(content)
-	local sw = width - 20
+	local sw = width - 12
 	local y = 4
 
 	-- general: the style (classic, or EllesmereUI's look for its users) and
@@ -1984,7 +1987,7 @@ function ConfigUI.CreateSettingsPage(f)
 		.. "game asks to replace a weapon enchant, the next press confirms it.")
 	y = s:Done()
 
-	content:SetHeight(y + 40)
+	content:SetHeight(y - 6) -- no empty space under the last section
 	ConfigUI.CreateDrawer(f, page, o)
 	return page
 end

@@ -63,6 +63,7 @@ local APPLY = {
 	scroll = function(S, sf)
 		local bar = sf.ScrollBar or (sf.GetName and sf:GetName() and _G[sf:GetName() .. "ScrollBar"])
 		if bar then S.ScrollBar(bar) end
+		if sf.track then sf.track:Hide() end -- its own look instead
 	end,
 	editbox = function(S, e) S.EditBox(e) end,
 	frame = PanelBehind,

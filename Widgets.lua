@@ -372,6 +372,18 @@ end
 -- Smooth mouse wheel scrolling for a scroll frame: each notch moves `step`
 -- pixels (the template moves half the visible height), eased over a few
 -- frames. The scroll bar's arrows use the same step.
+-- A dark track behind a scroll frame's bar (the classic look), so it reads
+-- as a scroll bar.
+function W.ScrollTrack(scroll)
+	local bar = scroll.ScrollBar or (scroll.GetName and scroll:GetName() and _G[scroll:GetName() .. "ScrollBar"])
+	if not bar or scroll.track then return end
+	local t = bar:CreateTexture(nil, "BACKGROUND")
+	t:SetPoint("TOPLEFT", bar, "TOPLEFT", -2, 18)
+	t:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 2, -18)
+	t:SetColorTexture(0, 0, 0, 0.45)
+	scroll.track = t
+end
+
 function W.SmoothScroll(scroll, step)
 	step = step or 40
 	local bar = scroll.ScrollBar or (scroll.GetName and scroll:GetName() and _G[scroll:GetName() .. "ScrollBar"])

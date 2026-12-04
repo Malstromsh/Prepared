@@ -88,11 +88,12 @@ function ConfigUI.CreateRaidPage(f)
 	scroll:SetPoint("TOPLEFT", page, "TOPLEFT", 8, ConfigUI.BODY_TOP + 4)
 	scroll:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -30, 10)
 	W.SmoothScroll(scroll, 70)
+	W.ScrollTrack(scroll)
 	local content = CreateFrame("Frame", nil, scroll)
-	local width = (tonumber(f:GetWidth()) or 520) - 60
+	local width = (tonumber(f:GetWidth()) or 520) - 38 -- as wide as the scroll frame
 	content:SetSize(width, 100)
 	scroll:SetScrollChild(content)
-	local sw = width - 20
+	local sw = width - 12
 	local y = 4
 
 	-- the tracker
@@ -245,7 +246,7 @@ function ConfigUI.CreateRaidPage(f)
 	s:Help("One blessing per paladin: with two paladins in the group, the first two of the list are expected. Drag a line to reorder.",
 		"The others show only when on you. A blessing missing from the list shows as not wanted when a paladin could give the right one.")
 	y = s:Done()
-	content:SetHeight(y + 20)
+	content:SetHeight(y - 6)
 
 	-- the tracker as it would look in a raid, beside the window
 	local d = CreateFrame("Frame", nil, page, "BackdropTemplate")
