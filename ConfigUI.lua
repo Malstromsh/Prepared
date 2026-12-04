@@ -1858,9 +1858,13 @@ function ConfigUI.CreateSettingsPage(f)
 		ns.char.allLevels = checked or nil
 		ConfigUI.RefreshSettings()
 	end))
+	o.minimap = s:Check(W.Check(s.panel, "Show the minimap button", function(checked)
+		ns.Minimap.SetShown(checked)
+	end))
 	o.generalHelp = s:Help("Look: the classic look, or EllesmereUI's for its users.",
 		"Item picker: the list behind Add consumable in the Presets tab. It offers what suits your roles "
-		.. "(from your talents, or chosen here) and the best ranks for your level; Show all lifts every filter.")
+		.. "(from your talents, or chosen here) and the best ranks for your level; Show all lifts every filter.",
+		"Minimap button: also in minimap button collectors and info bars (Titan Panel...).")
 	y = s:Done()
 
 	-- tracker: where, when, and how it looks
@@ -2012,6 +2016,7 @@ function ConfigUI.RefreshSettings()
 	for _, r in ipairs(ns.Catalog.ROLES) do if roles[r.key] then names[#names + 1] = r.label end end
 	o.roles:SetText(ns.char.roles == nil and "My talents" or (#names > 0 and table.concat(names, ", ") or "nothing"))
 	o.showAll:SetChecked(ns.char.showAll)
+	o.minimap:SetChecked(not (ns.settings.minimap and ns.settings.minimap.hide))
 	o.lower:SetChecked(ns.char.allLevels)
 	o.lower:SetEnabled(not ns.char.showAll) -- "Show all" includes the lower ranks
 	-- tracker

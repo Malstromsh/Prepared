@@ -261,3 +261,13 @@ function WOW.MenuEntry(text)
 		if type(e.text) == "string" and e.text:find(text, 1, true) then return e end
 	end
 end
+
+-- LibStub with LibDataBroker-1.1 and LibDBIcon-1.0 stand-ins
+WOW.libs = {
+	["LibDataBroker-1.1"] = { objects = {}, NewDataObject = function(self, name, o) self.objects[name] = o; return o end },
+	["LibDBIcon-1.0"] = { registered = {}, shown = {},
+		Register = function(self, name, o, db) self.registered[name] = { object = o, db = db }; self.shown[name] = not db.hide end,
+		Show = function(self, name) self.shown[name] = true end,
+		Hide = function(self, name) self.shown[name] = false end },
+}
+function LibStub(name) return WOW.libs[name] end

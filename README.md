@@ -23,8 +23,12 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
   sums up what the preset gives.
 - **First start**: the tracker sits in the middle of the screen with a line to click; the window
   welcomes a class without a preset with one button per WoWSims setup of the class (a preset with its
-  consumables, active everywhere until told where) or an empty preset. Also in the game's addons
-  button by the minimap.
+  consumables, active everywhere until told where) or an empty preset.
+- **Minimap button** (LibDBIcon, hidden from Settings > General): click opens the window, right-click
+  the settings. Minimap button collectors (SexyMap, EllesmereUI...) gather it; info bars (Titan Panel,
+  ChocolateBar...) show the active preset and what is due (LibDataBroker). Also in the game's addons
+  button by the minimap. Embedded libraries in `Libs/`: LibStub, CallbackHandler-1.0,
+  LibDataBroker-1.1, LibDBIcon-1.0.
 - **Tracker**: the active preset's consumables with the time left, floating (by default) or beside
   the character sheet. A missing consumable stays in the list, greyed, with the count in the bags. An elixir
   of the same exclusive group (they do not stack) counts as done. Auras are hidden from addons in

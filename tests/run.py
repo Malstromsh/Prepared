@@ -31,7 +31,8 @@ def toc_files():
     files = []
     for line in open(os.path.join(ROOT, "ShConsums.toc"), encoding="utf-8"):
         line = line.strip()
-        if line and not line.startswith("#"):
+        # the embedded libraries: stood in for by the mock
+        if line and not line.startswith("#") and not line.startswith("Libs"):
             files.append(line.replace("\\", "/"))
     return files
 
