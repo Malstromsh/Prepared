@@ -58,7 +58,7 @@ end
 -------------------------------------------------------------------------------
 function RaidBuffs.Defaults(class)
 	local roles = ns.Catalog.ActiveRoles()
-	local off = {}
+	local off = { healthstone = true } -- not everyone uses them: ticked by those who do
 	if not MANA_CLASSES[class] then off.ai = true; off.spirit = true end
 	if roles.C or roles.H then off.bshout = true end
 	local blessings

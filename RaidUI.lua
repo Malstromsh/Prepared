@@ -170,8 +170,8 @@ function ConfigUI.CreateRaidPage(f)
 	end
 	s:Help("Expected when someone in the group can give it; untick a buff you do not want asked for.",
 		"A healthstone is expected in your bags when a warlock is in the group; untick it if you do not use them.")
-	o.buffsReset = ResetButton(content, s, "Every buff expected, but those your class has no use for "
-		.. "(Intellect and Spirit without mana, Battle Shout for casters and healers).",
+	o.buffsReset = ResetButton(content, s, "Every buff expected, but the healthstone and those your class "
+		.. "has no use for (Intellect and Spirit without mana, Battle Shout for casters and healers).",
 		function() ConfigUI.ResetRaid("buffs") end)
 	y = s:Done()
 
