@@ -121,9 +121,14 @@ function RUN()
 	f.drop.scripts.OnReceiveDrag(f.drop)
 	eq(p.items[3].id, 12451, "item dropped on the list")
 	check(WOW.cursorItem == nil, "cursor cleared")
-	WOW.cursorItem = 12460 -- Juju Might, dropped on the item box
-	f.itemBox.scripts.OnReceiveDrag(f.itemBox)
-	eq(p.items[4].id, 12460, "item dropped on the box")
+	WOW.cursorItem = 12460 -- Juju Might, dropped on the drop zone
+	ns.ConfigUI.UpdateDropZone()
+	check(f.dropZone:IsShown() and f.dropZone.text.text:find("Drop to add"), "item on the cursor: the drop zone shows")
+	f.dropZone.scripts.OnReceiveDrag(f.dropZone)
+	eq(p.items[4].id, 12460, "item dropped on the zone")
+	ns.ConfigUI.UpdateDropZone()
+	check(not f.dropZone:IsShown(), "cursor empty: the drop zone hides")
+	check(f.itemHint:IsShown(), "item box hint while empty")
 	ns.Presets.RemoveItem(p, 4); ns.Presets.RemoveItem(p, 3)
 
 	-- picker entries carry the icon, not the stats

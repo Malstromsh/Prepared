@@ -938,11 +938,27 @@ local function DropCursorItem()
 end
 ConfigUI.DropCursorItem = DropCursorItem
 
+-- Shows the drop zone while an item is on the cursor (a preset selected).
+function ConfigUI.UpdateDropZone()
+	local f = ConfigUI.frame
+	local zone = f and f.dropZone
+	if not zone then return end
+	local kind, id
+	if GetCursorInfo then kind, id = GetCursorInfo() end
+	local want = kind == "item" and tonumber(id) ~= nil and Selected() ~= nil
+	if want and zone.id ~= id then
+		zone.id = id
+		local name = GetItemInfo and GetItemInfo(id)
+		zone.text:SetText("Drop to add " .. (name or "this item"))
+	end
+	if want and not zone:IsShown() then zone:Show() elseif not want and zone:IsShown() then zone:Hide(); zone.id = nil end
+end
+
 local function AddTyped()
 	local f = ConfigUI.frame
 	if DropCursorItem() then return end
 	local id = ParseItem(f.itemBox:GetText())
-	if not id then return ns.Print("type an item ID, or drag an item from your bags onto the list") end
+	if not id then return ns.Print("type an item ID, or drag an item from your bags onto the window") end
 	AddItemId(id)
 	f.itemBox:SetText("")
 	f.itemBox:ClearFocus()
@@ -1152,10 +1168,17 @@ function ConfigUI.Create()
 	f.itemBox:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText("Other item")
-		GameTooltip:AddLine("Item ID then Enter, or drag an item from your bags onto this box or the list.", 1, 1, 1, true)
+		GameTooltip:AddLine("Item ID then Enter, or drag an item from your bags onto the window.", 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	f.itemBox:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- "Item ID" inside while empty
+	f.itemHint = W.Text(f.itemBox, "GameFontDisableSmall", "Item ID")
+	f.itemHint:SetPoint("LEFT", f.itemBox, "LEFT", 2, 0)
+	local function hint(self) f.itemHint:SetShown(self:GetText() == "" and not self:HasFocus()) end
+	f.itemBox:SetScript("OnTextChanged", hint)
+	f.itemBox:SetScript("OnEditFocusGained", hint)
+	f.itemBox:SetScript("OnEditFocusLost", hint)
 	f.itemBox:SetScript("OnReceiveDrag", DropCursorItem)
 	f.itemBox:SetScript("OnMouseDown", DropCursorItem)
 	f.itemAdd = W.Button(page, "Add", 44)
@@ -1185,13 +1208,35 @@ function ConfigUI.Create()
 	f.drop:SetFrameLevel(math.max(0, (tonumber(f.scroll:GetFrameLevel()) or 1) - 1))
 	f.drop:SetScript("OnReceiveDrag", DropCursorItem)
 	f.drop:SetScript("OnClick", DropCursorItem)
-	f.empty = W.Text(f.content, "GameFontDisable", "No consumable yet: Add consumable, or start from WoWSims.")
+	f.empty = W.Text(f.content, "GameFontDisable", "No consumable yet: Add consumable, From WoWSims, or drop an item here.")
 	f.empty:SetPoint("TOPLEFT", 4, -6)
 	f.none = W.Text(page, "GameFontDisable", "No preset yet for your class.")
 	f.none:SetPoint("BOTTOM", f.new, "TOP", 0, 10)
 	-- column header over the counts
 	f.keepHeader = W.Text(page, "GameFontDisableSmall", "keep in bags")
 	f.keepHeader:SetPoint("BOTTOM", f.itemsPanel, "TOPRIGHT", -(28 + KEEP_CENTER), 3)
+
+	-- an item on the cursor: the whole consumables area becomes a drop zone,
+	-- the way to add any item (a trinket...) without a hint taking room
+	local zone = CreateFrame("Button", nil, page)
+	zone:SetPoint("TOPLEFT", f.itemsTitle, "TOPLEFT", -(labelX - x), 8)
+	zone:SetPoint("BOTTOMRIGHT", f.itemsPanel, "BOTTOMRIGHT", 0, 0)
+	zone:SetFrameLevel((tonumber(page:GetFrameLevel()) or 1) + 60)
+	local fill = zone:CreateTexture(nil, "BACKGROUND")
+	fill:SetAllPoints()
+	fill:SetColorTexture(0.05, 0.05, 0.05, 0.82)
+	local edge = zone:CreateTexture(nil, "BORDER")
+	edge:SetPoint("TOPLEFT", 2, -2)
+	edge:SetPoint("BOTTOMRIGHT", -2, 2)
+	edge:SetColorTexture(1, 0.82, 0, 0.10)
+	zone.text = W.Text(zone, "GameFontNormalLarge", "")
+	zone.text:SetPoint("CENTER")
+	zone:SetScript("OnReceiveDrag", DropCursorItem)
+	zone:SetScript("OnMouseDown", DropCursorItem)
+	zone:Hide()
+	f.dropZone = zone
+	local watch = CreateFrame("Frame", nil, page)
+	watch:SetScript("OnUpdate", function() ConfigUI.UpdateDropZone() end)
 
 	-- footer: the selected preset's shopping
 	f.footer = CreateFooter(page)
