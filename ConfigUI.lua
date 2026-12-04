@@ -1480,11 +1480,14 @@ local function ChoiceMenu(field, choices)
 	end
 end
 
+-- A slider for a look number (scale, width, size), applied as it moves.
+local function LookSlider(parent, field, min, max, step, fmt)
+	return W.Slider(parent, DROP_W, min, max, step, function() return ns.Look()[field] end,
+		function(v) ns.Look()[field] = v; LookChanged() end, fmt)
+end
+
 local LOOK_CHOICES = {
-	scale = { { 0.8, "80%" }, { 0.9, "90%" }, { 1, "100%" }, { 1.1, "110%" }, { 1.25, "125%" } },
-	width = { { 180, "Narrow (180)" }, { 214, "Normal (214)" }, { 250, "Wide (250)" }, { 300, "Wider (300)" } },
 	side = { { "right", "Right of the character sheet" }, { "left", "Left of the character sheet" } },
-	rebuffSize = { { 32, "Small (32)" }, { 40, "Normal (40)" }, { 48, "Large (48)" }, { 56, "Larger (56)" } },
 	rebuffAnchor = { { "below", "Below the tracker" }, { "above", "Above the tracker" },
 		{ "left", "Left of the tracker" }, { "right", "Right of the tracker" } },
 }
@@ -1804,9 +1807,9 @@ function ConfigUI.CreateSettingsPage(f)
 	o.borderShown = Look(s.panel, "shown", "borderShown")
 	o.borderShown:SetPoint("LEFT", o.border, "RIGHT", 10, 0)
 	s:Row("Border", o.border)
-	o.scale = W.DropButton(s.panel, DROP_W, ChoiceMenu("scale", LOOK_CHOICES.scale))
+	o.scale = LookSlider(s.panel, "scale", 0.5, 2, 0.05, function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
 	s:Row("Scale", o.scale)
-	o.width = W.DropButton(s.panel, DROP_W, ChoiceMenu("width", LOOK_CHOICES.width))
+	o.width = LookSlider(s.panel, "width", 150, 360, 2, function(v) return string.format("%d px", math.floor(v + 0.5)) end)
 	s:Row("Width", o.width)
 	o.showTitle = s:Check(Look(s.panel, "Show the title (preset name, settings button)", "showTitle"))
 	o.onlyDue = s:Check(Look(s.panel, "Show only what needs a refresh (hides when all is up)", "onlyDue"))
@@ -1843,7 +1846,7 @@ function ConfigUI.CreateSettingsPage(f)
 	o.rebuffReset = W.Button(s.panel, "Reset position", 120, 22)
 	o.rebuffReset:SetPoint("LEFT", o.rebuffLock, "LEFT", CONTROL_X - 8, 0)
 	o.rebuffReset:SetScript("OnClick", function() ns.Rebuff.ResetPosition() end)
-	o.size = W.DropButton(s.panel, DROP_W, ChoiceMenu("rebuffSize", LOOK_CHOICES.rebuffSize))
+	o.size = LookSlider(s.panel, "rebuffSize", 24, 80, 2, function(v) return string.format("%d px", math.floor(v + 0.5)) end)
 	s:Row("Size", o.size)
 	o.header = s:Check(Look(s.panel, "Show the header (drag, close); without it, right-drag moves it", "rebuffHeader"))
 	o.preview = s:Check(Look(s.panel, "Show the next one (small icon)", "rebuffPreview"))
@@ -1942,8 +1945,8 @@ function ConfigUI.RefreshSettings()
 	o.bg:SetEnabled(not skinned)
 	o.border:SetEnabled(not skinned)
 	o.borderShown:SetEnabled(not skinned)
-	o.scale:SetText(ChoiceText("scale"))
-	o.width:SetText(ChoiceText("width"))
+	o.scale:Refresh()
+	o.width:Refresh()
 	o.showTitle:SetChecked(look.showTitle)
 	o.onlyDue:SetChecked(look.onlyDue)
 	o.compact:SetChecked(look.compact)
@@ -1957,7 +1960,7 @@ function ConfigUI.RefreshSettings()
 	o.rebuffLock:SetChecked(s.rebuffLocked)
 	o.rebuffLock:SetEnabled(s.rebuffShown ~= false and not tracker)
 	o.rebuffReset:SetEnabled(not tracker)
-	o.size:SetText(ChoiceText("rebuffSize"))
+	o.size:Refresh()
 	o.header:SetChecked(look.rebuffHeader)
 	o.preview:SetChecked(look.rebuffPreview)
 	o.bindKey:Refresh()

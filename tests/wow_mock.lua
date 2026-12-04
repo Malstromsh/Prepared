@@ -164,6 +164,15 @@ local function NewObject(kind, name, parent)
 	function f:SetVerticalScroll(v) self.vscroll = v end
 	function f:GetVerticalScroll() return self.vscroll or 0 end
 	function f:GetVerticalScrollRange() return self.vrange or 0 end
+	function f:SetMinMaxValues(a, b) self.min, self.max = a, b end
+	function f:GetMinMaxValues() return self.min, self.max end
+	function f:SetValue(v)
+		if self.min then v = math.max(self.min, math.min(self.max, v)) end
+		local changed = self.value ~= v
+		self.value = v
+		if changed and self.scripts.OnValueChanged then self.scripts.OnValueChanged(self, v, self.userInput) end
+	end
+	function f:GetValue() return self.value or 0 end
 	function f:HasFocus() return self.focus or false end
 	function f:ClearFocus() self.focus = false end
 	function f:GetStringWidth() return #(self.text or "") * 6 end

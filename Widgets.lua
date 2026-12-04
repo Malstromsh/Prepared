@@ -402,3 +402,65 @@ function W.SmoothScroll(scroll, step)
 	end)
 	return scroll
 end
+
+-- A horizontal slider with its value written beside it and - / + steppers:
+-- a finer control than a list of choices. get() reads the value, set(v)
+-- applies it (on every step while dragging), fmt(v) writes it. The mouse
+-- wheel steps it too.
+function W.Slider(parent, width, min, max, step, get, set, fmt)
+	local holder = CreateFrame("Frame", nil, parent)
+	holder:SetSize(width, 20)
+	fmt = fmt or tostring
+	local minus = W.Button(holder, "-", 20, 18)
+	minus:SetPoint("LEFT", holder, "LEFT", 0, 0)
+	local value = W.Text(holder, "GameFontHighlightSmall")
+	value:SetWidth(44)
+	value:SetJustifyH("RIGHT")
+	value:SetPoint("RIGHT", holder, "RIGHT", 0, 0)
+	local plus = W.Button(holder, "+", 20, 18)
+	plus:SetPoint("RIGHT", value, "LEFT", -4, 0)
+	local slider = CreateFrame("Slider", nil, holder, "BackdropTemplate")
+	slider:SetOrientation("HORIZONTAL")
+	slider:SetHeight(16)
+	slider:SetPoint("LEFT", minus, "RIGHT", 6, 0)
+	slider:SetPoint("RIGHT", plus, "LEFT", -6, 0)
+	if slider.SetBackdrop then
+		slider:SetBackdrop({ bgFile = "Interface\\Buttons\\UI-SliderBar-Background",
+			edgeFile = "Interface\\Buttons\\UI-SliderBar-Border", tile = true, tileSize = 8, edgeSize = 8,
+			insets = { left = 3, right = 3, top = 6, bottom = 6 } })
+	end
+	slider:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+	slider:SetMinMaxValues(min, max)
+	slider:SetValueStep(step)
+	if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
+	slider:EnableMouseWheel(true)
+	holder.slider, holder.value, holder.minus, holder.plus = slider, value, minus, plus
+	local function Snap(v)
+		v = math.floor((v - min) / step + 0.5) * step + min
+		return math.max(min, math.min(max, v))
+	end
+	slider:SetScript("OnValueChanged", function(self, v)
+		v = Snap(v)
+		value:SetText(fmt(v))
+		if holder.updating then return end
+		if math.abs(v - (get() or v)) > step / 1000 then set(v) end
+	end)
+	local function Step(dir) slider:SetValue(Snap((get() or min) + dir * step)) end
+	minus:SetScript("OnClick", function() Step(-1) end)
+	plus:SetScript("OnClick", function() Step(1) end)
+	slider:SetScript("OnMouseWheel", function(_, delta) Step(delta > 0 and 1 or -1) end)
+	-- reads the value back (after a reset, another change)
+	function holder:Refresh()
+		local v = Snap(get() or min)
+		self.updating = true
+		slider:SetValue(v)
+		self.updating = nil
+		value:SetText(fmt(v))
+	end
+	function holder:SetEnabled(on)
+		slider:SetEnabled(on); minus:SetEnabled(on); plus:SetEnabled(on)
+		value:SetTextColor(on and 1 or 0.5, on and 1 or 0.5, on and 1 or 0.5)
+		if self.rowLabel then self.rowLabel:SetTextColor(on and 1 or 0.5, on and 1 or 0.5, on and 1 or 0.5) end
+	end
+	return holder
+end
