@@ -308,7 +308,7 @@ function TrackerUI.UpdateShown(p)
 	local settingsOpen = ns.ConfigUI.SettingsOpen()
 	if ns.settings.hideNoPreset and not p and not TrackerUI.raidOnly and not settingsOpen then want = false end
 	if TrackerUI.allUp and not settingsOpen then want = false end
-	if ns.char.hidden and not settingsOpen then want = false end -- the minimap button's right-click
+	if ns.TrackerHidden() then want = false end -- hidden on this character
 	if ns.settings.placement == "float" and ns.Look().hideInCombat and ns.InCombat() then want = false end
 	if want ~= (f:IsShown() and true or false) then f:SetShown(want) end
 	return want

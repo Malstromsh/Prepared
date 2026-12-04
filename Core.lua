@@ -24,7 +24,6 @@ ns.DEFAULT_SETTINGS = {
 	refreshShare = 12,   -- a buff is due again under 1/12 of its duration (orange, rebuff button)
 	refreshMin = 120,    -- ... and never with less than this many seconds left
 	trackerLocked = false,
-	rebuffShown = true,  -- the one-button rebuff
 	rebuffLocked = false,
 	rebuffPlacement = "tracker", -- "tracker" (follows the tracker) or "free" (dragged by its header)
 }
@@ -153,6 +152,25 @@ function ns.InitDB()
 	char.bank = char.bank or {}
 	char.class = select(1, ns.ClassInfo())
 	ns.db, ns.char, ns.settings = db, char, db.settings
+	-- shown or not, per character: the tracker, the rebuff button
+	if char.hidden then char.trackerHidden, char.buttonHidden, char.hidden = true, true, nil end
+	if char.buttonHidden == nil and db.settings.rebuffShown == false then char.buttonHidden = true end
+end
+
+-- The tracker and the rebuff button hidden on this character (Settings,
+-- the minimap button's right-click, /cons hide). Hidden means hidden, the
+-- Settings tab open or not: its previews show them.
+function ns.TrackerHidden() return ns.char and ns.char.trackerHidden or false end
+function ns.ButtonHidden() return ns.char and ns.char.buttonHidden or false end
+function ns.SetHidden(tracker, button)
+	if tracker ~= nil then ns.char.trackerHidden = tracker or nil end
+	if button ~= nil then
+		ns.char.buttonHidden = button or nil
+		ns.settings.rebuffShown = nil -- older versions: for every character
+	end
+	if ns.TrackerUI then ns.TrackerUI.Refresh(); ns.TrackerUI.UpdateShown() end
+	if ns.Rebuff then ns.Rebuff.Place(); ns.Rebuff.Refresh() end
+	if ns.ConfigUI and ns.ConfigUI.RefreshSettings then ns.ConfigUI.RefreshSettings() end
 end
 
 -------------------------------------------------------------------------------

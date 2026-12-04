@@ -1603,7 +1603,7 @@ local RESETS = {
 	},
 	rebuff = {
 		look = { "rebuffSize", "rebuffAnchor", "rebuffHeader", "rebuffPreview" },
-		options = { settings = { "rebuffShown", "rebuffPlacement", "rebuffLocked" } },
+		options = { settings = { "rebuffPlacement", "rebuffLocked" } },
 		pos = "rebuffPos",
 	},
 }
@@ -1619,6 +1619,8 @@ function ConfigUI.ResetSection(which, all)
 	if all then
 		for _, k in ipairs(r.options.look or {}) do look[k] = DefaultOf(ns.LOOK_DEFAULTS[k]) end
 		for _, k in ipairs(r.options.settings or {}) do settings[k] = DefaultOf(ns.DEFAULT_SETTINGS[k]) end
+		-- shown again on this character
+		if which == "tracker" then ns.char.trackerHidden = nil else ns.char.buttonHidden = nil end
 	end
 	LookChanged()
 	ns.TrackerUI.Refresh()
@@ -1870,8 +1872,8 @@ function ConfigUI.CreateSettingsPage(f)
 	-- tracker: where, when, and how it looks
 	s = Section(content, "Tracker", y, sw)
 	-- the minimap button's right-click, here too (shown anyway while this tab is open)
-	o.trackerShown = s:Check(W.Check(s.panel, "Show the tracker and the rebuff button on this character", function(checked)
-		if (not checked) ~= (ns.char.hidden and true or false) then ns.Minimap.ToggleTracker() end
+	o.trackerShown = s:Check(W.Check(s.panel, "Show the tracker on this character", function(checked)
+		ns.SetHidden(not checked, nil)
 	end))
 	o.placement = W.DropButton(s.panel, DROP_W, PlacementMenu)
 	s:Row("Placement", o.placement)
@@ -1926,10 +1928,8 @@ function ConfigUI.CreateSettingsPage(f)
 
 	-- rebuff button
 	s = Section(content, "Rebuff button", y, sw)
-	o.rebuff = s:Check(W.Check(s.panel, "Enabled", function(checked)
-		ns.settings.rebuffShown = checked
-		ns.Rebuff.Refresh()
-		ConfigUI.RefreshSettings()
+	o.rebuff = s:Check(W.Check(s.panel, "Show the rebuff button on this character", function(checked)
+		ns.SetHidden(nil, not checked)
 	end))
 	o.rebuffPlace = W.DropButton(s.panel, DROP_W, function(_, root)
 		for _, e in ipairs({ { "free", "Free (drag its header)" }, { "tracker", "With the tracker (shown with it)" } }) do
@@ -2024,7 +2024,7 @@ function ConfigUI.RefreshSettings()
 	o.lower:SetChecked(ns.char.allLevels)
 	o.lower:SetEnabled(not ns.char.showAll) -- "Show all" includes the lower ranks
 	-- tracker
-	o.trackerShown:SetChecked(not ns.char.hidden)
+	o.trackerShown:SetChecked(not ns.TrackerHidden())
 	o.placement:SetText(s.placement == "float" and "Floating" or "Beside the character sheet")
 	o.side:SetText(ChoiceText("side"))
 	o.side:SetEnabled(s.placement == "sheet")
@@ -2054,12 +2054,12 @@ function ConfigUI.RefreshSettings()
 	o.shopCapital:SetChecked(look.shopCapitalOnly)
 	-- rebuff button
 	local tracker = s.rebuffPlacement == "tracker"
-	o.rebuff:SetChecked(s.rebuffShown ~= false)
+	o.rebuff:SetChecked(not ns.ButtonHidden())
 	o.rebuffPlace:SetText(tracker and "With the tracker" or "Free")
 	o.anchor:SetText(ChoiceText("rebuffAnchor"))
 	o.anchor:SetEnabled(tracker)
 	o.rebuffLock:SetChecked(s.rebuffLocked)
-	o.rebuffLock:SetEnabled(s.rebuffShown ~= false and not tracker)
+	o.rebuffLock:SetEnabled(not ns.ButtonHidden() and not tracker)
 	o.rebuffReset:SetEnabled(not tracker)
 	o.size:Refresh()
 	o.header:SetChecked(look.rebuffHeader)

@@ -47,7 +47,10 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
   consumable is due when it is missing or has less than a share of its duration left. When the game
   asks to replace a weapon enchant, the next press confirms it. The button shows the item's cooldown,
   is shown only when something is due, hides in combat, follows the tracker (by default) or is
-  dragged by its header (X turns it off, `/cons button` back on).
+  dragged by its header (X hides it on this character, `/cons button` back on). Shown or not per
+  character: the tracker and the button each have their checkbox in Settings; the minimap button's
+  right-click hides or shows both (a hidden one stays hidden with the Settings tab open: its preview
+  shows it). With the tracker hidden, a button set to follow it stands alone in its own place.
 - **Raid buffs** (in a group): a section of the tracker lists the class buffs the group can give
   (Fortitude, Divine Spirit, Arcane Intellect, Mark of the Wild, Battle Shout from the own party) and
   the paladin blessings, by priority, as many expected as there are paladins. A blessing not listed

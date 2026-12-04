@@ -46,12 +46,10 @@ function Commands.Run(msg)
 		if not probe then ns.Print("in-combat aura reading not probed yet: get a raid buff, then enter combat")
 		else ns.Print("in-combat aura reading: %s (spell %s)", probe.combat, tostring(probe.spellID)) end
 	elseif cmd == "button" then
-		ns.settings.rebuffShown = ns.settings.rebuffShown == false
-		ns.Rebuff.Refresh()
-		ns.ConfigUI.RefreshSettings()
-		ns.Print("rebuff button %s", ns.settings.rebuffShown and "on (shown when something is due)" or "off")
+		ns.SetHidden(nil, not ns.ButtonHidden())
+		ns.Print("rebuff button %s", ns.ButtonHidden() and "hidden on this character" or "shown (when something is due)")
 	elseif cmd == "hide" or cmd == "show" then
-		if (cmd == "hide") ~= (ns.char.hidden and true or false) then ns.Minimap.ToggleTracker() end
+		if (cmd == "hide") ~= ns.Minimap.AllHidden() then ns.Minimap.ToggleTracker() end
 	elseif cmd == "reset" then ns.Rebuff.ResetPosition(); ns.Print("rebuff button back to its place")
 	elseif cmd == "auto" then ns.Presets.Force(nil)
 	elseif cmd == "force" then Force(rest)

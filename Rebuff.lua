@@ -204,11 +204,8 @@ function Rebuff.Create()
 	h.close:SetNormalTexture("Interface\\Buttons\\UI-StopButton")
 	h.close:SetHighlightTexture("Interface\\Buttons\\UI-StopButton", "ADD")
 	h.close:SetScript("OnClick", function()
-		ns.settings.rebuffShown = false
-		Rebuff.UpdateVisibility()
-		ns.Print("rebuff button hidden: /cons button or Enabled in the Settings tab brings it back")
-		-- the Settings tab, if open, shows the change
-		if ns.ConfigUI and ns.ConfigUI.RefreshSettings then ns.ConfigUI.RefreshSettings() end
+		ns.SetHidden(nil, true)
+		ns.Print("rebuff button hidden on this character: /cons button or the Settings tab brings it back")
 	end)
 	h:EnableMouse(true)
 	h:RegisterForDrag("LeftButton")
@@ -395,7 +392,7 @@ function Rebuff.DrawPreview(pv, room)
 	Arrange(f, pv.button, look)
 	f.preview:SetShown(look.rebuffPreview and true or false)
 	f.previewBorder:SetShown(look.rebuffPreview and true or false)
-	f:SetAlpha(ns.settings.rebuffShown == false and 0.35 or 1)
+	f:SetAlpha(ns.ButtonHidden() and 0.35 or 1)
 	f:ClearAllPoints()
 	t:ClearAllPoints()
 	local fw, fh = f:GetWidth(), f:GetHeight()
@@ -482,9 +479,9 @@ function Rebuff.UpdateVisibility()
 	if not f or ns.InCombat() then return end
 	local action, why = Rebuff.Next()
 	-- with the Settings tab open: shown anyway (a placeholder), to see it
-	local show = ns.settings.rebuffShown ~= false and (action ~= nil or why == "eating" or ns.ConfigUI.SettingsOpen())
-	if ns.char.hidden and not ns.ConfigUI.SettingsOpen() then show = false end -- hidden with the tracker
-	if show and ns.settings.rebuffPlacement == "tracker" then
+	local show = not ns.ButtonHidden() and (action ~= nil or why == "eating" or ns.ConfigUI.SettingsOpen())
+	-- with the tracker: shown with it; the tracker hidden on purpose, alone in its own place
+	if show and ns.settings.rebuffPlacement == "tracker" and not ns.TrackerHidden() then
 		local tracker = ns.TrackerUI and ns.TrackerUI.frame
 		show = tracker and tracker:IsVisible() or false
 	end

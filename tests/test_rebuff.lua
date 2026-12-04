@@ -143,9 +143,9 @@ function RUN()
 	ns.Presets.Changed(); WOW.Advance(1)
 	-- header: X hides it, /cons button brings it back
 	frame.header.close:Click()
-	check(not frame:IsShown() and ns.settings.rebuffShown == false, "X hides it")
+	check(not frame:IsShown() and ns.ButtonHidden(), "X hides it")
 	ns.Commands.Run("button")
-	check(ns.settings.rebuffShown and frame:IsShown(), "/cons button brings it back")
+	check(not ns.ButtonHidden() and frame:IsShown(), "/cons button brings it back")
 	frame.header.scripts.OnDragStart(frame.header); frame.header.scripts.OnDragStop(frame.header)
 	check(ns.settings.rebuffPos ~= nil, "dragged by its header")
 	ns.Commands.Run("reset")
@@ -205,7 +205,16 @@ function RUN()
 	check(not clicks:IsShown(), "no tracker, no line buttons")
 
 	-- option: hide the button
-	ns.settings.rebuffShown = false
-	ns.Rebuff.Refresh()
+	ns.SetHidden(nil, true)
 	check(not frame:IsShown(), "hidden by the option")
+	-- the tracker hidden, the button shown: alone, in its own place
+	ns.SetHidden(true, false)
+	ns.settings.rebuffPlacement = "tracker"
+	ns.Rebuff.Place(); ns.Rebuff.Refresh()
+	check(frame:IsShown() and not ShConsumsTracker:IsShown(), "button without the tracker")
+	-- older versions: hidden for every character
+	ns.char.buttonHidden = nil
+	ns.settings.rebuffShown = false
+	ns.InitDB()
+	check(ns.ButtonHidden(), "the account-wide setting taken over")
 end
