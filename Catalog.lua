@@ -408,12 +408,33 @@ function Catalog.BestOnly(list, roles)
 		table.sort(sorted, function(x, y) return x > y end)
 		threshold[b] = sorted[2] or sorted[1] or 0
 	end
+	-- far below the character's level, a WoWSims pick keeps its rank just
+	-- under it (Rumsey Rum Dark under Black Label: the same level, less
+	-- stamina), as the other consumables show their two best ranks
+	local function Strength(c)
+		local m = 0
+		for _, v in pairs(c.st or {}) do if v > m then m = v end end
+		return m
+	end
+	local pickStrength, below = {}, {}
+	for _, c in ipairs(list) do
+		if SimPick(c.id) and (c.lvl or 0) <= level then
+			local b = Catalog.Bucket(c)
+			pickStrength[b] = math.max(pickStrength[b] or 0, Strength(c))
+		end
+	end
+	for _, c in ipairs(list) do
+		local b, st = Catalog.Bucket(c), Strength(c)
+		if pickStrength[b] and (c.lvl or 0) <= level and st < pickStrength[b] and st > (below[b] or 0) then below[b] = st end
+	end
 	local out = {}
 	for _, c in ipairs(list) do
 		local l = c.lvl or 0
 		-- a pick of WoWSims for the class stays whatever its rank
 		local classPick = Catalog.ClassSimPick(c.id, roles)
-		if l <= level and (l >= threshold[Catalog.Bucket(c)] or classPick) and (l >= level - LEVEL_GAP or SimPick(c.id)) then
+		local b = Catalog.Bucket(c)
+		local underPick = below[b] ~= nil and Strength(c) == below[b]
+		if l <= level and (l >= threshold[b] or classPick) and (l >= level - LEVEL_GAP or SimPick(c.id) or underPick) then
 			out[#out + 1] = c
 		end
 	end

@@ -69,6 +69,9 @@ function RUN()
 	eq(ns.Catalog.Section(ns.Catalog.Get(13455)), "Protection", "stoneshield: protection")
 	eq(ns.Catalog.Section(ns.Catalog.Get(18253)), "Health and mana", "rejuvenation: health and mana")
 	check(ns.Catalog.Stacks(21114), "Rumsey Rum Dark stacks with food")
+	local rums = {}
+	for _, c in ipairs(ns.Catalog.List("food")) do rums[c.id] = true end
+	check(rums[21151] and rums[21114] and not rums[20709], "picker rums: Black Label and the rank under it, not Light")
 	-- alternatives: other ranks first, then the section; the main stat too
 	ns.char.roles = { P = true }
 	local mg = ns.Catalog.Alternatives(MONGOOSE, {}, 3)
