@@ -52,14 +52,14 @@ function RUN()
 	for _, m in ipairs(WOW.addonSent) do check(#m.text <= 255, "each part fits an addon message") end
 
 	-- the receiver gets it: the import confirmation
-	local Confirm, asked = ns.Widgets.Confirm, nil
-	ns.Widgets.Confirm = function(text, onAccept) asked = text; onAccept() end
 	local n = #ns.Presets.Mine()
 	local parts = WOW.addonSent
 	WOW.addonSent = {}
 	for _, m in ipairs(parts) do ns.Link.OnMessage("CHAT_MSG_ADDON", "ShConsums", m.text, "WHISPER", "Chat-Bite-Forever") end
-	ns.Widgets.Confirm = Confirm
-	check(asked and asked:find("Raid [MC]", 1, true), "the confirmation names it: " .. tostring(asked))
+	local w = ShConsumsImport
+	check(w and w:IsShown() and w.name.text == "Raid [MC]", "the import window names it")
+	check(w.from.text:find("from Chat%-Bite"), "and who sent it: " .. tostring(w.from.text))
+	w.import:Click()
 	eq(#ns.Presets.Mine(), n + 1, "imported")
 
 	-- a preset no longer there (a second later: one answer a second)

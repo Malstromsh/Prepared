@@ -353,15 +353,13 @@ function ConfigUI.ExportPreset(p)
 	W.CopyBox("Preset \"" .. p.name .. "\" as text, to paste with Import in the presets menu:", ns.Share.Encode(p))
 end
 
-function ConfigUI.ImportPreset(text)
+-- from: who sent it (a chat link). What it holds is shown first
+-- (ImportUI.lua), Import takes it.
+function ConfigUI.ImportPreset(text, from)
 	local function take(value)
 		local data, why = ns.Share.Decode(value)
 		if not data then return ns.Print("cannot import this preset: %s.", why) end
-		W.Confirm(ns.Share.Summary(data), function()
-			local p = ns.Share.Import(data)
-			Select(p.id)
-			ns.Print("preset %s imported: %d consumables.", p.name, #p.items)
-		end)
+		ConfigUI.ShowImport(data, from)
 	end
 	if text then return take(text) end
 	W.Paste("Paste an exported preset (it starts with SHC1):", take)

@@ -46,10 +46,15 @@ function RUN()
 	ShConsumsConfig.presetBtn:Click()
 	check(WOW.MenuEntry("Export...") and WOW.MenuEntry("Import..."), "Export and Import in the presets menu")
 	local n = #P.Mine()
-	local Confirm = ns.Widgets.Confirm
-	ns.Widgets.Confirm = function(text, onAccept) onAccept() end
 	ns.ConfigUI.ImportPreset(line)
-	ns.Widgets.Confirm = Confirm
+	local w = ShConsumsImport
+	check(w and w:IsShown() and w.name.text == "Raid; MC | BWL", "the import window shows the preset")
+	check(w.activation.text:find("Raid instance") and w.activation.text:find("Automatic"), "its activation: " .. w.activation.text)
+	eq(w.itemsHead.text, "Consumables (3)", "its consumables counted")
+	check(w.rows[2].note.text:find("main hand") and w.rows[3].note.text:find("disabled") and w.rows[1].count.text == "x7", "hand, disabled, count")
+	eq(#P.Mine(), n, "nothing imported before Import")
+	w.import:Click()
+	check(not w:IsShown(), "the window closes")
 	eq(#P.Mine(), n + 1, "imported from the window")
 	local sel = P.Get(ns.ConfigUI.selected)
 	check(sel and sel ~= p and sel ~= q and sel.name:find("imported"), "and selected: " .. tostring(sel and sel.name))

@@ -33,6 +33,7 @@ Prep.lua
 Rebuff.lua
 RowClicks.lua
 ConfigUI.lua
+ImportUI.lua
 RaidUI.lua
 Minimap.lua
 Commands.lua

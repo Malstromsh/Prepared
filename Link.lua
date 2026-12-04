@@ -128,7 +128,7 @@ function Link.OnMessage(_, prefix, text, _, sender)
 		p.parts[i], p.n = part, n
 		for j = 1, n do if not p.parts[j] then return end end
 		Link.pending[sender] = nil
-		ns.ConfigUI.ImportPreset(table.concat(p.parts))
+		ns.ConfigUI.ImportPreset(table.concat(p.parts), sender)
 	elseif kind == "-" then
 		if Link.pending[sender] then
 			Link.pending[sender] = nil
