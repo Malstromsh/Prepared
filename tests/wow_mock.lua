@@ -176,7 +176,10 @@ local function NewObject(kind, name, parent)
 	function f:HasFocus() return self.focus or false end
 	function f:ClearFocus() self.focus = false end
 	function f:GetStringWidth() return #(self.text or "") * 6 end
-	function f:SetSize(w, h) self.width, self.height = w, h end
+	function f:SetSize(w, h)
+		if type(w) ~= "number" or type(h) ~= "number" then error("Usage: self:SetSize(x, y)", 2) end
+		self.width, self.height = w, h
+	end
 	function f:SetHeight(h) self.height = h end
 	function f:SetWidth(w) self.width = w end
 	function f:GetWidth() return self.width end

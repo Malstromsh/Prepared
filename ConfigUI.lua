@@ -1480,12 +1480,6 @@ local function ChoiceMenu(field, choices)
 	end
 end
 
--- A slider for a look number (scale, width, size), applied as it moves.
-local function LookSlider(parent, field, min, max, step, fmt)
-	return W.Slider(parent, DROP_W, min, max, step, function() return ns.Look()[field] end,
-		function(v) ns.Look()[field] = v; LookChanged() end, fmt)
-end
-
 local LOOK_CHOICES = {
 	side = { { "right", "Right of the character sheet" }, { "left", "Left of the character sheet" } },
 	rebuffAnchor = { { "below", "Below the tracker" }, { "above", "Above the tracker" },
@@ -1501,6 +1495,12 @@ end
 -- Row/Check/Add; Done sizes the panel and returns the y under it.
 -- labels on the left, controls from 190 to 390
 local ROW_H, CONTROL_X, DROP_W = 26, 190, 200
+
+-- A slider for a look number (scale, width, size), applied as it moves.
+local function LookSlider(parent, field, min, max, step, fmt)
+	return W.Slider(parent, DROP_W, min, max, step, function() return ns.Look()[field] end,
+		function(v) ns.Look()[field] = v; LookChanged() end, fmt)
+end
 -- Reset by section of the Settings tab: its look and position, or all of
 -- it. The key binding and the raid buffs (their tab) are left alone.
 local RESETS = {
