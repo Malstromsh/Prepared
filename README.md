@@ -17,7 +17,7 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
   paste on Discord or on another account; Import... (also on the welcome screen) makes it a new preset
   of this character's class, after saying what it holds (another class, unknown items left out). The
   activation travels with it, but not the places (their names depend on the client's language).
-  Link in chat (presets menu) puts "[Consumables: Name - Preset]" in the chat box: plain text for the
+  The link button beside the preset's name puts "[Consumables: Name - Preset]" in the chat box: plain text for the
   server, turned into a link by the addon for those who have it (as ForeverAuras does). A click asks
   the sender (online) for the preset by addon whisper; it answers with the exported line, and the
   clicker gets the import confirmation.

@@ -559,13 +559,6 @@ local function PresetsMenu(_, root)
 	root:CreateButton("Duplicate", function() Select(ns.Presets.New(p.name .. " (copy)", p).id) end)
 	ConfigUI.ScopeMenu(root, p)
 	root:CreateButton("Export...", function() ConfigUI.ExportPreset(p) end)
-	local link = root:CreateButton("Link in chat", function() ns.Link.Insert(p) end)
-	if link and link.SetTooltip then
-		link:SetTooltip(function(tooltip)
-			tooltip:SetText("Link in chat")
-			tooltip:AddLine("Those with the addon click it to import the preset, while you are online.", 1, 1, 1, true)
-		end)
-	end
 	if #mine > 1 then
 		-- the order is the priority between automatic presets
 		local up = root:CreateButton("Move up (checked first)", function() ns.Presets.Move(p.id, -1) end)
@@ -1166,10 +1159,25 @@ function ConfigUI.Create()
 	f.mode:SetPoint("TOPRIGHT", f.header, "TOPRIGHT", -10, -7)
 
 	-- its name (click: the presets menu), from the icon to the mode
+	-- the preset in the chat: a link others with the addon import (Link.lua)
+	f.linkBtn = CreateFrame("Button", nil, page)
+	f.linkBtn:SetSize(22, 22)
+	f.linkBtn:SetPoint("RIGHT", f.mode, "LEFT", -6, 0)
+	f.linkBtn:SetNormalTexture("Interface\\Buttons\\UI-LinkProfession-Up")
+	f.linkBtn:SetPushedTexture("Interface\\Buttons\\UI-LinkProfession-Down")
+	f.linkBtn:SetHighlightTexture("Interface\\Buttons\\UI-LinkProfession-Highlight", "ADD")
+	f.linkBtn:SetScript("OnClick", function() local p = Selected(); if p then ns.Link.Insert(p) end end)
+	f.linkBtn:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText("Link in chat")
+		GameTooltip:AddLine("Those with the addon click it to import the preset, while you are online.", 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	f.linkBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.presetBtn = W.DropButton(page, 200, PresetsMenu)
 	f.presetBtn:SetHeight(22)
 	f.presetBtn:SetPoint("TOPLEFT", f.presetIcon, "TOPRIGHT", 8, 0)
-	f.presetBtn:SetPoint("RIGHT", f.mode, "LEFT", -8, 0)
+	f.presetBtn:SetPoint("RIGHT", f.linkBtn, "LEFT", -6, 0)
 	if f.presetBtn.label.SetFontObject then f.presetBtn.label:SetFontObject("GameFontNormalLarge") end
 	f.hTitle = f.presetBtn.label
 	f.presetBtn:HookScript("OnEnter", function(self)
@@ -1451,7 +1459,7 @@ function ConfigUI.Refresh()
 
 	local p = Selected()
 	local hasPreset = p ~= nil
-	for _, w in ipairs({ f.presetIcon, f.mode, f.statePill, f.activation, f.itemsTitle, f.statsInfo, f.add, f.wowsims,
+	for _, w in ipairs({ f.presetIcon, f.linkBtn, f.mode, f.statePill, f.activation, f.itemsTitle, f.statsInfo, f.add, f.wowsims,
 		f.itemBox, f.itemAdd, f.itemsPanel, f.shopTitle, f.shop, f.bankSeen, f.shopOpen, f.keepHeader }) do
 		w:SetShown(hasPreset)
 	end

@@ -6,8 +6,12 @@ function RUN()
 	ns.Presets.AddItem(p, 13452)
 	ns.Presets.AddItem(p, 13510)
 
-	-- the sender links it
-	ns.Link.Insert(p)
+	-- the sender links it: the button beside its name opens the chat box
+	ns.ConfigUI.Show()
+	ns.ConfigUI.selected = p.id
+	ns.ConfigUI.Refresh()
+	check(ShConsumsConfig.linkBtn:IsShown(), "link button on the card")
+	ShConsumsConfig.linkBtn:Click()
 	eq(WOW.chatBox, "[Consumables: Chat-Bite - Raid MC]", "plain text in the chat box")
 
 	-- a receiver with the addon sees a link of the addon
