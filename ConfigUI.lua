@@ -178,7 +178,16 @@ local function Short(text) return #text > 44 and (text:sub(1, 42) .. "...") or t
 function ConfigUI.GainText(ids, id, raid)
 	local c = ns.Catalog.Get(id)
 	if not c then return "" end
-	if not ns.Stacking.CountsWithElixirs(c) then return c.s and W.Color(GREY, Short(c.s)) or "" end
+	if not ns.Stacking.CountsWithElixirs(c) then
+		-- one of a group at a time: the one first in the list applies
+		local with = { unpack(ids) }
+		with[#with + 1] = id
+		local r = ns.Stacking.Evaluate(with, raid)[id]
+		if r and r.blockedBy and r.blockedBy ~= id then
+			return W.Color("e08040", "not applied: " .. ns.Stacking.ShortName(r.blockedBy) .. " first")
+		end
+		return c.s and W.Color(GREY, Short(c.s)) or ""
+	end
 	local gain, cover = ns.Stacking.Gain(ids, id, raid)
 	if #gain == 0 then
 		return W.Color("e08040", "adds nothing" .. (cover and (" (" .. ns.Stacking.ShortName(cover) .. ")") or ""))
@@ -256,7 +265,7 @@ end
 -- that stack beside Well Fed and "Other" last. An item giving a main stat
 -- besides its own section shows in both (Mongoose: Agility, Critical
 -- Strike).
-local LAST = { ["stacks with well fed"] = 1, other = 2 }
+local LAST = { other = 1, ["stacks with well fed"] = 2 }
 -- potions: by use, in this order
 local USES = { healing = 1, mana = 2, ["health and mana"] = 3, combat = 4, damage = 5, protection = 6 }
 local function Sections(list)

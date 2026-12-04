@@ -312,8 +312,9 @@ local SECTIONED = { elixir = true, scroll = true, food = true, potion = true }
 function Catalog.Section(c)
 	if not SECTIONED[c.k] then return nil end
 	if c.k == "potion" then return PotionSection(c) end
-	if c.gn then return c.gn end
+	-- the rums, Dragonbreath Chili... apart from the Well Fed foods
 	if c.k == "food" and Catalog.Stacks(c.id) then return "Stacks with Well Fed" end
+	if c.gn then return c.gn end
 	return Catalog.StatLabels(c)[1] or "Other"
 end
 
@@ -329,7 +330,8 @@ function Catalog.MainStatOrder(label) return label and MAIN_STAT[label:lower()] 
 function Catalog.Sections(c)
 	local first = Catalog.Section(c)
 	if not first then return nil end
-	if c.k == "potion" then return { first } end -- by use, not by stat
+	-- by use, not by stat; the foods beside Well Fed in their section only
+	if c.k == "potion" or (c.k == "food" and Catalog.Stacks(c.id)) then return { first } end
 	local out, seen = { first }, { [first:lower()] = true }
 	for _, label in ipairs(Catalog.StatLabels(c)) do
 		if MAIN_STAT[label:lower()] and not seen[label:lower()] then
