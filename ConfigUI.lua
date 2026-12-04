@@ -347,6 +347,26 @@ local function NewPreset()
 	W.Prompt("Name of the new preset", "New preset", function(name) Select(ns.Presets.New(name).id) end)
 end
 
+-- A preset as a line of text to copy, and a pasted line as a new preset
+-- (Share.lua), with what it holds said first.
+function ConfigUI.ExportPreset(p)
+	W.CopyBox("Preset \"" .. p.name .. "\" as text, to paste with Import in the presets menu:", ns.Share.Encode(p))
+end
+
+function ConfigUI.ImportPreset(text)
+	local function take(value)
+		local data, why = ns.Share.Decode(value)
+		if not data then return ns.Print("cannot import this preset: %s.", why) end
+		W.Confirm(ns.Share.Summary(data), function()
+			local p = ns.Share.Import(data)
+			Select(p.id)
+			ns.Print("preset %s imported: %d consumables.", p.name, #p.items)
+		end)
+	end
+	if text then return take(text) end
+	W.Paste("Paste an exported preset (it starts with SHC1):", take)
+end
+
 -- "Feral cat", "Beast Mastery" (the hunters' DPS builds), "Holy - Raid".
 function ConfigUI.SimLabel(sim)
 	if sim.spec == "DPS" then return sim.name end
@@ -406,11 +426,14 @@ function ConfigUI.CreateWelcome(f, page)
 	w.orText = W.Text(w, "GameFontDisable", #sims > 0 and "or" or "")
 	w.orText:SetPoint("TOP", w.start, "BOTTOM", 0, -10 - rows * 30 - 4)
 	f.new = W.Button(w, "Empty preset", 140, 24)
-	f.new:SetPoint("TOP", w.orText, "BOTTOM", 0, -6)
+	f.new:SetPoint("TOP", w.orText, "BOTTOM", -74, -6)
 	f.new:SetScript("OnClick", NewPreset)
+	w.import = W.Button(w, "Import...", 140, 24)
+	w.import:SetPoint("LEFT", f.new, "RIGHT", 8, 0)
+	w.import:SetScript("OnClick", function() ConfigUI.ImportPreset() end)
 	if #sims == 0 then w.start:SetText("Make your first preset:") end
 	w.hint = W.Text(w, "GameFontDisableSmall", "Open this window any time with /cons, or the gear on the tracker.")
-	w.hint:SetPoint("TOP", f.new, "BOTTOM", 0, -18)
+	w.hint:SetPoint("TOP", w.orText, "BOTTOM", 0, -48)
 end
 
 -- "active", "forced", "auto: raid instance", "manual only"
@@ -525,6 +548,7 @@ local function PresetsMenu(_, root)
 	end
 	if #mine == 0 then root:CreateTitle(W.Color(GREY, "none yet")) end
 	root:CreateButton("New preset...", NewPreset)
+	root:CreateButton("Import...", function() ConfigUI.ImportPreset() end)
 	local p = Selected()
 	if not p then return end
 	root:CreateDivider()
@@ -534,6 +558,7 @@ local function PresetsMenu(_, root)
 	end)
 	root:CreateButton("Duplicate", function() Select(ns.Presets.New(p.name .. " (copy)", p).id) end)
 	ConfigUI.ScopeMenu(root, p)
+	root:CreateButton("Export...", function() ConfigUI.ExportPreset(p) end)
 	if #mine > 1 then
 		-- the order is the priority between automatic presets
 		local up = root:CreateButton("Move up (checked first)", function() ns.Presets.Move(p.id, -1) end)

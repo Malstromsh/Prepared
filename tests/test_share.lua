@@ -1,0 +1,56 @@
+-- A preset as a line of text and back (Share.lua).
+local MONGOOSE, STONE, TRINKET = 13452, 12404, 19950
+
+function RUN()
+	login()
+	local ns = ShConsums
+	local S, P = ns.Share, ns.Presets
+	local p = P.New("Raid; MC | BWL")
+	p.icon = "Interface\\Icons\\INV_Potion_62"
+	p.cond = { instance = { raid = true }, size = { [20] = true, [40] = true }, places = { ["inst:409"] = true } }
+	P.AddItem(p, MONGOOSE).want = 7
+	local stone = P.AddItem(p, STONE); stone.want = 3
+	local off = P.AddItem(p, TRINKET); off.want = 1; off.off = true
+	local line = S.Encode(p)
+	check(line:sub(1, 5) == "SHC1;" and not line:find("|", 1, true), "a line without pipes: " .. line)
+	check(not line:find("409"), "the places are not exported")
+
+	local data = assert(S.Decode("  " .. line .. "  "))
+	eq(data.name, "Raid; MC | BWL", "name back")
+	check(data.icon == p.icon and data.auto == true and data.class == "DRUID", "icon, auto, class back")
+	check(data.cond.instance.raid and data.cond.size[20] and data.cond.size[40] and not data.cond.places, "conditions back, no places")
+	eq(#data.items, 3, "three consumables")
+	check(data.items[1].want == 7 and data.items[2].slot == "mh" and data.items[3].off, "want, hand, disabled back")
+
+	local q = S.Import(data)
+	check(q ~= p and q.name == "Raid; MC | BWL (imported)", "a new preset, its name taken: " .. q.name)
+	check(q.scope == nil and q.creator == ns.CharKey() and q.class == "DRUID", "this character's, shared with its class")
+	local name = q.name
+	q.name = p.name
+	eq(S.Encode(q), line, "same line")
+	q.name = name
+
+	-- broken or foreign lines
+	check(not S.Decode("hello"), "not a preset")
+	check(not S.Decode("SHC1;a;b"), "cut")
+	check(not S.Decode("SHC1;n;DRUID;;1;;12a.3"), "unreadable consumables")
+	local unk = assert(S.Decode("SHC1;n;ROGUE;;1;;13452.5,123456.2"))
+	check(#unk.items == 1 and unk.unknown[1] == 123456, "an unknown item left out")
+	local sum = S.Summary(unk)
+	check(sum:find("Made for") and sum:find("1 unknown item"), "the summary warns: " .. sum)
+
+	-- the menus
+	ns.ConfigUI.Show()
+	ns.ConfigUI.selected = p.id
+	ns.ConfigUI.Refresh()
+	ShConsumsConfig.presetBtn:Click()
+	check(WOW.MenuEntry("Export...") and WOW.MenuEntry("Import..."), "Export and Import in the presets menu")
+	local n = #P.Mine()
+	local Confirm = ns.Widgets.Confirm
+	ns.Widgets.Confirm = function(text, onAccept) onAccept() end
+	ns.ConfigUI.ImportPreset(line)
+	ns.Widgets.Confirm = Confirm
+	eq(#P.Mine(), n + 1, "imported from the window")
+	local sel = P.Get(ns.ConfigUI.selected)
+	check(sel and sel ~= p and sel ~= q and sel.name:find("imported"), "and selected: " .. tostring(sel and sel.name))
+end

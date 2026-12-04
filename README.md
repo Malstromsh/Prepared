@@ -13,6 +13,10 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
   preset in the list wins. Off: only when forced. Forced: everywhere (`/cons force <name>`,
   `/cons auto`). Shared with (in the presets menu): all characters of the class (default), only
   this character, or all characters (a consumable of another class is left out on the others).
+- **Sharing**: Export... in the presets menu gives the preset as a line of text (`SHC1;...`) to
+  paste on Discord or on another account; Import... (also on the welcome screen) makes it a new preset
+  of this character's class, after saying what it holds (another class, unknown items left out). The
+  activation travels with it, but not the places (their names depend on the client's language).
 - **Stacking**: what each consumable really adds, by the rules WoWSims Forever simulates (its
   ruling R-0054, from in-game checks): one elixir of each exclusive group (the first in the list;
   the five 25 stat + 2% crit elixirs share one), each stat of the elixirs, scrolls, Jujus and Bogling

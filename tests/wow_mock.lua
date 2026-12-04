@@ -108,6 +108,8 @@ C_Item = {
 	end,
 	GetItemMaxStackSizeByID = function(id) return WOW.items[id] and WOW.items[id].stack end,
 	GetItemSpell = function(id) local it = WOW.items[id]; if it then return it.spell, it.spellID end end,
+	-- the game's item data: any id under 100000 exists here
+	GetItemInfoInstant = function(id) if tonumber(id) and tonumber(id) < 100000 then return id end end,
 }
 function GetWeaponEnchantInfo()
 	local mh, oh = S.weapon.mh, S.weapon.oh

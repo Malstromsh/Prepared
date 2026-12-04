@@ -17,6 +17,7 @@ Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
 Core.lua
 Data.lua
 WowSimsPresets.lua
+Share.lua
 Catalog.lua
 Context.lua
 Presets.lua

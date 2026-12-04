@@ -249,6 +249,32 @@ function W.CopyBox(text, value)
 	StaticPopup_Show("SHCONSUMS_COPY", nil, nil, { value = value })
 end
 
+-- A box to paste a long text into (an exported preset).
+function W.Paste(text, onAccept)
+	if not (StaticPopup_Show and StaticPopupDialogs) then return end
+	StaticPopupDialogs.SHCONSUMS_PASTE = StaticPopupDialogs.SHCONSUMS_PASTE or {
+		button1 = ACCEPT or "Accept", button2 = CANCEL or "Cancel", hasEditBox = true, editBoxWidth = 340, maxLetters = 0,
+		timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+		OnShow = function(self)
+			local box = self.editBox or self.EditBox
+			if box then box:SetText(""); box:SetFocus() end
+		end,
+		OnAccept = function(self, data)
+			local box = self.editBox or self.EditBox
+			local value = box and box:GetText()
+			if value and value:match("%S") then C_Timer.After(0, function() data.onAccept(value) end) end
+		end,
+		EditBoxOnEnterPressed = function(self, data)
+			local value = self:GetText()
+			self:GetParent():Hide()
+			if value and value:match("%S") then C_Timer.After(0, function() data.onAccept(value) end) end
+		end,
+		EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+	}
+	StaticPopupDialogs.SHCONSUMS_PASTE.text = text
+	StaticPopup_Show("SHCONSUMS_PASTE", nil, nil, { onAccept = onAccept })
+end
+
 function W.Prompt(text, default, onAccept)
 	if not (StaticPopup_Show and StaticPopupDialogs) then return onAccept(default) end
 	StaticPopupDialogs.SHCONSUMS_PROMPT = StaticPopupDialogs.SHCONSUMS_PROMPT or {
