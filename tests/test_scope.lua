@@ -29,6 +29,11 @@ function RUN()
 	ns.char.forced = mineP.id
 	local active = P.Resolve()
 	check(active ~= mineP, "another character's preset cannot be forced here")
+	-- the alt cannot take the shared preset away from its maker
+	check(not P.CanShare(allP) and not P.SetScope(allP, "char") and allP.scope == "all", "only its maker changes who sees it")
+	local copy = P.New("All (copy)", allP)
+	check(copy.scope == "char" and copy.owner == "Alt-" .. (GetRealmName() or "?") and #copy.items == 2, "a duplicate is the alt's own")
+	P.Delete(copy.id)
 	UnitName = name
 
 	-- another class

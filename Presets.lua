@@ -45,13 +45,27 @@ function Presets.Mine()
 	return out
 end
 
+-- Who may change who sees a preset: the character who made it (older
+-- presets: any character who sees it, who then counts as its maker).
+function Presets.CanShare(p)
+	return p ~= nil and (p.creator == nil or p.creator == ns.CharKey())
+end
+
+-- "Jaina" from "Jaina-Forever".
+function Presets.CreatorName(p)
+	return p and p.creator and (p.creator:match("^(.-)%-") or p.creator) or nil
+end
+
 -- scope: "char", "class" or "all". Taken from this character: its name for
--- "char", its class for "class".
+-- "char", its class for "class". Only its maker changes it (CanShare).
 function Presets.SetScope(p, scope)
+	if not Presets.CanShare(p) then return false end
+	p.creator = p.creator or ns.CharKey()
 	p.scope = (scope == "char" or scope == "all") and scope or nil
 	p.owner = scope == "char" and ns.CharKey() or nil
 	if scope == "class" or scope == "char" then p.class = (ns.ClassInfo()) end
 	Presets.Changed()
+	return true
 end
 
 -- False for an item another class only can use (a preset for every
@@ -63,11 +77,16 @@ end
 
 function Presets.New(name, copyFrom)
 	local db = ns.db
-	local p = { id = db.nextId, name = name or "New preset", class = (ns.ClassInfo()), auto = true, cond = {}, items = {} }
+	local p = { id = db.nextId, name = name or "New preset", class = (ns.ClassInfo()), auto = true, cond = {}, items = {},
+		creator = ns.CharKey() }
 	db.nextId = db.nextId + 1
 	if copyFrom then
 		p.auto = copyFrom.auto
 		p.scope, p.owner = copyFrom.scope, copyFrom.owner
+		-- a copy of another character's preset: this character's own
+		if copyFrom.creator and copyFrom.creator ~= ns.CharKey() and p.scope ~= nil then
+			p.scope, p.owner = "char", ns.CharKey()
+		end
 		for k, set in pairs(copyFrom.cond or {}) do
 			p.cond[k] = {}
 			for v in pairs(set) do p.cond[k][v] = true end

@@ -326,7 +326,11 @@ local function DeletePreset(p)
 			OnAccept = function(_, data) if data then data() end end,
 			timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 		}
-		StaticPopup_Show("SHCONSUMS_DELETE_PRESET", p.name, nil, doDelete)
+		-- shared: gone for the other characters too
+		local name = p.name
+		if p.scope == "all" then name = name .. " (all your characters)"
+		elseif p.scope == nil and #ns.Presets.Mine() > 0 then name = name .. " (all your " .. (UnitClass("player") or "") .. "s)" end
+		StaticPopup_Show("SHCONSUMS_DELETE_PRESET", name, nil, doDelete)
 	else
 		doDelete()
 	end
@@ -479,16 +483,23 @@ function ConfigUI.ScopeMenu(root, p)
 	local sub = root:CreateButton("Shared with")
 	local className = UnitClass("player") or "class"
 	local me = UnitName("player") or "this character"
+	local mine = ns.Presets.CanShare(p)
 	for _, e in ipairs({ { "char", "Only " .. me }, { "class", "All " .. className .. "s" }, { "all", "All characters" } }) do
 		local key = e[1]
-		sub:CreateRadio(e[2], function() return (p.scope or "class") == key end,
+		local radio = sub:CreateRadio(e[2], function() return (p.scope or "class") == key end,
 			function() ns.Presets.SetScope(p, key) end)
+		if not mine and radio and radio.SetEnabled then radio:SetEnabled(false) end
 	end
 	if sub.SetTooltip then
 		sub:SetTooltip(function(tooltip)
 			tooltip:SetText("Shared with")
-			tooltip:AddLine("Which of your characters see this preset. For all characters, a consumable of "
-				.. "another class is left out on the others.", 1, 1, 1, true)
+			if mine then
+				tooltip:AddLine("Which of your characters see this preset.", 1, 1, 1, true)
+			else
+				-- another character's: only its maker shares it differently
+				tooltip:AddLine("Made by " .. ns.Presets.CreatorName(p) .. ": only " .. ns.Presets.CreatorName(p)
+					.. " changes who sees it. Duplicate it for a copy of your own.", 1, 1, 1, true)
+			end
 		end)
 	end
 end
@@ -499,8 +510,9 @@ local function PresetsMenu(_, root)
 	root:CreateTitle("Presets - " .. (UnitClass("player") or ""))
 	for _, q in ipairs(mine) do
 		local id = q.id
+		local by = q.creator and not ns.Presets.CanShare(q) and (", by " .. ns.Presets.CreatorName(q)) or ""
 		local shared = q.scope == "char" and W.Color(GREY, "  - this character")
-			or (q.scope == "all" and W.Color(GREY, "  - all characters")) or ""
+			or (q.scope == "all" and W.Color(GREY, "  - all characters" .. by)) or ""
 		root:CreateRadio(IconText(ConfigUI.PresetIcon(q), q.name) .. "   " .. PresetState(q, active, how) .. shared,
 			function() return ConfigUI.selected == id end, function() Select(id) end)
 	end
