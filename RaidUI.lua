@@ -209,10 +209,18 @@ function ConfigUI.CreateRaidPage(f)
 			ns.Presets.Changed()
 			ConfigUI.RefreshRaid()
 		end)
+		-- a blessing not in the list: a grey line, + puts it back at the end
+		row.add = W.Button(row, "+", 22, 20)
+		row.add:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+		row.add:SetScript("OnClick", function(self)
+			table.insert(ns.RaidBuffs.Settings().blessings, self:GetParent().key)
+			ns.Presets.Changed()
+			ConfigUI.RefreshRaid()
+		end)
 		-- drag to reorder, as the consumables: a shadow follows the cursor
 		row:RegisterForDrag("LeftButton")
 		row:SetScript("OnEnter", function(self)
-			if ConfigUI.blessingDrag then return end
+			if ConfigUI.blessingDrag or not self.listed then return end
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 			GameTooltip:SetText(self.name:GetText() or "")
 			GameTooltip:AddLine("Drag: reorder.", 0.6, 0.6, 0.6)
@@ -220,6 +228,7 @@ function ConfigUI.CreateRaidPage(f)
 		end)
 		row:SetScript("OnLeave", function() GameTooltip:Hide() end)
 		row:SetScript("OnDragStart", function(self)
+			if not self.listed then return end
 			GameTooltip:Hide()
 			ConfigUI.blessingDrag = self.index
 			self:SetAlpha(0.4)
@@ -235,7 +244,7 @@ function ConfigUI.CreateRaidPage(f)
 			ConfigUI.DragGhost():Hide()
 			o.dropLine:Hide()
 			local target = ConfigUI.BlessingRowUnderMouse()
-			if from and target and target.index ~= from then
+			if from and target and target.listed and target.index ~= from then
 				ns.RaidBuffs.MoveBlessingTo(from, target.index)
 				ns.Presets.Changed()
 			end
@@ -262,22 +271,6 @@ function ConfigUI.CreateRaidPage(f)
 			o.dropLine:Hide()
 		end
 	end)
-	o.addBlessing = W.DropButton(s.panel, 200, function(_, root)
-		local cfg = ns.RaidBuffs.Settings()
-		for _, key in ipairs(ns.RaidBuffs.BLESSINGS) do
-			local listed = false
-			for _, k in ipairs(cfg.blessings) do if k == key then listed = true end end
-			if not listed then
-				root:CreateButton(ns.RaidBuffs.Label(key), function()
-					table.insert(cfg.blessings, key)
-					ns.Presets.Changed()
-					ConfigUI.RefreshRaid()
-				end)
-			end
-		end
-	end)
-	o.addBlessing:SetText("Add a blessing")
-	s:Add(o.addBlessing, ROW + 2, 12)
 	s:Help("One blessing per paladin: with two paladins in the group, the first two of the list are expected. Drag a line to reorder.",
 		"The others show only when on you. A blessing missing from the list shows as not wanted when a paladin could give the right one.")
 	o.blessingsReset = ResetButton(content, s, "Kings, then Might, then Wisdom; Wisdom before Might for casters and healers.",
@@ -363,17 +356,25 @@ function ConfigUI.RefreshRaid()
 			or (paladins == 1 and "1 paladin in the group: the first blessing is expected"
 				or (paladins .. " paladins in the group: the first " .. math.min(paladins, #cfg.blessings) .. " are expected"))))
 	local n = #cfg.blessings
+	-- the listed ones by priority, then the others in grey
+	local keys, listed = {}, {}
+	for _, key in ipairs(cfg.blessings) do keys[#keys + 1] = key; listed[key] = true end
+	for _, key in ipairs(ns.RaidBuffs.BLESSINGS) do if not listed[key] then keys[#keys + 1] = key end end
 	for i, row in ipairs(o.blessings) do
-		local key = cfg.blessings[i]
+		local key = keys[i]
 		row:SetShown(key ~= nil)
 		if key then
+			row.key, row.listed = key, i <= n
 			row.icon:SetTexture(SpellIcon(key))
 			row.name:SetText(ns.RaidBuffs.Label(key))
+			row.rank:SetText(row.listed and (i .. ".") or "")
+			row.remove:SetShown(row.listed)
+			row.add:SetShown(not row.listed)
+			row:SetAlpha(row.listed and 1 or 0.45)
 			local expected = (i <= paladins) or (paladins > 0 and "later") or true
-			row.status:SetText(ConfigUI.RaidStatus(key, expected))
+			row.status:SetText(row.listed and ConfigUI.RaidStatus(key, expected) or W.Color(GREY, "not wanted"))
 		end
 	end
-	o.addBlessing:SetShown(n < #ns.RaidBuffs.BLESSINGS)
 	ConfigUI.DrawRaidPreview()
 end
 
