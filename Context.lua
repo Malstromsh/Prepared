@@ -124,6 +124,18 @@ function Context.Get()
 	return { group = Context.group, instance = Context.instance, size = Context.size, places = Context.places }
 end
 
+-- "Solo, Open world, Ironforge": where the character is, for the menus.
+function Context.DescribeHere()
+	local function label(list, key)
+		for _, e in ipairs(list) do if e.key == key then return e.label end end
+		return key
+	end
+	local parts = { label(Context.GROUPS, Context.group), label(Context.INSTANCE_KINDS, Context.instance) }
+	if Context.size then parts[#parts + 1] = Context.size .. " players" end
+	if Context.primary then parts[#parts + 1] = Context.PlaceName(Context.primary) end
+	return table.concat(parts, ", ")
+end
+
 function Context.Describe()
 	local places = {}
 	for k in pairs(Context.places) do places[#places + 1] = Context.PlaceName(k) end

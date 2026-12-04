@@ -58,6 +58,13 @@ function RUN()
 	-- activation: one menu with a submenu per condition
 	eq(f.activation.text, "Anywhere", "activation summary")
 	f.activation:Click()
+	check(WOW.MenuEntry("Here: Solo, Open world") ~= nil, "the menu says where the character is")
+	check(WOW.MenuEntry("conditions match here") ~= nil, "and that this preset matches")
+	local marked
+	for _, e in ipairs(WOW.lastMenu.entries) do
+		if e.parent == "Instance type" and type(e.text) == "string" and e.text:find("Open world") then marked = e.text:find("%(here%)") end
+	end
+	check(marked, "the current value marked in its submenu")
 	eq(WOW.MenuEntry("Raid instance").parent, "Instance type", "instance submenu")
 	WOW.MenuClick("Raid instance")
 	check(p.cond.instance and p.cond.instance.raid, "instance condition set")

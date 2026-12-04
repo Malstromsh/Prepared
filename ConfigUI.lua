@@ -12,7 +12,7 @@ ns.ConfigUI = ConfigUI
 local WIDTH, HEIGHT = 520, 540
 local DRAWER_W = 240 -- the previews, beside the window on the Settings tab
 ConfigUI.DRAWER_W = DRAWER_W
-local HEADER_H, FOOTER_H = 58, 40 -- header band under the title bar, footer band
+local HEADER_H, FOOTER_H = 58, 34 -- header band under the title bar, footer band
 local PAGE_RAID, PAGE_SETTINGS = 2, 3 -- the tabs: Presets, Raid buffs, Settings
 ConfigUI.PAGE_RAID, ConfigUI.PAGE_SETTINGS = PAGE_RAID, PAGE_SETTINGS
 local ITEM_ROW_H = 30
@@ -35,8 +35,9 @@ local function CondMenu(field, entries, title)
 		local p = Selected()
 		if not p then return end
 		root:CreateTitle(title)
+		local here = ns.Context.Get()[field]
 		for _, e in ipairs(entries) do
-			root:CreateCheckbox(e.label,
+			root:CreateCheckbox(e.label .. (e.key == here and W.Color(GREY, "  (here)") or ""),
 				function() return p.cond[field] and p.cond[field][e.key] or false end,
 				function() W.ToggleSet(p.cond, field, e.key); ns.Presets.Changed() end)
 		end
@@ -84,6 +85,12 @@ end
 local function ActivationMenu(owner, root)
 	local p = Selected()
 	if not p then return end
+	-- where the character is, and whether this preset matches it
+	root:CreateTitle("Here: " .. ns.Context.DescribeHere())
+	local matches = ns.Context.Matches(p.cond)
+	root:CreateTitle(matches and W.Color("66dd66", "This preset's conditions match here")
+		or W.Color(GREY, "This preset's conditions do not match here"))
+	root:CreateDivider()
 	root:CreateCheckbox("Activate automatically", function() return p.auto end,
 		function() p.auto = not p.auto; ns.Presets.Changed() end)
 	root:CreateDivider()
@@ -1265,18 +1272,13 @@ function ConfigUI.Create()
 
 	-- footer: the selected preset's shopping
 	f.footer = CreateFooter(page)
-	-- footer, two lines: the shopping, then where the character is
+	-- footer: the shopping (where the character is: in the activation menu)
 	f.shopTitle = W.Text(f.footer, "GameFontNormal", "Shopping")
-	f.shopTitle:SetPoint("TOPLEFT", f.footer, "TOPLEFT", 10, -6)
+	f.shopTitle:SetPoint("LEFT", f.footer, "LEFT", 10, 0)
 	f.shop = W.Text(f.footer, "GameFontHighlightSmall")
 	f.shop:SetPoint("LEFT", f.shopTitle, "RIGHT", 8, 0)
 	f.bankSeen = W.Text(f.footer, "GameFontDisableSmall")
 	f.bankSeen:SetPoint("LEFT", f.shop, "RIGHT", 8, 0)
-	f.context = W.Text(f.footer, "GameFontDisableSmall")
-	f.context:SetPoint("BOTTOMLEFT", f.footer, "BOTTOMLEFT", 10, 6)
-	f.context:SetPoint("RIGHT", f.footer, "RIGHT", -130, 0)
-	f.context:SetJustifyH("LEFT")
-	if f.context.SetWordWrap then f.context:SetWordWrap(false) end
 	f.shopOpen = W.Button(f.footer, "Checklist", 96, 22)
 	f.shopOpen:SetPoint("RIGHT", f.footer, "RIGHT", -24, 0) -- clear of the resize grip
 	f.shopOpen:SetScript("OnEnter", function(self)
@@ -1413,8 +1415,6 @@ function ConfigUI.Refresh()
 		ConfigUI.selected = active and active.id or (mine[1] and mine[1].id) or nil
 	end
 	local active, how = ns.Presets.Active()
-	f.context:SetText("Here: " .. ns.Context.Describe() .. "   -   Active: "
-		.. (active and (active.name .. (how == "forced" and " (forced)" or "")) or "none"))
 
 	local p = Selected()
 	local hasPreset = p ~= nil
