@@ -538,10 +538,17 @@ local function ItemMenu(owner, root)
 	if not e then return end
 	local c = ns.Catalog.Get(e.id)
 	root:CreateTitle(ns.Catalog.Name(e.id))
-	root:CreateCheckbox("In use (tracked, bought)", function() return not e.off end, function()
+	local enabled = root:CreateCheckbox("Enabled", function() return not e.off end, function()
 		e.off = not e.off or nil
 		ns.Presets.Changed()
 	end)
+	if enabled and enabled.SetTooltip then
+		enabled:SetTooltip(function(tooltip)
+			tooltip:SetText("Enabled")
+			tooltip:AddLine("Tracked, counted in the shopping and used by the rebuff button. "
+				.. "Disabled: kept in the list, ignored.", 1, 1, 1, true)
+		end)
+	end
 	if c and ns.Catalog.WEAPON_KINDS[c.k] then
 		root:CreateRadio("Main hand", function() return e.slot ~= "oh" end, function() e.slot = "mh"; ns.Presets.Changed() end)
 		root:CreateRadio("Off hand", function() return e.slot == "oh" end, function() e.slot = "oh"; ns.Presets.Changed() end)
@@ -1216,7 +1223,7 @@ function ConfigUI.Refresh()
 		if c and ns.Catalog.WEAPON_KINDS[c.k] then
 			info = W.Color(GOLD, e.slot == "oh" and "Off hand" or "Main hand") .. "  " .. info
 		end
-		if e.off then info = W.Color(GREY, "not in use (right-click to turn on)") end
+		if e.off then info = W.Color(GREY, "disabled (right-click to enable)") end
 		row.info:SetText(info)
 		if not row.want:HasFocus() then row.want:SetText(tostring(e.want or 0)) end
 		row:Show()

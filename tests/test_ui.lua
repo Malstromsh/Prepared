@@ -105,14 +105,14 @@ function RUN()
 	eq(copied, "https://www.wowhead.com/forever/item=" .. p.items[1].id, "wowhead link to copy")
 	ns.Widgets.CopyBox = realCopyBox
 	row.hover.scripts.OnMouseUp(row.hover, "RightButton")
-	WOW.MenuClick("In use")
+	WOW.MenuClick("Enabled")
 	check(p.items[1].off, "item turned off")
 	WOW.Advance(1)
-	check(row.info.text:find("not in use"), "row shows it")
+	check(row.info.text:find("disabled"), "row shows it")
 	check(f.shop.text:find("0/1 ready"), "not counted in shopping: " .. tostring(f.shop.text))
 	eq(#ns.Tracker.Rows(p), 1, "not tracked")
 	row.hover.scripts.OnMouseUp(row.hover, "RightButton")
-	WOW.MenuClick("In use")
+	WOW.MenuClick("Enabled")
 	check(not p.items[1].off, "turned back on")
 
 	-- an item dragged from the bags onto the list
