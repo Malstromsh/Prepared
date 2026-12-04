@@ -1364,9 +1364,18 @@ function ConfigUI.CreateResizeGrip(f)
 	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
 	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
 	grip:RegisterForClicks("RightButtonUp")
+	-- Sizing jumped: the window is anchored by its centre (it grew both
+	-- ways, then the game re-anchored it), and the drawer's clamp changed
+	-- under the pointer. It is held by its top left corner where it is
+	-- before sizing, and the clamp is left alone until the button is up.
 	grip:SetScript("OnMouseDown", function(_, button)
 		if button ~= "LeftButton" then return end
 		if f.SetResizeBounds then f:SetResizeBounds(WIDTH, MIN_HEIGHT, WIDTH, MaxHeight()) end
+		local left, top = f:GetLeft(), f:GetTop()
+		if left and top then
+			f:ClearAllPoints()
+			f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+		end
 		f.isSizing = true
 		f:StartSizing("BOTTOMRIGHT")
 	end)
@@ -1376,6 +1385,8 @@ function ConfigUI.CreateResizeGrip(f)
 		f:StopMovingOrSizing()
 		f:SetWidth(WIDTH)
 		ns.settings.configHeight = math.floor((tonumber(f:GetHeight()) or HEIGHT) + 0.5)
+		if ConfigUI.options and ConfigUI.options.drawer then ConfigUI.FitDrawer(ConfigUI.options.drawer) end
+		if ConfigUI.raidOptions and ConfigUI.raidOptions.drawer then ConfigUI.FitDrawer(ConfigUI.raidOptions.drawer) end
 	end)
 	grip:SetScript("OnClick", function()
 		ns.settings.configHeight = nil
@@ -2170,7 +2181,7 @@ function ConfigUI.FitDrawer(d, need)
 	d:SetPoint("TOPLEFT", f, "TOPRIGHT", -2, -24)
 	d:SetHeight(h)
 	-- kept on screen, the part under the window included
-	if d:IsVisible() and f.SetClampRectInsets then f:SetClampRectInsets(0, DRAWER_W, 0, -(h - room)) end
+	if d:IsVisible() and f.SetClampRectInsets and not f.isSizing then f:SetClampRectInsets(0, DRAWER_W, 0, -(h - room)) end
 end
 
 local HEADING_H = 14
