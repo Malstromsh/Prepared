@@ -200,6 +200,8 @@ end
 -- besides its own section shows in both (Mongoose: Agility, Critical
 -- Strike).
 local LAST = { ["stacks with well fed"] = 1, other = 2 }
+-- potions: by use, in this order
+local USES = { healing = 1, mana = 2, ["health and mana"] = 3, combat = 4, damage = 5, protection = 6 }
 local function Sections(list)
 	local byKey, out = {}, {}
 	for _, c in ipairs(list) do
@@ -215,6 +217,7 @@ local function Sections(list)
 	local function Rank(s)
 		local main = ns.Catalog.MainStatOrder(s.key)
 		if main then return main end
+		if USES[s.key] then return 20 + USES[s.key] end
 		if LAST[s.key] then return 100 + LAST[s.key] end
 		return 50
 	end

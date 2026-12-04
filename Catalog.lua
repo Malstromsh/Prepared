@@ -239,9 +239,27 @@ end
 
 -- Submenu of a consumable inside its kind: the stat it buffs for elixirs,
 -- scrolls and food, nil for the kinds listed flat.
-local SECTIONED = { elixir = true, scroll = true, food = true }
+-- Potions by what they are for, from their names and stats.
+local function PotionSection(c)
+	local n, s = c.n, c.s or ""
+	if n:find("Rejuvenation") or n == "Lily Root" or n == "Wildvine Potion" or n == "Tessa's Tonic" then
+		return "Health and mana"
+	end
+	if n:find("Healing") then return "Healing" end
+	if n:find("Mana") then return "Mana" end
+	if n:find("Protection") or n:find("Stoneshield") or n:find("Resistance") then return "Protection" end
+	if n:find("Rage") or n:find("Frenzy") or n:find("Spellblasting") or n:find("Mender") or n:find("Slaying")
+		or n:find("Purging") or s:find("power") then
+		return "Combat"
+	end
+	if n:find("Dragonfire") or n:find("Smog") then return "Damage" end
+	return "Other"
+end
+
+local SECTIONED = { elixir = true, scroll = true, food = true, potion = true }
 function Catalog.Section(c)
 	if not SECTIONED[c.k] then return nil end
+	if c.k == "potion" then return PotionSection(c) end
 	if c.gn then return c.gn end
 	if c.k == "food" and Catalog.Stacks(c.id) then return "Stacks with Well Fed" end
 	return Catalog.StatLabels(c)[1] or "Other"
@@ -259,6 +277,7 @@ function Catalog.MainStatOrder(label) return label and MAIN_STAT[label:lower()] 
 function Catalog.Sections(c)
 	local first = Catalog.Section(c)
 	if not first then return nil end
+	if c.k == "potion" then return { first } end -- by use, not by stat
 	local out, seen = { first }, { [first:lower()] = true }
 	for _, label in ipairs(Catalog.StatLabels(c)) do
 		if MAIN_STAT[label:lower()] and not seen[label:lower()] then

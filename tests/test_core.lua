@@ -62,6 +62,12 @@ function RUN()
 	local inAgi = false
 	for _, c in ipairs(secs[order.agility].items) do if c.id == MONGOOSE then inAgi = true end end
 	check(inAgi, "mongoose listed under agility")
+	local pot = {}
+	for i, sec in ipairs(ns.ConfigUI.PickerSections(ns.Catalog.List("potion", true, true))) do pot[sec.key] = i end
+	check(pot.healing == 1 and pot.mana == 2 and pot.combat and pot.protection and pot.other
+		and pot.combat < pot.protection and pot.protection < pot.other, "potions by use: healing, mana, ..., combat, protection, other")
+	eq(ns.Catalog.Section(ns.Catalog.Get(13455)), "Protection", "stoneshield: protection")
+	eq(ns.Catalog.Section(ns.Catalog.Get(18253)), "Health and mana", "rejuvenation: health and mana")
 	check(ns.Catalog.Stacks(21114), "Rumsey Rum Dark stacks with food")
 	ns.char.roles = { C = true }
 	check(not names(ns.Catalog.List("elixir"))[MONGOOSE], "manual roles: caster")
