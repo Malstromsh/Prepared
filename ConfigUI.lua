@@ -1535,11 +1535,21 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Row("Width", o.width)
 	o.showTitle = s:Check(Look(s.panel, "Show the title (preset name, settings button)", "showTitle"))
 	o.showRaid = s:Check(Look(s.panel, "Show the raid buffs", "showRaid"))
-	o.raidNoPreset = s:Check(W.Check(s.panel, "Show the raid buffs without a preset too (default choices)", function(checked)
+	o.raidNoPreset = s:Check(W.Check(s.panel, "Show the raid buffs without a preset too", function(checked)
 		ns.settings.raidNoPreset = checked or nil
 		ns.TrackerUI.Refresh()
 		ConfigUI.RefreshSettings()
 	end))
+	o.raidNoPreset:HookScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText("Raid buffs without a preset")
+		GameTooltip:AddLine("When no preset is active, the group's buffs are still checked, with the choices a new "
+			.. "preset would get: every buff your group can give (no Intellect or Spirit without mana, no Battle "
+			.. "Shout for a caster or healer), blessings in your role's order (Kings > Might > Wisdom for a tank "
+			.. "or physical damage, Kings > Wisdom > Might otherwise).", 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	o.raidNoPreset:HookScript("OnLeave", function() GameTooltip:Hide() end)
 	o.onlyDue = s:Check(Look(s.panel, "Show only what needs a refresh (hides when all is up)", "onlyDue"))
 	o.compact = s:Check(Look(s.panel, "Use the compact layout (icons and times only)", "compact"))
 	o.shopCapital = s:Check(Look(s.panel, "Show the shopping line in capital cities only", "shopCapitalOnly"))
