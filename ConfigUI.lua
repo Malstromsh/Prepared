@@ -1498,6 +1498,53 @@ end
 -- Row/Check/Add; Done sizes the panel and returns the y under it.
 -- labels on the left, controls from 190 to 390
 local ROW_H, CONTROL_X, DROP_W = 26, 190, 200
+-- Reset by section of the Settings tab: its look and position, or all of
+-- it. The key binding and the raid buffs (their tab) are left alone.
+local RESETS = {
+	tracker = {
+		look = { "bg", "border", "borderShown", "scale", "width", "side", "grow", "showTitle", "compact" },
+		options = { look = { "onlyDue", "hideInCombat", "shopCapitalOnly" },
+			settings = { "placement", "refreshShare", "refreshMin", "trackerLocked", "hideNoPreset" } },
+		pos = "trackerPos",
+	},
+	rebuff = {
+		look = { "rebuffSize", "rebuffAnchor", "rebuffHeader", "rebuffPreview" },
+		options = { settings = { "rebuffShown", "rebuffPlacement", "rebuffLocked" } },
+		pos = "rebuffPos",
+	},
+}
+local function DefaultOf(v)
+	if type(v) == "table" then return { v[1], v[2], v[3], v[4] } end
+	return v
+end
+function ConfigUI.ResetSection(which, all)
+	local r = RESETS[which]
+	local look, settings = ns.Look(), ns.settings
+	for _, k in ipairs(r.look) do look[k] = DefaultOf(ns.LOOK_DEFAULTS[k]) end
+	settings[r.pos] = nil
+	if all then
+		for _, k in ipairs(r.options.look or {}) do look[k] = DefaultOf(ns.LOOK_DEFAULTS[k]) end
+		for _, k in ipairs(r.options.settings or {}) do settings[k] = DefaultOf(ns.DEFAULT_SETTINGS[k]) end
+	end
+	LookChanged()
+	ns.TrackerUI.Refresh()
+	ns.Rebuff.Place()
+	ns.Rebuff.Refresh()
+end
+local function ResetMenu(which, name, lookText, allText)
+	return function(_, root)
+		root:CreateTitle("Reset the " .. name)
+		root:CreateButton("Look and position", function()
+			W.Confirm("Back to the default look and position of the " .. name .. "?\n" .. lookText,
+				function() ConfigUI.ResetSection(which, false) end)
+		end)
+		root:CreateButton("Everything in this section", function()
+			W.Confirm("Back to the defaults for everything in " .. name .. "?\n" .. allText,
+				function() ConfigUI.ResetSection(which, true) end)
+		end)
+	end
+end
+
 local function Section(content, title, y, width)
 	local s = { y = 10 }
 	s.heading = W.Heading(content, title)
@@ -1531,6 +1578,14 @@ local function Section(content, title, y, width)
 	s.panel = W.Panel(content)
 	s.panel:SetPoint("TOPLEFT", s.heading, "BOTTOMLEFT", -2, -8)
 	s.panel:SetWidth(width)
+	-- a small "Reset" at the right of the heading: its menu (what to reset)
+	function s:Reset(menu)
+		local b = W.Button(content, "Reset", 64, 18)
+		b:SetPoint("BOTTOMRIGHT", self.panel, "TOPRIGHT", 0, 6)
+		b:SetScript("OnClick", function(btn) W.OpenMenu(btn, menu) end)
+		self.reset = b
+		return b
+	end
 	function s:Row(label, control, x)
 		local text = W.Text(self.panel, "GameFontHighlightSmall", label)
 		text:SetPoint("TOPLEFT", self.panel, "TOPLEFT", 12, -self.y - 4)
@@ -1757,6 +1812,10 @@ function ConfigUI.CreateSettingsPage(f)
 	o.onlyDue = s:Check(Look(s.panel, "Show only what needs a refresh (hides when all is up)", "onlyDue"))
 	o.compact = s:Check(Look(s.panel, "Use the compact layout (icons and times only)", "compact"))
 	o.shopCapital = s:Check(Look(s.panel, "Show the shopping line in capital cities only", "shopCapitalOnly"))
+	o.trackerReset = s:Reset(ResetMenu("tracker", "tracker",
+		"Colors, border, scale, width, docked side, growth, title, compact layout, floating position.",
+		"Its look and position, and placement, lock, refresh threshold, only what needs a refresh, hiding "
+		.. "in combat or without a preset, shopping line. The raid buffs keep their tab's choices."))
 	o.trackerHelp = s:Help("The active preset's consumables with their time left, and the raid buffs in a group.",
 		"Beside the character sheet (shown with it) or floating anywhere. A missing consumable stays greyed "
 		.. "with the count in your bags; click a line to use it out of combat.",
@@ -1790,6 +1849,9 @@ function ConfigUI.CreateSettingsPage(f)
 	o.preview = s:Check(Look(s.panel, "Show the next one (small icon)", "rebuffPreview"))
 	o.bindKey = KeyBinder(s.panel, REBUFF_COMMAND, DROP_W)
 	s:Row("Key", o.bindKey)
+	o.rebuffReset = s:Reset(ResetMenu("rebuff", "rebuff button",
+		"Size, side of the tracker, header, next one icon, free position.",
+		"Its look and position, and enabled, placement and lock. The key stays bound."))
 	o.rebuffHelp = s:Help("One button, or its key, for all the rebuffs: each press uses the next consumable due "
 		.. "in the active preset, out of combat.",
 		"Order: first the instant buffs that would cancel a meal (scrolls, rums, chili...), then weapon stones "
@@ -1798,15 +1860,6 @@ function ConfigUI.CreateSettingsPage(f)
 		.. "game asks to replace a weapon enchant, the next press confirms it.")
 	y = s:Done()
 
-	o.reset = W.Button(content, "Default look", 140, 22)
-	o.reset:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -y)
-	o.reset:SetScript("OnClick", function() W.Confirm("Back to the default look of the tracker and the rebuff button?", function()
-		local look = ns.Look()
-		for k, v in pairs(ns.LOOK_DEFAULTS) do
-			if type(v) == "table" then look[k] = { v[1], v[2], v[3], v[4] } else look[k] = v end
-		end
-		LookChanged()
-	end) end)
 	content:SetHeight(y + 40)
 	ConfigUI.CreateDrawer(f, page, o)
 	return page

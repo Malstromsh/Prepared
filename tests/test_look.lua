@@ -134,11 +134,22 @@ function RUN()
 	local asked
 	local Confirm = ns.Widgets.Confirm
 	ns.Widgets.Confirm = function(text, onAccept) asked = onAccept end
-	o.reset:Click()
-	check(asked and look.width ~= 214, "default look: asks first")
+	ns.settings.refreshShare = 6
+	o.trackerReset:Click()
+	WOW.MenuClick("Look and position")
+	check(asked and look.width ~= 214, "reset: asks first")
+	asked()
+	check(look.width == 214 and look.onlyDue == true and ns.settings.refreshShare == 6, "tracker look reset: options kept")
+	o.trackerReset:Click()
+	WOW.MenuClick("Everything in this section")
+	asked()
+	check(look.onlyDue == false and ns.settings.refreshShare == 12 and look.showRaid == true, "tracker reset all: options too, raid buffs kept")
+	look.rebuffHeader = false
+	o.rebuffReset:Click()
+	WOW.MenuClick("Look and position")
 	asked()
 	ns.Widgets.Confirm = Confirm
-	check(look.width == 214 and look.onlyDue == false and look.rebuffHeader == true, "default look")
+	check(look.rebuffHeader == true, "rebuff look reset")
 
 	-- a setting that does not apply reads as disabled
 	ns.settings.placement = "float"
@@ -212,7 +223,7 @@ function RUN()
 	WOW.MenuClick("Wider")
 	check(pv.scale < 1 and o.trackerScale.text:find("shown at"), "wide tracker scaled down to fit")
 	check(pv.point[1] == "TOPLEFT" and pv.point[4] == 0 and pv.point[5] == 0, "scaled preview: no scaled offset")
-	o.reset:Click()
+	ns.ConfigUI.ResetSection("tracker", false)
 	ns.settings.rebuffPlacement = "tracker"
 	look.rebuffAnchor = "left"
 	ns.ConfigUI.RefreshSettings()
