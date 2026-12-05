@@ -221,7 +221,18 @@ local function ActingClick(down)
 	return (down and true or false) == (onDown and true or false)
 end
 
-local function PreClick(self, _, down)
+local DoPreClick
+-- a press, timed like everything else (/cons perf: the slow moments)
+local function PreClick(self, button, down)
+	local start = debugprofilestop and debugprofilestop()
+	DoPreClick(self, button, down)
+	if start then
+		local ms = debugprofilestop() - start
+		if ms > ns.SPIKE then ns.NoteSpike("rebuff button press", ms) end
+	end
+end
+
+DoPreClick = function(self, _, down)
 	if ns.InCombat() then return end
 	if not ActingClick(down) then
 		self.action = nil

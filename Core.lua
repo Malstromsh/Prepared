@@ -65,8 +65,9 @@ local reported = {}
 -- does goes through SafeCall: what, how long, when, in combat or not.
 -- /cons perf lists them. Kept for the session only.
 local SPIKE, KEEP = 3, 12
+ns.SPIKE = SPIKE
 ns.spikes = {}
-local function NoteSpike(label, ms)
+function ns.NoteSpike(label, ms)
 	local list = ns.spikes
 	list[#list + 1] = { label = label, ms = ms, at = date and date("%H:%M:%S") or "", combat = ns.InCombat() }
 	if #list > KEEP then table.remove(list, 1) end
@@ -76,7 +77,7 @@ function ns.SafeCall(label, fn, ...)
 	local ok, a, b, c = pcall(fn, ...)
 	if start then
 		local ms = debugprofilestop() - start
-		if ms > SPIKE then NoteSpike(label, ms) end
+		if ms > SPIKE then ns.NoteSpike(label, ms) end
 	end
 	if not ok then
 		if not reported[label] then
