@@ -105,4 +105,17 @@ function RUN()
 	ns.Stock.LearnFullName()
 	eq(ns.char.fullName, "Brioche Dorée", "the full name kept (for mail)")
 	UnitName, UnitFullName = unitName, fullName
+
+	-- /cons check: kept against the game
+	ns.Stock.ScanBags()
+	local r = ns.Stock.Check()
+	local all = table.concat(r.bad, " | ")
+	check(not all:find("bags kept"), "bags kept right: " .. all)
+	ns.char.bags[MONGOOSE] = (ns.char.bags[MONGOOSE] or 0) + 4
+	r = ns.Stock.Check()
+	all = table.concat(r.bad, " | ")
+	check(all:find("bags kept, " .. ns.Catalog.Name(MONGOOSE) .. ": kept %d+, the game %d+"), "a wrong count shown: " .. all)
+	ns.Commands.Run("check")
+	check(chatContains("check: ") , "/cons check prints")
+	ns.Stock.ScanBags()
 end

@@ -159,6 +159,11 @@ function Commands.Run(msg)
 	elseif cmd == "auto" then ns.Presets.Force(nil)
 	elseif cmd == "force" then Force(rest)
 	elseif cmd == "perf" then Perf()
+	elseif cmd == "check" then
+		local r = ns.Stock.Check()
+		ns.Print(#r.bad == 0 and "check: all good" or ("check: %d difference%s"):format(#r.bad, #r.bad > 1 and "s" or ""))
+		for _, line in ipairs(r.bad) do ns.Print("  |cffff6060%s|r", line) end
+		for _, line in ipairs(r.ok) do ns.Print("  |cff80c080%s|r", line) end
 	elseif cmd == "demo" then
 		if rest == "off" then Commands.DemoOff(); ns.Presets.Changed(); ns.Print("made-up characters removed")
 		else Demo() end
@@ -166,7 +171,7 @@ function Commands.Run(msg)
 		local p, how = ns.Presets.Active()
 		ns.Print("preset: %s (%s); here: %s", p and p.name or "none", how or "-", ns.Context.Describe())
 	else
-		ns.Print("/cons, /cons prep, /cons list, /cons hide, /cons show, /cons button, /cons reset, /cons auto, /cons force <name>, /cons status, /cons perf")
+		ns.Print("/cons, /cons prep, /cons list, /cons hide, /cons show, /cons button, /cons reset, /cons auto, /cons force <name>, /cons status, /cons check, /cons perf")
 	end
 end
 

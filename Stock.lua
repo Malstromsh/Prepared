@@ -172,6 +172,97 @@ local function BankIds()
 end
 Stock.BagIds, Stock.BankIds = BagIds, BankIds
 
+-------------------------------------------------------------------------------
+-- /cons check: what the addon has kept, against what the game says now.
+-- Each part read two ways where it can (slot by slot, and the game's own
+-- count): a difference shows a client the addon reads wrong (Forever's
+-- reagent bag read as the bank was one). Returns { ok = {...}, bad = {...} }.
+-------------------------------------------------------------------------------
+local function Compare(label, kept, live, out, ids)
+	local wrong = 0
+	for id in pairs(ids) do
+		local a, b = (kept[id] or 0), (live[id] or 0)
+		if a ~= b then
+			wrong = wrong + 1
+			if wrong <= 5 then
+				out.bad[#out.bad + 1] = string.format("%s, %s: kept %d, the game %d", label, ns.Catalog.Name(id), a, b)
+			end
+		end
+	end
+	if wrong > 5 then out.bad[#out.bad + 1] = string.format("%s: %d more differences", label, wrong - 5) end
+	return wrong == 0
+end
+
+local function Union(...)
+	local ids = {}
+	for _, t in ipairs({ ... }) do for id in pairs(t) do ids[id] = true end end
+	return ids
+end
+
+function Stock.Check()
+	local out = { ok = {}, bad = {} }
+	local tracked = TrackedIds()
+	-- the bags: slot by slot, the game's count, what is kept
+	local slots = ReadSlots(BagIds())
+	local counted = {}
+	for id in pairs(tracked) do
+		local n = Count(id, false)
+		if n > 0 then counted[id] = n end
+	end
+	if slots then
+		local ids = Union(slots, counted)
+		local same = Compare("bags (slots / game)", slots, counted, out, ids)
+		if same then out.ok[#out.ok + 1] = "bags read right (containers " .. table.concat(BagIds(), ",") .. ")" end
+	end
+	if not Compare("bags kept", ns.char.bags or {}, counted, out, Union(ns.char.bags or {}, counted)) then
+		out.bad[#out.bad + 1] = "  (the bags are read again a second after a change: check again)"
+	end
+	-- the bank, open
+	if Stock.bankOpen then
+		local live = {}
+		for id in pairs(tracked) do
+			local n = math.max(0, Count(id, true) - Count(id, false))
+			if n > 0 then live[id] = n end
+		end
+		local bank = ReadSlots(BankIds())
+		local good = true
+		if bank then good = Compare("bank (slots / game)", bank, live, out, Union(bank, live)) end
+		good = Compare("bank kept", ns.char.bank or {}, live, out, Union(ns.char.bank or {}, live)) and good
+		if good then out.ok[#out.ok + 1] = "bank read right (containers " .. table.concat(BankIds(), ",") .. ")" end
+	else
+		out.ok[#out.ok + 1] = "bank: open it to check it too"
+	end
+	-- the mailbox, open
+	if MailFrame and MailFrame:IsShown() then
+		local live = Stock.ReadMail() or {}
+		if Compare("mail kept", ns.char.mail or {}, live, out, Union(ns.char.mail or {}, live)) then
+			out.ok[#out.ok + 1] = "mailbox read right"
+		end
+	else
+		out.ok[#out.ok + 1] = "mailbox: open it to check it too"
+	end
+	-- the characters: their full names (mail needs them on Forever)
+	local noFull = {}
+	local needFull = GetRealmName and GetRealmName() == ""
+	for key, c in pairs(ns.db.chars) do
+		if not c.demo and needFull and not c.fullName then noFull[#noFull + 1] = c.name or key end
+	end
+	if #noFull > 0 then
+		out.bad[#out.bad + 1] = "full name unknown (log on them once): " .. table.concat(noFull, ", ")
+	else
+		out.ok[#out.ok + 1] = "characters' names known"
+	end
+	-- the presets' items the game has not loaded yet (tradable or not)
+	local unknown = 0
+	for _, p in ipairs(ns.db.presets) do
+		for _, e in ipairs(p.items) do
+			if ns.Catalog.Tradable(e.id) == nil then unknown = unknown + 1 end
+		end
+	end
+	if unknown > 0 then out.ok[#out.ok + 1] = unknown .. " preset items not loaded yet (asked for)" end
+	return out
+end
+
 function Stock.ScanBank()
 	if not Stock.bankOpen then return end
 	local bank = ReadSlots(BankIds())
@@ -204,8 +295,9 @@ function Stock.ScanBags()
 end
 
 -- The mailbox while open: every attachment of a tracked item.
-function Stock.ScanMail()
-	if not (GetInboxNumItems and GetInboxItem) then return end
+-- The mailbox's tracked items, read from the game (nil without the API).
+function Stock.ReadMail()
+	if not (GetInboxNumItems and GetInboxItem) then return nil end
 	local tracked, mail = TrackedIds(), {}
 	for i = 1, (GetInboxNumItems() or 0) do
 		for a = 1, (ATTACHMENTS_MAX_RECEIVE or 16) do
@@ -214,6 +306,12 @@ function Stock.ScanMail()
 			if itemID and tracked[itemID] then mail[itemID] = (mail[itemID] or 0) + (tonumber(count) or 1) end
 		end
 	end
+	return mail
+end
+
+function Stock.ScanMail()
+	local mail = Stock.ReadMail()
+	if not mail then return end
 	ns.char.mail = mail
 	ns.char.mailSeen = time and time() or nil
 	Stock.Changed()
