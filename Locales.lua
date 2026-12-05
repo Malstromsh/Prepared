@@ -576,7 +576,6 @@ ns.AddLocale("frFR", {
 	["Click: stop preparing"] = "Clic : arrêter la préparation",
 	["Click: prepare %s"] = "Clic : préparer %s",
 	["The tracker lists what to get and where to find it, until you click here again or enter an instance."] = "Le tracker liste ce qu'il faut se procurer et où le trouver, jusqu'à un nouveau clic ici ou l'entrée dans une instance.",
-	["Order: first the instant buffs that would cancel a meal (scrolls, rums, chili...), then weapon stones and oils (standing), then the food, then the elixirs while eating, and the flask last."] = "Ordre : d'abord les buffs instantanés qui annuleraient un repas (parchemins, rhums, chili...), puis pierres et huiles d'arme (debout), puis la nourriture, puis les élixirs pendant le repas, et le flacon en dernier.",
 	["elixir (fine while eating)"] = "élixir (possible en mangeant)",
 	["flask, last (fine while eating)"] = "flacon, en dernier (possible en mangeant)",
 	["Raid buffs shown in the tracker, not without an active preset, not solo."] = "Buffs de raid affichés dans le tracker, pas sans preset actif, pas en solo.",
@@ -625,6 +624,9 @@ ns.AddLocale("frFR", {
 	["Preview of the WoWSims setups: /prep sims again to stop"] = "Aperçu des setups WoWSims : /prep sims pour arrêter",
 	["the WoWSims setups show on the welcome page: on a character without a preset."] = "les setups WoWSims s'affichent sur la page d'accueil : sur un personnage sans preset.",
 	["Consumables checklist & one-button rebuff"] = "Checklist des consommables et rebuff en un bouton",
+	["flask, last (after the meal)"] = "flacon, en dernier (après le repas)",
+	["The flask after the meal (else with the elixirs, while eating)"] = "Le flacon après le repas (sinon avec les élixirs, pendant le repas)",
+	["Order: first the instant buffs that would cancel a meal (scrolls, rums, chili...), with an elixir between two scrolls, then weapon stones and oils (standing), then the food, then the elixirs while eating, and the flask last."] = "Ordre : d'abord les buffs instantanés qui annuleraient un repas (parchemins, rhums, chili...), avec un élixir entre deux parchemins, puis pierres et huiles d'arme (debout), puis la nourriture, puis les élixirs pendant le repas, et le flacon en dernier.",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",

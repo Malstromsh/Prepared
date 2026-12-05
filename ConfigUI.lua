@@ -2105,7 +2105,7 @@ local RESETS = {
 	},
 	rebuff = {
 		look = { "rebuffSize", "rebuffAnchor", "rebuffHeader", "rebuffPreview" },
-		options = { settings = { "rebuffPlacement", "rebuffLocked", "rebuffConfirmWorld" } },
+		options = { settings = { "rebuffPlacement", "rebuffLocked", "rebuffConfirmWorld", "flaskAfterMeal" } },
 		pos = "rebuffPos",
 	},
 }
@@ -2463,6 +2463,10 @@ function ConfigUI.CreateSettingsPage(f)
 	o.rebuffConfirm = s:Check(W.Check(s.panel, L["Outside instances, ask before the first use (misclick protection)"], function(checked)
 		ns.settings.rebuffConfirmWorld = checked
 	end))
+	o.flaskAfter = s:Check(W.Check(s.panel, L["The flask after the meal (else with the elixirs, while eating)"], function(checked)
+		ns.settings.flaskAfterMeal = checked
+		ns.Rebuff.Refresh()
+	end))
 	s:Sep(L["Position"])
 	o.rebuffPlace = W.DropButton(s.panel, DROP_W, function(_, root)
 		for _, e in ipairs({ { "tracker", L["Docked to the tracker (shown with it)"] }, { "free", L["Floating (drag its header)"] } }) do
@@ -2487,7 +2491,7 @@ function ConfigUI.CreateSettingsPage(f)
 		L["Size, side of the tracker, header, icon of the one after, floating position."],
 		L["Its look and position, and enabled, asking outside instances, placement and lock. The key stays bound."]))
 	o.rebuffHelp = s:Help(L["One button, or its key, for all the rebuffs: each press uses the next consumable due in the active preset, out of combat."],
-		L["Order: first the instant buffs that would cancel a meal (scrolls, rums, chili...), then weapon stones and oils (standing), then the food, then the elixirs while eating, and the flask last."],
+		L["Order: first the instant buffs that would cancel a meal (scrolls, rums, chili...), with an elixir between two scrolls, then weapon stones and oils (standing), then the food, then the elixirs while eating, and the flask last."],
 		L["Shown only when something is due. The cooldown on the icon tells when a press works again; when the game asks to replace a weapon enchant, the next press confirms it."])
 	y = s:Done()
 
@@ -2588,6 +2592,7 @@ function ConfigUI.RefreshSettings()
 	o.anchor:SetText(ChoiceText("rebuffAnchor"))
 	o.anchor:SetEnabled(tracker)
 	o.rebuffConfirm:SetChecked(s.rebuffConfirmWorld ~= false)
+	o.flaskAfter:SetChecked(s.flaskAfterMeal ~= false)
 	o.rebuffLock:SetChecked(s.rebuffLocked)
 	o.rebuffLock:SetEnabled(not ns.ButtonHidden() and not tracker)
 	o.rebuffResetPos:SetEnabled(not tracker)

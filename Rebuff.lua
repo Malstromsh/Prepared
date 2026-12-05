@@ -34,6 +34,16 @@ local DUE = { missing = true, low = true, other = true }
 local PHASE_INSTANT, PHASE_WEAPON, PHASE_FOOD, PHASE_DRINK, PHASE_FLASK = 1, 2, 3, 4, 5
 Rebuff.PHASE_TEXT = { L["instant buff, before eating"], L["weapon (stand still)"], L["food (sit and eat)"],
 	L["elixir (fine while eating)"], L["flask, last (fine while eating)"] }
+function Rebuff.PhaseText(phase)
+	if phase == PHASE_FLASK and ns.settings.flaskAfterMeal ~= false then return L["flask, last (after the meal)"] end
+	return Rebuff.PHASE_TEXT[phase]
+end
+
+-- The flask waits for the end of the meal (Settings), else it goes with
+-- the elixirs while eating.
+local function WaitsForMeal(phase)
+	return phase < PHASE_DRINK or (phase == PHASE_FLASK and ns.settings.flaskAfterMeal ~= false)
+end
 
 local function Phase(row)
 	local c = row.c
@@ -106,7 +116,37 @@ function Rebuff.Plan(p)
 		if a.phase ~= b.phase then return a.phase < b.phase end
 		return a.index < b.index
 	end)
-	return plan, missingInBags
+	return Rebuff.Weave(plan), missingInBags
+end
+
+-- Scrolls trigger the global cooldown, elixirs do not: with several
+-- scrolls, an elixir between two of them is drunk while it runs (scroll,
+-- elixir, scroll). The other elixirs keep their place, during the meal.
+function Rebuff.Weave(plan)
+	local scrolls = 0
+	for _, step in ipairs(plan) do
+		if step.row.c.k == "scroll" then scrolls = scrolls + 1 end
+	end
+	if scrolls < 2 then return plan end
+	local elixirs, rest = {}, {}
+	for _, step in ipairs(plan) do
+		table.insert(step.phase == PHASE_DRINK and elixirs or rest, step)
+	end
+	local woven, seen = {}, 0
+	for _, step in ipairs(rest) do
+		-- the elixirs left: before the flask, where they were
+		if step.phase == PHASE_FLASK then
+			for _, e in ipairs(elixirs) do woven[#woven + 1] = e end
+			elixirs = {}
+		end
+		woven[#woven + 1] = step
+		if step.row.c.k == "scroll" then
+			seen = seen + 1
+			if seen < scrolls and #elixirs > 0 then woven[#woven + 1] = table.remove(elixirs, 1) end
+		end
+	end
+	for _, e in ipairs(elixirs) do woven[#woven + 1] = e end
+	return woven
 end
 
 -- The consumable after the next one, for the small preview icon.
@@ -137,8 +177,8 @@ function Rebuff.Next()
 	local moving = not eating and Rebuff.Moving()
 	local best, bestPhase, waiting, held
 	for _, step in ipairs(plan) do
-		if eating and step.phase < PHASE_DRINK then
-			waiting = true -- would cancel the meal (or is the meal): after it
+		if eating and WaitsForMeal(step.phase) then
+			waiting = true -- would cancel the meal (or is the meal, or the flask): after it
 		elseif moving and STILL[step.phase] then
 			held = held or step.row -- once the character stops
 		else
@@ -475,7 +515,7 @@ function Rebuff.Create()
 			GameTooltip:AddLine(L["Click to accept the replacement."], 1, 1, 1, true)
 		elseif action then
 			GameTooltip:SetText(L["Next: %s"]:format(ns.Catalog.Name(action.id)))
-			GameTooltip:AddLine(Rebuff.PHASE_TEXT[action.phase], 0.7, 0.7, 0.7)
+			GameTooltip:AddLine(Rebuff.PhaseText(action.phase), 0.7, 0.7, 0.7)
 			local start, duration = ItemCooldown(action.id)
 			if start > 0 and duration > 1.5 then
 				GameTooltip:AddLine(string.format(L["Cooldown: %ds"], math.ceil(start + duration - GetTime())), 1, 0.6, 0.2)
