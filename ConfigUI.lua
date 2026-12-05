@@ -455,6 +455,47 @@ local function SimTrees(sims)
 	return trees, others
 end
 
+-- The talent trees' icons, by class (the icon of each spec).
+local TREE_ICONS = {
+	[1] = { "Ability_Warrior_SavageBlow", "Ability_Warrior_InnerRage", "INV_Shield_06" },
+	[2] = { "Spell_Holy_HolyBolt", "Spell_Holy_DevotionAura", "Spell_Holy_AuraOfLight" },
+	[3] = { "Ability_Hunter_BeastTaming", "Ability_Marksmanship", "Ability_Hunter_SwiftStrike" },
+	[4] = { "Ability_Rogue_Eviscerate", "Ability_BackStab", "Ability_Stealth" },
+	[5] = { "Spell_Holy_WordFortitude", "Spell_Holy_HolyBolt", "Spell_Shadow_ShadowWordPain" },
+	[7] = { "Spell_Nature_Lightning", "Spell_Nature_LightningShield", "Spell_Nature_MagicImmunity" },
+	[8] = { "Spell_Holy_MagicalSentry", "Spell_Fire_FireBolt02", "Spell_Frost_FrostBolt02" },
+	[9] = { "Spell_Shadow_DeathCoil", "Spell_Shadow_Metamorphosis", "Spell_Shadow_RainOfFire" },
+	[11] = { "Spell_Nature_StarFall", "Ability_Racial_BearForm", "Spell_Nature_HealingTouch" },
+}
+-- the trees a class's only DPS or healer setup is for
+local ROLE_TREES = {
+	DPS = { [1] = { 1, 2 }, [3] = { 1, 2, 3 }, [4] = { 1, 2, 3 }, [5] = { 3 }, [8] = { 1, 2, 3 }, [9] = { 1, 2, 3 } },
+	Healer = { [5] = { 1, 2 } },
+}
+-- a spec's own sim: its tree (the druids' cat form apart)
+local SPEC_TREE = { Balance = 1, ["Feral bear"] = 2, ["Feral cat"] = 2, Holy = 1, Retribution = 3,
+	Elemental = 1, Enhancement = 2, Restoration = 3 }
+
+-- The icons of the specs a WoWSims setup is for: one per talent tree.
+function ConfigUI.SimIcons(sim)
+	local trees
+	if sim.spec == "DPS" or sim.spec == "Healer" then
+		if #ns.Presets.WowSimsForClass(sim.cls) == 1 then trees = ROLE_TREES[sim.spec][sim.cls]
+		else trees = (SimTrees(sim.members or { sim })) end
+	elseif sim.spec == "Protection" then
+		trees = { sim.cls == 2 and 2 or 3 }
+	else
+		trees = { SPEC_TREE[sim.spec] }
+	end
+	local out = {}
+	for _, t in ipairs(trees or {}) do
+		local icon = TREE_ICONS[sim.cls] and TREE_ICONS[sim.cls][t]
+		if sim.spec == "Feral cat" then icon = "Ability_Druid_CatForm" end
+		if icon then out[#out + 1] = "Interface\\Icons\\" .. icon end
+	end
+	return out
+end
+
 -- A WoWSims setup's name: its spec, its build; the setups of a sim shared
 -- by several specs (DPS, Healer) by the talent trees they are for (the
 -- warriors' DPS sim: Fury / Arms; the hunters': Marksmanship / Survival);
@@ -590,8 +631,16 @@ function ConfigUI.FillWelcome()
 			row.hl = row:CreateTexture(nil, "BACKGROUND")
 			row.hl:SetAllPoints()
 			row.hl:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.03 or 0)
+			-- the icons of the specs it is for, then its name
+			row.icons = {}
+			for k = 1, 3 do
+				local t = row:CreateTexture(nil, "ARTWORK")
+				t:SetSize(16, 16)
+				t:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+				t:SetPoint("LEFT", row, "LEFT", 6 + (k - 1) * 18, 0)
+				row.icons[k] = t
+			end
 			row.name = W.Text(row, "GameFontHighlight")
-			row.name:SetPoint("LEFT", row, "LEFT", 6, 0)
 			row.count = W.Text(row, "GameFontDisableSmall")
 			row.count:SetPoint("LEFT", row.name, "RIGHT", 8, 0)
 			row.count:SetJustifyH("LEFT")
@@ -610,6 +659,13 @@ function ConfigUI.FillWelcome()
 			w.simRows[i] = row
 		end
 		row.sim, row.preview = sim, preview
+		local icons = ConfigUI.SimIcons(sim)
+		for k, t in ipairs(row.icons) do
+			t:SetShown(icons[k] ~= nil)
+			if icons[k] then t:SetTexture(icons[k]) end
+		end
+		row.name:ClearAllPoints()
+		row.name:SetPoint("LEFT", row, "LEFT", 6 + #icons * 18 + (#icons > 0 and 4 or 0), 0)
 		row.name:SetText(ConfigUI.SimLabel(sim))
 		local own = ConfigUI.SimOwnItems(sim, sims)
 		local stones = sim.stones and (#sim.stones.mh > 0 or #sim.stones.oh > 0) and 1 or 0

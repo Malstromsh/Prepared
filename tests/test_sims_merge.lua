@@ -64,3 +64,18 @@ function RUN()
 	ns.Commands.Run("sims")
 	check(not f.welcome.classBtn:IsShown() and f.welcome.simRows[1].button:IsEnabled(), "off again: this class's setups")
 end
+
+-- the icons of the specs a setup is for
+local baseIcons = RUN
+function RUN()
+	baseIcons()
+	local ns = ShConsums
+	local function icons(cls, i) return #ns.ConfigUI.SimIcons(ns.Presets.WowSimsForClass(cls)[i]) end
+	eq(icons(4, 1), 3, "rogues' only setup: the three specs")
+	eq(icons(3, 2), 2, "hunters' Marksmanship / Survival: two icons")
+	eq(icons(3, 1), 1, "Beast Mastery: one")
+	eq(icons(1, 1), 2, "warriors' Arms / Fury: two")
+	eq(ns.ConfigUI.SimIcons(ns.Presets.WowSimsForClass(11)[3])[1], "Interface\\Icons\\Ability_Druid_CatForm", "the feral cat: its form")
+	local row = ShConsumsConfig.welcome.simRows[1]
+	check(row.icons[1]:IsShown(), "the welcome's rows show them")
+end
