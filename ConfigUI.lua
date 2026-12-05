@@ -343,7 +343,9 @@ local function DeletePreset(p)
 	end
 end
 
-local PREPARE_ICON = "|TInterface\\Cursor\\Buy:16:16:0:0|t "
+-- the merchant cursor's bag, cropped from its 32 px file: the pointer's
+-- tip (top left) left out, the bag centred
+local PREPARE_ICON = "|TInterface\\Cursor\\Buy:16:16:0:0:32:32:11:31:9:29|t "
 
 local function NewPreset()
 	W.Prompt("Name of the new preset", "New preset", function(name) Select(ns.Presets.New(name).id) end)
