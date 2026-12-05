@@ -37,9 +37,10 @@ function RUN()
 	for _, r in ipairs(t.rows) do if r:IsShown() and r.data then lines[r.data.id] = r end end
 	check(lines[MONGOOSE] and lines[TITANS] and lines[STEW], "every line, all-ready ones too (only what needs a refresh ignored)")
 	check(lines[MONGOOSE].right.text:find("12/20"), "count: " .. tostring(lines[MONGOOSE].right.text))
-	check(lines[MONGOOSE].tall and lines[MONGOOSE].sub.text:find("3 from the bank") and lines[MONGOOSE].sub.text:find("2 from Mule")
-		and lines[MONGOOSE].sub.text:find("3 to get"), "where from, under it: " .. tostring(lines[MONGOOSE].sub.text))
-	check(not lines[TITANS].tall and lines[TITANS].right.text:find("2/2"), "a full one: one line")
+	check(lines[MONGOOSE].prepCols and lines[MONGOOSE].sub.text:find("3 bank") and lines[MONGOOSE].sub.text:find("2 Mule")
+		and lines[MONGOOSE].sub.text:find("3 buy"), "where from, in its column: " .. tostring(lines[MONGOOSE].sub.text))
+	check(lines[TITANS].right.text:find("2/2") and lines[TITANS].sub.text == "", "a full one: nothing to get")
+	check(t.width >= 340, "the tracker wider while preparing")
 	check(t.footer.text.text:find("1/3 ready"), "the summary: " .. tostring(t.footer.text.text))
 	-- hovering a line: its tooltip, no error
 	lines[MONGOOSE].scripts.OnEnter(lines[MONGOOSE])

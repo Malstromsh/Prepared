@@ -382,14 +382,15 @@ end
 -- Where a shopping row's missing ones come from: { { text, kind } }, kind
 -- bank / mail / alt / get / ask ("1 from the bank", "3 from Mule (mail)").
 function Presets.HowToGet(r)
+	-- { full text, kind, short text (the tracker's column) }
 	local out = {}
-	if r.fromBank > 0 then out[#out + 1] = { r.fromBank .. " from the bank", "bank" } end
-	if (r.fromMail or 0) > 0 then out[#out + 1] = { r.fromMail .. " in the mail", "mail" } end
+	if r.fromBank > 0 then out[#out + 1] = { r.fromBank .. " from the bank", "bank", r.fromBank .. " bank" } end
+	if (r.fromMail or 0) > 0 then out[#out + 1] = { r.fromMail .. " in the mail", "mail", r.fromMail .. " mail" } end
 	for _, a in ipairs(r.alts or {}) do
-		out[#out + 1] = { a.n .. " from " .. a.name .. (a.where == "bags" and "" or (" (" .. a.where .. ")")), "alt" }
+		out[#out + 1] = { a.n .. " from " .. a.name .. (a.where == "bags" and "" or (" (" .. a.where .. ")")), "alt", a.n .. " " .. a.name }
 	end
-	if r.toGet > 0 then out[#out + 1] = { r.toGet .. " to get", "get" } end
-	if r.ask > 0 then out[#out + 1] = { r.source == "self" and "to conjure" or "ask a warlock", "ask" } end
+	if r.toGet > 0 then out[#out + 1] = { r.toGet .. " to get", "get", r.toGet .. " buy" } end
+	if r.ask > 0 then out[#out + 1] = { r.source == "self" and "to conjure" or "ask a warlock", "ask", r.source == "self" and "conjure" or "warlock" } end
 	return out
 end
 
