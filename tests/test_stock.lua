@@ -13,6 +13,25 @@ function RUN()
 	ns.Stock.ScanBags()
 	eq(ns.char.bags[MONGOOSE], 5, "bags remembered")
 
+	-- read slot by slot when the game allows it (bags, then the bank)
+	local slots = { [0] = { [1] = { MONGOOSE, 3 }, [4] = { MONGOOSE, 2 }, [6] = { 999999, 1 } }, [-1] = { [2] = { TITANS, 4 } } }
+	local C = C_Container
+	C.GetContainerNumSlots = function(bag) return slots[bag] and 16 or 0 end
+	C.GetContainerItemID = function(bag, slot) local s = slots[bag] and slots[bag][slot]; return s and s[1] end
+	C.GetContainerItemInfo = function(bag, slot) local s = slots[bag] and slots[bag][slot]; return s and { stackCount = s[2] } end
+	ns.Stock.ScanBags()
+	eq(ns.char.bags[MONGOOSE], 5, "bags read by slot, stacks added up")
+	check(ns.char.bags[999999] == nil, "untracked items left out")
+	local savedBank = ns.char.bank
+	ns.Stock.bankOpen = true
+	ns.Stock.ScanBank()
+	eq(ns.char.bank[TITANS], 4, "the bank read by slot")
+	ns.Stock.bankOpen = false
+	ns.char.bank = savedBank
+	C.GetContainerNumSlots, C.GetContainerItemID, C.GetContainerItemInfo = nil, nil, nil
+	ns.Stock.ScanBags()
+	eq(ns.char.bags[MONGOOSE], 5, "without the slot API: as before")
+
 	-- this character's mailbox, read when open
 	WOW.inbox = { { [1] = { MONGOOSE, 3 } } }
 	ns.Stock.ScanMail()

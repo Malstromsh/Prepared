@@ -124,12 +124,47 @@ local function TrackedIds()
 end
 function Stock.ForgetTracked() tracked = nil end
 
+-- The containers' slots read one by one (a hundred or so), keeping the
+-- tracked items: asking the game for each of the 440 tracked items took
+-- some 6 ms at each bag change. nil when the game has no such API.
+local function ReadSlots(containers)
+	local C = C_Container
+	if not (C and C.GetContainerNumSlots and C.GetContainerItemID and C.GetContainerItemInfo) then return nil end
+	local tracked, out = TrackedIds(), {}
+	for _, bag in ipairs(containers) do
+		for slot = 1, (C.GetContainerNumSlots(bag) or 0) do
+			local id = C.GetContainerItemID(bag, slot)
+			if id and tracked[id] then
+				local info = C.GetContainerItemInfo(bag, slot)
+				out[id] = (out[id] or 0) + (info and info.stackCount or 1)
+			end
+		end
+	end
+	return out
+end
+
+local function BagIds()
+	local ids = {}
+	for bag = 0, (NUM_BAG_SLOTS or 4) do ids[#ids + 1] = bag end
+	return ids
+end
+
+local function BankIds()
+	local ids = { BANK_CONTAINER or -1 }
+	local first = (NUM_BAG_SLOTS or 4) + 1
+	for bag = first, first + (NUM_BANKBAGSLOTS or 6) - 1 do ids[#ids + 1] = bag end
+	return ids
+end
+
 function Stock.ScanBank()
 	if not Stock.bankOpen then return end
-	local bank = {}
-	for id in pairs(TrackedIds()) do
-		local n = math.max(0, Count(id, true) - Count(id, false))
-		if n > 0 then bank[id] = n end
+	local bank = ReadSlots(BankIds())
+	if not bank then
+		bank = {}
+		for id in pairs(TrackedIds()) do
+			local n = math.max(0, Count(id, true) - Count(id, false))
+			if n > 0 then bank[id] = n end
+		end
 	end
 	ns.char.bank = bank
 	ns.char.bankSeen = time and time() or nil
@@ -141,10 +176,13 @@ end
 function Stock.ScanBags()
 	if ns.InCombat() then Stock.bagsPending = true return end
 	Stock.bagsPending = nil
-	local bags = {}
-	for id in pairs(TrackedIds()) do
-		local n = Count(id, false)
-		if n > 0 then bags[id] = n end
+	local bags = ReadSlots(BagIds())
+	if not bags then
+		bags = {}
+		for id in pairs(TrackedIds()) do
+			local n = Count(id, false)
+			if n > 0 then bags[id] = n end
+		end
 	end
 	ns.char.bags = bags
 end
