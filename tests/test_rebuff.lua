@@ -74,6 +74,17 @@ function RUN()
 	check(a.kind == "confirm" and a.macro == "/click StaticPopup2Button1", "confirm the replacement")
 	StaticPopup2:Hide()
 
+	-- the stone being applied: its cast on the icon
+	UnitCastingInfo = function(unit)
+		if unit == "player" then return "Sharpen Blade", "", "", WOW.now * 1000, (WOW.now + 3) * 1000 end
+	end
+	WOW.Fire("UNIT_SPELLCAST_START", "player")
+	check(b.cooldown.cd and b.cooldown.cd[2] == 3, "cast swipe on the icon")
+	UnitCastingInfo = function() return nil end
+	WOW.Fire("UNIT_SPELLCAST_STOP", "player")
+	check(not b.cooldown.cd, "cast over: no swipe")
+	UnitCastingInfo = nil
+
 	-- 3. the food once the stone is on
 	WOW.state.weapon.mh = { left = 1800 * 1000, id = 1703 }
 	WOW.Fire("UNIT_INVENTORY_CHANGED", "player"); WOW.Advance(1)
@@ -95,6 +106,13 @@ function RUN()
 	id, why = nextId()
 	check(id == nil and why == "eating", "waiting for the meal: " .. tostring(why))
 	check(frame:IsShown() and b.label.text:find("eating"), "shown while eating")
+	-- the swipe runs from the meal's start until Well Fed comes
+	WOW.state.auras[433].duration = 30
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	local mealStart = WOW.state.auras[433].expirationTime - 30
+	check(b.cooldown.cd and b.cooldown.cd[1] == mealStart and b.cooldown.cd[2] == 10, "meal swipe until Well Fed")
+	WOW.Advance(11); ns.Rebuff.UpdateCooldown()
+	check(not b.cooldown.cd, "no swipe once Well Fed is due")
 
 	-- a rum due during the meal waits for its end
 	WOW.state.auras[25804] = nil

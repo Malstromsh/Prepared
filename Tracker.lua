@@ -94,13 +94,22 @@ local function ItemUseSpell(id)
 	return ok and tonumber(ns.Public(spellID)) or nil
 end
 
--- True while the player eats one of the active preset's foods.
+-- When an aura began: its end minus its length (nil when unknown).
+local function Since(expires, duration)
+	expires, duration = tonumber(ns.Public(expires)), tonumber(ns.Public(duration))
+	if expires and duration and expires > 0 and duration > 0 then return expires - duration end
+	return nil
+end
+
+-- True while the player eats one of the active preset's foods, and when
+-- the meal began (Well Fed comes after a few seconds of eating).
 local function ReadEating(p)
 	for _, e in ipairs(ns.Presets.Enabled(p)) do
 		local c = ns.Catalog.Get(e.id)
 		if c and c.k == "food" then
 			local spellID = ItemUseSpell(e.id)
-			if spellID and spellID ~= c.b and ReadAura(spellID) then return true end
+			local rec = spellID and spellID ~= c.b and ReadAura(spellID)
+			if rec then return true, Since(rec.expires, rec.duration) end
 		end
 	end
 	if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return false end
@@ -108,7 +117,7 @@ local function ReadEating(p)
 		local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
 		if not ok or not aura or ns.IsSecret(aura) then return false end
 		local name = ns.Public(aura.name)
-		if name and EATING_NAMES[name] then return true end
+		if name and EATING_NAMES[name] then return true, Since(aura.expirationTime, aura.duration) end
 	end
 	return false
 end
@@ -212,7 +221,7 @@ function Tracker.Snapshot()
 		end
 	end
 	snap.covers = covers
-	snap.eating = ReadEating(ns.Presets.Active())
+	snap.eating, snap.eatingSince = ReadEating(ns.Presets.Active())
 	local wellFed = ReadWellFed()
 	if not wellFed and restricted then wellFed = snap.wellFed end
 	snap.auras, snap.wellFed, snap.at, snap.restricted = auras, wellFed, GetTime(), restricted

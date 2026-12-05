@@ -127,7 +127,7 @@ C_UnitAuras = {
 	end,
 	GetAuraDataByIndex = function(_, i)
 		local list = {}
-		for id, a in pairs(S.auras) do list[#list + 1] = { spellId = id, expirationTime = a.expirationTime, icon = a.icon, name = a.name } end
+		for id, a in pairs(S.auras) do list[#list + 1] = { spellId = id, expirationTime = a.expirationTime, duration = a.duration, icon = a.icon, name = a.name } end
 		table.sort(list, function(x, y) return x.spellId < y.spellId end)
 		return list[i]
 	end,

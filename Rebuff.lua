@@ -161,6 +161,17 @@ local SIZE, HEADER = 40, 14
 local WAIT_ICON = "Interface\\Icons\\INV_Misc_PocketWatch_01"
 local PLACEHOLDER_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 
+local WELL_FED_DELAY = 10 -- seconds of eating before Well Fed comes
+
+-- The weapon stone or oil being applied (a cast): its start and length.
+local function CastTimes()
+	if not UnitCastingInfo then return nil end
+	local ok, _, _, _, startMS, endMS = pcall(UnitCastingInfo, "player")
+	startMS, endMS = ok and tonumber(ns.Public(startMS)), ok and tonumber(ns.Public(endMS))
+	if startMS and endMS and endMS > startMS then return startMS / 1000, (endMS - startMS) / 1000 end
+	return nil
+end
+
 local function ItemCooldown(id)
 	local fn = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
 	if not (fn and id) then return 0, 0 end
@@ -677,17 +688,26 @@ function Rebuff.Refresh()
 	f.preview:SetShown(afterId and true or false)
 	f.previewBorder:SetShown(afterId and true or false)
 	if afterId then f.preview:SetTexture(ns.Catalog.Icon(afterId)) end
-	b.shownId = id
+	b.shownId, b.shownEating = id, why == "eating"
 	Rebuff.UpdateCooldown()
 end
 
--- The item's cooldown (elixirs share one), the global one too (a scroll
--- right after another): pressing does nothing until it ends. At once on
--- the game's cooldown event, the rest of the button a moment later.
+-- The swipe over the icon, the first of:
+--   1. a stone or an oil being applied (its cast);
+--   2. waiting for the meal: from its start until Well Fed comes;
+--   3. the item's cooldown (elixirs share one), the global one too (a
+--      scroll right after another).
+-- Pressing does nothing useful until it ends. At once on the game's events,
+-- the rest of the button a moment later.
 function Rebuff.UpdateCooldown()
 	local b = Rebuff.button
 	if not (b and b.cooldown) then return end
-	local start, duration = ItemCooldown(b.shownId)
+	local start, duration = CastTimes()
+	if not start and b.shownEating then
+		local since = ns.Tracker.snapshot.eatingSince
+		if since and GetTime() < since + WELL_FED_DELAY then start, duration = since, WELL_FED_DELAY end
+	end
+	if not start then start, duration = ItemCooldown(b.shownId) end
 	if start > 0 and duration > 0 then b.cooldown:SetCooldown(start, duration)
 	elseif b.cooldown.Clear then b.cooldown:Clear() end
 end
@@ -706,6 +726,10 @@ function Rebuff.OnLogin()
 	-- the tracker may have grown in combat (a buff due): its place again
 	ns.On("PLAYER_REGEN_ENABLED", function() Rebuff.Place() end)
 	ns.On("BAG_UPDATE_COOLDOWN", function() Rebuff.UpdateCooldown(); refresh() end)
+	for _, event in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED",
+		"UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_DELAYED" }) do
+		ns.On(event, function(_, unit) if unit == "player" then Rebuff.UpdateCooldown() end end)
+	end
 	ns.On("PLAYER_STARTED_MOVING", refresh)
 	ns.On("PLAYER_STOPPED_MOVING", refresh)
 	-- the game refused the scroll just pressed: a stronger buff is on; skip
