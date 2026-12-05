@@ -58,6 +58,7 @@ function date(fmt, t) return os.date(fmt, t or time()) end
 function UnitName() return "Chat-Bite" end
 function GetUnitSpeed() return WOW.state.speed or 0, 7, 7, 4.7 end
 function GetRealmName() return "Bite" end
+function UnitGUID() return WOW.state.guid or "Player-1-0000001" end
 function UnitClass() return WOW.className, WOW.class, WOW.classID end
 function IsInRaid() return S.raid end
 function IsInGroup() return S.party or S.raid end

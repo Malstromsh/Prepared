@@ -135,6 +135,35 @@ local function Demo()
 	ns.Print(L["5 made-up characters with their presets: open the presets menu > Prepare for. /cons demo off removes them."])
 end
 
+-- /cons rename <old name>: this character was renamed before the addon
+-- kept the game's id of it (renames after that are seen at login).
+local function Rename(name)
+	local key = ns.Stock.KeyByName(name)
+	if not key or key == ns.CharKey() then return ns.Print(L["no other character named %s"], name) end
+	local old = ns.db.chars[key]
+	if (old.guid and old.guid ~= ns.char.guid) or (old.class and old.class ~= ns.char.class) then
+		return ns.Print(L["%s is another character, not this one renamed (/cons forget %s if it was deleted)."], old.name or name, old.name or name)
+	end
+	ns.TakeOverChar(key)
+	ns.Presets.Changed()
+	ns.Print(L["%s renamed %s: its presets and what the addon knew of it follow."], old.name or name, ns.PlayerName() or "?")
+end
+
+-- /cons forget <name>: a deleted character, after a confirmation.
+local function Forget(name)
+	local key = ns.Stock.KeyByName(name)
+	if not key or key == ns.CharKey() then return ns.Print(L["no other character named %s"], name) end
+	local old = ns.db.chars[key]
+	local own = #ns.OwnPresets(key)
+	local text = L["Forget %s? What the addon knew of it goes (bags, bank, mail)."]:format(old.name or name)
+	if own > 0 then text = text .. "\n" .. L["Its %d preset(s) kept for itself too."]:format(own) end
+	ns.Widgets.Confirm(text, function()
+		ns.ForgetChar(key)
+		ns.Presets.Changed()
+		ns.Print(L["%s forgotten."], old.name or name)
+	end)
+end
+
 function Commands.Run(msg)
 	local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
 	cmd = (cmd or ""):lower()
@@ -160,6 +189,8 @@ function Commands.Run(msg)
 	elseif cmd == "auto" then ns.Presets.Force(nil)
 	elseif cmd == "force" then Force(rest)
 	elseif cmd == "perf" then Perf()
+	elseif cmd == "rename" then Rename(rest)
+	elseif cmd == "forget" then Forget(rest)
 	elseif cmd == "check" then
 		local r = ns.Stock.Check()
 		ns.Print(#r.bad == 0 and L["check: all good"] or L["check: %d difference(s)"]:format(#r.bad))
@@ -172,7 +203,7 @@ function Commands.Run(msg)
 		local p, how = ns.Presets.Active()
 		ns.Print(L["preset: %s (%s); here: %s"], p and p.name or L["none"], how and L[how] or "-", ns.Context.Describe())
 	else
-		ns.Print(L["/cons, /cons prep, /cons list, /cons hide, /cons show, /cons button, /cons reset, /cons auto, /cons force <name>, /cons status, /cons check, /cons perf"])
+		ns.Print(L["/cons, /cons prep, /cons list, /cons hide, /cons show, /cons button, /cons reset, /cons auto, /cons force <name>, /cons status, /cons check, /cons perf, /cons rename <old name>, /cons forget <name>"])
 	end
 end
 

@@ -237,6 +237,84 @@ function ns.SetHidden(tracker, button)
 end
 
 -------------------------------------------------------------------------------
+-- Renamed and deleted characters. The addon knows a character by its name;
+-- the game's id of it (UnitGUID) stays through a rename.
+-------------------------------------------------------------------------------
+-- read at login under the new name: kept; the rest comes from the old
+-- record (the new one holds only the defaults of a first login)
+local FRESH = { name = true, fullName = true, realm = true, guid = true, bags = true,
+	class = true, classID = true, faction = true }
+
+-- The character known as oldKey is the one played, renamed: its presets
+-- (kept for itself, made by it), its settings and the bank and mailbox last
+-- seen (they stay with the character) move to the new name.
+function ns.TakeOverChar(oldKey)
+	local db, key = ns.db, ns.CharKey()
+	local old = db.chars[oldKey]
+	if not old or oldKey == key then return false end
+	local char = ns.char
+	local kept = { bank = char.bank, bankSeen = char.bankSeen, mail = char.mail, mailSeen = char.mailSeen }
+	for k, v in pairs(old) do
+		if not FRESH[k] then char[k] = v end
+	end
+	-- the bank and the mailbox: the latest reading
+	if (kept.bankSeen or 0) > (old.bankSeen or 0) then char.bank, char.bankSeen = kept.bank, kept.bankSeen end
+	if (kept.mailSeen or 0) > (old.mailSeen or 0) then char.mail, char.mailSeen = kept.mail, kept.mailSeen end
+	char.bank = char.bank or {}
+	for _, p in ipairs(db.presets) do
+		if p.owner == oldKey then p.owner = key end
+		if p.creator == oldKey then p.creator = key end
+	end
+	for _, c in pairs(db.chars) do
+		if c.preparingFor == oldKey then c.preparingFor = key end
+	end
+	db.chars[oldKey] = nil
+	return true
+end
+
+-- The presets a character kept for itself ("Only <name>").
+function ns.OwnPresets(key)
+	local out = {}
+	for _, p in ipairs(ns.db.presets) do
+		if p.scope == "char" and p.owner == key then out[#out + 1] = p end
+	end
+	return out
+end
+
+-- A character deleted: what the addon kept of it goes, with the presets it
+-- kept for itself; the ones it made and shared, anyone can now change.
+function ns.ForgetChar(oldKey)
+	local db = ns.db
+	if not db.chars[oldKey] or oldKey == ns.CharKey() then return false end
+	for i = #db.presets, 1, -1 do
+		local p = db.presets[i]
+		if p.scope == "char" and p.owner == oldKey then table.remove(db.presets, i)
+		elseif p.creator == oldKey then p.creator = nil end
+	end
+	for _, c in pairs(db.chars) do
+		if c.preparingFor == oldKey then c.preparing, c.preparingFor = nil, nil end
+	end
+	db.chars[oldKey] = nil
+	return true
+end
+
+-- At login: a character known under another name with the same game id
+-- was renamed. Returns the old names taken over.
+function ns.CheckRenamed()
+	local guid = UnitGUID and UnitGUID("player")
+	if type(guid) ~= "string" or guid == "" then return {} end
+	local taken = {}
+	for key, c in pairs(ns.db.chars) do
+		if key ~= ns.CharKey() and c.guid == guid then
+			local name = c.name or key
+			if ns.TakeOverChar(key) then taken[#taken + 1] = name end
+		end
+	end
+	ns.char.guid = guid
+	return taken
+end
+
+-------------------------------------------------------------------------------
 -- Modules: each may define OnLogin(); called in load order.
 -------------------------------------------------------------------------------
 ns.modules = {}
@@ -249,6 +327,9 @@ end)
 
 ns.On("PLAYER_LOGIN", function()
 	if not ns.db then ns.InitDB() end
+	for _, old in ipairs(ns.CheckRenamed()) do
+		ns.Print(ns.L["%s renamed %s: its presets and what the addon knew of it follow."], old, ns.PlayerName() or "?")
+	end
 	for _, m in ipairs(ns.modules) do
 		if m.OnLogin then ns.SafeCall((m.name or "module") .. ".OnLogin", m.OnLogin) end
 	end

@@ -573,6 +573,12 @@ ns.AddLocale("frFR", {
 	["Size, side of the tracker, header, icon of the one after, floating position."] = "Taille, côté du tracker, en-tête, icône du consommable d'après, position flottante.",
 	["%d farm"] = "%d à farmer",
 	["Show the shopping line outside capital cities too"] = "Afficher aussi la ligne d'achats hors des capitales",
+	["%s renamed %s: its presets and what the addon knew of it follow."] = "%s renommé %s : ses presets et ce que l'addon savait de lui suivent.",
+	["no other character named %s"] = "aucun autre personnage nommé %s",
+	["%s is another character, not this one renamed (/cons forget %s if it was deleted)."] = "%s est un autre personnage, pas celui-ci renommé (/cons forget %s s'il a été supprimé).",
+	["Forget %s? What the addon knew of it goes (bags, bank, mail)."] = "Oublier %s ? Ce que l'addon savait de lui disparaît (sacs, banque, courrier).",
+	["Its %d preset(s) kept for itself too."] = "Ses %d preset(s) personnel(s) aussi.",
+	["%s forgotten."] = "%s oublié.",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",
