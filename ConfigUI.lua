@@ -587,7 +587,9 @@ function ConfigUI.CreateWelcome(f, page)
 	w.other = W.Heading(w, "")
 	w.other.line:SetPoint("RIGHT", w, "RIGHT", 0, 0)
 	f.new = W.Button(w, L["Empty preset"], 110, 22)
-	f.new:SetPoint("TOPLEFT", w.other, "BOTTOMLEFT", 0, -10)
+	-- "Or" and its buttons at the bottom of the window, over the footer
+	f.new:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 0, 4)
+	w.other:SetPoint("BOTTOMLEFT", f.new, "TOPLEFT", 0, 12)
 	f.new:SetScript("OnClick", NewPreset)
 	w.import = W.Button(w, L["Import..."], 90, 22)
 	w.import:SetPoint("LEFT", f.new, "RIGHT", 6, 0)
@@ -677,8 +679,6 @@ function ConfigUI.FillWelcome()
 	end
 	for i = #sims + 1, #w.simRows do w.simRows[i]:Hide(); w.sims[i] = nil end
 	w.other:SetText(#sims > 0 and L["Or"] or L["Make your first preset"])
-	w.other:ClearAllPoints()
-	w.other:SetPoint("TOPLEFT", w.start, "BOTTOMLEFT", 0, -8 - #sims * SIM_ROW_H - 16)
 end
 
 -- No preset: the header shows the class (its icon, "Presets - Class", a
