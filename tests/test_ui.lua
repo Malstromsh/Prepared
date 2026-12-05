@@ -282,7 +282,7 @@ function RUN()
 	row1.minus:Click()
 	eq(e1.want, 20, "- : down to the stack below")
 	eq(ns.ConfigUI.StepWant(0, 20, -1), 0, "never below zero")
-	check(row1.wantLabel == nil and f.keepHeader.text == "keep in bags", "one column header, no label per line")
+	check(row1.wantLabel == nil and f.keepHeader == nil, "no label per line, no column header (the tooltip says it)")
 
 	-- presets menu actions: duplicate
 	f.presetBtn:Click()

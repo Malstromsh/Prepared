@@ -865,7 +865,6 @@ local function StepButton(row, text, dir)
 end
 
 -- from the right edge: remove 0-22, + 28-48, count 56-86, - 94-114
-local KEEP_CENTER = 71 -- the count's middle, from the right edge of a row
 local NAME_RIGHT = 120
 
 -- Another consumable in place of one, keeping its place in the list, its
@@ -1454,9 +1453,6 @@ function ConfigUI.Create()
 	f.drop:SetScript("OnClick", DropCursorItem)
 	f.empty = W.Text(f.content, "GameFontDisable", "No consumable yet: Add consumable, or drop an item here.")
 	f.empty:SetPoint("TOPLEFT", 4, -6)
-	-- column header over the counts
-	f.keepHeader = W.Text(page, "GameFontDisableSmall", "keep in bags")
-	f.keepHeader:SetPoint("BOTTOM", f.itemsPanel, "TOPRIGHT", -(28 + KEEP_CENTER), 3)
 
 	-- an item on the cursor: the whole consumables area becomes a drop zone,
 	-- the way to add any item (a trinket...) without a hint taking room
@@ -1644,7 +1640,7 @@ function ConfigUI.Refresh()
 	local p = Selected()
 	local hasPreset = p ~= nil
 	for _, w in ipairs({ f.presetIcon, f.linkBtn, f.mode, f.statePill, f.activation, f.itemsTitle, f.statsInfo, f.add,
-		f.itemBox, f.itemAdd, f.itemsPanel, f.shopTitle, f.shop, f.bankSeen, f.shopOpen, f.keepHeader }) do
+		f.itemBox, f.itemAdd, f.itemsPanel, f.shopTitle, f.shop, f.bankSeen, f.shopOpen }) do
 		w:SetShown(hasPreset)
 	end
 	for _, w in ipairs({ f.none, f.new, f.classIcon, f.noneSub, f.footHint }) do w:SetShown(not hasPreset) end
