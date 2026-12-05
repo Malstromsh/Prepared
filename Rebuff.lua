@@ -170,6 +170,13 @@ function Rebuff.Asking() return Rebuff.askUntil ~= nil and GetTime() < Rebuff.as
 -- asking, and a press now would be too soon
 function Rebuff.Waiting() return Rebuff.Asking() and Rebuff.readyAt ~= nil and GetTime() < Rebuff.readyAt end
 
+-- The popup's "No wait": the next press uses it, without the pause.
+function Rebuff.SkipWait()
+	if not Rebuff.Asking() then return end
+	Rebuff.readyAt = GetTime()
+	Rebuff.Refresh()
+end
+
 function Rebuff.StopAsking()
 	if not Rebuff.askUntil then return end
 	Rebuff.askUntil, Rebuff.readyAt = nil, nil
@@ -199,9 +206,13 @@ local function Ask(action)
 	Hold()
 	if StaticPopup_Show and StaticPopupDialogs then
 		StaticPopupDialogs.SHCONSUMS_REBUFF_WORLD = StaticPopupDialogs.SHCONSUMS_REBUFF_WORLD or {
-			text = "You are not in an instance.\nStop, then press the rebuff button again to use %s.",
-			button1 = CANCEL or "Cancel",
-			OnAccept = function() Rebuff.StopAsking() end,
+			text = "You are not in an instance.\nStop, then press the rebuff button again to use %s.\n"
+				.. "No wait: the next press uses it at once.",
+			-- a click, not a key held down: the wait lifted (the button
+			-- cannot drink it itself, only the rebuff button can); shown still
+			button1 = "No wait",
+			button2 = CANCEL or "Cancel",
+			OnAccept = function() Rebuff.SkipWait() return true end,
 			OnCancel = function() Rebuff.StopAsking() end,
 			timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 		}
