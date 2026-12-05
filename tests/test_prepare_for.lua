@@ -20,9 +20,16 @@ function RUN()
 	WOW.state.bags[MONGOOSE] = 3
 	WOW.state.bags[TITANS] = 1
 
-	-- the menu: Prepare for > Jaina > Warrior raid
+	-- the header's button: every other character's presets under their name
 	ns.ConfigUI.Show()
+	check(ShConsumsConfig.prepFor:IsShown(), "Prepare for in the header (no preset here)")
+	ShConsumsConfig.prepFor:Click()
+	local title = WOW.MenuEntry("Jaina")
+	check(title and title.kind == "title", "Jaina as a heading")
+	check(WOW.MenuEntry("Warrior raid").text:find("1 to get"), "how far")
+	-- in the presets menu: Prepare for > Warrior raid (one level)
 	ShConsumsConfig.presetBtn:Click()
+	eq(WOW.MenuEntry("Warrior raid").parent, "Prepare for", "one level under Prepare for")
 	WOW.MenuClick("Warrior raid")
 	eq(ns.char.preparing, 900, "preparing Jaina's preset")
 	eq(P.PreparingFor(), "Jaina-Bite", "for Jaina")

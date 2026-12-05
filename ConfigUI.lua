@@ -533,32 +533,62 @@ local function IconMenu(_, root)
 	for _, c in ipairs(ICON_CHOICES) do Choice(c[1], c[2]) end
 end
 
--- "Prepare for": another character's presets, prepared from this one (a
--- bank character): its bags and counts, this one's stock as a source.
-function ConfigUI.PrepareForMenu(root)
-	local others = ns.Stock.OtherChars()
-	local sub = root:CreateButton("Prepare for")
+-------------------------------------------------------------------------------
+-- The other characters' presets, to prepare from this one (a bank
+-- character): a heading per character (its class colour), a line per preset
+-- with how far it is; one click prepares it (again: stops).
+-------------------------------------------------------------------------------
+function ConfigUI.OthersPresets()
+	local out = {}
+	for _, o in ipairs(ns.Stock.OtherChars()) do
+		local presets = ns.Presets.For(o.key)
+		if #presets > 0 then out[#out + 1] = { o = o, presets = presets } end
+	end
+	return out
+end
+
+-- the name in its class colour
+function ConfigUI.CharName(o)
+	local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[o.char.class or ""]
+	return color and color.colorStr and ("|c" .. color.colorStr .. o.name .. "|r") or o.name
+end
+
+-- "ready", "2 to fetch" (bank, mail, here, alts), "3 to get"
+function ConfigUI.ReadyText(q, key)
+	local c = ns.Presets.ShoppingCounts(q, key)
+	if c.total == 0 then return W.Color(GREY, "nothing set") end
+	if c.get > 0 then return W.Color(RED, c.get .. " to get") end
+	if c.ready < c.total then return W.Color(ORANGE, (c.total - c.ready) .. " to fetch") end
+	return W.Color(GREEN, "ready")
+end
+
+function ConfigUI.PreparingIt(id, key) return ns.char.preparing == id and ns.char.preparingFor == key end
+
+function ConfigUI.TogglePreparing(id, key)
+	if ConfigUI.PreparingIt(id, key) then ns.Presets.SetPreparing(nil) else ns.Presets.SetPreparing(id, key) end
+	ConfigUI.Refresh()
+end
+
+-- "Prepare for": every other character's presets in one list, under their
+-- name (like the kinds in Add consumable). direct: in root itself (the
+-- header's button), else in a "Prepare for" submenu.
+function ConfigUI.PrepareForMenu(root, direct)
+	local others = ConfigUI.OthersPresets()
+	local sub = direct and root or root:CreateButton("Prepare for")
+	if sub.SetScrollMode then sub:SetScrollMode(480) end
 	if #others == 0 then
-		local none = sub:CreateButton(W.Color(GREY, "no other character seen yet"), function() end)
+		local none = sub:CreateButton(W.Color(GREY, "no other character's preset seen yet"), function() end)
 		if none.SetEnabled then none:SetEnabled(false) end
 		return
 	end
-	for _, o in ipairs(others) do
-		local presets = ns.Presets.For(o.key)
-		local charSub = sub:CreateButton(o.name .. W.Color(GREY, "  (" .. #presets .. ")"))
-		for _, q in ipairs(presets) do
-			local id = q.id
-			charSub:CreateRadio(IconText(ConfigUI.PresetIcon(q), q.name),
-				function() return ns.char.preparing == id and ns.char.preparingFor == o.key end,
-				function()
-					if ns.char.preparing == id and ns.char.preparingFor == o.key then ns.Presets.SetPreparing(nil)
-					else ns.Presets.SetPreparing(id, o.key) end
-					ConfigUI.Refresh()
-				end)
-		end
-		if #presets == 0 then
-			local none = charSub:CreateButton(W.Color(GREY, "no preset"), function() end)
-			if none.SetEnabled then none:SetEnabled(false) end
+	for i, e in ipairs(others) do
+		if i > 1 then sub:CreateDivider() end
+		sub:CreateTitle(ConfigUI.CharName(e.o))
+		for _, q in ipairs(e.presets) do
+			local id, key = q.id, e.o.key
+			sub:CreateRadio(IconText(ConfigUI.PresetIcon(q), q.name) .. "   " .. ConfigUI.ReadyText(q, key),
+				function() return ConfigUI.PreparingIt(id, key) end,
+				function() ConfigUI.TogglePreparing(id, key) end)
 		end
 	end
 	if ns.Presets.PreparingFor() then
@@ -1280,6 +1310,21 @@ function ConfigUI.Create()
 		GameTooltip:Show()
 	end)
 	f.activation:HookScript("OnLeave", function() GameTooltip:Hide() end)
+	-- no preset while other characters have some: their presets, from
+	-- the header in two clicks
+	f.prepFor = W.Button(page, PREPARE_ICON .. "Prepare for", 124, 22)
+	f.prepFor:SetPoint("TOPRIGHT", f.header, "TOPRIGHT", -10, -7)
+	f.prepFor:SetScript("OnClick", function(self)
+		W.OpenMenu(self, function(_, root) ConfigUI.PrepareForMenu(root, true) end)
+	end)
+	f.prepFor:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+		GameTooltip:SetText("Prepare for another character")
+		GameTooltip:AddLine("One of their presets: the tracker lists what they need and where to find it, "
+			.. "this character's bags included.", 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	f.prepFor:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.noneSub = W.Text(page, "GameFontDisableSmall")
 	f.noneSub:SetPoint("TOPLEFT", f.presetBtn, "BOTTOMLEFT", 2, -6)
 
@@ -1554,6 +1599,7 @@ function ConfigUI.Refresh()
 		w:SetShown(hasPreset)
 	end
 	for _, w in ipairs({ f.none, f.new, f.classIcon, f.noneSub, f.footHint }) do w:SetShown(not hasPreset) end
+	f.prepFor:SetShown(not hasPreset and #ConfigUI.OthersPresets() > 0)
 	if not p then return ConfigUI.RefreshNoPreset() end
 	local preparingThis = ns.char.preparing == p.id and not ns.Presets.PreparingFor()
 	f.shopOpen:SetText(PREPARE_ICON .. (preparingThis and "Stop preparing" or "Prepare"))
