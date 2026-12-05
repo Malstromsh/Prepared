@@ -394,4 +394,11 @@ function RUN()
 	check(math.abs(ns.settings.configScale - 0.8) < 0.001, "no smaller than 80%")
 	for _ = 1, 4 do f.sizeSlider.plus:Click() end
 	check(ns.settings.configScale == nil and math.abs(f:GetScale() - 1) < 0.001, "back to 100%: the default")
+	-- dragged: the window keeps its size until the release
+	local slider = f.sizeSlider.slider
+	slider.scripts.OnMouseDown(slider)
+	slider:SetValue(1.2)
+	check(math.abs(f:GetScale() - 1) < 0.001 and f.sizeSlider.value.text == "120%", "while dragging: only the value moves")
+	slider.scripts.OnMouseUp(slider)
+	check(math.abs(f:GetScale() - 1.2) < 0.001 and math.abs(ns.settings.configScale - 1.2) < 0.001, "resized on release")
 end
