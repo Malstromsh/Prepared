@@ -2084,7 +2084,7 @@ function ConfigUI.CreateSettingsPage(f)
 	end)
 	s:Row("Look", o.style)
 	o.reload = W.Button(s.panel, "Reload UI", 100, 22)
-	o.reload:SetPoint("LEFT", o.style, "RIGHT", 10, 0)
+	o.reload:SetPoint("LEFT", o.style, "RIGHT", 6, 0)
 	o.reload:SetScript("OnClick", function() ReloadUI() end)
 	o.styleHint = s:Add(W.Text(s.panel, "GameFontDisableSmall"), 30)
 	o.styleHint:SetWidth(sw - 24) -- no preview in this section: the full width
@@ -2322,6 +2322,9 @@ function ConfigUI.RefreshSettings()
 	o.style:SetText(ns.Skin.Wanted() and "EllesmereUI" or "Classic")
 	o.style:SetEnabled(why == nil or ns.Skin.Wanted())
 	o.reload:SetShown(o.needReload and true or false)
+	-- the button shares the dropdown's room (beside it, it went past the
+	-- panel, under the scroll bar)
+	o.style:SetWidth(o.needReload and DROP_W - 106 or DROP_W)
 	if o.needReload then
 		o.styleHint:SetText("Back to the classic look after a reload (EllesmereUI's painting cannot be undone in place).")
 	elseif why then
