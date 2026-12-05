@@ -191,6 +191,35 @@ local function BankReminder()
 	if #parts > 0 then ns.Print("take from the bank for %s: %s", p.name, table.concat(parts, ", ")) end
 end
 
+-- Bought at the auction house (a buyout, Auctionator's included): in this
+-- character's mailbox from then, until the mailbox is opened and read.
+-- The bid is held until the game says the auction is won.
+local bought = {}
+function Stock.OnBid(listType, index, bid)
+	if not GetAuctionItemInfo then return end
+	local name, _, count, _, _, _, _, _, _, buyout, _, _, _, _, _, _, itemID = GetAuctionItemInfo(listType, index)
+	itemID, buyout = tonumber(itemID), tonumber(buyout) or 0
+	if not (name and itemID and buyout > 0 and (tonumber(bid) or 0) >= buyout) then return end
+	local now = GetTime()
+	for i = #bought, 1, -1 do if now - bought[i].at > 60 then table.remove(bought, i) end end
+	bought[#bought + 1] = { name = name, id = itemID, count = tonumber(count) or 1, at = now }
+end
+
+function Stock.OnSystemMessage(_, message)
+	if not (ERR_AUCTION_WON_S and message) or #bought == 0 then return end
+	for i, b in ipairs(bought) do
+		if message == ERR_AUCTION_WON_S:format(b.name) then
+			table.remove(bought, i)
+			if TrackedIds()[b.id] then
+				ns.char.mail = ns.char.mail or {}
+				ns.char.mail[b.id] = (ns.char.mail[b.id] or 0) + b.count
+				Stock.Changed()
+			end
+			return
+		end
+	end
+end
+
 function Stock.OnLogin()
 	local scan = ns.Debounce(0.5, Stock.ScanBank)
 	ns.On("BANKFRAME_OPENED", function()
@@ -216,5 +245,7 @@ function Stock.OnLogin()
 	ns.On("MAIL_SEND_SUCCESS", Stock.OnMailSent)
 	ns.On("MAIL_FAILED", function() sending = nil end)
 	if hooksecurefunc and SendMail then hooksecurefunc("SendMail", Stock.OnSendMail) end
+	if hooksecurefunc and PlaceAuctionBid then hooksecurefunc("PlaceAuctionBid", Stock.OnBid) end
+	ns.On("CHAT_MSG_SYSTEM", Stock.OnSystemMessage)
 end
 ns.RegisterModule(Stock)

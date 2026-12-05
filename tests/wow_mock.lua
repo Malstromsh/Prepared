@@ -300,3 +300,11 @@ function GetInboxNumItems() return #WOW.inbox end
 function GetInboxItem(i, a) local m = WOW.inbox[i]; local it = m and m[a]; if it then return "item", it[1], 1, it[2] end end
 function GetSendMailItem(i) local it = WOW.sendMail[i]; if it then return "item", it[1], 1, it[2] end end
 function UnitFactionGroup() return "Alliance", "Alliance" end
+-- auction house (the legacy one): WOW.auctions = { [index] = { name, count, buyout, itemID } }
+WOW.auctions = {}
+ERR_AUCTION_WON_S = "You won an auction for %s"
+function PlaceAuctionBid() end
+function GetAuctionItemInfo(_, index)
+	local a = WOW.auctions[index]
+	if a then return a[1], nil, a[2], 1, true, 1, nil, 100, 10, a[3], 0, false, nil, "Seller", nil, 0, a[4], true end
+end
