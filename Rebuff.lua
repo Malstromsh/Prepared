@@ -161,7 +161,7 @@ local SIZE, HEADER = 40, 14
 local WAIT_ICON = "Interface\\Icons\\INV_Misc_PocketWatch_01"
 local PLACEHOLDER_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 
-local WELL_FED_DELAY = 10 -- seconds of eating before Well Fed comes
+local WELL_FED_DELAY = 10 -- seconds of eating before Well Fed comes (the 30 s meal at 20 s left)
 
 -- The weapon stone or oil being applied (a cast): its start and length.
 local function CastTimes()
@@ -704,8 +704,11 @@ function Rebuff.UpdateCooldown()
 	if not (b and b.cooldown) then return end
 	local start, duration = CastTimes()
 	if not start and b.shownEating then
-		local since = ns.Tracker.snapshot.eatingSince
-		if since and GetTime() < since + WELL_FED_DELAY then start, duration = since, WELL_FED_DELAY end
+		local snap = ns.Tracker.snapshot
+		local since, wf = snap.eatingSince, snap.wellFed
+		-- Well Fed already given by this meal: nothing more to wait for
+		local fed = since and wf and wf.expires and wf.duration and wf.expires - wf.duration >= since - 1
+		if since and not fed and GetTime() < since + WELL_FED_DELAY then start, duration = since, WELL_FED_DELAY end
 	end
 	if not start then start, duration = ItemCooldown(b.shownId) end
 	if start > 0 and duration > 0 then b.cooldown:SetCooldown(start, duration)

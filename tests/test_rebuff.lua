@@ -111,6 +111,16 @@ function RUN()
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
 	local mealStart = WOW.state.auras[433].expirationTime - 30
 	check(b.cooldown.cd and b.cooldown.cd[1] == mealStart and b.cooldown.cd[2] == 10, "meal swipe until Well Fed")
+	-- an earlier Well Fed close to its end (why this meal): still waiting
+	WOW.state.auras[24799] = { expirationTime = WOW.now + 120, duration = 3600, name = "Well Fed" }
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	check(b.cooldown.cd and b.cooldown.cd[2] == 10, "an old Well Fed does not stop the wait")
+	-- this meal's Well Fed: no more waiting, even a little early
+	WOW.state.auras[24799] = { expirationTime = WOW.now + 3600, duration = 3600, name = "Well Fed" }
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	check(not b.cooldown.cd, "this meal's Well Fed: no swipe")
+	WOW.state.auras[24799] = nil
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
 	WOW.Advance(11); ns.Rebuff.UpdateCooldown()
 	check(not b.cooldown.cd, "no swipe once Well Fed is due")
 
