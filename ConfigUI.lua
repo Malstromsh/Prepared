@@ -384,41 +384,42 @@ function ConfigUI.StartFromWowSims(sim)
 		.. "choose where (the dropdown under its name): raids, dungeons...", p.name, n)
 end
 
-local WELCOME_W = 440
+-- The welcome (no preset for this character yet): what a preset is, then
+-- the starts, as a list on the left like the rest of the window: one line
+-- per WoWSims setup of the class, an empty preset, an import.
+local SIM_ROW_H = 26
 function ConfigUI.CreateWelcome(f, page)
 	local w = CreateFrame("Frame", nil, page)
-	w:SetSize(WELCOME_W, 300)
-	w:SetPoint("TOP", page, "TOP", 0, -(22 + HEADER_H + 16))
+	w:SetPoint("TOPLEFT", page, "TOPLEFT", 18, -(22 + HEADER_H + 8) - 10)
+	w:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -18, 4 + FOOTER_H + 6)
 	f.welcome, f.none = w, w
 	w.title = W.Text(w, "GameFontNormalLarge", "Welcome to " .. ns.DISPLAY_NAME)
-	w.title:SetPoint("TOP", w, "TOP", 0, 0)
+	w.title:SetPoint("TOPLEFT", w, "TOPLEFT", 0, 0)
 	w.text = W.Text(w, "GameFontHighlight",
 		"A preset is the list of consumables to keep up for an activity: raids, dungeons, farming. "
-		.. "The tracker shows their time left, the rebuff button uses the next one due, and the shopping "
-		.. "line says what to buy.")
-	w.text:SetWidth(WELCOME_W)
-	w.text:SetJustifyH("CENTER")
-	w.text:SetPoint("TOP", w.title, "BOTTOM", 0, -12)
-	-- a character without presets while others have some (a bank
-	-- character): their presets to prepare, one click each
-	w.prep = CreateFrame("Frame", nil, w)
-	w.prep:SetSize(WELCOME_W, 20)
-	w.prep:SetPoint("TOP", w.title, "BOTTOM", 0, -14)
-	w.prep.head = W.Text(w.prep, "GameFontNormal", "Prepare for another character:")
-	w.prep.head:SetPoint("TOP", w.prep, "TOP", 0, 0)
-	w.prep.lines, w.prep.buttons = {}, {}
-	w.prep:Hide()
-	w.start = W.Text(w, "GameFontNormal", "Start with what WoWSims sets up for your class:")
-	w.start:SetPoint("TOP", w.text, "BOTTOM", 0, -18)
-	w.sims = {}
+		.. "The tracker shows what is missing, the rebuff button uses the next one due.")
+	w.text:SetPoint("TOPLEFT", w.title, "BOTTOMLEFT", 0, -8)
+	w.text:SetPoint("RIGHT", w, "RIGHT", 0, 0)
+	w.text:SetJustifyH("LEFT")
 	local sims = ns.Presets.WowSimsForClass()
-	local bw, gap = 210, 8
+	w.start = W.Heading(w, "Start from WoWSims - " .. (UnitClass("player") or ""))
+	w.start:SetPoint("TOPLEFT", w.text, "BOTTOMLEFT", 0, -18)
+	w.start.line:SetPoint("RIGHT", w, "RIGHT", 0, 0)
+	w.sims, w.simRows = {}, {}
 	for i, sim in ipairs(sims) do
-		local b = W.Button(w, ConfigUI.SimLabel(sim), bw, 24)
-		local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
-		-- one column centred when alone on its line
-		local x = (i == #sims and col == 0) and 0 or (col == 0 and -(bw + gap) / 2 or (bw + gap) / 2)
-		b:SetPoint("TOP", w.start, "BOTTOM", x, -10 - row * 30)
+		local row = CreateFrame("Frame", nil, w)
+		row:SetHeight(SIM_ROW_H)
+		row:SetPoint("TOPLEFT", w.start, "BOTTOMLEFT", 0, -8 - (i - 1) * SIM_ROW_H)
+		row:SetPoint("RIGHT", w, "RIGHT", 0, 0)
+		row.hl = row:CreateTexture(nil, "BACKGROUND")
+		row.hl:SetAllPoints()
+		row.hl:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.03 or 0)
+		row.name = W.Text(row, "GameFontHighlight", ConfigUI.SimLabel(sim))
+		row.name:SetPoint("LEFT", row, "LEFT", 6, 0)
+		row.count = W.Text(row, "GameFontDisableSmall", #sim.items .. " consumables")
+		row.count:SetPoint("LEFT", row.name, "RIGHT", 8, 0)
+		local b = W.Button(row, "Create", 70, 20)
+		b:SetPoint("RIGHT", row, "RIGHT", -2, 0)
 		b:SetScript("OnClick", function() ConfigUI.StartFromWowSims(sim) end)
 		b:SetScript("OnEnter", function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -430,90 +431,34 @@ function ConfigUI.CreateWelcome(f, page)
 			GameTooltip:Show()
 		end)
 		b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-		w.sims[i] = b
+		w.sims[i], w.simRows[i] = b, row
 	end
-	local rows = math.ceil(#sims / 2)
-	w.orText = W.Text(w, "GameFontDisable", #sims > 0 and "or" or "")
-	w.orText:SetPoint("TOP", w.start, "BOTTOM", 0, -10 - rows * 30 - 4)
-	f.new = W.Button(w, "Empty preset", 140, 24)
-	f.new:SetPoint("TOP", w.orText, "BOTTOM", -74, -6)
+	if #sims == 0 then w.start:SetText("Start") end
+	w.other = W.Heading(w, #sims > 0 and "Or" or "Make your first preset")
+	w.other:SetPoint("TOPLEFT", w.start, "BOTTOMLEFT", 0, -8 - #sims * SIM_ROW_H - 16)
+	w.other.line:SetPoint("RIGHT", w, "RIGHT", 0, 0)
+	f.new = W.Button(w, "Empty preset", 110, 22)
+	f.new:SetPoint("TOPLEFT", w.other, "BOTTOMLEFT", 0, -10)
 	f.new:SetScript("OnClick", NewPreset)
-	w.import = W.Button(w, "Import...", 140, 24)
-	w.import:SetPoint("LEFT", f.new, "RIGHT", 8, 0)
+	w.import = W.Button(w, "Import...", 90, 22)
+	w.import:SetPoint("LEFT", f.new, "RIGHT", 6, 0)
 	w.import:SetScript("OnClick", function() ConfigUI.ImportPreset() end)
-	if #sims == 0 then w.start:SetText("Make your first preset:") end
-	w.hint = W.Text(w, "GameFontDisableSmall", "Open this window any time with /cons, or the gear on the tracker.")
-	w.hint:SetPoint("TOP", w.orText, "BOTTOM", 0, -48)
 end
 
--- The welcome, again: the other characters' presets to prepare when there
--- are some (then the long welcome text gives way), else as made.
-local PREP_BTN_W, NAME_W = 130, 90
-function ConfigUI.RefreshWelcome()
-	local w = ConfigUI.frame and ConfigUI.frame.welcome
-	if not w then return end
-	local others = {}
-	for _, o in ipairs(ns.Stock.OtherChars()) do
-		local presets = ns.Presets.For(o.key)
-		if #presets > 0 then others[#others + 1] = { o = o, presets = presets } end
+-- No preset: the header shows the class (its icon, "Presets - Class", a
+-- line under it) and the footer how to come back.
+function ConfigUI.RefreshNoPreset()
+	local f = ConfigUI.frame
+	local _, classFile = UnitClass("player")
+	local coords = CLASS_ICON_TCOORDS and classFile and CLASS_ICON_TCOORDS[classFile]
+	if coords then
+		f.classIcon:SetTexture("Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes")
+		f.classIcon:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
+	else
+		f.classIcon:SetTexture(ns.ICON)
 	end
-	local prep = w.prep
-	for _, l in ipairs(prep.lines) do l:Hide() end
-	for _, b in ipairs(prep.buttons) do b:Hide() end
-	if #others == 0 then
-		prep:Hide()
-		w.title:SetText("Welcome to " .. ns.DISPLAY_NAME)
-		w.text:Show()
-		w.start:ClearAllPoints()
-		w.start:SetPoint("TOP", w.text, "BOTTOM", 0, -18)
-		return
-	end
-	w.title:SetText("No preset on this character")
-	w.text:Hide()
-	local y, nl, nb = 24, 0, 0
-	local perLine = math.max(1, math.floor((WELCOME_W - NAME_W) / (PREP_BTN_W + 6)))
-	for _, entry in ipairs(others) do
-		nl = nl + 1
-		local label = prep.lines[nl] or W.Text(prep, "GameFontHighlight")
-		prep.lines[nl] = label
-		local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[entry.o.char.class or ""]
-		label:SetText(color and color.colorStr and ("|c" .. color.colorStr .. entry.o.name .. "|r") or entry.o.name)
-		label:ClearAllPoints()
-		label:SetPoint("TOPLEFT", prep, "TOPLEFT", 0, -y - 5)
-		label:SetWidth(NAME_W - 6)
-		label:SetJustifyH("RIGHT")
-		label:Show()
-		for i, q in ipairs(entry.presets) do
-			nb = nb + 1
-			local b = prep.buttons[nb] or W.Button(prep, "", PREP_BTN_W, 22)
-			prep.buttons[nb] = b
-			local col, row = (i - 1) % perLine, math.floor((i - 1) / perLine)
-			b:ClearAllPoints()
-			b:SetPoint("TOPLEFT", prep, "TOPLEFT", NAME_W + col * (PREP_BTN_W + 6), -y - row * 26)
-			local on = ns.char.preparing == q.id and ns.char.preparingFor == entry.o.key
-			b:SetText((on and PREPARE_ICON or "") .. q.name)
-			local key, id = entry.o.key, q.id
-			b:SetScript("OnClick", function()
-				if ns.char.preparing == id and ns.char.preparingFor == key then ns.Presets.SetPreparing(nil)
-				else ns.Presets.SetPreparing(id, key) end
-				ConfigUI.Refresh()
-			end)
-			b:SetScript("OnEnter", function(self)
-				GameTooltip:SetOwner(self, "ANCHOR_TOP")
-				GameTooltip:SetText(q.name)
-				GameTooltip:AddLine(on and "Click: stop preparing." or ("Click: the tracker lists what " .. entry.o.name
-					.. " needs for it, with what this character has."), 1, 1, 1, true)
-				GameTooltip:Show()
-			end)
-			b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-			b:Show()
-		end
-		y = y + math.ceil(#entry.presets / perLine) * 26 + 4
-	end
-	prep:SetHeight(y)
-	prep:Show()
-	w.start:ClearAllPoints()
-	w.start:SetPoint("TOP", prep, "BOTTOM", 0, -18)
+	f.presetBtn:SetText("Presets - " .. (UnitClass("player") or ""))
+	f.noneSub:SetText("No preset on this character yet")
 end
 
 -- "active", "forced", "auto: raid instance", "manual only"
@@ -1260,6 +1205,10 @@ function ConfigUI.Create()
 		GameTooltip:Show()
 	end)
 	f.presetIcon:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- no preset: the class's icon in its place
+	f.classIcon = page:CreateTexture(nil, "ARTWORK")
+	f.classIcon:SetSize(40, 40)
+	f.classIcon:SetPoint("CENTER", f.presetIcon, "CENTER")
 
 	-- how it activates: one control for the automatic flag and the forcing
 	f.mode = W.Segmented(page, {
@@ -1331,6 +1280,8 @@ function ConfigUI.Create()
 		GameTooltip:Show()
 	end)
 	f.activation:HookScript("OnLeave", function() GameTooltip:Hide() end)
+	f.noneSub = W.Text(page, "GameFontDisableSmall")
+	f.noneSub:SetPoint("TOPLEFT", f.presetBtn, "BOTTOMLEFT", 2, -6)
 
 	-- no preset yet for the class (a new install): a welcome, and a start
 	-- from what WoWSims sets up for the class in one click
@@ -1444,6 +1395,8 @@ function ConfigUI.Create()
 	f.shop:SetPoint("LEFT", f.shopTitle, "RIGHT", 8, 0)
 	f.bankSeen = W.Text(f.footer, "GameFontDisableSmall")
 	f.bankSeen:SetPoint("LEFT", f.shop, "RIGHT", 8, 0)
+	f.footHint = W.Text(f.footer, "GameFontDisableSmall", "Open this window any time with /cons, or the gear on the tracker.")
+	f.footHint:SetPoint("LEFT", f.footer, "LEFT", 10, 0)
 	-- Prepare: the tracker lists what to get for this preset (a bag beside
 	-- the word)
 	f.shopOpen = W.Button(f.footer, PREPARE_ICON .. "Prepare", 132, 22)
@@ -1600,13 +1553,8 @@ function ConfigUI.Refresh()
 		f.itemBox, f.itemAdd, f.itemsPanel, f.shopTitle, f.shop, f.bankSeen, f.shopOpen, f.keepHeader }) do
 		w:SetShown(hasPreset)
 	end
-	f.none:SetShown(not hasPreset)
-	f.new:SetShown(not hasPreset)
-	if not p then ConfigUI.RefreshWelcome() end
-	if not p then
-		f.presetBtn:SetText("Presets - " .. (UnitClass("player") or ""))
-		return
-	end
+	for _, w in ipairs({ f.none, f.new, f.classIcon, f.noneSub, f.footHint }) do w:SetShown(not hasPreset) end
+	if not p then return ConfigUI.RefreshNoPreset() end
 	local preparingThis = ns.char.preparing == p.id and not ns.Presets.PreparingFor()
 	f.shopOpen:SetText(PREPARE_ICON .. (preparingThis and "Stop preparing" or "Prepare"))
 	f.presetBtn:SetText(p.name)

@@ -50,17 +50,6 @@ function RUN()
 	t.stopPrep:Click()
 	check(ns.char.preparing == nil and not t.stopPrep:IsShown(), "stopped from the tracker")
 
-	-- this character has no preset: the welcome lists the others' presets
-	ns.ConfigUI.selected = nil
-	ns.ConfigUI.Refresh()
-	local w = ShConsumsConfig.welcome
-	check(w.prep:IsShown() and w.title.text == "No preset on this character", "the bank character's page")
-	local btn
-	for _, b in ipairs(w.prep.buttons) do if b:IsShown() and b.text:find("Warrior raid") then btn = b end end
-	check(btn ~= nil, "a button per preset of another character")
-	btn:Click()
-	check(ns.char.preparing == 900 and P.PreparingFor() == "Jaina-Bite", "one click prepares it")
-
 	-- this character's own Prepare button prepares its own instead
 	local mine = P.New("Mine")
 	P.AddItem(mine, MONGOOSE).want = 1
