@@ -377,9 +377,26 @@ function ConfigUI.ImportPreset(text, from)
 end
 
 -- "Feral cat", "Beast Mastery" (the hunters' DPS builds), "Holy - Raid".
+-- The game's name of one of the player's talent trees (localized), or nil.
+local function TreeName(i)
+	if not (i and GetTalentTabInfo) then return nil end
+	local ok, a, b = pcall(GetTalentTabInfo, i)
+	if not ok then return nil end
+	-- name first (classic), or id then name (later clients)
+	if type(a) == "string" and a ~= "" then return a end
+	if type(b) == "string" and b ~= "" then return b end
+end
+
+-- A WoWSims setup's name: its spec, its build; the "Default" setup of a sim
+-- shared by several specs (DPS, Healer) by the talent tree it is built for
+-- (the warriors' DPS sim: Fury).
 function ConfigUI.SimLabel(sim)
+	local shared = sim.spec == "DPS" or sim.spec == "Healer"
+	if sim.name == "Default" then
+		if shared then return TreeName(sim.tree) or (sim.spec == "DPS" and L["Default"] or sim.spec) end
+		return sim.spec
+	end
 	if sim.spec == "DPS" then return sim.name end
-	if sim.name == "Default" then return sim.spec end
 	return sim.spec .. " - " .. sim.name
 end
 

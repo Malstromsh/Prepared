@@ -135,6 +135,27 @@ local function Demo()
 	ns.Print(L["5 made-up characters with their presets: open the presets menu > Prepare for. /prep demo off removes them."])
 end
 
+-- /prep sims [class]: the WoWSims setups offered to each class (or one),
+-- with their consumables, to check them without a character of each class.
+-- The name of a Default setup's tree comes from the game: this class's
+-- only; the others show the tree's number.
+local CLASS_FILES = { [1] = "WARRIOR", [2] = "PALADIN", [3] = "HUNTER", [4] = "ROGUE", [5] = "PRIEST",
+	[7] = "SHAMAN", [8] = "MAGE", [9] = "WARLOCK", [11] = "DRUID" }
+local function Sims(filter)
+	local _, myClass = ns.ClassInfo()
+	filter = (filter or ""):upper()
+	for _, sim in ipairs(ns.WOWSIMS_PRESETS or {}) do
+		local file = CLASS_FILES[sim.cls] or tostring(sim.cls)
+		if filter == "" or file:find(filter, 1, true) then
+			local label = sim.cls == myClass and ns.ConfigUI.SimLabel(sim)
+				or (sim.spec .. " - " .. sim.name .. (sim.tree and (" (tree " .. sim.tree .. ")") or ""))
+			local names = {}
+			for _, pick in ipairs(sim.items) do names[#names + 1] = ns.Catalog.Name(pick[1]) end
+			ns.Print("|cffffd100%s|r %s: %s", file, label, table.concat(names, ", "))
+		end
+	end
+end
+
 -- /cons rename <old name>: this character was renamed before the addon
 -- kept the game's id of it (renames after that are seen at login).
 local function Rename(name)
@@ -189,6 +210,7 @@ function Commands.Run(msg)
 	elseif cmd == "auto" then ns.Presets.Force(nil)
 	elseif cmd == "force" then Force(rest)
 	elseif cmd == "perf" then Perf()
+	elseif cmd == "sims" then Sims(rest)
 	elseif cmd == "rename" then Rename(rest)
 	elseif cmd == "forget" then Forget(rest)
 	elseif cmd == "check" then

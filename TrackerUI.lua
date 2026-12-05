@@ -429,7 +429,11 @@ function TrackerUI.UpdateShown(p)
 	if TrackerUI.allUp and not settingsOpen then want = false end
 	if ns.TrackerHidden() then want = false end -- hidden on this character
 	if ns.settings.placement == "float" and ns.Look().hideInCombat and ns.InCombat() then want = false end
-	if want ~= (f:IsShown() and true or false) then f:SetShown(want) end
+	if want ~= (f:IsShown() and true or false) then
+		f:SetShown(want)
+		-- the rebuff button docked to it: placed again from its new state
+		if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
+	end
 	return want
 end
 

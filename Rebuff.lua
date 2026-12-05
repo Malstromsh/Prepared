@@ -705,6 +705,8 @@ function Rebuff.OnLogin()
 	ns.Presets.Listen(refresh)
 	ns.Stock.Listen(refresh)
 	ns.On("PLAYER_REGEN_ENABLED", refresh)
+	-- the tracker may have grown in combat (a buff due): its place again
+	ns.On("PLAYER_REGEN_ENABLED", function() Rebuff.Place() end)
 	ns.On("BAG_UPDATE_COOLDOWN", function() Rebuff.UpdateCooldown(); refresh() end)
 	ns.On("PLAYER_STARTED_MOVING", refresh)
 	ns.On("PLAYER_STOPPED_MOVING", refresh)

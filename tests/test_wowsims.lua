@@ -49,3 +49,15 @@ function RUN()
 	check(not offered, "no shadow power elixir for a physical warrior")
 	ns.char.roles = nil
 end
+
+-- a Default setup of a shared sim: named after its talent tree
+local baseSims = RUN
+function RUN()
+	baseSims()
+	local ns = ShConsums
+	eq(ns.ConfigUI.SimLabel({ cls = 1, spec = "DPS", name = "Default", tree = 2 }), "Tree2", "the DPS sim's default: its tree's name")
+	eq(ns.ConfigUI.SimLabel({ cls = 11, spec = "Balance", name = "Default", tree = 1 }), "Balance", "a spec's own sim: the spec")
+	eq(ns.ConfigUI.SimLabel({ cls = 3, spec = "DPS", name = "Beast Mastery" }), "Beast Mastery", "a build: its name")
+	ns.Commands.Run("sims warrior")
+	check(chatContains("WARRIOR"), "/prep sims lists the setups")
+end
