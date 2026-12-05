@@ -255,11 +255,16 @@ end
 -- surname ("Chat Bite"), the name mail needs; the game gives only the first
 -- name at first, the full one once in the world. Kept per character.
 function Stock.LearnFullName()
-	local full = UnitName("player")
-	local first = ns.PlayerName()
-	if type(full) == "string" and type(first) == "string" and #full > #first and full:sub(1, #first) == first then
-		ns.char.fullName = full
-	end
+	-- Forever gives the surname as UnitName's second value (elsewhere the
+	-- realm, none for the player), joined as the game does
+	local first, surname = (UnitNameUnmodified or UnitName)("player")
+	if issecretvalue and (issecretvalue(first) or issecretvalue(surname)) then return end
+	if type(first) ~= "string" or type(surname) ~= "string" or surname == "" then return end
+	if surname == (GetRealmName and GetRealmName()) then return end
+	local sep = Constants and Constants.CharacterNameSeparatorConsts
+		and Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR or " "
+	local tail = sep .. surname
+	ns.char.fullName = first:sub(-#tail) == tail and first or (first .. tail)
 end
 
 function Stock.FullName(key)

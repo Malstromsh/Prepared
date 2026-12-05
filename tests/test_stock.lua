@@ -65,7 +65,8 @@ function RUN()
 
 	-- Forever: a first name and a surname, only the first one at first
 	local unitName, fullName = UnitName, UnitFullName
-	UnitName, UnitFullName = function() return "Brioche Dorée" end, function() return "Brioche" end
+	-- (the surname is UnitName's second value there)
+	UnitName, UnitFullName = function() return "Brioche", "Dorée" end, function() return "Brioche" end
 	eq(ns.PlayerName(), "Brioche", "the key keeps the first name")
 	ns.Stock.LearnFullName()
 	eq(ns.char.fullName, "Brioche Dorée", "the full name kept (for mail)")
