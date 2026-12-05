@@ -407,9 +407,12 @@ function Presets.ShoppingFor(p, forKey)
 			local left = need - fromBank
 			local fromMail = math.min(left, mail)
 			left = left - fromMail
-			-- this character: its bags and bank
+			-- this character: its bags and bank, then its mailbox (bought at
+			-- the auction house for the other one)
 			local fromHere = math.min(left, ns.Stock.Bags(id) + ns.Stock.Bank(id))
 			left = left - fromHere
+			local fromHereMail = math.min(left, ns.Stock.Mail(id))
+			left = left - fromHereMail
 			local alts, fromAlts = {}, 0
 			for _, a in ipairs(left > 0 and ns.Stock.Alts(id, forKey) or {}) do
 				local take = math.min(left - fromAlts, a.n)
@@ -419,7 +422,8 @@ function Presets.ShoppingFor(p, forKey)
 				end
 			end
 			rows[#rows + 1] = { id = id, want = want, bags = bags, bank = bank, need = need, fromBank = fromBank,
-				fromMail = fromMail, fromHere = fromHere, fromAlts = fromAlts, alts = alts, toGet = left - fromAlts, ask = 0 }
+				fromMail = fromMail, fromHere = fromHere, fromHereMail = fromHereMail, fromAlts = fromAlts, alts = alts,
+				toGet = left - fromAlts, ask = 0 }
 		end
 	end
 	return rows
@@ -433,6 +437,9 @@ function Presets.HowToGet(r)
 	if r.fromBank > 0 then out[#out + 1] = { r.fromBank .. " from the bank", "bank", r.fromBank .. " bank" } end
 	if (r.fromMail or 0) > 0 then out[#out + 1] = { r.fromMail .. " in the mail", "mail", r.fromMail .. " mail" } end
 	if (r.fromHere or 0) > 0 then out[#out + 1] = { r.fromHere .. " here (this character)", "here", r.fromHere .. " here" } end
+	if (r.fromHereMail or 0) > 0 then
+		out[#out + 1] = { r.fromHereMail .. " in this character's mail", "here", r.fromHereMail .. " mail here" }
+	end
 	for _, a in ipairs(r.alts or {}) do
 		out[#out + 1] = { a.n .. " from " .. a.name .. (a.where == "bags" and "" or (" (" .. a.where .. ")")), "alt", a.n .. " " .. a.name }
 	end
@@ -453,7 +460,7 @@ function Presets.ShoppingCounts(p, forKey)
 			if r.need == 0 then c.ready = c.ready + 1 end
 			if r.fromBank > 0 then c.bank = c.bank + 1 end
 			if (r.fromMail or 0) > 0 then c.mail = c.mail + 1 end
-			if (r.fromAlts or 0) > 0 or (r.fromHere or 0) > 0 then c.alt = c.alt + 1 end
+			if (r.fromAlts or 0) > 0 or (r.fromHere or 0) > 0 or (r.fromHereMail or 0) > 0 then c.alt = c.alt + 1 end
 			if r.toGet > 0 or r.ask > 0 then c.get = c.get + 1 end
 		end
 	end

@@ -208,11 +208,15 @@ end
 function Stock.OnSystemMessage(_, message)
 	if not (ERR_AUCTION_WON_S and message) or #bought == 0 then return end
 	for i, b in ipairs(bought) do
-		if message == ERR_AUCTION_WON_S:format(b.name) then
+		-- "You won an auction for Elixir of Greater Defense", some clients
+		-- adding the count: " (x2)"
+		local won = ERR_AUCTION_WON_S:format(b.name)
+		local rest = message:sub(1, #won) == won and message:sub(#won + 1)
+		if rest and (rest == "" or rest:match("^ %(x%d+%)$")) then
 			table.remove(bought, i)
 			if TrackedIds()[b.id] then
 				ns.char.mail = ns.char.mail or {}
-				ns.char.mail[b.id] = (ns.char.mail[b.id] or 0) + b.count
+				ns.char.mail[b.id] = (ns.char.mail[b.id] or 0) + (tonumber(rest:match("%(x(%d+)%)")) or b.count)
 				Stock.Changed()
 			end
 			return
