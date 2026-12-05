@@ -83,10 +83,20 @@ function RUN()
 	ns.TrackerUI.Refresh()
 	check(t.point[2] == MailFrame, "back beside the mailbox")
 
+	-- Forever: no realm, a first name and a surname; a first name alone is
+	-- refused by the game, so not filled
+	local realm = GetRealmName
+	GetRealmName = function() return "" end
+	ns.MailPrep.Fill()
+	check(chatContains("full name is not known yet") and next(WOW.sendMail) == nil, "no full name yet: nothing filled")
+	ns.db.chars["Jaina-Bite"].fullName = "Garrosh Hurlenfer"
+
 	-- Jaina needs 5 Mongoose and 2 Titans: 5 (2 + 3 split from the 5) and 1 here
 	b:Click()
 	WOW.Advance(2)
-	eq(SendMailNameEditBox:GetText(), "Jaina", "to Jaina")
+	eq(SendMailNameEditBox:GetText(), "Garrosh Hurlenfer", "to Jaina, by its full name")
+	GetRealmName = realm
+	eq(ns.Stock.KeyByName("garrosh hurlenfer"), "Jaina-Bite", "the full name finds the character (mail sent)")
 	check(SendMailSubjectEditBox:GetText():find("Warrior raid"), "the subject")
 	local sent = {}
 	for _, a in pairs(WOW.sendMail) do sent[a[1]] = (sent[a[1]] or 0) + a[2] end

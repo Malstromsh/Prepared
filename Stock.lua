@@ -163,11 +163,8 @@ local sending
 function Stock.OnSendMail(recipient)
 	sending = nil
 	if not (recipient and GetSendMailItem) then return end
-	local name, realm = recipient:match("^([^%-]+)%-?(.*)$")
-	if not name then return end
-	name = name:sub(1, 1):upper() .. name:sub(2):lower()
-	local key = name .. "-" .. ((realm and realm ~= "") and realm or (GetRealmName() or "?"))
-	if not (ns.db.chars and ns.db.chars[key]) then return end
+	local key = Stock.KeyByName(recipient)
+	if not key then return end
 	local items = {}
 	for i = 1, (ATTACHMENTS_MAX_SEND or 12) do
 		local _, itemID, _, count = GetSendMailItem(i)
@@ -254,7 +251,41 @@ local function HookChatFrames()
 	end
 end
 
+-- A character's full name: on some clients (Forever) a first name and a
+-- surname ("Chat Bite"), the name mail needs; the game gives only the first
+-- name at first, the full one once in the world. Kept per character.
+function Stock.LearnFullName()
+	local full = UnitName("player")
+	if type(full) == "string" and full:find(" ", 1, true) then ns.char.fullName = full end
+end
+
+function Stock.FullName(key)
+	local c = ns.db.chars[key]
+	return c and (c.fullName or c.name)
+end
+
+-- The character of the account a name designates ("Chat Bite", "chat bite",
+-- "Chat-Realm", "Chat"), or nil.
+function Stock.KeyByName(text)
+	if type(text) ~= "string" or text == "" then return nil end
+	local wanted = text:lower()
+	local first, realm = text:match("^([^%-]+)%-(.+)$")
+	local here = (GetRealmName and GetRealmName()) or ""
+	for key, c in pairs(ns.db.chars or {}) do
+		-- its name: stored, else the key's ("Name-Realm", older versions)
+		local name, keyRealm = key:match("^(.-)%-(.*)$")
+		name = c.name or name
+		local sameRealm = (c.realm or keyRealm or "") == here
+		if c.fullName and c.fullName:lower() == wanted then return key end
+		if name and sameRealm and name:lower() == wanted then return key end
+		if first and name and name:lower() == first:lower() and (c.realm or keyRealm or "") == realm then return key end
+	end
+end
+
 function Stock.OnLogin()
+	Stock.LearnFullName()
+	ns.On("PLAYER_ENTERING_WORLD", Stock.LearnFullName)
+	C_Timer.After(3, Stock.LearnFullName)
 	local scan = ns.Debounce(0.5, Stock.ScanBank)
 	ns.On("BANKFRAME_OPENED", function()
 		Stock.bankOpen = true
@@ -385,13 +416,19 @@ function MailPrep.Fill()
 	local plan, inMail, p, key = MailPrep.Plan()
 	if not plan then return end
 	local name = ns.db.chars[key] and ns.db.chars[key].name or key
+	local recipient = Stock.FullName(key)
 	if Attached() then return ns.Print("the mail already holds items: send it or take them out first.") end
 	if #plan == 0 then
 		if inMail > 0 then return ns.Print("%d still in this character's mailbox: take them, then fill the mail.", inMail) end
 		return ns.Print("nothing in the bags to send to %s.", name)
 	end
 	if MailFrameTab2 and MailFrameTab2.Click then MailFrameTab2:Click() end
-	if SendMailNameEditBox then SendMailNameEditBox:SetText(name) end
+	-- the full name: a first name alone is refused ("please use a full
+	-- character name"); unknown until that character logs on once
+	if not (ns.db.chars[key] and ns.db.chars[key].fullName) and GetRealmName and GetRealmName() == "" then
+		return ns.Print("%s's full name is not known yet: log on %s once with the addon.", name, name)
+	end
+	if SendMailNameEditBox then SendMailNameEditBox:SetText(recipient) end
 	if SendMailSubjectEditBox then SendMailSubjectEditBox:SetText(ns.DISPLAY_NAME .. ": " .. p.name) end
 	local steps = Steps(plan)
 	local i = 0

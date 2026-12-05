@@ -62,4 +62,12 @@ function RUN()
 	ChatFrame2:AddMessage("04:25:37 |cffffff00You won an auction for Elixir of the Mongoose (x2)|r")
 	eq(ns.Stock.Mail(MONGOOSE), before + 7, "from the chat line, once")
 	C_Item.GetItemNameByID = nameByID
+
+	-- Forever: a first name and a surname, only the first one at first
+	local unitName, fullName = UnitName, UnitFullName
+	UnitName, UnitFullName = function() return "Brioche Dorée" end, function() return "Brioche" end
+	eq(ns.PlayerName(), "Brioche", "the key keeps the first name")
+	ns.Stock.LearnFullName()
+	eq(ns.char.fullName, "Brioche Dorée", "the full name kept (for mail)")
+	UnitName, UnitFullName = unitName, fullName
 end

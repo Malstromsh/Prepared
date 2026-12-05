@@ -118,8 +118,21 @@ end
 -------------------------------------------------------------------------------
 -- Saved variables
 -------------------------------------------------------------------------------
+-- The character's name for its key: the first name where the game also
+-- gives a surname ("Brioche Dorée" on Forever, only "Brioche" at first):
+-- the key stays the same whenever it is read.
+function ns.PlayerName()
+	local name = UnitName("player")
+	local first = UnitFullName and UnitFullName("player")
+	if type(name) == "string" and type(first) == "string" and first ~= "" and name:find(" ", 1, true)
+		and name:sub(1, #first) == first then
+		return first
+	end
+	return name
+end
+
 function ns.CharKey()
-	return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
+	return (ns.PlayerName() or "?") .. "-" .. (GetRealmName() or "?")
 end
 
 function ns.ClassInfo()
@@ -153,7 +166,7 @@ function ns.InitDB()
 	char.bank = char.bank or {}
 	char.class = select(1, ns.ClassInfo())
 	char.faction = UnitFactionGroup and UnitFactionGroup("player") or char.faction
-	char.name, char.realm = UnitName("player"), GetRealmName()
+	char.name, char.realm = ns.PlayerName(), GetRealmName()
 	char.classID = select(2, ns.ClassInfo())
 	ns.db, ns.char, ns.settings = db, char, db.settings
 	-- shown or not, per character: the tracker, the rebuff button
