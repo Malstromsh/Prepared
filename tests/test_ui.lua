@@ -369,3 +369,21 @@ function RUN()
 	check(not popup:IsShown() and popup.editBox.shcCopyPopup == nil, "Ctrl+C: closed")
 	StaticPopup_Show, StaticPopupDialogs = nil, nil
 end
+
+-- the window's size slider (title bar)
+local baseRun = RUN
+function RUN()
+	baseRun()
+	local ns = ShConsums
+	ns.Commands.Run("")
+	local f = ShConsumsConfig
+	check(f.sizeSlider ~= nil, "a size slider in the title bar")
+	f.sizeSlider.plus:Click()
+	check(math.abs((ns.settings.configScale or 0) - 1.05) < 0.001 and math.abs(f:GetScale() - 1.05) < 0.001, "bigger by a step")
+	for _ = 1, 20 do f.sizeSlider.plus:Click() end
+	check(math.abs(ns.settings.configScale - 1.3) < 0.001, "no bigger than 130%")
+	for _ = 1, 30 do f.sizeSlider.minus:Click() end
+	check(math.abs(ns.settings.configScale - 0.8) < 0.001, "no smaller than 80%")
+	for _ = 1, 4 do f.sizeSlider.plus:Click() end
+	check(ns.settings.configScale == nil and math.abs(f:GetScale() - 1) < 0.001, "back to 100%: the default")
+end

@@ -201,6 +201,7 @@ local function NewObject(kind, name, parent)
 	function f:SetPoint(...) self.point = { ... } end
 	function f:ClearAllPoints() self.point = nil end
 	function f:SetScale(v) self.scale = v end
+	function f:GetScale() return self.scale or 1 end
 	function f:SetCooldown(start, duration) self.cd = { start, duration } end
 	function f:Clear() self.cd = nil end
 	function f:SetAttribute(k, v) self.attrs = self.attrs or {}; self.attrs[k] = v end

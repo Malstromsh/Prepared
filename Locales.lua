@@ -578,6 +578,8 @@ ns.AddLocale("frFR", {
 	["Forget %s? What the addon knew of it goes (bags, bank, mail)."] = "Oublier %s ? Ce que l'addon savait de lui disparaît (sacs, banque, courrier).",
 	["Its %d preset(s) kept for itself too."] = "Ses %d preset(s) personnel(s) aussi.",
 	["%s forgotten."] = "%s oublié.",
+	["Window size"] = "Taille de la fenêtre",
+	["This window only; the tracker has its own scale (Settings)."] = "Cette fenêtre seulement ; le tracker a sa propre échelle (Réglages).",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",
