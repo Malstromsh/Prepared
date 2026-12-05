@@ -519,7 +519,7 @@ end
 -- The welcome (no preset for this character yet): what a preset is, then
 -- the starts, as a list on the left like the rest of the window: one line
 -- per WoWSims setup of the class, an empty preset, an import.
-local SIM_ROW_H = 26
+local SIM_ROW_H = 34
 
 -- What sets a WoWSims setup apart from the class's others (often only the
 -- weapon oil or stone): its items the others do not all have, two at most.
@@ -624,9 +624,9 @@ function ConfigUI.FillWelcome()
 			row.icons = {}
 			for k = 1, 3 do
 				local t = row:CreateTexture(nil, "ARTWORK")
-				t:SetSize(16, 16)
+				t:SetSize(22, 22)
 				t:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-				t:SetPoint("LEFT", row, "LEFT", 6 + (k - 1) * 18, 0)
+				t:SetPoint("LEFT", row, "LEFT", 6 + (k - 1) * 24, 0)
 				row.icons[k] = t
 			end
 			row.name = W.Text(row, "GameFontHighlight")
@@ -634,16 +634,26 @@ function ConfigUI.FillWelcome()
 			row.count:SetPoint("LEFT", row.name, "RIGHT", 8, 0)
 			row.count:SetJustifyH("LEFT")
 			if row.count.SetWordWrap then row.count:SetWordWrap(false) end
-			local b = W.Button(row, L["Create"], 70, 20)
-			b:SetPoint("RIGHT", row, "RIGHT", -2, 0)
+			local b = W.Button(row, L["Create"], 70, 22)
+			b:SetPoint("RIGHT", row, "RIGHT", -4, 0)
 			row.count:SetPoint("RIGHT", b, "LEFT", -8, 0)
 			b:SetScript("OnClick", function() if row.sim then ConfigUI.StartFromWowSims(row.sim) end end)
-			b:SetScript("OnEnter", function(self)
-				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			-- its consumables in a tooltip, over the whole line (lit) as over
+			-- its button
+			local function Tip(owner)
+				GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
 				ConfigUI.SimTooltip(GameTooltip, row.sim, L["A preset with these consumables, to adjust as you like."])
 				GameTooltip:Show()
-			end)
-			b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+			end
+			row.over = row:CreateTexture(nil, "BACKGROUND", nil, 1)
+			row.over:SetAllPoints()
+			row.over:SetColorTexture(1, 0.82, 0, 0.08)
+			row.over:Hide()
+			row:EnableMouse(true)
+			row:SetScript("OnEnter", function(self) self.over:Show(); Tip(b) end)
+			row:SetScript("OnLeave", function(self) self.over:Hide(); GameTooltip:Hide() end)
+			b:SetScript("OnEnter", function() row.over:Show(); Tip(b) end)
+			b:SetScript("OnLeave", function() row.over:Hide(); GameTooltip:Hide() end)
 			row.button = b
 			w.simRows[i] = row
 		end
@@ -654,7 +664,7 @@ function ConfigUI.FillWelcome()
 			if icons[k] then t:SetTexture(icons[k]) end
 		end
 		row.name:ClearAllPoints()
-		row.name:SetPoint("LEFT", row, "LEFT", 6 + #icons * 18 + (#icons > 0 and 4 or 0), 0)
+		row.name:SetPoint("LEFT", row, "LEFT", 6 + #icons * 24 + (#icons > 0 and 4 or 0), 0)
 		row.name:SetText(ConfigUI.SimLabel(sim))
 		local own = ConfigUI.SimOwnItems(sim, sims)
 		local stones = sim.stones and (#sim.stones.mh > 0 or #sim.stones.oh > 0) and 1 or 0
