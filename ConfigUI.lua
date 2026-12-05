@@ -318,6 +318,9 @@ function ConfigUI.SimTooltip(tooltip, sim, note)
 	for _, pick in ipairs(sim.items) do
 		tooltip:AddLine(ns.Catalog.Name(pick[1]) .. (pick[2] and (" (" .. pick[2]:upper() .. ")") or ""), 1, 1, 1)
 	end
+	if sim.stones and (#sim.stones.mh > 0 or #sim.stones.oh > 0) then
+		tooltip:AddLine(L["Weapon stones: chosen for the weapons in your hands."], 0.4, 0.87, 0.4, true)
+	end
 	if note then tooltip:AddLine(note, 0.6, 0.6, 0.6, true) end
 end
 
@@ -393,8 +396,17 @@ function ConfigUI.ImportPreset(text, from)
 end
 
 -- "Feral cat", "Beast Mastery" (the hunters' DPS builds), "Holy - Raid".
+-- The talent trees' English names, for the classes not played (/prep sims).
+local TREES = {
+	[1] = { "Arms", "Fury", "Protection" }, [2] = { "Holy", "Protection", "Retribution" },
+	[3] = { "Beast Mastery", "Marksmanship", "Survival" }, [4] = { "Assassination", "Combat", "Subtlety" },
+	[5] = { "Discipline", "Holy", "Shadow" }, [7] = { "Elemental", "Enhancement", "Restoration" },
+	[8] = { "Arcane", "Fire", "Frost" }, [9] = { "Affliction", "Demonology", "Destruction" },
+	[11] = { "Balance", "Feral", "Restoration" },
+}
+
 -- The game's name of one of the player's talent trees (localized), or nil.
-local function TreeName(i)
+local function GameTreeName(i)
 	if not (i and GetTalentTabInfo) then return nil end
 	local ok, a, b = pcall(GetTalentTabInfo, i)
 	if not ok then return nil end
@@ -403,17 +415,39 @@ local function TreeName(i)
 	if type(b) == "string" and b ~= "" then return b end
 end
 
+-- A tree's name: the game's for the class played, else the English one.
+local function TreeName(sim)
+	if not sim.tree then return nil end
+	if sim.cls == select(2, ns.ClassInfo()) then
+		local name = GameTreeName(sim.tree)
+		if name then return name end
+	end
+	return TREES[sim.cls] and TREES[sim.cls][sim.tree] and L[TREES[sim.cls][sim.tree]]
+end
+
+-- "Marksmanship / Survival": each build's name in the client's language.
+local function BuildNames(name)
+	local out = {}
+	for part in (name .. " / "):gmatch("(.-) / ") do out[#out + 1] = L[part] end
+	return table.concat(out, " / ")
+end
+
 -- A WoWSims setup's name: its spec, its build; the "Default" setup of a sim
 -- shared by several specs (DPS, Healer) by the talent tree it is built for
--- (the warriors' DPS sim: Fury).
+-- (the warriors' DPS sim: Fury); a merged setup by all of its own.
 function ConfigUI.SimLabel(sim)
+	if sim.members then
+		local labels = {}
+		for _, m in ipairs(sim.members) do labels[#labels + 1] = ConfigUI.SimLabel(m) end
+		return table.concat(labels, " / ")
+	end
 	local shared = sim.spec == "DPS" or sim.spec == "Healer"
 	if sim.name == "Default" then
-		if shared then return TreeName(sim.tree) or (sim.spec == "DPS" and L["Default"] or sim.spec) end
-		return sim.spec
+		if shared then return TreeName(sim) or (sim.spec == "DPS" and L["Default"] or L[sim.spec]) end
+		return L[sim.spec]
 	end
-	if sim.spec == "DPS" then return sim.name end
-	return sim.spec .. " - " .. sim.name
+	if shared then return BuildNames(sim.name) end
+	return L[sim.spec] .. " - " .. BuildNames(sim.name)
 end
 
 -- A first preset from a WoWSims setup, active everywhere until told where.

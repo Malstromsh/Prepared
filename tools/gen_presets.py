@@ -171,21 +171,32 @@ def main():
         if cls_name not in CLASSES or spec == "shared": continue
         found = []
         p = os.path.join(spec_dir, "presets.ts")
-        if os.path.exists(p):
+        # the build files, when there are some, are the current setups: the
+        # presets.ts ones are older (the warlocks')
+        if os.path.exists(p) and not glob.glob(os.path.join(spec_dir, "builds/*.json")):
             for name, picks in parse_ts(p, ids, missing): found.append((label("ts", name, p), picks))
         for p in sorted(glob.glob(os.path.join(spec_dir, "**/*.siml"), recursive=True)):
             for _, picks in parse_siml(p, ids, missing): found.append((label("siml", None, p), picks))
         for p in sorted(glob.glob(os.path.join(spec_dir, "builds/*.json"))):
             for _, picks in parse_json(p, ids, missing): found.append((label("json", None, p), picks))
-        seen, tree = set(), default_tree(spec_dir)
+        # the same consumables in several setups: one, named after all of them
+        # (the hunters' MM, SV and SV weave), "Default" left out of the names
+        seen, tree, merged = {}, default_tree(spec_dir), []
         for name, picks in found:
             uniq, items = set(), []
             for i, slot in picks:
                 if (i, slot) not in uniq:
                     uniq.add((i, slot)); items.append((i, slot))
             key = tuple(sorted(uniq, key=str))
-            if not items or key in seen: continue
-            seen.add(key)
+            if not items: continue
+            if key in seen:
+                if name not in seen[key][0]: seen[key][0].append(name)
+                continue
+            seen[key] = ([name], items)
+            merged.append(seen[key])
+        for names, items in merged:
+            named = [n for n in names if n != "Default"]
+            name = " / ".join(named) if named else "Default"
             presets.append((CLASSES[cls_name], SPEC_LABELS.get(spec, spec.title()), name, items,
                 tree if name == "Default" else None))
     for m in sorted(missing): print("-- unresolved: " + m, file=sys.stderr)

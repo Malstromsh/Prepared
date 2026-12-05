@@ -205,9 +205,98 @@ Presets.DEFAULT_WANT = { flask = 2, elixir = 4, food = 4, weapon = 4, imbue = 4,
 
 -- Adds the consumables WoWSims sets up for a spec (WowSimsPresets.lua);
 -- items already in the preset are kept as they are. Returns how many were added.
+-------------------------------------------------------------------------------
+-- WoWSims setups merged: the setups of one sim that differ only by the weapon
+-- stones (the equipped weapons decide: one or two hands, a blade or a blunt
+-- weapon) or by a potion are one, its stones chosen for the weapons.
+-------------------------------------------------------------------------------
+local BLADE = { [0] = true, [1] = true, [6] = true, [7] = true, [8] = true, [15] = true } -- axes, polearms, swords, daggers
+local BLUNT = { [4] = true, [5] = true, [10] = true } -- maces, staves
+
+local function StoneKind(id)
+	local c = ns.Catalog.Get(id)
+	local n = c and c.k == "weapon" and type(c.n) == "string" and c.n or nil
+	if not n then return nil end
+	if n:find("Elemental Sharpening Stone") then return "any" end
+	if n:find("Sharpening Stone") then return "blade" end
+	if n:find("Weightstone") then return "blunt" end
+end
+local function IsPotion(id) local c = ns.Catalog.Get(id); return c ~= nil and c.k == "potion" end
+
+-- "blade", "blunt", "other" (a melee weapon of another kind, or not known
+-- yet) or nil (no weapon in that hand: a shield, an off-hand item, empty).
+function Presets.WeaponKind(slot)
+	local itemID = GetInventoryItemID and GetInventoryItemID("player", slot == "oh" and 17 or 16)
+	if not itemID then return nil end
+	local fn = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+	if not fn then return "other" end
+	local _, _, _, _, _, classID, subclassID = fn(itemID)
+	if classID == nil then return "other" end
+	if classID ~= 2 then return nil end
+	if BLADE[subclassID] then return "blade" elseif BLUNT[subclassID] then return "blunt" end
+	return "other"
+end
+
+-- The stone of the other family and the same tier (Dense Sharpening Stone /
+-- Dense Weightstone), by its English name.
+local byName
+local function Sibling(id)
+	local c = ns.Catalog.Get(id)
+	if not c then return nil end
+	if not byName then
+		byName = {}
+		for cid, cc in pairs(ns.Catalog.byId or {}) do if cc.n then byName[cc.n] = cid end end
+	end
+	local other = c.n:find("Sharpening Stone") and c.n:gsub("Sharpening Stone", "Weightstone")
+		or c.n:gsub("Weightstone", "Sharpening Stone")
+	return byName[other]
+end
+
+-- The stone of a hand for its weapon, among a merged setup's candidates.
+function Presets.FitStone(slot, candidates)
+	if not candidates or #candidates == 0 then return nil end
+	local kind = Presets.WeaponKind(slot)
+	if kind == nil then return nil end -- no weapon in that hand
+	if kind == "other" then return candidates[1] end
+	for _, id in ipairs(candidates) do
+		local k = StoneKind(id)
+		if k == "any" or k == kind then return id end
+	end
+	for _, id in ipairs(candidates) do
+		local s = Sibling(id)
+		if s and StoneKind(s) == kind then return s end
+	end
+end
+
+local function Merge(members)
+	local first = members[1]
+	local sim = { cls = first.cls, spec = first.spec, members = members, items = {}, stones = { mh = {}, oh = {} } }
+	local seen, stoneSeen = {}, {}
+	for _, m in ipairs(members) do
+		for _, pick in ipairs(m.items) do
+			local id, slot = pick[1], pick[2]
+			if slot and StoneKind(id) then
+				local key = slot .. id
+				if not stoneSeen[key] then stoneSeen[key] = true; table.insert(sim.stones[slot], id) end
+			else
+				local key = id .. ":" .. (slot or "")
+				if not seen[key] then seen[key] = true; sim.items[#sim.items + 1] = pick end
+			end
+		end
+	end
+	return sim
+end
+
 function Presets.ImportWowSims(p, sim)
 	local added = 0
-	for _, pick in ipairs(sim.items) do
+	local picks = {}
+	for _, pick in ipairs(sim.items) do picks[#picks + 1] = pick end
+	-- a merged setup: the stones for the weapons in hand
+	for _, slot in ipairs({ "mh", "oh" }) do
+		local id = sim.stones and Presets.FitStone(slot, sim.stones[slot])
+		if id then picks[#picks + 1] = { id, slot } end
+	end
+	for _, pick in ipairs(picks) do
 		local id, slot = pick[1], pick[2]
 		local exists = false
 		for _, e in ipairs(p.items) do
@@ -224,13 +313,29 @@ function Presets.ImportWowSims(p, sim)
 	return added
 end
 
--- WoWSims setups for the character's class.
-function Presets.WowSimsForClass()
-	local _, classID = ns.ClassInfo()
-	local out = {}
+-- WoWSims setups for the character's class (or classID), merged where
+-- only the weapon stones or a potion set them apart.
+function Presets.WowSimsForClass(classID)
+	if not classID then classID = select(2, ns.ClassInfo()) end
+	local groups, out = {}, {}
 	for _, sim in ipairs(ns.WOWSIMS_PRESETS or {}) do
-		if sim.cls == classID then out[#out + 1] = sim end
+		if sim.cls == classID then
+			local core = {}
+			for _, pick in ipairs(sim.items) do
+				if not (pick[2] and StoneKind(pick[1])) and not IsPotion(pick[1]) then
+					core[#core + 1] = pick[1] .. ":" .. (pick[2] or "")
+				end
+			end
+			table.sort(core)
+			local key = sim.spec .. "|" .. table.concat(core, ",")
+			if not groups[key] then
+				groups[key] = {}
+				out[#out + 1] = groups[key]
+			end
+			table.insert(groups[key], sim)
+		end
 	end
+	for i, members in ipairs(out) do out[i] = #members == 1 and members[1] or Merge(members) end
 	return out
 end
 

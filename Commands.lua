@@ -135,23 +135,31 @@ local function Demo()
 	ns.Print(L["5 made-up characters with their presets: open the presets menu > Prepare for. /prep demo off removes them."])
 end
 
--- /prep sims [class]: the WoWSims setups offered to each class (or one),
--- with their consumables, to check them without a character of each class.
--- The name of a Default setup's tree comes from the game: this class's
--- only; the others show the tree's number.
+-- /prep sims [class]: the WoWSims setups offered to each class (or one), as
+-- the welcome and the menus offer them (merged), with their consumables, to
+-- check them without a character of each class.
 local CLASS_FILES = { [1] = "WARRIOR", [2] = "PALADIN", [3] = "HUNTER", [4] = "ROGUE", [5] = "PRIEST",
 	[7] = "SHAMAN", [8] = "MAGE", [9] = "WARLOCK", [11] = "DRUID" }
 local function Sims(filter)
-	local _, myClass = ns.ClassInfo()
 	filter = (filter or ""):upper()
-	for _, sim in ipairs(ns.WOWSIMS_PRESETS or {}) do
-		local file = CLASS_FILES[sim.cls] or tostring(sim.cls)
+	for _, cls in ipairs({ 1, 2, 3, 4, 5, 7, 8, 9, 11 }) do
+		local file = CLASS_FILES[cls]
 		if filter == "" or file:find(filter, 1, true) then
-			local label = sim.cls == myClass and ns.ConfigUI.SimLabel(sim)
-				or (sim.spec .. " - " .. sim.name .. (sim.tree and (" (tree " .. sim.tree .. ")") or ""))
-			local names = {}
-			for _, pick in ipairs(sim.items) do names[#names + 1] = ns.Catalog.Name(pick[1]) end
-			ns.Print("|cffffd100%s|r %s: %s", file, label, table.concat(names, ", "))
+			for _, sim in ipairs(ns.Presets.WowSimsForClass(cls)) do
+				local names = {}
+				for _, pick in ipairs(sim.items) do
+					names[#names + 1] = ns.Catalog.Name(pick[1]) .. (pick[2] == "oh" and " (OH)" or "")
+				end
+				for _, slot in ipairs({ "mh", "oh" }) do
+					local stones = sim.stones and sim.stones[slot] or {}
+					if #stones > 0 then
+						local s = {}
+						for _, id in ipairs(stones) do s[#s + 1] = ns.Catalog.Name(id) end
+						names[#names + 1] = "|cff66dd66" .. slot:upper() .. ": " .. table.concat(s, " or ") .. "|r"
+					end
+				end
+				ns.Print("|cffffd100%s|r %s: %s", file, ns.ConfigUI.SimLabel(sim), table.concat(names, ", "))
+			end
 		end
 	end
 end
