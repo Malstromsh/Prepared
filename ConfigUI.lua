@@ -1531,7 +1531,7 @@ function ConfigUI.Create()
 	-- no preset while other characters have some: their presets, from
 	-- the header in two clicks
 	f.prepFor = W.Button(page, PREPARE_ICON .. L["Prepare for"], 124, 22)
-	f.prepFor:SetPoint("TOPRIGHT", f.header, "TOPRIGHT", -10, -7)
+	f.prepFor:SetPoint("TOPRIGHT", f.header, "TOPRIGHT", -10, -6)
 	f.prepFor:SetScript("OnClick", function(self)
 		W.OpenMenu(self, function(_, root) ConfigUI.PrepareForMenu(root, true) end)
 	end)
@@ -1814,6 +1814,11 @@ function ConfigUI.Refresh()
 	end
 	for _, w in ipairs({ f.none, f.new, f.classIcon, f.noneSub, f.footHint }) do w:SetShown(not hasPreset) end
 	f.prepFor:SetShown(not hasPreset and #ConfigUI.OthersPresets() > 0)
+	-- the presets dropdown up to what sits on its right: the state and the
+	-- link with a preset, Prepare for (or nothing) without
+	if hasPreset then f.presetBtn:SetPoint("RIGHT", f.statePill, "LEFT", -6, 0)
+	elseif f.prepFor:IsShown() then f.presetBtn:SetPoint("RIGHT", f.prepFor, "LEFT", -6, 0)
+	else f.presetBtn:SetPoint("RIGHT", f.header, "RIGHT", -10, 0) end
 	if not p then return ConfigUI.RefreshNoPreset() end
 	local preparingThis = ns.char.preparing == p.id and not ns.Presets.PreparingFor()
 	f.shopOpen:SetText(PREPARE_ICON .. (preparingThis and L["Stop preparing"] or L["Prepare"]))
