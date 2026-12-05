@@ -10,18 +10,39 @@ function SETUP()
 		local s = WOW.slots[bag] and WOW.slots[bag][slot]
 		if s then return { itemID = s[1], stackCount = s[2], isLocked = false } end
 	end
+	-- the cursor: { id, n, bag, slot } picked up (whole) or split off
 	C_Container.PickupContainerItem = function(bag, slot)
+		WOW.slots[bag] = WOW.slots[bag] or {}
 		local s = WOW.slots[bag][slot]
-		WOW.cursorItem, WOW.cursorCount = s[1], s[2]
+		local c = WOW.cursor
+		if c and not s then
+			-- put down in an empty slot: the split lands there
+			WOW.slots[bag][slot] = { c.id, c.n }
+			local src = WOW.slots[c.bag][c.slot]
+			src[2] = src[2] - c.n
+			WOW.cursor, WOW.cursorItem = nil, nil
+		elseif s and not c then
+			WOW.cursor = { id = s[1], n = s[2], bag = bag, slot = slot, whole = true }
+			WOW.cursorItem = s[1]
+		end
 	end
 	C_Container.SplitContainerItem = function(bag, slot, n)
 		local s = WOW.slots[bag][slot]
-		WOW.cursorItem, WOW.cursorCount = s[1], n
+		WOW.cursor = { id = s[1], n = n, bag = bag, slot = slot }
+		WOW.cursorItem = s[1]
 	end
+	C_Container.GetContainerNumFreeSlots = function(bag) return WOW.slots[bag] and 10 or 0, 0 end
 	function ClickSendMailItemButton(i)
-		WOW.sendMail[i] = { WOW.cursorItem, WOW.cursorCount }
-		WOW.cursorItem = nil
+		local c = WOW.cursor
+		if not c then return end
+		-- the mail takes the whole stack the cursor came from (not a split)
+		local src = WOW.slots[c.bag][c.slot]
+		WOW.sendMail[i] = { src[1], src[2] }
+		WOW.slots[c.bag][c.slot] = nil
+		WOW.cursor, WOW.cursorItem = nil, nil
 	end
+	ClearCursor = function() WOW.cursor, WOW.cursorItem = nil, nil end
+	GetCursorInfo = function() if WOW.cursor then return "item", WOW.cursor.id end end
 	MailFrame = CreateFrame("Frame", "MailFrame")
 	MailFrame.shown = false
 	MailFrameTab2 = CreateFrame("Button", "MailFrameTab2")
@@ -100,7 +121,8 @@ function RUN()
 	check(SendMailSubjectEditBox:GetText():find("Warrior raid"), "the subject")
 	local sent = {}
 	for _, a in pairs(WOW.sendMail) do sent[a[1]] = (sent[a[1]] or 0) + a[2] end
-	eq(sent[MONGOOSE], 5, "5 Mongoose attached (a stack and a split)")
+	eq(sent[MONGOOSE], 5, "5 Mongoose attached (a stack, and 3 split off the 5 into a free slot)")
+	eq(WOW.slots[1][3][2], 2, "the rest of that stack stays in the bags")
 	eq(sent[TITANS], 1, "the Titans attached")
 	check(WOW.cursorItem == nil, "nothing left on the cursor")
 	-- attached, not sent: still here, not to buy

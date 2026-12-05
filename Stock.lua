@@ -396,7 +396,7 @@ local function Steps(plan)
 				local id, count = SlotInfo(bag, slot)
 				if id and ids[id] then
 					local take = math.min(want, count)
-					steps[#steps + 1] = { bag = bag, slot = slot, n = take, whole = take == count }
+					steps[#steps + 1] = { id = id, bag = bag, slot = slot, n = take, whole = take == count }
 					want = want - take
 				end
 			end
@@ -405,19 +405,63 @@ local function Steps(plan)
 	return steps
 end
 
-local function Attach(step)
+local function Pickup(bag, slot) local C = Container(); (C.PickupContainerItem or PickupContainerItem)(bag, slot) end
+local function Split(bag, slot, n) local C = Container(); (C.SplitContainerItem or SplitContainerItem)(bag, slot, n) end
+
+-- An empty slot of an ordinary bag (not a quiver, a soul or herb bag).
+local function EmptySlot()
+	local C = Container()
+	for bag = 0, (NUM_BAG_SLOTS or 4) do
+		local free, kind = 1, 0
+		if C.GetContainerNumFreeSlots then free, kind = C.GetContainerNumFreeSlots(bag) end
+		if (free or 0) > 0 and (kind or 0) == 0 then
+			for slot = 1, NumSlots(bag) do
+				if not SlotInfo(bag, slot) then return bag, slot end
+			end
+		end
+	end
+end
+
+-- A whole stack: picked up, attached.
+local function AttachSlot(bag, slot)
 	local free = FreeAttachment()
 	if not free then return false end
-	local C = Container()
 	ClearCursor()
-	if step.whole then
-		(C.PickupContainerItem or PickupContainerItem)(step.bag, step.slot)
-	else
-		(C.SplitContainerItem or SplitContainerItem)(step.bag, step.slot, step.n)
-	end
+	Pickup(bag, slot)
 	ClickSendMailItemButton(free)
 	if GetCursorInfo() then ClearCursor() end
 	return true
+end
+
+-- Part of a stack: the mail takes no split stack from the cursor (it takes
+-- the whole one), so the part is put in an empty bag slot first, then
+-- attached once it is there. done() when over, either way.
+local SPLIT_WAIT, SPLIT_POLL = 3, 0.1
+local function AttachPart(step, done)
+	local bag, slot = EmptySlot()
+	if not bag then
+		ns.Print("no free bag slot to split %s: attach %d by hand.", ns.Catalog.Name(step.id or 0), step.n)
+		return done()
+	end
+	ClearCursor()
+	Split(step.bag, step.slot, step.n)
+	Pickup(bag, slot)
+	if GetCursorInfo() then ClearCursor() end
+	local waited = 0
+	local function Landed()
+		local id, count, locked = SlotInfo(bag, slot)
+		if id and count == step.n and not locked then
+			AttachSlot(bag, slot)
+			return done()
+		end
+		waited = waited + SPLIT_POLL
+		if waited >= SPLIT_WAIT then
+			ns.Print("the split of %s did not land: attach it by hand.", ns.Catalog.Name(step.id or 0))
+			return done()
+		end
+		C_Timer.After(SPLIT_POLL, Landed)
+	end
+	C_Timer.After(SPLIT_POLL, Landed)
 end
 
 function MailPrep.Fill()
@@ -449,8 +493,12 @@ function MailPrep.Fill()
 			end
 			return
 		end
-		Attach(step)
-		C_Timer.After(STEP, Next)
+		if step.whole then
+			AttachSlot(step.bag, step.slot)
+			C_Timer.After(STEP, Next)
+		else
+			AttachPart(step, function() C_Timer.After(STEP, Next) end)
+		end
 	end
 	Next()
 end
