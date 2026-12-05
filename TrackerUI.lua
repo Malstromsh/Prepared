@@ -202,22 +202,13 @@ function TrackerUI.Create()
 	f:SetClampedToScreen(true)
 	f.gear:SetScript("OnClick", function() ns.ConfigUI.Toggle() end)
 	-- the shopping line sums up; what to get is on the lines (Prepare).
-	-- Preparing, with Auctionator: a click makes what is left to get its
-	-- shopping list
-	f.footer:SetScript("OnClick", function()
+	-- Preparing, with Auctionator: its button makes what is left to get a
+	-- shopping list (the line itself takes no clicks: the tracker drags)
+	f.footer:EnableMouse(false)
+	f.listBtn:SetScript("OnClick", function()
 		local p = ns.Presets.Preparing()
 		if p and ns.Auction.Available() then ns.Auction.ShoppingList(p, ns.Presets.PreparingFor()) end
 	end)
-	f.footer:SetScript("OnEnter", function(self)
-		local p = ns.Presets.Preparing()
-		if not (p and ns.Auction.Available()) then return end
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText("Auctionator")
-		GameTooltip:AddLine("Click: what is left to get as a shopping list, with the counts.", 1, 1, 1, true)
-		GameTooltip:Show()
-	end)
-	f.footer:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	f.listBtn:SetScript("OnClick", function() f.footer:GetScript("OnClick")(f.footer) end)
 	f.listBtn:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText("Auctionator shopping list")

@@ -71,13 +71,10 @@ function RUN()
 	-- to buy: Mongoose 3 x 1g83, Stew 10 x 5s = 5g 99s
 	check(t.footer.text.text:find("to buy: 5g 99s") or t.footer.text.text:find("to buy"), "the cost: " .. tostring(t.footer.text.text))
 	eq(ns.Auction.Cost(p), 3 * 18300 + 10 * 500, "cost in copper")
-	t.footer:Click()
+	check(t.listBtn:IsShown(), "an Auctionator list button on the footer")
+	t.listBtn:Click()
 	check(made and made.name == "Consumables: Raid" and #made.terms == 2 and made.terms[1]:find(";3$"), "the shopping list, with the counts")
 	check(made.temp == true, "a temporary list: Auctionator does not keep it")
-	check(t.listBtn:IsShown(), "an Auctionator list button on the footer")
-	made = nil
-	t.listBtn:Click()
-	check(made and made.name == "Consumables: Raid", "the button makes it too")
 	-- stopping removes it (no leftover lists)
 	local id = ns.char.preparing
 	ns.Presets.SetPreparing(nil)
