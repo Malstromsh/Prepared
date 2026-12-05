@@ -376,13 +376,15 @@ local DUE_STATES = { missing = true, low = true, other = true, notwanted = true,
 
 -- A line: icon, name, time on the right. A compact cell: bigger icon, the
 -- time under it, no name.
--- Preparing: one line per consumable in three columns, the tracker wider
--- (TrackerUI.minWidth): name, "12/20", where the rest comes from.
-local PREP_WIDTH, HOW_W, COUNT_W = 340, 120, 40
+-- Preparing: one line per consumable in three columns: name, "12/20",
+-- where the rest comes from; the tracker widened by that last column only,
+-- as wide as its longest text (TrackerUI.howWidth, TrackerUI.minWidth).
+local COUNT_W, HOW_GAP = 40, 8
 
 local function LayoutRow(row, compact)
-	local key = compact and "compact" or (row.prepCols and "prep" or "list")
-	row.sub:SetShown(key == "prep")
+	local howW = TrackerUI.howWidth or 0
+	local key = compact and "compact" or (row.prepCols and ("prep" .. howW) or "list")
+	row.sub:SetShown(row.prepCols and not compact and true or false)
 	if row.layoutKey == key then return end
 	row.layoutKey = key
 	row.icon:ClearAllPoints()
@@ -403,11 +405,11 @@ local function LayoutRow(row, compact)
 		row.name:SetPoint("LEFT", row.icon, "RIGHT", 5, 0)
 		row.name:SetJustifyH("LEFT")
 		row.right:SetJustifyH("RIGHT")
-		if key == "prep" then
-			row.sub:SetPoint("LEFT", row, "RIGHT", -HOW_W, 0)
+		if row.prepCols then
+			row.sub:SetPoint("LEFT", row, "RIGHT", -howW, 0)
 			row.sub:SetPoint("RIGHT", row, "RIGHT", 0, 0)
-			row.right:SetPoint("RIGHT", row, "RIGHT", -HOW_W - 6, 0)
-			row.name:SetPoint("RIGHT", row, "RIGHT", -HOW_W - 6 - COUNT_W, 0)
+			row.right:SetPoint("RIGHT", row, "RIGHT", -howW - (howW > 0 and HOW_GAP or 0), 0)
+			row.name:SetPoint("RIGHT", row, "RIGHT", -howW - (howW > 0 and HOW_GAP or 0) - COUNT_W, 0)
 		else
 			row.right:SetPoint("RIGHT", row, "RIGHT", 0, 0)
 			row.name:SetPoint("RIGHT", row, "RIGHT", -52, 0)
@@ -602,7 +604,7 @@ function TrackerUI.Refresh()
 	local prep = ns.Presets.Preparing()
 	if prep then return TrackerUI.DrawPreparing(f, prep, look) end
 	if TrackerUI.minWidth then
-		TrackerUI.minWidth = nil
+		TrackerUI.minWidth, TrackerUI.howWidth = nil, nil
 		f:SetWidth(Width())
 	end
 	local rows = ns.Tracker.Rows(p)
@@ -663,12 +665,23 @@ end
 
 function TrackerUI.DrawPreparing(f, p, look)
 	TrackerUI.raidOnly, TrackerUI.allUp = false, false
-	if TrackerUI.minWidth ~= PREP_WIDTH then
-		TrackerUI.minWidth = PREP_WIDTH
-		f:SetWidth(Width())
-	end
 	if not TrackerUI.UpdateShown(p) or not f:IsVisible() then return end
 	local rows = TrackerUI.PrepRows(p)
+	-- the where-from column as wide as its longest text
+	f.measure = f.measure or W.Text(f, "GameFontDisableSmall")
+	f.measure:Hide()
+	local howW = 0
+	if not look.compact then
+		for _, d in ipairs(rows) do
+			f.measure:SetText(PrepHow(d))
+			howW = math.max(howW, math.ceil(tonumber(f.measure:GetStringWidth()) or 0))
+		end
+	end
+	local minWidth = ((look and look.width) or 214) + (howW > 0 and howW + HOW_GAP or 0)
+	if TrackerUI.howWidth ~= howW or TrackerUI.minWidth ~= minWidth then
+		TrackerUI.howWidth, TrackerUI.minWidth = howW, minWidth
+		f:SetWidth(Width())
+	end
 	local forKey = ns.Presets.PreparingFor()
 	local c = ns.Presets.ShoppingCounts(p, forKey)
 	local shopText = c.total > 0 and (c.ready == c.total and "All ready" or (c.ready .. "/" .. c.total .. " ready")) or nil

@@ -40,7 +40,7 @@ function RUN()
 	check(lines[MONGOOSE].prepCols and lines[MONGOOSE].sub.text:find("3 bank") and lines[MONGOOSE].sub.text:find("2 Mule")
 		and lines[MONGOOSE].sub.text:find("3 buy"), "where from, in its column: " .. tostring(lines[MONGOOSE].sub.text))
 	check(lines[TITANS].right.text:find("2/2") and lines[TITANS].sub.text == "", "a full one: nothing to get")
-	check(t.width >= 340, "the tracker wider while preparing")
+	check(t.width > ns.Look().width and t.width < ns.Look().width + 200, "the tracker wider by the where-from column: " .. tostring(t.width))
 	check(t.footer.text.text:find("1/3 ready"), "the summary: " .. tostring(t.footer.text.text))
 	-- hovering a line: its tooltip, no error
 	lines[MONGOOSE].scripts.OnEnter(lines[MONGOOSE])
