@@ -2106,9 +2106,9 @@ function ConfigUI.CreateSettingsPage(f)
 	o.minimap = s:Check(W.Check(s.panel, L["Show the minimap button"], function(checked)
 		ns.Minimap.SetShown(checked)
 	end))
-	s:Sep(L["Item picker"])
+	s:Sep(L["Consumables offered"])
 	o.roles = W.DropButton(s.panel, DROP_W, RolesMenu)
-	s:Row(L["Offers for"], o.roles)
+	s:Row(L["For the roles"], o.roles)
 	o.showAll = s:Check(W.Check(s.panel, L["Show all consumables (every class, role, rank and level)"], function(checked)
 		ns.char.showAll = checked or nil
 		ConfigUI.RefreshSettings()
@@ -2118,7 +2118,7 @@ function ConfigUI.CreateSettingsPage(f)
 		ConfigUI.RefreshSettings()
 	end))
 	o.generalHelp = s:Help(L["Look: the classic look, or EllesmereUI's for its users."],
-		L["Item picker: the list behind Add consumable in the Presets tab. It offers what suits your roles (from your talents, or chosen here) and the best ranks for your level; Show all lifts every filter."],
+		L["Consumables offered: the list behind Add consumable in the Presets tab. It offers what suits your roles (from your talents, or chosen here) and the best ranks for your level; Show all lifts every filter."],
 		L["Minimap button: also in minimap button collectors and info bars (Titan Panel...)."])
 	y = s:Done()
 
@@ -2200,7 +2200,7 @@ function ConfigUI.CreateSettingsPage(f)
 	end))
 	s:Sep(L["Position"])
 	o.rebuffPlace = W.DropButton(s.panel, DROP_W, function(_, root)
-		for _, e in ipairs({ { "free", L["Floating (drag its header)"] }, { "tracker", L["Docked to the tracker (shown with it)"] } }) do
+		for _, e in ipairs({ { "tracker", L["Docked to the tracker (shown with it)"] }, { "free", L["Floating (drag its header)"] } }) do
 			root:CreateRadio(e[2], function() return ns.settings.rebuffPlacement == e[1] end, function()
 				ns.settings.rebuffPlacement = e[1]; ns.Rebuff.Place(); ns.Rebuff.Refresh(); ConfigUI.RefreshSettings()
 			end)
