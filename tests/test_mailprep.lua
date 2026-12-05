@@ -111,8 +111,9 @@ function RUN()
 	for _ in pairs(WOW.sendMail) do m = m + 1 end
 	eq(m, n, "the mail already holds items: left as it is")
 
-	-- the mailbox closed: back to its place, no button
+	-- the mailbox's window hidden: back to its place at once, before the event
 	MailFrame:Hide()
+	if MailFrame.scripts.OnHide then MailFrame.scripts.OnHide(MailFrame) end
+	check(not b:IsShown() and t.point[2] ~= MailFrame, "its place again at once, no button")
 	WOW.Fire("MAIL_CLOSED")
-	check(not b:IsShown() and t.point[2] ~= MailFrame, "its place again, no button")
 end

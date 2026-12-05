@@ -891,6 +891,13 @@ function TrackerUI.OnLogin()
 		TrackerUI.mailOpen = false
 		TrackerUI.Refresh()
 	end)
+	-- the mailbox's window hidden: back at once (the event can come late)
+	if MailFrame and MailFrame.HookScript then
+		MailFrame:HookScript("OnHide", function()
+			TrackerUI.mailOpen = false
+			TrackerUI.Refresh()
+		end)
+	end
 	-- a mail opened or closed: beside the right window
 	if OpenMailFrame and OpenMailFrame.HookScript then
 		OpenMailFrame:HookScript("OnShow", function() TrackerUI.Refresh() end)
