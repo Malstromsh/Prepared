@@ -1441,19 +1441,13 @@ end
 
 -- "12/20 ready, 3 in bank, 5 to get"
 local function ShoppingText(p)
-	local total, ready, bank, get = 0, 0, 0, 0
-	for _, r in ipairs(ns.Presets.Shopping(p)) do
-		if (r.want or 0) > 0 then
-			total = total + 1
-			if r.need == 0 then ready = ready + 1 end
-			if r.fromBank > 0 then bank = bank + 1 end
-			if r.toGet > 0 or r.ask > 0 then get = get + 1 end
-		end
-	end
-	if total == 0 then return W.Color(GREY, "set how many to keep in bags") end
-	local parts = { W.Color(ready == total and GREEN or "ffffff", ready .. "/" .. total .. " ready") }
-	if bank > 0 then parts[#parts + 1] = W.Color(ORANGE, bank .. " in bank") end
-	if get > 0 then parts[#parts + 1] = W.Color(RED, get .. " to get") end
+	local c = ns.Presets.ShoppingCounts(p)
+	if c.total == 0 then return W.Color(GREY, "set how many to keep in bags") end
+	local parts = { W.Color(c.ready == c.total and GREEN or "ffffff", c.ready .. "/" .. c.total .. " ready") }
+	if c.bank > 0 then parts[#parts + 1] = W.Color(ORANGE, c.bank .. " in bank") end
+	if c.mail > 0 then parts[#parts + 1] = W.Color(ORANGE, c.mail .. " in mail") end
+	if c.alt > 0 then parts[#parts + 1] = W.Color(ORANGE, c.alt .. " on alts") end
+	if c.get > 0 then parts[#parts + 1] = W.Color(RED, c.get .. " to get") end
 	return table.concat(parts, ", ")
 end
 

@@ -20,7 +20,9 @@ local function List()
 	for _, r in ipairs(ns.Presets.Shopping(p)) do
 		if r.need > 0 then
 			any = true
-			ns.Print("  %s: %d/%d in bags, %d from bank, %d to get", ns.Catalog.Name(r.id), r.bags, r.want, r.fromBank, r.toGet)
+			local how = {}
+			for _, h in ipairs(ns.Presets.HowToGet(r)) do how[#how + 1] = h[1] end
+			ns.Print("  %s: %d/%d in bags%s", ns.Catalog.Name(r.id), r.bags, r.want, #how > 0 and (", " .. table.concat(how, ", ")) or "")
 		end
 	end
 	if not any then ns.Print("  nothing missing") end

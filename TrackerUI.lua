@@ -174,9 +174,7 @@ function TrackerUI.Create()
 		for _, r in ipairs(ns.Presets.Shopping(p)) do
 			if r.need > 0 then
 				local how = {}
-				if r.fromBank > 0 then how[#how + 1] = r.fromBank .. " from bank" end
-				if r.toGet > 0 then how[#how + 1] = r.toGet .. " to get" end
-				if r.ask > 0 then how[#how + 1] = r.source == "self" and "to conjure" or "ask a warlock" end
+				for _, h in ipairs(ns.Presets.HowToGet(r)) do how[#how + 1] = h[1] end
 				GameTooltip:AddDoubleLine(ns.Catalog.Name(r.id), table.concat(how, ", "), 1, 1, 1, 1, 0.6, 0.2)
 			end
 		end
@@ -580,15 +578,14 @@ function TrackerUI.Refresh()
 	else
 		title, sub = ns.DISPLAY_NAME, "" -- the line below says there is no preset
 	end
-	local fetch, get = 0, 0
-	for _, r in ipairs(ns.Presets.Shopping(p)) do
-		fetch, get = fetch + (r.fromBank > 0 and 1 or 0), get + ((r.toGet > 0 or r.ask > 0) and 1 or 0)
-	end
+	local c = ns.Presets.ShoppingCounts(p)
 	local shopText
-	if fetch + get > 0 and ShopShown(look) then
+	if c.bank + c.mail + c.alt + c.get > 0 and ShopShown(look) then
 		local parts = {}
-		if fetch > 0 then parts[#parts + 1] = fetch .. " in bank" end
-		if get > 0 then parts[#parts + 1] = get .. " to get" end
+		if c.bank > 0 then parts[#parts + 1] = c.bank .. " in bank" end
+		if c.mail > 0 then parts[#parts + 1] = c.mail .. " in mail" end
+		if c.alt > 0 then parts[#parts + 1] = c.alt .. " on alts" end
+		if c.get > 0 then parts[#parts + 1] = c.get .. " to get" end
 		shopText = "Shopping: " .. table.concat(parts, ", ")
 	end
 	-- "all buffs up" only with a preset

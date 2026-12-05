@@ -1,0 +1,46 @@
+-- The account's stock: bags, bank and mailbox of every character (Stock.lua).
+local MONGOOSE, TITANS = 13452, 13510
+
+function RUN()
+	login()
+	local ns = ShConsums
+	local p = ns.Presets.New("Raid")
+	ns.Presets.AddItem(p, MONGOOSE).want = 20
+	ns.Presets.AddItem(p, TITANS).want = 2
+
+	-- this character's bags, remembered for the others
+	WOW.state.bags[MONGOOSE] = 5
+	ns.Stock.ScanBags()
+	eq(ns.char.bags[MONGOOSE], 5, "bags remembered")
+
+	-- this character's mailbox, read when open
+	WOW.inbox = { { [1] = { MONGOOSE, 3 } } }
+	ns.Stock.ScanMail()
+	eq(ns.Stock.Mail(MONGOOSE), 3, "mailbox read")
+
+	-- two other characters: a mule of the same realm and faction, one of the other faction
+	ns.db.chars["Mule-Bite"] = { faction = ns.char.faction, bags = { [MONGOOSE] = 4 }, bank = { [MONGOOSE] = 6, [TITANS] = 1 } }
+	ns.db.chars["Horde-Bite"] = { faction = "Horde", bags = { [MONGOOSE] = 50 } }
+	ns.db.chars["Far-Elsewhere"] = { faction = ns.char.faction, bags = { [MONGOOSE] = 50 } }
+	local alts = ns.Stock.Alts(MONGOOSE)
+	check(#alts == 1 and alts[1].name == "Mule" and alts[1].n == 10, "the mule only: same realm and faction")
+
+	-- the shopping: bags 5, mail 3, mule 10, then 2 to get
+	local row
+	for _, r in ipairs(ns.Presets.Shopping(p)) do if r.id == MONGOOSE then row = r end end
+	check(row.fromMail == 3 and row.fromAlts == 10 and row.toGet == 2, "mail, then the mule, then buy")
+	local how = {}
+	for _, h in ipairs(ns.Presets.HowToGet(row)) do how[#how + 1] = h[1] end
+	eq(table.concat(how, ", "), "3 in the mail, 10 from Mule, 2 to get", "where to get them")
+	local c = ns.Presets.ShoppingCounts(p)
+	check(c.mail == 1 and c.alt == 2 and c.get == 2, "counts: mail 1, alts 2, get 2 (Mongoose, Titans)")
+
+	-- mail sent to the mule: in its mailbox
+	WOW.sendMail = { [1] = { TITANS, 1 } }
+	ns.Stock.OnSendMail("mule")
+	ns.Stock.OnMailSent()
+	eq(ns.db.chars["Mule-Bite"].mail[TITANS], 1, "mail sent to the mule counted in its mailbox")
+	ns.Stock.OnSendMail("Stranger")
+	ns.Stock.OnMailSent()
+	check(ns.db.chars["Stranger-Bite"] == nil, "mail to someone else: nothing")
+end

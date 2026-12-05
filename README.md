@@ -43,8 +43,10 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
   the character sheet. A missing consumable stays in the list, greyed, with the count in the bags. An elixir
   of the same exclusive group (they do not stack) counts as done. Auras are hidden from addons in
   combat: the tracker reads them out of combat and counts down in combat.
-- **Shopping list**: what is missing in the bags and what the bank can cover (the bank is counted
-  each time it is opened; opening it also prints what to take).
+- **Shopping list**: what is missing in the bags and where to find it: the bank, the mailbox, the
+  other characters of the account (same realm and faction: their bags, bank and mailbox), then what
+  is left to get. Each character's bags are remembered as they change, its bank and mailbox when
+  opened; mail sent to one of them counts in its mailbox. Opening the bank prints what to take.
 - **Preparation checklist** (`/cons prep`, or the shopping line of the tracker): for the preset being
   prepared, or every preset combined, each consumable with the count in the bags against the count to
   keep and what is left: take from the bank or get. It follows the bags live.

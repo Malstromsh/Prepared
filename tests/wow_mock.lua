@@ -293,3 +293,10 @@ function ChatFrame_OpenChat(text) WOW.chatBox = text end
 function Ambiguate(name) return (name:gsub("%-[^%-]*$", "")) end
 
 function GetCurrentKeyBoardFocus() return WOW.focus end
+
+-- mail: WOW.inbox = { { [attachment] = { itemID, count } } }, WOW.sendMail = { [slot] = { itemID, count } }
+WOW.inbox, WOW.sendMail = {}, {}
+function GetInboxNumItems() return #WOW.inbox end
+function GetInboxItem(i, a) local m = WOW.inbox[i]; local it = m and m[a]; if it then return "item", it[1], 1, it[2] end end
+function GetSendMailItem(i) local it = WOW.sendMail[i]; if it then return "item", it[1], 1, it[2] end end
+function UnitFactionGroup() return "Alliance", "Alliance" end

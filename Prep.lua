@@ -157,9 +157,9 @@ function Prep.Refresh()
 			row.mark:SetText(r.toGet > 0 and CROSS or WAIT)
 			row.name:SetText(name .. W.Color(GREY, count))
 			local parts = {}
-			if r.fromBank > 0 then parts[#parts + 1] = W.Color(ORANGE, r.fromBank .. " bank") end
-			if r.toGet > 0 then parts[#parts + 1] = W.Color(RED, r.toGet .. " get") end
-			if r.ask > 0 then parts[#parts + 1] = W.Color(BLUE, r.source == "self" and "conjure" or "ask a warlock") end
+			for _, h in ipairs(ns.Presets.HowToGet(r)) do
+				parts[#parts + 1] = W.Color(h[2] == "get" and RED or (h[2] == "ask" and BLUE or ORANGE), h[1])
+			end
 			row.status:SetText(table.concat(parts, " "))
 		end
 		row:Show()

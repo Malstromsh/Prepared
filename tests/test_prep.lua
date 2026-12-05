@@ -60,14 +60,14 @@ function RUN()
 	check(prep.progress.text:find("1 / " .. #rows), "progress: " .. tostring(prep.progress.text))
 	local row
 	for _, r in ipairs(ns.Prep.rows) do if r.data and r.data.id == MONGOOSE then row = r end end
-	check(row and row.status.text:find("2 bank") and row.status.text:find("1 get"), "2 from bank, 1 to get")
+	check(row and row.status.text:find("2 from the bank") and row.status.text:find("1 to get"), "2 from bank, 1 to get")
 
 	-- the bags follow: taking the elixirs out of the bank
 	WOW.state.bags[MONGOOSE] = 3
 	WOW.state.bank[MONGOOSE] = 0
 	ns.char.bank[MONGOOSE] = nil
 	WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
-	check(row.status.text:find("1 get") and not row.status.text:find("bank"), "after the bank: 1 to get")
+	check(row.status.text:find("1 to get") and not row.status.text:find("bank"), "after the bank: 1 to get")
 
 	-- hide ready lines
 	prep.hideDone:SetChecked(true); prep.hideDone:Click()

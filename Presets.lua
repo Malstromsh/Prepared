@@ -356,14 +356,57 @@ function Presets.Shopping(p)
 		if source then
 			-- traded in the raid (healthstones): neither the bank nor a shop
 			rows[#rows + 1] = { id = e.id, want = want, bags = bags, bank = 0, need = need,
-				fromBank = 0, toGet = 0, ask = need, source = source }
+				fromBank = 0, fromMail = 0, fromAlts = 0, alts = {}, toGet = 0, ask = need, source = source }
 		else
+			-- the bank, then the mailbox, then the other characters, then buy
 			local fromBank = math.min(need, bank)
+			local left = need - fromBank
+			local fromMail = math.min(left, ns.Stock.Mail(e.id))
+			left = left - fromMail
+			local alts, fromAlts = {}, 0
+			for _, a in ipairs(left > 0 and ns.Stock.Alts(e.id) or {}) do
+				local take = math.min(left - fromAlts, a.n)
+				if take > 0 then
+					alts[#alts + 1] = { name = a.name, n = take, where = a.mail > 0 and "mail" or (a.bags > 0 and "bags" or "bank") }
+					fromAlts = fromAlts + take
+				end
+			end
 			rows[#rows + 1] = { id = e.id, want = want, bags = bags, bank = bank, need = need,
-				fromBank = fromBank, toGet = need - fromBank, ask = 0 }
+				fromBank = fromBank, fromMail = fromMail, fromAlts = fromAlts, alts = alts,
+				toGet = left - fromAlts, ask = 0 }
 		end
 	end
 	return rows
+end
+
+-- Where a shopping row's missing ones come from: { { text, kind } }, kind
+-- bank / mail / alt / get / ask ("1 from the bank", "3 from Mule (mail)").
+function Presets.HowToGet(r)
+	local out = {}
+	if r.fromBank > 0 then out[#out + 1] = { r.fromBank .. " from the bank", "bank" } end
+	if (r.fromMail or 0) > 0 then out[#out + 1] = { r.fromMail .. " in the mail", "mail" } end
+	for _, a in ipairs(r.alts or {}) do
+		out[#out + 1] = { a.n .. " from " .. a.name .. (a.where == "bags" and "" or (" (" .. a.where .. ")")), "alt" }
+	end
+	if r.toGet > 0 then out[#out + 1] = { r.toGet .. " to get", "get" } end
+	if r.ask > 0 then out[#out + 1] = { r.source == "self" and "to conjure" or "ask a warlock", "ask" } end
+	return out
+end
+
+-- Counts of rows by where their missing ones come from.
+function Presets.ShoppingCounts(p)
+	local c = { total = 0, ready = 0, bank = 0, mail = 0, alt = 0, get = 0 }
+	for _, r in ipairs(Presets.Shopping(p)) do
+		if (r.want or 0) > 0 then
+			c.total = c.total + 1
+			if r.need == 0 then c.ready = c.ready + 1 end
+			if r.fromBank > 0 then c.bank = c.bank + 1 end
+			if (r.fromMail or 0) > 0 then c.mail = c.mail + 1 end
+			if (r.fromAlts or 0) > 0 then c.alt = c.alt + 1 end
+			if r.toGet > 0 or r.ask > 0 then c.get = c.get + 1 end
+		end
+	end
+	return c
 end
 
 function Presets.OnLogin()
