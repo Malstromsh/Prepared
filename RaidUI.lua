@@ -94,7 +94,7 @@ function ConfigUI.ResetRaid(which)
 	local defaults = ns.RaidBuffs.Defaults(ns.ClassInfo())
 	if which == "tracker" then
 		ns.Look().showRaid = ns.LOOK_DEFAULTS.showRaid
-		ns.settings.raidNoPreset = nil
+		ns.settings.raidNoPreset, ns.settings.raidSolo = nil, nil
 	elseif which == "buffs" then
 		cfg.off = defaults.off
 	elseif which == "blessings" then
@@ -138,10 +138,17 @@ function ConfigUI.CreateRaidPage(f)
 		ns.settings.raidNoPreset = checked or nil
 		ns.TrackerUI.Refresh()
 	end), 20)
+	o.solo = s:Check(W.Check(s.panel, L["Also solo: your own class's buffs"], function(checked)
+		ns.settings.raidSolo = checked or nil
+		ns.Presets.Changed()
+		ns.TrackerUI.Refresh()
+		ConfigUI.RefreshRaid()
+	end), 20)
 	s:Help(L["The tracker lists the buffs below in a group, under the consumables."],
 		L["Only what the group can give: Fortitude with a priest in the group, Battle Shout with a warrior in your party."],
-		L["Without an active preset, the tracker shows only the raid buffs (Even without an active preset)."])
-	o.trackerReset = ResetButton(content, s, L["Raid buffs shown in the tracker, not without an active preset."],
+		L["Without an active preset, the tracker shows only the raid buffs (Even without an active preset)."],
+		L["Also solo: only your own class's buffs that your character knows (Divine Spirit and Kings are talents)."])
+	o.trackerReset = ResetButton(content, s, L["Raid buffs shown in the tracker, not without an active preset, not solo."],
 		function() ConfigUI.ResetRaid("tracker") end)
 	y = s:Done()
 
@@ -344,6 +351,8 @@ function ConfigUI.RefreshRaid()
 	o.show:SetChecked(look.showRaid)
 	o.noPreset:SetChecked(ns.settings.raidNoPreset)
 	o.noPreset:SetEnabled(look.showRaid and true or false)
+	o.solo:SetChecked(ns.settings.raidSolo)
+	o.solo:SetEnabled(look.showRaid and true or false)
 	for key, row in pairs(o.buffs) do
 		local expected = not cfg.off[key]
 		row.check:SetChecked(expected)

@@ -427,7 +427,6 @@ ns.AddLocale("frFR", {
 	["Show the raid buffs in the tracker"] = "Afficher les buffs de raid dans le tracker",
 	["The tracker lists the buffs below in a group, under the consumables."] = "Le tracker liste les buffs ci-dessous en groupe, sous les consommables.",
 	["Only what the group can give: Fortitude with a priest in the group, Battle Shout with a warrior in your party."] = "Seulement ce que le groupe peut donner : Robustesse avec un prêtre dans le groupe, Cri de guerre avec un guerrier dans votre groupe.",
-	["Raid buffs shown in the tracker, not without an active preset."] = "Buffs de raid affichés dans le tracker, pas sans preset actif.",
 	["Expected buffs"] = "Buffs attendus",
 	["Expected when someone in the group can give it; untick a buff you do not want asked for."] = "Attendu quand quelqu'un du groupe peut le donner ; décochez un buff que vous ne voulez pas réclamer.",
 	["A healthstone is expected in your bags when a warlock is in the group; untick it if you do not use them."] = "Une pierre de soins est attendue dans vos sacs quand un démoniste est dans le groupe ; décochez si vous ne vous en servez pas.",
@@ -584,6 +583,9 @@ ns.AddLocale("frFR", {
 	["Order: first the instant buffs that would cancel a meal (scrolls, rums, chili...), then weapon stones and oils (standing), then the food, then the elixirs while eating, and the flask last."] = "Ordre : d'abord les buffs instantanés qui annuleraient un repas (parchemins, rhums, chili...), puis pierres et huiles d'arme (debout), puis la nourriture, puis les élixirs pendant le repas, et le flacon en dernier.",
 	["elixir (fine while eating)"] = "élixir (possible en mangeant)",
 	["flask, last (fine while eating)"] = "flacon, en dernier (possible en mangeant)",
+	["Raid buffs shown in the tracker, not without an active preset, not solo."] = "Buffs de raid affichés dans le tracker, pas sans preset actif, pas en solo.",
+	["Also solo: your own class's buffs"] = "Aussi en solo : les buffs de votre classe",
+	["Also solo: only your own class's buffs that your character knows (Divine Spirit and Kings are talents)."] = "Aussi en solo : seulement les buffs de votre classe que votre personnage connaît (Esprit divin et Rois sont des talents).",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",

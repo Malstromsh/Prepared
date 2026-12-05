@@ -114,8 +114,28 @@ end
 -------------------------------------------------------------------------------
 -- Group
 -------------------------------------------------------------------------------
+-- The player knows one of a family's spells (Divine Spirit and Kings are
+-- talents): asked of the own class's buffs when solo. Kept until the
+-- spells change.
+local known = {}
+function RaidBuffs.Knows(key)
+	if known[key] == nil then
+		local fam, found = FAMILIES[key], false
+		local fn = IsPlayerSpell or IsSpellKnown
+		if fam and fn then
+			for _, id in ipairs(fam.ids) do
+				local ok, yes = pcall(fn, id)
+				if ok and yes then found = true break end
+			end
+		end
+		known[key] = found
+	end
+	return known[key]
+end
+
 -- { classes = { CLASS = count }, party = { CLASS = count } (the player's
--- party, for Battle Shout), size } or nil when solo.
+-- party, for Battle Shout), size } or nil when solo; solo with the setting
+-- (Raid buffs tab), the player alone, solo = true: its own class's buffs.
 function RaidBuffs.Roster()
 	local classes, party = {}, {}
 	local function add(set, class) if class then set[class] = (set[class] or 0) + 1 end end
@@ -140,6 +160,14 @@ function RaidBuffs.Roster()
 			end
 		end
 		return { classes = classes, party = classes }
+	end
+	if ns.settings.raidSolo then
+		local _, class = UnitClass("player")
+		class = ns.Public(class)
+		if class then
+			local me = { [class] = 1 }
+			return { classes = me, party = me, size = 1, solo = true }
+		end
 	end
 	return nil
 end
@@ -232,6 +260,7 @@ function RaidBuffs.Rows(p)
 	for _, key in ipairs(RaidBuffs.BUFF_ORDER) do
 		local fam = FAMILIES[key]
 		local present = (fam.party and roster.party or roster.classes)[fam.class]
+		if roster.solo and present then present = RaidBuffs.Knows(key) end
 		if present and not cfg.off[key] then
 			local rec = Alive(snap[key], now)
 			add(key, rec, StateOf(rec, now))
@@ -240,8 +269,14 @@ function RaidBuffs.Rows(p)
 	-- blessings: the first ones of the list, one per paladin
 	local paladins = roster.classes.PALADIN or 0
 	local listed = {}
+	local order = cfg.blessings
+	if roster.solo and paladins > 0 then
+		-- alone: the first blessing of the list the paladin knows
+		order = {}
+		for _, key in ipairs(cfg.blessings) do if RaidBuffs.Knows(key) then order[#order + 1] = key end end
+	end
 	if paladins > 0 then
-		for i, key in ipairs(cfg.blessings) do
+		for i, key in ipairs(order) do
 			listed[key] = true
 			local rec = Alive(snap[key], now)
 			if i <= paladins then add(key, rec, StateOf(rec, now))
@@ -280,6 +315,11 @@ function RaidBuffs.Status(key)
 	end
 	local fam = FAMILIES[key]
 	if roster and fam then out.count = (fam.party and roster.party or roster.classes)[fam.class] or 0 end
+	-- alone: a group only for the own class's buffs it knows
+	if roster and roster.solo then
+		if out.count > 0 and not RaidBuffs.Knows(key) then out.count = 0 end
+		out.group = out.count > 0
+	end
 	local now = GetTime()
 	out.rec = Alive(RaidBuffs.snapshot[key], now)
 	if out.rec and out.rec.expires and out.rec.expires > 0 then out.left = out.rec.expires - now end
@@ -304,6 +344,7 @@ function RaidBuffs.OnLogin()
 	ns.On("PLAYER_REGEN_ENABLED", function() RaidBuffs.probedThisFight = false; snapshot() end)
 	ns.On("PLAYER_REGEN_DISABLED", function() RaidBuffs.probedThisFight = false end)
 	ns.On("GROUP_ROSTER_UPDATE", snapshot)
+	ns.On("SPELLS_CHANGED", function() known = {} end)
 	ns.On("PLAYER_ENTERING_WORLD", snapshot)
 	RaidBuffs.Snapshot()
 end
