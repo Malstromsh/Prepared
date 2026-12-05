@@ -7,7 +7,8 @@ import os, sys, glob
 import lupa.lua51 as lupa
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ADDON = os.path.basename(ROOT)
+# the addon's name: its .toc's (the folder's in the game)
+ADDON = [f[:-4] for f in os.listdir(ROOT) if f.endswith(".toc")][0]
 
 HELPERS = r'''
 TESTS = { passed = 0, failed = 0, failures = {} }
@@ -21,7 +22,7 @@ function chatContains(pattern)
   return false
 end
 function login()
-  WOW.Fire("ADDON_LOADED", "ShConsums")
+  WOW.Fire("ADDON_LOADED", ADDON_NAME)
   WOW.Fire("PLAYER_LOGIN")
   WOW.Advance(1)
 end
@@ -29,7 +30,7 @@ end
 
 def toc_files():
     files = []
-    for line in open(os.path.join(ROOT, "ShConsums.toc"), encoding="utf-8"):
+    for line in open(os.path.join(ROOT, ADDON + ".toc"), encoding="utf-8"):
         line = line.strip()
         # the embedded libraries: stood in for by the mock
         if line and not line.startswith("#") and not line.startswith("Libs"):
@@ -39,6 +40,7 @@ def toc_files():
 def run_test(path):
     lua = lupa.LuaRuntime(unpack_returned_tuples=True)
     lua.execute(open(os.path.join(ROOT, "tests", "wow_mock.lua"), encoding="utf-8").read())
+    lua.globals().ADDON_NAME = ADDON
     lua.execute(HELPERS)
     lua.execute(open(path, encoding="utf-8").read())
     g = lua.globals()
@@ -46,7 +48,7 @@ def run_test(path):
     ns = lua.table()
     loader = lua.eval("function(src, name) local fn, err = loadstring(src, '@' .. name); if not fn then error(err) end; return fn end")
     for f in toc_files():
-        loader(open(os.path.join(ROOT, f), encoding="utf-8").read(), f)("ShConsums", ns)
+        loader(open(os.path.join(ROOT, f), encoding="utf-8").read(), f)(ADDON, ns)
     g.RUN()
     t = g.TESTS
     return t.passed, t.failed, list(t.failures.values())
