@@ -256,6 +256,32 @@ end
 
 -- Where a consumable comes from when it is not bought or crafted:
 -- "warlock" for healthstones (traded in the raid, they cannot be banked).
+-- Whether an item can change hands (mail, auction house, trade): false and
+-- why ("bop": binds when picked up, "quest", "conjured"), true, or nil
+-- while the game has not loaded it. Kept once known.
+local tradable, tradableWhy = {}, {}
+function Catalog.Tradable(id)
+	if tradable[id] ~= nil then return tradable[id], tradableWhy[id] end
+	local info = C_Item and C_Item.GetItemInfo or GetItemInfo
+	if not info then return nil end
+	local name, _, _, _, _, _, _, _, _, _, _, _, _, bindType = info(id)
+	if not name then
+		if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+		return nil
+	end
+	local why
+	if bindType == 1 then why = "bop" elseif bindType == 4 then why = "quest" end
+	-- conjured: told by its tooltip ("Conjured Item"), when the game gives it
+	if not why and ITEM_CONJURED and C_TooltipInfo and C_TooltipInfo.GetItemByID then
+		local ok, data = pcall(C_TooltipInfo.GetItemByID, id)
+		for _, line in ipairs(ok and data and data.lines or {}) do
+			if line.leftText == ITEM_CONJURED then why = "conjured" break end
+		end
+	end
+	tradable[id], tradableWhy[id] = why == nil, why
+	return why == nil, why
+end
+
 function Catalog.Source(id)
 	local c = byId[id]
 	if c and c.k == "conjured" and c.n:find("Healthstone") then

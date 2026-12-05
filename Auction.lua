@@ -26,7 +26,7 @@ end
 function Auction.Cost(p, forKey)
 	local total, unknown = 0, 0
 	for _, r in ipairs(ns.Presets.Shopping(p, forKey)) do
-		if r.toGet > 0 then
+		if r.toGet > 0 and not r.untradable then
 			local price = Auction.Price(r.id)
 			if price then total = total + price * r.toGet else unknown = unknown + 1 end
 		end
@@ -59,6 +59,11 @@ end
 -- Searches an item at the open auction house: Auctionator's Shopping tab
 -- (with the count left to buy, as in the list), else the game's own search.
 function Auction.Search(id)
+	local canMove, why = ns.Catalog.Tradable(id)
+	if canMove == false then
+		return ns.Print("%s is not sold at the auction house (%s).", ns.Catalog.Name(id),
+			why == "conjured" and "conjured" or (why == "quest" and "a quest item" or "binds when picked up"))
+	end
 	local name = ns.Catalog.GameName(id)
 	if not name then return ns.Print("the item's name is not loaded yet: try again in a moment.") end
 	local api = API()
@@ -125,7 +130,7 @@ function Auction.ShoppingList(p, forKey)
 	end
 	local terms, skipped = {}, 0
 	for _, r in ipairs(ns.Presets.Shopping(p, forKey)) do
-		if r.toGet > 0 then
+		if r.toGet > 0 and not r.untradable then
 			local name = ns.Catalog.GameName(r.id)
 			if name then
 				terms[#terms + 1] = api.ConvertToSearchString(CALLER, { searchString = name, isExact = true, quantity = r.toGet })

@@ -588,6 +588,7 @@ function ConfigUI.ReadyText(q, key)
 	local c = ns.Presets.ShoppingCounts(q, key)
 	if c.total == 0 then return W.Color(GREY, "nothing set") end
 	if c.get > 0 then return W.Color(RED, c.get .. " to get") end
+	if c.farm > 0 then return W.Color("8888ff", c.farm .. " to farm") end
 	if c.ready < c.total then return W.Color(ORANGE, (c.total - c.ready) .. " to fetch") end
 	return W.Color(GREEN, "ready")
 end
@@ -1615,6 +1616,7 @@ local function ShoppingText(p)
 	if c.mail > 0 then parts[#parts + 1] = W.Color(ORANGE, c.mail .. " in mail") end
 	if c.alt > 0 then parts[#parts + 1] = W.Color(ORANGE, c.alt .. " on alts") end
 	if c.get > 0 then parts[#parts + 1] = W.Color(RED, c.get .. " to get") end
+	if c.farm > 0 then parts[#parts + 1] = W.Color("8888ff", c.farm .. " to farm") end
 	return table.concat(parts, ", ")
 end
 

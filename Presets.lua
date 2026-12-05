@@ -371,8 +371,10 @@ function Presets.Shopping(p, forKey)
 			local left = need - fromBank
 			local fromMail = math.min(left, ns.Stock.Mail(e.id))
 			left = left - fromMail
+			-- bound or conjured: no other character can send it, no shop sells it
+			local canMove, why = ns.Catalog.Tradable(e.id)
 			local alts, fromAlts = {}, 0
-			for _, a in ipairs(left > 0 and ns.Stock.Alts(e.id) or {}) do
+			for _, a in ipairs(left > 0 and canMove ~= false and ns.Stock.Alts(e.id) or {}) do
 				local take = math.min(left - fromAlts, a.n)
 				if take > 0 then
 					alts[#alts + 1] = { name = a.name, n = take, where = a.mail > 0 and "mail" or (a.bags > 0 and "bags" or "bank") }
@@ -381,7 +383,7 @@ function Presets.Shopping(p, forKey)
 			end
 			rows[#rows + 1] = { id = e.id, want = want, bags = bags, bank = bank, need = need,
 				fromBank = fromBank, fromMail = fromMail, fromAlts = fromAlts, alts = alts,
-				toGet = left - fromAlts, ask = 0 }
+				toGet = left - fromAlts, ask = 0, untradable = canMove == false and why or nil }
 		end
 	end
 	return rows
@@ -407,17 +409,21 @@ function Presets.ShoppingFor(p, forKey)
 			local left = need - fromBank
 			local fromMail = math.min(left, mail)
 			left = left - fromMail
+			-- bound or conjured: only what it has itself counts (no mail from
+			-- here or the others, no shop)
+			local canMove, why = ns.Catalog.Tradable(id)
+			local moves = canMove ~= false
 			-- this character: its bags (and the mail being written), its bank,
 			-- then its mailbox (bought at the auction house for the other one)
-			local fromHereBags = math.min(left, ns.Stock.Bags(id) + ns.Stock.Attached(id))
+			local fromHereBags = moves and math.min(left, ns.Stock.Bags(id) + ns.Stock.Attached(id)) or 0
 			left = left - fromHereBags
-			local fromHereBank = math.min(left, ns.Stock.Bank(id))
+			local fromHereBank = moves and math.min(left, ns.Stock.Bank(id)) or 0
 			left = left - fromHereBank
 			local fromHere = fromHereBags + fromHereBank
-			local fromHereMail = math.min(left, ns.Stock.Mail(id))
+			local fromHereMail = moves and math.min(left, ns.Stock.Mail(id)) or 0
 			left = left - fromHereMail
 			local alts, fromAlts = {}, 0
-			for _, a in ipairs(left > 0 and ns.Stock.Alts(id, forKey) or {}) do
+			for _, a in ipairs(left > 0 and moves and ns.Stock.Alts(id, forKey) or {}) do
 				local take = math.min(left - fromAlts, a.n)
 				if take > 0 then
 					alts[#alts + 1] = { name = a.name, n = take, where = a.mail > 0 and "mail" or (a.bags > 0 and "bags" or "bank") }
@@ -427,10 +433,22 @@ function Presets.ShoppingFor(p, forKey)
 			rows[#rows + 1] = { id = id, want = want, bags = bags, bank = bank, need = need, fromBank = fromBank,
 				fromMail = fromMail, fromHere = fromHere, fromHereBags = fromHereBags, fromHereBank = fromHereBank,
 				fromHereMail = fromHereMail, fromAlts = fromAlts, alts = alts, toGet = left - fromAlts, ask = 0,
-				forName = target.name or forKey }
+				forName = target.name or forKey, untradable = not moves and why or nil }
 		end
 	end
 	return rows
+end
+
+-- What is left: to buy, or to farm (bound: no shop sells it) or conjure.
+local UNTRADABLE = { bop = "binds when picked up", quest = "a quest item", conjured = "conjured" }
+function Presets.ToGetText(r)
+	local n = r.toGet
+	if r.untradable == "conjured" then
+		return { n .. " to conjure (" .. UNTRADABLE.conjured .. ": no mail, no auction house)", "farm", n .. " conjure" }
+	elseif r.untradable then
+		return { n .. " to farm (" .. UNTRADABLE[r.untradable] .. ": no mail, no auction house)", "farm", n .. " farm" }
+	end
+	return { n .. " to buy", "get", n .. " buy" }
 end
 
 -- Where a shopping row's missing ones come from: { { text, kind } }, kind
@@ -453,7 +471,7 @@ function Presets.HowToGet(r)
 		for _, a in ipairs(r.alts or {}) do
 			add(a.n, a.name, a.where, "alt", "in " .. a.name .. "'s " .. (a.where == "mail" and "mailbox" or a.where))
 		end
-		if r.toGet > 0 then out[#out + 1] = { r.toGet .. " to buy", "get", r.toGet .. " buy" } end
+		if r.toGet > 0 then out[#out + 1] = Presets.ToGetText(r) end
 		if r.ask > 0 then
 			local full = r.source == "self" and "to conjure" or (r.source == "other" and "to conjure (its own)" or "ask a warlock")
 			out[#out + 1] = { full, "ask", r.source == "warlock" and "warlock" or "conjure" }
@@ -469,7 +487,7 @@ function Presets.HowToGet(r)
 	for _, a in ipairs(r.alts or {}) do
 		out[#out + 1] = { a.n .. " from " .. a.name .. (a.where == "bags" and "" or (" (" .. a.where .. ")")), "alt", a.n .. " " .. a.name }
 	end
-	if r.toGet > 0 then out[#out + 1] = { r.toGet .. " to get", "get", r.toGet .. " buy" } end
+	if r.toGet > 0 then out[#out + 1] = Presets.ToGetText(r) end
 	if r.ask > 0 then
 		local full = r.source == "self" and "to conjure" or (r.source == "other" and "to conjure (its own)" or "ask a warlock")
 		out[#out + 1] = { full, "ask", r.source == "warlock" and "warlock" or "conjure" }
@@ -479,7 +497,7 @@ end
 
 -- Counts of rows by where their missing ones come from.
 function Presets.ShoppingCounts(p, forKey)
-	local c = { total = 0, ready = 0, bank = 0, mail = 0, alt = 0, get = 0 }
+	local c = { total = 0, ready = 0, bank = 0, mail = 0, alt = 0, get = 0, farm = 0 }
 	for _, r in ipairs(Presets.Shopping(p, forKey)) do
 		if (r.want or 0) > 0 then
 			c.total = c.total + 1
@@ -487,7 +505,8 @@ function Presets.ShoppingCounts(p, forKey)
 			if r.fromBank > 0 then c.bank = c.bank + 1 end
 			if (r.fromMail or 0) > 0 then c.mail = c.mail + 1 end
 			if (r.fromAlts or 0) > 0 or (r.fromHere or 0) > 0 or (r.fromHereMail or 0) > 0 then c.alt = c.alt + 1 end
-			if r.toGet > 0 or r.ask > 0 then c.get = c.get + 1 end
+			if r.untradable and r.toGet > 0 then c.farm = c.farm + 1
+			elseif r.toGet > 0 or r.ask > 0 then c.get = c.get + 1 end
 		end
 	end
 	return c

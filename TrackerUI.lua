@@ -546,7 +546,7 @@ end
 
 -- A line being prepared: where the missing ones come from, short ("16 Chat,
 -- 4 buy"); the tooltip says it in full.
-local HOW_COLORS = { bank = ORANGE, mail = ORANGE, here = GREEN, alt = ORANGE, get = RED, ask = "8888ff" }
+local HOW_COLORS = { bank = ORANGE, mail = ORANGE, here = GREEN, alt = ORANGE, get = RED, ask = "8888ff", farm = "8888ff" }
 local function PrepHow(d)
 	local parts = {}
 	for _, h in ipairs(d.how) do parts[#parts + 1] = W.Color(HOW_COLORS[h[2]] or GREY, h[3] or h[1]) end
@@ -784,12 +784,13 @@ function TrackerUI.Refresh()
 	end
 	local c = ns.Presets.ShoppingCounts(p)
 	local shopText
-	if c.bank + c.mail + c.alt + c.get > 0 and ShopShown(look) then
+	if c.bank + c.mail + c.alt + c.get + c.farm > 0 and ShopShown(look) then
 		local parts = {}
 		if c.bank > 0 then parts[#parts + 1] = c.bank .. " in bank" end
 		if c.mail > 0 then parts[#parts + 1] = c.mail .. " in mail" end
 		if c.alt > 0 then parts[#parts + 1] = c.alt .. " on alts" end
 		if c.get > 0 then parts[#parts + 1] = c.get .. " to get" end
+		if c.farm > 0 then parts[#parts + 1] = c.farm .. " to farm" end
 		shopText = "Shopping: " .. table.concat(parts, ", ")
 	end
 	-- "all buffs up" only with a preset

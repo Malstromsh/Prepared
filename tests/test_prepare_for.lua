@@ -99,4 +99,22 @@ function RUN()
 	check(ShConsumsConfig.shopOpen.text:find("Prepare$"), "own preset: Prepare, not Stop")
 	ShConsumsConfig.shopOpen:Click()
 	check(ns.char.preparing == mine.id and P.PreparingFor() == nil, "now its own")
+
+	-- a bound item (binds when picked up): neither this character nor the
+	-- others can send it, no shop sells it: to farm
+	C_Item.GetItemInfo = function(id)
+		return "Item " .. id, nil, 1, 1, 1, "", "", 20, "", 0, 0, 0, 0, id == TITANS and 1 or 0
+	end
+	ns.char.mail = {}
+	for _, r in ipairs(P.Shopping(raid, "Jaina-Bite")) do rows[r.id] = r end
+	local tit = rows[TITANS]
+	check(tit.fromHere == 0 and tit.fromAlts == 0 and tit.toGet == tit.need and tit.untradable == "bop",
+		"bound: nothing from here or the others, all to farm")
+	local short = P.HowToGet(tit)
+	eq(short[#short][3], tit.toGet .. " farm", "said: farm")
+	check(short[#short][1]:find("binds when picked up"), "and why, in full")
+	check(rows[MONGOOSE].fromHere > 0, "a tradable one still comes from here")
+	ns.Auction.Search(TITANS)
+	check(chatContains("not sold at the auction house"), "no auction house search for it")
+	C_Item.GetItemInfo = nil
 end

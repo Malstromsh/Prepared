@@ -50,7 +50,7 @@ function RUN()
 	check(row.fromMail == 3 and row.fromAlts == 10 and row.toGet == 2, "mail, then the mule, then buy")
 	local how = {}
 	for _, h in ipairs(ns.Presets.HowToGet(row)) do how[#how + 1] = h[1] end
-	eq(table.concat(how, ", "), "3 in the mail, 10 from Mule, 2 to get", "where to get them")
+	eq(table.concat(how, ", "), "3 in the mail, 10 from Mule, 2 to buy", "where to get them")
 	local c = ns.Presets.ShoppingCounts(p)
 	check(c.mail == 1 and c.alt == 2 and c.get == 2, "counts: mail 1, alts 2, get 2 (Mongoose, Titans)")
 
