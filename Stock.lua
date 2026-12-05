@@ -271,3 +271,176 @@ function Stock.OnLogin()
 	if hooksecurefunc then HookChatFrames() end
 end
 ns.RegisterModule(Stock)
+
+-------------------------------------------------------------------------------
+-- MailPrep: preparing for another character, at the mailbox: one click fills a mail
+-- to it (name, subject, and what this character's bags hold of what it
+-- needs, split to the counts). Sending stays the player's own click.
+-- Here rather than in a file of its own: a new file needs the game
+-- restarted, a reload is not enough.
+-------------------------------------------------------------------------------
+local MailPrep = {}
+ns.MailPrep = MailPrep
+
+local STEP = 0.25 -- between two attachments: the bag slot unlocks
+
+local function Container() return C_Container or {} end
+
+local function SlotInfo(bag, slot)
+	local C = Container()
+	if C.GetContainerItemInfo then
+		local info = C.GetContainerItemInfo(bag, slot)
+		if info then return info.itemID, info.stackCount or 1, info.isLocked end
+		return nil
+	end
+	if GetContainerItemInfo then
+		local _, count, locked, _, _, _, _, _, _, itemID = GetContainerItemInfo(bag, slot)
+		return itemID, count or 1, locked
+	end
+end
+
+local function NumSlots(bag)
+	local C = Container()
+	if C.GetContainerNumSlots then return C.GetContainerNumSlots(bag) or 0 end
+	return GetContainerNumSlots and GetContainerNumSlots(bag) or 0
+end
+
+local function FreeAttachment()
+	for i = 1, (ATTACHMENTS_MAX_SEND or 12) do
+		if not GetSendMailItem(i) then return i end
+	end
+end
+
+local function Attached()
+	for i = 1, (ATTACHMENTS_MAX_SEND or 12) do
+		if GetSendMailItem(i) then return true end
+	end
+	return false
+end
+
+-- What to send from the bags: { id, n } per item, and how many wait in
+-- this character's own mailbox (bought at the auction house: to take first).
+function MailPrep.Plan()
+	local p, key = ns.Presets.Preparing(), ns.Presets.PreparingFor()
+	if not (p and key) then return nil end
+	local out, inMail = {}, 0
+	for _, r in ipairs(ns.Presets.Shopping(p, key)) do
+		local fromBags = math.min(r.fromHere or 0, ns.Stock.Bags(r.id))
+		if fromBags > 0 then out[#out + 1] = { id = r.id, n = fromBags } end
+		inMail = inMail + (r.fromHereMail or 0)
+	end
+	return out, inMail, p, key
+end
+
+-- The bag slots to take each item from: whole stacks, the last one split.
+local function Steps(plan)
+	local steps, max = {}, ATTACHMENTS_MAX_SEND or 12
+	for _, item in ipairs(plan) do
+		local want, ids = item.n, {}
+		for _, i in ipairs(ns.Catalog.Equivalents(item.id)) do ids[i] = true end
+		for bag = 0, (NUM_BAG_SLOTS or 4) do
+			for slot = 1, NumSlots(bag) do
+				if want <= 0 or #steps >= max then break end
+				local id, count = SlotInfo(bag, slot)
+				if id and ids[id] then
+					local take = math.min(want, count)
+					steps[#steps + 1] = { bag = bag, slot = slot, n = take, whole = take == count }
+					want = want - take
+				end
+			end
+		end
+	end
+	return steps
+end
+
+local function Attach(step)
+	local free = FreeAttachment()
+	if not free then return false end
+	local C = Container()
+	ClearCursor()
+	if step.whole then
+		(C.PickupContainerItem or PickupContainerItem)(step.bag, step.slot)
+	else
+		(C.SplitContainerItem or SplitContainerItem)(step.bag, step.slot, step.n)
+	end
+	ClickSendMailItemButton(free)
+	if GetCursorInfo() then ClearCursor() end
+	return true
+end
+
+function MailPrep.Fill()
+	local plan, inMail, p, key = MailPrep.Plan()
+	if not plan then return end
+	local name = ns.db.chars[key] and ns.db.chars[key].name or key
+	if Attached() then return ns.Print("the mail already holds items: send it or take them out first.") end
+	if #plan == 0 then
+		if inMail > 0 then return ns.Print("%d still in this character's mailbox: take them, then fill the mail.", inMail) end
+		return ns.Print("nothing in the bags to send to %s.", name)
+	end
+	if MailFrameTab2 and MailFrameTab2.Click then MailFrameTab2:Click() end
+	if SendMailNameEditBox then SendMailNameEditBox:SetText(name) end
+	if SendMailSubjectEditBox then SendMailSubjectEditBox:SetText(ns.DISPLAY_NAME .. ": " .. p.name) end
+	local steps = Steps(plan)
+	local i = 0
+	local function Next()
+		i = i + 1
+		local step = steps[i]
+		if not step or not (MailFrame and MailFrame:IsShown()) then
+			if inMail > 0 then
+				ns.Print("%d more in this character's mailbox: take them for another mail.", inMail)
+			end
+			return
+		end
+		Attach(step)
+		C_Timer.After(STEP, Next)
+	end
+	Next()
+end
+
+-- The button, above the mail window's right corner while preparing for
+-- another character.
+local function Button()
+	if MailPrep.button or not MailFrame then return MailPrep.button end
+	local b = ns.Widgets.Button(MailFrame, "", 170, 22)
+	b:SetPoint("BOTTOMRIGHT", MailFrame, "TOPRIGHT", -4, 2)
+	b:SetScript("OnClick", MailPrep.Fill)
+	b:SetScript("OnEnter", function(self)
+		local plan, inMail, p = MailPrep.Plan()
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText("Fill the mail")
+		GameTooltip:AddLine("To the character you prepare " .. (p and p.name or "") .. " for: its name, a subject, "
+			.. "and what your bags hold of what it needs. You check, then click Send.", 1, 1, 1, true)
+		for _, item in ipairs(plan or {}) do
+			GameTooltip:AddLine(item.n .. " " .. ns.Catalog.Name(item.id), 0.8, 0.8, 0.8)
+		end
+		if (inMail or 0) > 0 then
+			GameTooltip:AddLine(inMail .. " in your mailbox: take them first.", 1, 0.6, 0.2, true)
+		end
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	MailPrep.button = b
+	return b
+end
+
+function MailPrep.Update()
+	local open = MailFrame and MailFrame:IsShown()
+	local plan, inMail, _, key = MailPrep.Plan()
+	local show = open and plan ~= nil and (#plan > 0 or inMail > 0)
+	local b = (show or MailPrep.button) and Button()
+	if not b then return end
+	if show then
+		local name = ns.db.chars[key] and ns.db.chars[key].name or key
+		b:SetText("|TInterface\\GossipFrame\\VendorGossipIcon:14:14:0:0|t Fill mail to " .. name)
+	end
+	b:SetShown(show and true or false)
+end
+
+function MailPrep.OnLogin()
+	local update = ns.Debounce(0.2, MailPrep.Update)
+	ns.On("MAIL_SHOW", update)
+	ns.On("MAIL_CLOSED", function() if MailPrep.button then MailPrep.button:Hide() end end)
+	ns.Presets.Listen(update)
+	ns.Stock.Listen(update)
+end
+ns.RegisterModule(MailPrep)
