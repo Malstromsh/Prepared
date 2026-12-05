@@ -1240,7 +1240,6 @@ function ConfigUI.Create()
 	end, function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
 	if f.CloseButton then f.sizeSlider:SetPoint("RIGHT", f.CloseButton, "LEFT", 2, 0)
 	else f.sizeSlider:SetPoint("TOPRIGHT", f, "TOPRIGHT", -28, -2) end
-	f.sizeSlider:SetFrameLevel((tonumber(f:GetFrameLevel()) or 1) + 5)
 	f.sizeSlider:Refresh()
 	f.sizeSlider.slider:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
@@ -1251,7 +1250,19 @@ function ConfigUI.Create()
 	f.sizeSlider.slider:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	table.insert(UISpecialFrames, "ShConsumsConfig")
 	f:Hide()
-	f:SetScript("OnShow", function() ConfigUI.Refresh(); ConfigUI.SettingsShownChanged() end)
+	-- the classic look's border and title bar are frames drawn high: the
+	-- slider above them (and above the skin's, which may change them)
+	local function RaiseSlider()
+		local level = tonumber(f:GetFrameLevel()) or 1
+		for _, part in ipairs({ f.NineSlice, f.TitleContainer, f.CloseButton, f.Bg, f.TopTileStreaks }) do
+			if type(part) == "table" and part.GetFrameLevel then level = math.max(level, tonumber(part:GetFrameLevel()) or 0) end
+		end
+		local holder = f.sizeSlider
+		holder:SetFrameLevel(level + 2)
+		for _, child in ipairs({ holder.slider, holder.minus, holder.plus }) do child:SetFrameLevel(level + 3) end
+	end
+	RaiseSlider()
+	f:SetScript("OnShow", function() RaiseSlider(); ConfigUI.Refresh(); ConfigUI.SettingsShownChanged() end)
 	f:SetScript("OnHide", function() ConfigUI.SettingsShownChanged() end)
 	f.header = CreateHeader(f)
 
