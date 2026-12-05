@@ -44,6 +44,21 @@ function RUN()
 	WOW.state.auras[ns.Catalog.Get(SCROLL).b] = { expirationTime = WOW.now + 1800 }
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
 
+	-- moving (back to the boss after a wipe): the stone and the food wait
+	WOW.state.speed = 7
+	eq(nextId(), MONGOOSE, "moving: the elixir before the stone and the food")
+	WOW.state.auras[ns.Catalog.Get(MONGOOSE).b] = { expirationTime = WOW.now + 3600, duration = 3600 }
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	local _, whyMoving, held = ns.Rebuff.Next()
+	check(whyMoving == "moving" and held and held.id == DENSE, "moving: the stone waits for a stop")
+	WOW.Fire("PLAYER_STARTED_MOVING"); WOW.Advance(1)
+	check(frame:IsShown() and b.label.text:find("stop"), "shown greyed, waiting for a stop")
+	b.scripts.PreClick(b)
+	eq(b:GetAttribute("type1"), nil, "a press on the move uses nothing")
+	WOW.state.speed = 0
+	WOW.state.auras[ns.Catalog.Get(MONGOOSE).b] = nil
+	WOW.Fire("UNIT_AURA", "player"); WOW.Fire("PLAYER_STOPPED_MOVING"); WOW.Advance(1)
+
 	-- 2. the weightstone, standing
 	id, _, a = nextId()
 	eq(id, DENSE, "then the weapon")

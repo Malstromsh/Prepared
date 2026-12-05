@@ -571,6 +571,8 @@ ns.AddLocale("frFR", {
 	["Raid night"] = "Soirée raid",
 	["menus are not available on this client"] = "les menus ne sont pas disponibles sur ce client",
 	["Ctrl+C to copy (closes by itself)"] = "Ctrl+C pour copier (se ferme tout seul)",
+	["stop"] = "à l'arrêt",
+	["Stop to use it: the food and the weapon stones and oils wait while you move."] = "Arrêtez-vous pour l'utiliser : la nourriture, les pierres et les huiles d'arme attendent pendant que vous bougez.",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",

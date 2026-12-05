@@ -78,6 +78,17 @@ function Rebuff.Eating()
 	return GetTime() < Rebuff.eatingPending or ns.Tracker.snapshot.eating == true
 end
 
+-- Moving (running back to the boss after a wipe): the weapon stones and
+-- the food wait, they need the character still (the stone's cast, sitting
+-- to eat); what works on the move comes first.
+function Rebuff.Moving()
+	local ok, speed = pcall(GetUnitSpeed or function() return 0 end, "player")
+	speed = ok and tonumber(ns.Public(speed)) or 0
+	if speed > 0 then return true end
+	return IsFalling and ns.Public(IsFalling()) == true or false
+end
+local STILL = { [PHASE_WEAPON] = true, [PHASE_FOOD] = true }
+
 -- Every due consumable in the bags, in the order of the presses: { { row,
 -- phase }, ... } (phase, then preset order); second value: something due is
 -- missing from the bags.
@@ -107,7 +118,8 @@ end
 
 -- Next action: { kind = "use", row = row, macro = ... }, { kind = "confirm",
 -- macro = ... } or nil when nothing is due; second value: why nothing
--- ("combat", "preparing", "no preset", "done", "missing in bags", "eating").
+-- ("combat", "preparing", "no preset", "done", "missing in bags", "eating",
+-- "moving": then the row waiting for the character to stop, third).
 function Rebuff.Next()
 	if ns.InCombat() then return nil, "combat" end
 	-- shopping: nothing is drunk by mistake (the 40g flask before the raid)
@@ -120,10 +132,13 @@ function Rebuff.Next()
 	if not p then return nil, "no preset" end
 	local plan, missingInBags = Rebuff.Plan(p)
 	local eating = Rebuff.Eating()
-	local best, bestPhase, waiting
+	local moving = not eating and Rebuff.Moving()
+	local best, bestPhase, waiting, held
 	for _, step in ipairs(plan) do
 		if eating and step.phase ~= PHASE_DRINK then
 			waiting = true -- would cancel the meal (or is the meal): after it
+		elseif moving and STILL[step.phase] then
+			held = held or step.row -- once the character stops
 		else
 			best, bestPhase = step.row, step.phase
 			break
@@ -131,6 +146,7 @@ function Rebuff.Next()
 	end
 	if not best then
 		if waiting then return nil, "eating" end
+		if held then return nil, "moving", held end
 		return nil, missingInBags and "missing in bags" or "done"
 	end
 	return { kind = "use", row = best, macro = Rebuff.Macro(best), id = best.id, phase = bestPhase }
@@ -392,7 +408,7 @@ function Rebuff.Create()
 	f.previewBorder:SetPoint("BOTTOMRIGHT", f.preview, "BOTTOMRIGHT", 1, -1)
 	b:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		local action, why = Rebuff.Next()
+		local action, why, held = Rebuff.Next()
 		if action and action.kind == "confirm" then
 			GameTooltip:SetText(L["Confirm the weapon enchant"])
 			GameTooltip:AddLine(L["Click to accept the replacement."], 1, 1, 1, true)
@@ -406,6 +422,9 @@ function Rebuff.Create()
 		elseif why == "eating" then
 			GameTooltip:SetText(L["Eating"])
 			GameTooltip:AddLine(L["The rest would cancel the meal: after it."], 1, 1, 1, true)
+		elseif why == "moving" then
+			GameTooltip:SetText(L["Next: %s"]:format(ns.Catalog.Name(held.id)))
+			GameTooltip:AddLine(L["Stop to use it: the food and the weapon stones and oils wait while you move."], 1, 1, 1, true)
 		end
 		GameTooltip:AddLine(L["Click or key binding: use the next consumable."], 0.6, 0.6, 0.6, true)
 		GameTooltip:Show()
@@ -603,7 +622,8 @@ function Rebuff.UpdateVisibility(action, why)
 	if not f or ns.InCombat() then return end
 	if action == nil and why == nil then action, why = Rebuff.Next() end
 	-- with the Settings tab open: shown anyway (a placeholder), to see it
-	local show = not ns.ButtonHidden() and (action ~= nil or why == "eating" or ns.ConfigUI.SettingsOpen())
+	local show = not ns.ButtonHidden() and (action ~= nil or why == "eating" or why == "moving"
+		or ns.ConfigUI.SettingsOpen())
 	-- with the tracker: shown with it; the tracker hidden on purpose, where
 	-- it was beside it (docked: with the character sheet)
 	if show and ns.settings.rebuffPlacement == "tracker" then
@@ -621,7 +641,7 @@ function Rebuff.Refresh()
 	local b = Rebuff.button
 	if not b or ns.InCombat() then return end
 	-- worked out once for both
-	local action, why = Rebuff.Next()
+	local action, why, held = Rebuff.Next()
 	Rebuff.UpdateVisibility(action, why)
 	local id
 	if action then
@@ -637,6 +657,13 @@ function Rebuff.Refresh()
 		if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
 		b.count:SetText("")
 		b.label:SetText(W.Color("999999", L["eating"]))
+	elseif why == "moving" then
+		-- the food or the stone, greyed until the character stops
+		id = held.id
+		b.icon:SetTexture(ns.Catalog.Icon(id))
+		if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
+		b.count:SetText(held.bags or "")
+		b.label:SetText(W.Color("999999", L["stop"]))
 	else
 		-- nothing to press, shown for the Settings tab: a placeholder
 		b.icon:SetTexture(PLACEHOLDER_ICON)
@@ -649,12 +676,19 @@ function Rebuff.Refresh()
 	f.preview:SetShown(afterId and true or false)
 	f.previewBorder:SetShown(afterId and true or false)
 	if afterId then f.preview:SetTexture(ns.Catalog.Icon(afterId)) end
-	-- the item's cooldown (elixirs share one): pressing does nothing until it ends
-	if b.cooldown then
-		local start, duration = ItemCooldown(id)
-		if start > 0 and duration > 1.5 then b.cooldown:SetCooldown(start, duration)
-		elseif b.cooldown.Clear then b.cooldown:Clear() end
-	end
+	b.shownId = id
+	Rebuff.UpdateCooldown()
+end
+
+-- The item's cooldown (elixirs share one), the global one too (a scroll
+-- right after another): pressing does nothing until it ends. At once on
+-- the game's cooldown event, the rest of the button a moment later.
+function Rebuff.UpdateCooldown()
+	local b = Rebuff.button
+	if not (b and b.cooldown) then return end
+	local start, duration = ItemCooldown(b.shownId)
+	if start > 0 and duration > 0 then b.cooldown:SetCooldown(start, duration)
+	elseif b.cooldown.Clear then b.cooldown:Clear() end
 end
 
 
@@ -668,7 +702,9 @@ function Rebuff.OnLogin()
 	ns.Presets.Listen(refresh)
 	ns.Stock.Listen(refresh)
 	ns.On("PLAYER_REGEN_ENABLED", refresh)
-	ns.On("BAG_UPDATE_COOLDOWN", refresh)
+	ns.On("BAG_UPDATE_COOLDOWN", function() Rebuff.UpdateCooldown(); refresh() end)
+	ns.On("PLAYER_STARTED_MOVING", refresh)
+	ns.On("PLAYER_STOPPED_MOVING", refresh)
 	-- the game refused the scroll just pressed: a stronger buff is on; skip
 	-- it for 10 minutes
 	ns.On("UI_ERROR_MESSAGE", function(_, _, message)
