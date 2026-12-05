@@ -218,6 +218,10 @@ function Commands.Run(msg)
 	elseif cmd == "auto" then ns.Presets.Force(nil)
 	elseif cmd == "force" then Force(rest)
 	elseif cmd == "perf" then Perf()
+	elseif cmd == "measure" then
+		ns.Rebuff.measuring = not ns.Rebuff.measuring or nil
+		ns.Print(ns.Rebuff.measuring and "measure on: each press of the rebuff button writes what it set off (GCD, cast, cooldowns). /prep measure again to stop."
+			or "measure off.")
 	elseif cmd == "sims" then
 		local sub, arg = rest:match("^(%S*)%s*(.-)$")
 		if sub == "list" then return Sims(arg) end

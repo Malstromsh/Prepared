@@ -302,10 +302,59 @@ DoPreClick = function(self, button, down)
 	self:SetAttribute("macrotext1", action and action.macro or nil)
 end
 
+-- Measuring (/prep measure): after each press, what it set off: the global
+-- cooldown, a cast, the item's own cooldown, and the preset's other items
+-- whose cooldown started with it (a shared cooldown). To learn which
+-- consumables can follow each other without waiting.
+local function SpellCooldown(spellID)
+	if C_Spell and C_Spell.GetSpellCooldown then
+		local ok, info = pcall(C_Spell.GetSpellCooldown, spellID)
+		if ok and type(info) == "table" then
+			return tonumber(ns.Public(info.startTime)) or 0, tonumber(ns.Public(info.duration)) or 0
+		end
+	end
+	if GetSpellCooldown then
+		local ok, start, duration = pcall(GetSpellCooldown, spellID)
+		if ok then return tonumber(ns.Public(start)) or 0, tonumber(ns.Public(duration)) or 0 end
+	end
+	return 0, 0
+end
+
+function Rebuff.Measure(id, pressedAt)
+	local c = ns.Catalog.Get(id)
+	local parts = {}
+	local gs, gd = SpellCooldown(61304)
+	parts[#parts + 1] = gd > 0 and gs >= pressedAt - 0.1 and ("GCD %.1fs"):format(gd) or "no GCD"
+	local cs, cd = CastTimes()
+	if not cs and UnitChannelInfo then
+		local ok, _, _, _, s, e = pcall(UnitChannelInfo, "player")
+		s, e = ok and tonumber(ns.Public(s)), ok and tonumber(ns.Public(e))
+		if s and e and e > s then cs, cd = s / 1000, (e - s) / 1000 end
+	end
+	parts[#parts + 1] = cs and ("cast %.1fs"):format(cd) or "no cast"
+	local is, idur = ItemCooldown(id)
+	parts[#parts + 1] = idur > 1.6 and is >= pressedAt - 0.1 and ("own cd %ds"):format(math.floor(idur + 0.5)) or "no own cd"
+	local shared = {}
+	for _, e in ipairs(ns.Presets.Enabled(ns.Presets.Active())) do
+		if e.id ~= id then
+			local s, d = ItemCooldown(e.id)
+			if d > 1.6 and s >= pressedAt - 0.1 then
+				shared[#shared + 1] = ("%s %ds"):format(ns.Catalog.Name(e.id), math.floor(d + 0.5))
+			end
+		end
+	end
+	ns.Print("|cff66ccffmeasure|r %s (%s): %s%s", ns.Catalog.Name(id), c and c.k or "?",
+		table.concat(parts, ", "), #shared > 0 and ("; shared: " .. table.concat(shared, ", ")) or "")
+end
+
 local function PostClick(self)
 	local action = self.action
 	if action and action.kind == "use" then
 		Rebuff.lastId, Rebuff.lastAt = action.id, GetTime()
+		if Rebuff.measuring then
+			local id, at = action.id, GetTime()
+			C_Timer.After(0.3, function() Rebuff.Measure(id, at) end)
+		end
 		if action.phase == PHASE_FOOD then
 			Rebuff.eatingPending = GetTime() + EAT_PENDING
 			C_Timer.After(EAT_PENDING + 0.1, Rebuff.Refresh)

@@ -170,6 +170,18 @@ function RUN()
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
 	eq(nextId(), MONGOOSE, "elixir under 5 minutes")
 	check(frame:IsShown(), "shown again")
+	-- measuring: a press writes what it set off
+	ns.Commands.Run("measure")
+	check(ns.Rebuff.measuring, "measure on")
+	local before = #WOW.chat
+	b.scripts.PreClick(b); b.scripts.PostClick(b)
+	WOW.cooldowns = { [MONGOOSE] = { WOW.now, 120 } }
+	WOW.Advance(0.5)
+	local line = WOW.chat[#WOW.chat] or ""
+	check(#WOW.chat > before and line:find("measure") and line:find("own cd 120s"), "measure line: " .. line)
+	ns.Commands.Run("measure")
+	check(not ns.Rebuff.measuring, "measure off")
+	WOW.cooldowns = nil
 	-- the elixir cooldown shows on the icon
 	WOW.cooldowns = { [MONGOOSE] = { WOW.now, 3 } }
 	WOW.Fire("BAG_UPDATE_COOLDOWN"); WOW.Advance(0.5)
