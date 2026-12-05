@@ -5,16 +5,16 @@ function RUN()
 	login()
 	local ns = ShConsums
 	local P = ns.Presets
-	-- Jaina, a warrior of the account, and its preset (made on it)
-	ns.db.chars["Jaina-Bite"] = { name = "Jaina", realm = "Bite", faction = ns.char.faction, class = "WARRIOR", classID = 1,
+	-- Garrosh, a warrior of the account, and its preset (made on it)
+	ns.db.chars["Garrosh-Bite"] = { name = "Garrosh", realm = "Bite", faction = ns.char.faction, class = "WARRIOR", classID = 1,
 		bags = { [MONGOOSE] = 10 }, bank = { [MONGOOSE] = 2 }, mail = {} }
 	ns.db.chars["Other-Bite"] = { name = "Other", realm = "Bite", faction = ns.char.faction, class = "MAGE", classID = 8,
 		bags = { [MONGOOSE] = 50 } }
 	local raid = { id = 900, name = "Warrior raid", class = "WARRIOR", auto = true, cond = {}, items = {
-		{ id = MONGOOSE, want = 20 }, { id = TITANS, want = 2 }, { id = POISON, want = 5 } }, creator = "Jaina-Bite" }
+		{ id = MONGOOSE, want = 20 }, { id = TITANS, want = 2 }, { id = POISON, want = 5 } }, creator = "Garrosh-Bite" }
 	table.insert(ns.db.presets, raid)
-	check(not P.Visible(raid) and P.VisibleFor(raid, "Jaina-Bite"), "Jaina's preset, not this druid's")
-	eq(#P.For("Jaina-Bite"), 1, "its presets")
+	check(not P.Visible(raid) and P.VisibleFor(raid, "Garrosh-Bite"), "Garrosh's preset, not this druid's")
+	eq(#P.For("Garrosh-Bite"), 1, "its presets")
 
 	-- this character (the bank) has 3 Mongoose and a flask
 	WOW.state.bags[MONGOOSE] = 3
@@ -24,31 +24,31 @@ function RUN()
 	ns.ConfigUI.Show()
 	check(ShConsumsConfig.prepFor:IsShown(), "Prepare for in the header (no preset here)")
 	ShConsumsConfig.prepFor:Click()
-	local title = WOW.MenuEntry("Jaina")
-	check(title and title.kind == "title", "Jaina as a heading")
+	local title = WOW.MenuEntry("Garrosh")
+	check(title and title.kind == "title", "Garrosh as a heading")
 	check(WOW.MenuEntry("Warrior raid").text:find("1 to get"), "how far")
 	-- in the presets menu: Prepare for > Warrior raid (one level)
 	ShConsumsConfig.presetBtn:Click()
 	eq(WOW.MenuEntry("Warrior raid").parent, "Prepare for", "one level under Prepare for")
 	WOW.MenuClick("Warrior raid")
-	eq(ns.char.preparing, 900, "preparing Jaina's preset")
-	eq(P.PreparingFor(), "Jaina-Bite", "for Jaina")
+	eq(ns.char.preparing, 900, "preparing Garrosh's preset")
+	eq(P.PreparingFor(), "Garrosh-Bite", "for Garrosh")
 
-	-- the rows: Jaina's bags and counts; its bank, then here, then the others
+	-- the rows: Garrosh's bags and counts; its bank, then here, then the others
 	local rows = {}
-	for _, r in ipairs(P.Shopping(raid, "Jaina-Bite")) do rows[r.id] = r end
+	for _, r in ipairs(P.Shopping(raid, "Garrosh-Bite")) do rows[r.id] = r end
 	local m = rows[MONGOOSE]
 	check(m.bags == 10 and m.need == 10 and m.fromBank == 2 and m.fromHere == 3 and m.fromAlts == 5 and m.toGet == 0,
-		"Mongoose: 10 in Jaina's bags, 2 its bank, 3 here, 5 from Other")
+		"Mongoose: 10 in Garrosh's bags, 2 its bank, 3 here, 5 from Other")
 	check(rows[TITANS].fromHere == 1 and rows[TITANS].toGet == 1, "Titans: 1 here, 1 to get")
 	check(rows[POISON] == nil, "a rogue's poison left out for a warrior")
 	local how = {}
 	for _, h in ipairs(P.HowToGet(m)) do how[#how + 1] = h[3] end
 	local me = ns.char.name
-	eq(table.concat(how, ", "), "2 Jaina bank, 3 " .. me .. " bags, 5 Other bags", "short where from: whose and where")
+	eq(table.concat(how, ", "), "2 Garrosh bank, 3 " .. me .. " bags, 5 Other bags", "short where from: whose and where")
 	-- bought at the auction house from here: in this character's mailbox
 	ns.char.mail = { [TITANS] = 1 }
-	for _, r in ipairs(P.Shopping(raid, "Jaina-Bite")) do rows[r.id] = r end
+	for _, r in ipairs(P.Shopping(raid, "Garrosh-Bite")) do rows[r.id] = r end
 	check(rows[TITANS].fromHereMail == 1 and rows[TITANS].toGet == 0, "Titans: 1 here, 1 in this character's mail")
 	eq(P.HowToGet(rows[TITANS])[2][3], "1 " .. me .. " mail", "said so")
 	eq(P.HowToGet(rows[TITANS])[2][1], "1 in " .. me .. "'s mailbox (this character)", "in full")
@@ -58,7 +58,7 @@ function RUN()
 	ns.settings.placement = "float"; ns.TrackerUI.Place()
 	ns.TrackerUI.Refresh()
 	local t = ShConsumsTracker
-	check(t.sub.text:find("preparing for Jaina"), "title: " .. tostring(t.sub.text))
+	check(t.sub.text:find("preparing for Garrosh"), "title: " .. tostring(t.sub.text))
 
 	-- hidden then shown again from the minimap button while preparing,
 	-- with no active preset here (hidden without one: the default)
@@ -66,7 +66,7 @@ function RUN()
 	ns.Minimap.ToggleTracker()
 	check(not t:IsShown(), "hidden")
 	ns.Minimap.ToggleTracker()
-	check(t:IsShown() and t.sub.text:find("preparing for Jaina"), "shown again, preparing")
+	check(t:IsShown() and t.sub.text:find("preparing for Garrosh"), "shown again, preparing")
 
 	-- at the auction house: beside its window, back to its place after
 	AuctionFrame = CreateFrame("Frame", "AuctionFrame", UIParent)
@@ -106,7 +106,7 @@ function RUN()
 		return "Item " .. id, nil, 1, 1, 1, "", "", 20, "", 0, 0, 0, 0, id == TITANS and 1 or 0
 	end
 	ns.char.mail = {}
-	for _, r in ipairs(P.Shopping(raid, "Jaina-Bite")) do rows[r.id] = r end
+	for _, r in ipairs(P.Shopping(raid, "Garrosh-Bite")) do rows[r.id] = r end
 	local tit = rows[TITANS]
 	check(tit.fromHere == 0 and tit.fromAlts == 0 and tit.toGet == tit.need and tit.untradable == "bop",
 		"bound: nothing from here or the others, all to farm")

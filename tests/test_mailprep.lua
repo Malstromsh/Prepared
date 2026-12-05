@@ -54,10 +54,10 @@ function RUN()
 	login()
 	local ns = ShConsums
 	local P = ns.Presets
-	ns.db.chars["Jaina-Bite"] = { name = "Jaina", realm = "Bite", faction = ns.char.faction, class = "WARRIOR", classID = 1,
+	ns.db.chars["Garrosh-Bite"] = { name = "Garrosh", realm = "Bite", faction = ns.char.faction, class = "WARRIOR", classID = 1,
 		bags = { [MONGOOSE] = 10 }, bank = {}, mail = {} }
 	local raid = { id = 900, name = "Warrior raid", class = "WARRIOR", auto = true, cond = {}, items = {
-		{ id = MONGOOSE, want = 15 }, { id = TITANS, want = 2 } }, creator = "Jaina-Bite" }
+		{ id = MONGOOSE, want = 15 }, { id = TITANS, want = 2 } }, creator = "Garrosh-Bite" }
 	table.insert(ns.db.presets, raid)
 	-- this character's bags: 7 Mongoose (2 + 5), 1 Titans
 	WOW.state.bags[MONGOOSE] = 7
@@ -74,12 +74,12 @@ function RUN()
 	WOW.Advance(0.5)
 	check(not b:IsShown() and t.point[2] ~= MailFrame, "no button nor docking without a preparation")
 
-	-- preparing for Jaina: beside the mailbox, the button at the foot
-	P.SetPreparing(900, "Jaina-Bite")
+	-- preparing for Garrosh: beside the mailbox, the button at the foot
+	P.SetPreparing(900, "Garrosh-Bite")
 	WOW.Advance(0.5)
 	ns.TrackerUI.Refresh()
 	check(t.point[1] == "TOPLEFT" and t.point[2] == MailFrame, "the tracker beside the mailbox")
-	check(b:IsShown() and b.text:find("Fill mail to Jaina"), "the footer button: " .. tostring(b.text))
+	check(b:IsShown() and b.text:find("Fill mail to Garrosh"), "the footer button: " .. tostring(b.text))
 	-- dragged elsewhere beside the mailbox (another addon's panel there):
 	-- kept, relative to it, the next time
 	function MailFrame:GetRight() return 400 end
@@ -110,14 +110,14 @@ function RUN()
 	GetRealmName = function() return "" end
 	ns.MailPrep.Fill()
 	check(chatContains("full name is not known yet") and next(WOW.sendMail) == nil, "no full name yet: nothing filled")
-	ns.db.chars["Jaina-Bite"].fullName = "Garrosh Hurlenfer"
+	ns.db.chars["Garrosh-Bite"].fullName = "Garrosh Hurlenfer"
 
-	-- Jaina needs 5 Mongoose and 2 Titans: 5 (2 + 3 split from the 5) and 1 here
+	-- Garrosh needs 5 Mongoose and 2 Titans: 5 (2 + 3 split from the 5) and 1 here
 	b:Click()
 	WOW.Advance(2)
-	eq(SendMailNameEditBox:GetText(), "Garrosh Hurlenfer", "to Jaina, by its full name")
+	eq(SendMailNameEditBox:GetText(), "Garrosh Hurlenfer", "to Garrosh, by its full name")
 	GetRealmName = realm
-	eq(ns.Stock.KeyByName("garrosh hurlenfer"), "Jaina-Bite", "the full name finds the character (mail sent)")
+	eq(ns.Stock.KeyByName("garrosh hurlenfer"), "Garrosh-Bite", "the full name finds the character (mail sent)")
 	check(SendMailSubjectEditBox:GetText():find("Warrior raid"), "the subject")
 	local sent = {}
 	for _, a in pairs(WOW.sendMail) do sent[a[1]] = (sent[a[1]] or 0) + a[2] end
@@ -128,7 +128,7 @@ function RUN()
 	-- attached, not sent: still here, not to buy
 	WOW.state.bags[MONGOOSE], WOW.state.bags[TITANS] = 2, 0
 	local rows = {}
-	for _, r in ipairs(P.Shopping(raid, "Jaina-Bite")) do rows[r.id] = r end
+	for _, r in ipairs(P.Shopping(raid, "Garrosh-Bite")) do rows[r.id] = r end
 	check(rows[MONGOOSE].fromHere == 5 and rows[MONGOOSE].toGet == 0, "the attached Mongoose count as here")
 	check(rows[TITANS].fromHere == 1 and rows[TITANS].toGet == 1, "the attached Titans too")
 	local plan = ns.MailPrep.Plan()
