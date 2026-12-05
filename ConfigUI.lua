@@ -1428,15 +1428,28 @@ function ConfigUI.Create()
 	f:SetScript("OnDragStart", f.StartMoving)
 	f:SetScript("OnDragStop", f.StopMovingOrSizing)
 	if f.SetTitle then f:SetTitle(ns.DISPLAY_NAME) end
-	-- the addon's icon before the title
+	-- the title bar, on the left: the addon's icon, its name, what it does
+	-- (on a frame raised over the classic look's title bar, RaiseSlider)
 	local titleText = (f.TitleContainer and f.TitleContainer.TitleText) or f.TitleText
+	f.titleBar = CreateFrame("Frame", nil, f)
+	f.titleBar:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+	f.titleBar:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", 0, -22)
+	f.titleBar:EnableMouse(false)
+	f.titleIcon = f.titleBar:CreateTexture(nil, "OVERLAY")
+	f.titleIcon:SetSize(16, 16)
+	f.titleIcon:SetTexture(ns.ICON)
+	f.titleIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	f.titleIcon:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -3)
 	if titleText then
-		f.titleIcon = f:CreateTexture(nil, "OVERLAY")
-		f.titleIcon:SetSize(16, 16)
-		f.titleIcon:SetTexture(ns.ICON)
-		f.titleIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-		f.titleIcon:SetPoint("RIGHT", titleText, "CENTER", -((tonumber(titleText:GetStringWidth()) or 80) / 2) - 4, 0)
+		titleText:ClearAllPoints()
+		titleText:SetPoint("LEFT", f.titleIcon, "RIGHT", 5, 0)
+		if titleText.SetWidth then titleText:SetWidth(0) end
+		titleText:SetJustifyH("LEFT")
 	end
+	f.titleDesc = W.Text(f.titleBar, "GameFontDisableSmall", L["Consumables checklist & one-button rebuff"])
+	f.titleDesc:SetPoint("LEFT", titleText or f.titleIcon, "RIGHT", 8, 0)
+	f.titleDesc:SetJustifyH("LEFT")
+	if f.titleDesc.SetWordWrap then f.titleDesc:SetWordWrap(false) end
 	-- the window's size, for tired eyes: in the title bar, left of the close
 	-- button, within narrow bounds (the window must still fit the screen)
 	f:SetScale(ns.settings.configScale or 1)
@@ -1459,6 +1472,7 @@ function ConfigUI.Create()
 	if f.CloseButton then f.sizeSlider:SetPoint("RIGHT", f.CloseButton, "LEFT", -8, 0)
 	else f.sizeSlider:SetPoint("TOPRIGHT", f, "TOPRIGHT", -28, -2) end
 	f.sizeSlider:Refresh()
+	f.titleDesc:SetPoint("RIGHT", f.sizeSlider, "LEFT", -8, 0)
 	f.sizeSlider.slider:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
 		GameTooltip:SetText(L["Window size"])
@@ -1475,6 +1489,7 @@ function ConfigUI.Create()
 		for _, part in ipairs({ f.NineSlice, f.TitleContainer, f.CloseButton, f.Bg, f.TopTileStreaks }) do
 			if type(part) == "table" and part.GetFrameLevel then level = math.max(level, tonumber(part:GetFrameLevel()) or 0) end
 		end
+		f.titleBar:SetFrameLevel(level + 1)
 		local holder = f.sizeSlider
 		holder:SetFrameLevel(level + 2)
 		for _, child in ipairs({ holder.slider, holder.minus, holder.plus }) do child:SetFrameLevel(level + 3) end

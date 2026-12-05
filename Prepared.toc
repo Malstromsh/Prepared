@@ -1,5 +1,6 @@
 ## Interface: 16001
-## Title: Prepared
+## Title: Prepared |cff999999Consumables checklist & one-button rebuff|r
+## Title-frFR: Prepared |cff999999Checklist des consommables et rebuff en un bouton|r
 ## Notes: Consumables checklist & one-button rebuff
 ## Notes-frFR: Checklist des consommables et rebuff en un bouton
 ## Author: Malström
