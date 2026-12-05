@@ -580,6 +580,9 @@ ns.AddLocale("frFR", {
 	["Consumables offered: the list behind Add consumable in the Presets tab. It offers what suits your roles (from your talents, or chosen here) and the best ranks for your level; Show all lifts every filter."] = "Consommables proposés : la liste derrière Ajouter un consommable dans l'onglet Presets. Elle propose ce qui convient à vos rôles (d'après vos talents, ou choisis ici) et les meilleurs rangs pour votre niveau ; Afficher tous lève tous les filtres.",
 	["Consumables offered"] = "Consommables proposés",
 	["For the roles"] = "Pour les rôles",
+	["Click: stop preparing"] = "Clic : arrêter la préparation",
+	["Click: prepare %s"] = "Clic : préparer %s",
+	["The tracker lists what to get and where to find it, until you click here again or enter an instance."] = "Le tracker liste ce qu'il faut se procurer et où le trouver, jusqu'à un nouveau clic ici ou l'entrée dans une instance.",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",

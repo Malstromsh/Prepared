@@ -82,11 +82,11 @@ function RUN()
 	WOW.Advance(0.1)
 	check(ns.TrackerUI.docked == AuctionFrame, "beside it again")
 
-	-- the cross on the tracker stops it
-	check(t.stopPrep:IsShown(), "a stop cross on the tracker")
-	t.stopPrep:Click()
+	-- the bottom line stops it, where it started
+	check(t.footer:IsShown() and t.footer.mouse ~= false and ns.TrackerUI.footerAction == "stop", "the bottom line stops it")
+	t.footer:Click()
 	WOW.Advance(0.01) -- the redraw: at the next frame
-	check(ns.char.preparing == nil and not t.stopPrep:IsShown(), "stopped from the tracker")
+	check(ns.char.preparing == nil, "stopped from the tracker")
 	check(not ns.TrackerUI.docked and t.point[2] ~= AuctionFrame, "not preparing: its own place, the auction house open")
 	AuctionFrame:Hide()
 	WOW.Fire("AUCTION_HOUSE_CLOSED")

@@ -197,6 +197,14 @@ function RUN()
 	WOW.GoTo(1453)
 	ns.TrackerUI.Refresh()
 	check(tracker.footer:IsShown(), "shopping line in Stormwind")
+	-- a click on it prepares the active preset, a click on it again stops
+	eq(ns.TrackerUI.footerAction, "prepare", "the shopping line prepares")
+	tracker.footer:Click()
+	WOW.Advance(0.01)
+	check(ns.char.preparing == ns.Presets.Active().id and ns.TrackerUI.footerAction == "stop", "preparing from the bottom line")
+	tracker.footer:Click()
+	WOW.Advance(0.01)
+	check(ns.char.preparing == nil and ns.TrackerUI.footerAction == "prepare", "stopped at the same place")
 	WOW.GoTo(1427)
 
 	WOW.state.auras[17538] = { expirationTime = WOW.now + 600 }
