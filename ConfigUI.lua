@@ -343,9 +343,8 @@ local function DeletePreset(p)
 	end
 end
 
--- the merchant cursor's bag, cropped from its 32 px file: the pointer's
--- tip (top left) left out, the bag centred
-local PREPARE_ICON = "|TInterface\\Cursor\\Buy:16:16:0:0:32:32:11:31:9:29|t "
+-- a bag (an item icon: square and centred), its border trimmed
+local PREPARE_ICON = "|TInterface\\Icons\\INV_Misc_Bag_10:16:16:0:0:64:64:5:59:5:59|t "
 
 local function NewPreset()
 	W.Prompt("Name of the new preset", "New preset", function(name) Select(ns.Presets.New(name).id) end)
@@ -1331,8 +1330,8 @@ function ConfigUI.Create()
 	f.shop:SetPoint("LEFT", f.shopTitle, "RIGHT", 8, 0)
 	f.bankSeen = W.Text(f.footer, "GameFontDisableSmall")
 	f.bankSeen:SetPoint("LEFT", f.shop, "RIGHT", 8, 0)
-	-- Prepare: the tracker lists what to get for this preset (the merchant
-	-- cursor's bag beside the word)
+	-- Prepare: the tracker lists what to get for this preset (a bag beside
+	-- the word)
 	f.shopOpen = W.Button(f.footer, PREPARE_ICON .. "Prepare", 132, 22)
 	f.shopOpen:SetPoint("RIGHT", f.footer, "RIGHT", -24, 0) -- clear of the resize grip
 	f.shopOpen:SetScript("OnEnter", function(self)
