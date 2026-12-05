@@ -154,7 +154,11 @@ end
 -- town): the first press shows a warning, the next one while it is shown
 -- uses the consumable, and the presses of the next minute go through.
 -- A setting turns it off.
-local ASK_TIME, TRUST_TIME = 10, 60
+-- Against a key spammed: the answer counts only after a pause. A press
+-- while the button waits (WAIT seconds after the question, or after the
+-- last press) starts the wait again; the question goes ASK_TIME seconds
+-- after the last press.
+local ASK_TIME, TRUST_TIME, WAIT = 10, 60, 1.5
 function Rebuff.MustAsk(action)
 	if not (action and action.kind == "use") or ns.settings.rebuffConfirmWorld == false then return false end
 	local where = ns.Context.instance
@@ -163,31 +167,49 @@ function Rebuff.MustAsk(action)
 end
 
 function Rebuff.Asking() return Rebuff.askUntil ~= nil and GetTime() < Rebuff.askUntil end
+-- asking, and a press now would be too soon
+function Rebuff.Waiting() return Rebuff.Asking() and Rebuff.readyAt ~= nil and GetTime() < Rebuff.readyAt end
 
 function Rebuff.StopAsking()
 	if not Rebuff.askUntil then return end
-	Rebuff.askUntil = nil
+	Rebuff.askUntil, Rebuff.readyAt = nil, nil
 	if StaticPopup_Hide then StaticPopup_Hide("SHCONSUMS_REBUFF_WORLD") end
 	Rebuff.Refresh()
 end
 
+-- the question's end, checked when it should come (presses push it back)
+local function Expire()
+	if not Rebuff.askUntil then return end
+	local left = Rebuff.askUntil - GetTime()
+	if left <= 0 then return Rebuff.StopAsking() end
+	C_Timer.After(left + 0.05, Expire)
+end
+
+-- a press: the wait starts (again)
+local function Hold()
+	local now = GetTime()
+	Rebuff.readyAt = now + WAIT
+	Rebuff.askUntil = math.max(Rebuff.askUntil or 0, now + ASK_TIME)
+	C_Timer.After(WAIT + 0.05, Rebuff.Refresh) -- "wait" becomes "again?"
+	Rebuff.Refresh()
+end
+
 local function Ask(action)
-	Rebuff.askUntil = GetTime() + ASK_TIME
 	local name = ns.Catalog.Name(action.id)
+	Hold()
 	if StaticPopup_Show and StaticPopupDialogs then
 		StaticPopupDialogs.SHCONSUMS_REBUFF_WORLD = StaticPopupDialogs.SHCONSUMS_REBUFF_WORLD or {
-			text = "You are not in an instance.\nPress the rebuff button again to use %s.",
+			text = "You are not in an instance.\nStop, then press the rebuff button again to use %s.",
 			button1 = CANCEL or "Cancel",
 			OnAccept = function() Rebuff.StopAsking() end,
 			OnCancel = function() Rebuff.StopAsking() end,
-			timeout = ASK_TIME, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+			timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 		}
 		StaticPopup_Show("SHCONSUMS_REBUFF_WORLD", name)
 	else
-		ns.Print("not in an instance: press again to use %s.", name)
+		ns.Print("not in an instance: stop, then press again to use %s.", name)
 	end
-	C_Timer.After(ASK_TIME + 0.1, Rebuff.Refresh)
-	Rebuff.Refresh()
+	Expire()
 end
 
 -- A press comes as two clicks (down, then up: the button takes both, for
@@ -212,10 +234,14 @@ local function PreClick(self, _, down)
 			-- this press only asks
 			Ask(action)
 			action = nil
+		elseif Rebuff.Waiting() then
+			-- too soon (a key spammed): nothing, and the wait starts again
+			Hold()
+			action = nil
 		else
 			-- the second press: used, and the next minute without asking
 			Rebuff.trustedUntil = GetTime() + TRUST_TIME
-			Rebuff.askUntil = nil
+			Rebuff.askUntil, Rebuff.readyAt = nil, nil
 			if StaticPopup_Hide then StaticPopup_Hide("SHCONSUMS_REBUFF_WORLD") end
 		end
 	end
@@ -580,7 +606,9 @@ function Rebuff.Refresh()
 		b.icon:SetTexture(ns.Catalog.Icon(id or 0))
 		if b.icon.SetDesaturated then b.icon:SetDesaturated(false) end
 		b.count:SetText(action.row and action.row.bags or "")
-		b.label:SetText((action.kind == "confirm" or Rebuff.Asking()) and W.Color("ff9933", Rebuff.Asking() and "again?" or "confirm") or "")
+		local label = action.kind == "confirm" and W.Color("ff9933", "confirm")
+			or (Rebuff.Waiting() and W.Color("999999", "wait")) or (Rebuff.Asking() and W.Color("ff9933", "again?")) or ""
+		b.label:SetText(label)
 	elseif why == "eating" then
 		b.icon:SetTexture(WAIT_ICON)
 		if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end

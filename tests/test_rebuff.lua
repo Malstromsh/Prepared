@@ -247,8 +247,17 @@ function RUN()
 	b.scripts.PreClick(b, "LeftButton", true)
 	check(ns.Rebuff.Asking(), "the next press's down does not answer it")
 	check(chatContains("not in an instance") or (StaticPopup_Show ~= nil), "the warning")
+	-- a key spammed: each press too soon starts the wait again
+	for _ = 1, 5 do
+		WOW.Advance(1)
+		b.scripts.PreClick(b)
+		check(b:GetAttribute("type1") == nil, "spammed: nothing used")
+	end
+	check(ns.Rebuff.Waiting(), "still waiting while spammed")
+	WOW.Advance(2)
+	check(ns.Rebuff.Asking() and not ns.Rebuff.Waiting(), "a pause: ready")
 	b.scripts.PreClick(b)
-	eq(b:GetAttribute("type1"), "macro", "second press: used")
+	eq(b:GetAttribute("type1"), "macro", "second press after a pause: used")
 	b.scripts.PreClick(b)
 	eq(b:GetAttribute("type1"), "macro", "then no asking for a while")
 	WOW.Advance(61)
