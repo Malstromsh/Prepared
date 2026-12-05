@@ -85,6 +85,7 @@ function RUN()
 	-- the cross on the tracker stops it
 	check(t.stopPrep:IsShown(), "a stop cross on the tracker")
 	t.stopPrep:Click()
+	WOW.Advance(0.01) -- the redraw: at the next frame
 	check(ns.char.preparing == nil and not t.stopPrep:IsShown(), "stopped from the tracker")
 	check(not ns.TrackerUI.docked and t.point[2] ~= AuctionFrame, "not preparing: its own place, the auction house open")
 	AuctionFrame:Hide()

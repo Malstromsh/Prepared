@@ -289,12 +289,12 @@ function RaidBuffs.OnLogin()
 	-- an aura event: redrawn only when a raid buff changed
 	local onAura = ns.Debounce(0.2, function()
 		if RaidBuffs.Snapshot() then ns.Tracker.Changed() end
-	end)
+	end, "raid buffs read")
 	-- the group or the place changed (who gives which blessing): redrawn
 	local snapshot = ns.Debounce(0.2, function()
 		RaidBuffs.Snapshot()
 		ns.Tracker.Changed()
-	end)
+	end, "raid buffs read")
 	ns.On("UNIT_AURA", function(_, unit)
 		if unit ~= "player" then return end
 		if ns.InCombat() then RaidBuffs.Probe() end

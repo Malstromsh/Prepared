@@ -196,7 +196,7 @@ end
 
 function Context.OnLogin()
 	Context.Update()
-	local update = ns.Debounce(0.3, Context.Update)
+	local update = ns.Debounce(0.3, Context.Update, "where you are")
 	for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS",
 		"GROUP_ROSTER_UPDATE", "RAID_INSTANCE_WELCOME" }) do
 		ns.On(e, update)

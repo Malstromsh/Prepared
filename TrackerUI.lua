@@ -261,7 +261,7 @@ function TrackerUI.Create()
 		elapsed = elapsed + (dt or 0)
 		if elapsed < 1 then return end
 		elapsed = 0
-		TrackerUI.Tick()
+		ns.SafeCall("tracker timers", TrackerUI.Tick)
 	end)
 	-- hidden because all is up, its own timer stops: this one brings it back
 	-- when a buff starts fading
@@ -734,6 +734,17 @@ function TrackerUI.Tick()
 	end
 end
 
+-- A redraw asked for: done once, at the next frame, however many ask.
+local refreshPending = false
+function TrackerUI.RequestRefresh()
+	if refreshPending then return end
+	refreshPending = true
+	C_Timer.After(0, function()
+		refreshPending = false
+		ns.SafeCall("tracker redraw", TrackerUI.Refresh)
+	end)
+end
+
 function TrackerUI.Refresh()
 	local f = TrackerUI.frame
 	if not f then return end
@@ -908,10 +919,11 @@ function TrackerUI.OnLogin()
 		local pos, want = ns.settings.trackerPos, ns.Look().grow == "up" and "BOTTOMLEFT" or "TOPLEFT"
 		if pos and pos[1] ~= want and not ns.InCombat() then TrackerUI.SavePosition() end
 	end)
-	ns.Tracker.Listen(TrackerUI.Refresh)
-	ns.Presets.Listen(TrackerUI.Refresh)
-	ns.Stock.Listen(TrackerUI.Refresh)
-	ns.On("GET_ITEM_INFO_RECEIVED", ns.Debounce(0.3, TrackerUI.Refresh))
+	-- several changes in one frame (loot, the end of a fight): one redraw
+	ns.Tracker.Listen(TrackerUI.RequestRefresh)
+	ns.Presets.Listen(TrackerUI.RequestRefresh)
+	ns.Stock.Listen(TrackerUI.RequestRefresh)
+	ns.On("GET_ITEM_INFO_RECEIVED", ns.Debounce(0.3, TrackerUI.Refresh, "tracker redraw (item data)"))
 	TrackerUI.ApplyLook()
 	-- the floating tracker can hide in combat (it is not a protected frame)
 	ns.On("PLAYER_REGEN_DISABLED", function()

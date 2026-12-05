@@ -314,7 +314,7 @@ function Tracker.FormatLeft(expires, now)
 end
 
 function Tracker.OnLogin()
-	local snapshot = ns.Debounce(0.2, Tracker.Snapshot)
+	local snapshot = ns.Debounce(0.2, Tracker.Snapshot, "buffs read")
 	ns.On("UNIT_AURA", function(_, unit) if unit == "player" and not ns.InCombat() then snapshot() end end)
 	ns.On("UNIT_INVENTORY_CHANGED", function(_, unit) if unit == "player" then snapshot() end end)
 	ns.On("PLAYER_REGEN_ENABLED", snapshot)

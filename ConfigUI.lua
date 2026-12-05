@@ -2371,7 +2371,7 @@ function ConfigUI.Toggle()
 	if f:IsShown() then f:Hide() else f:Show() end
 end
 
-local refreshSoon = ns.Debounce(0.1, function() ConfigUI.Refresh() end)
+local refreshSoon = ns.Debounce(0.1, function() ConfigUI.Refresh() end, "config window refresh")
 function ConfigUI.OnLogin()
 	ns.Presets.Listen(refreshSoon)
 	ns.Stock.Listen(refreshSoon)

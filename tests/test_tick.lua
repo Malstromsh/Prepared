@@ -27,14 +27,23 @@ function RUN()
 	eq(full, 0, "5 seconds: no full redraw")
 	check(row.right.text ~= before, "the timer moved: " .. tostring(before) .. " -> " .. tostring(row.right.text))
 	-- an event: a full redraw
-	ns.Tracker.Changed()
-	check(full >= 1, "an event redraws")
+	ns.Tracker.Changed(); ns.Presets.Changed(); ns.Stock.Changed()
+	WOW.Advance(0.01)
+	eq(full, 1, "three changes in a frame: one redraw")
 	-- the moment it turns low (1h / 12 = 5 min left): a full redraw
 	full = 0
 	WOW.now = WOW.now + 3600 - 299
 	t.scripts.OnUpdate(t, 1)
 	check(full == 1 and row.data.state == "low", "turned low: redrawn (" .. tostring(row.data and row.data.state) .. ")")
 	ns.Tracker.Rows = rows
+
+	-- a slow moment noted: what, how long
+	local clock = 0
+	debugprofilestop = function() return clock end
+	ns.SafeCall("something slow", function() clock = clock + 7 end)
+	local last = ns.spikes[#ns.spikes]
+	check(last and last.label == "something slow" and last.ms == 7, "slow moment noted")
+	debugprofilestop = nil
 
 	-- /cons perf: the pieces timed, no error (no profiler in the mock)
 	debugprofilestop = function() return os.clock() * 1000 end

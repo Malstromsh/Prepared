@@ -53,6 +53,15 @@ local function Perf()
 	else
 		ns.Print("this client has no addon profiler: the pieces timed here only")
 	end
+	-- the slow moments noted this session (Core: SafeCall)
+	if #ns.spikes == 0 then
+		ns.Print("no slow moment (over 3 ms) noted since the last reload")
+	else
+		ns.Print("slow moments since the last reload (over 3 ms):")
+		for _, s in ipairs(ns.spikes) do
+			ns.Print("  %s %s: %.1f ms%s", s.at, s.label, s.ms, s.combat and " (in combat)" or "")
+		end
+	end
 	if not debugprofilestop then return end
 	-- each piece in a frame of its own, a few times at most: timed all in
 	-- one frame they made a spike of their own (some 50 ms)

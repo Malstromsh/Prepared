@@ -61,8 +61,23 @@ end
 -- Runs fn protected: an error is printed once per label instead of breaking
 -- the addon.
 local reported = {}
+-- The slow moments (over SPIKE ms), timed here as everything the addon
+-- does goes through SafeCall: what, how long, when, in combat or not.
+-- /cons perf lists them. Kept for the session only.
+local SPIKE, KEEP = 3, 12
+ns.spikes = {}
+local function NoteSpike(label, ms)
+	local list = ns.spikes
+	list[#list + 1] = { label = label, ms = ms, at = date and date("%H:%M:%S") or "", combat = ns.InCombat() }
+	if #list > KEEP then table.remove(list, 1) end
+end
 function ns.SafeCall(label, fn, ...)
+	local start = debugprofilestop and debugprofilestop()
 	local ok, a, b, c = pcall(fn, ...)
+	if start then
+		local ms = debugprofilestop() - start
+		if ms > SPIKE then NoteSpike(label, ms) end
+	end
 	if not ok then
 		if not reported[label] then
 			reported[label] = true
@@ -103,14 +118,14 @@ frame:SetScript("OnEvent", function(_, event, ...)
 end)
 
 -- Coalesces bursts of calls into one, delay seconds after the first.
-function ns.Debounce(delay, fn)
+function ns.Debounce(delay, fn, label)
 	local pending = false
 	return function()
 		if pending then return end
 		pending = true
 		C_Timer.After(delay, function()
 			pending = false
-			ns.SafeCall("debounced", fn)
+			ns.SafeCall(label or "delayed work", fn)
 		end)
 	end
 end

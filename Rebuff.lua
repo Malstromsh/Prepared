@@ -641,7 +641,7 @@ function Rebuff.OnLogin()
 	_G["BINDING_NAME_CLICK ShConsumsRebuffButton:LeftButton"] = "Use the next consumable"
 	Rebuff.Create()
 	Rebuff.Refresh()
-	local refresh = ns.Debounce(0.2, Rebuff.Refresh)
+	local refresh = ns.Debounce(0.2, Rebuff.Refresh, "rebuff button")
 	ns.Tracker.Listen(refresh)
 	ns.Presets.Listen(refresh)
 	ns.Stock.Listen(refresh)
