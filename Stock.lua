@@ -219,7 +219,15 @@ end
 -- one) it is only written into the chat windows: read there too, once
 -- (several windows, timestamps and colours aside).
 local wonPattern, recent = nil, {}
+-- Read only around the auction house (open, or closed less than 10 s
+-- ago): the chat is not read the rest of the time.
+local AFTER_CLOSE = 10
+function Stock.AtAuction()
+	return Stock.auctionOpen or (Stock.auctionClosedAt ~= nil and GetTime() - Stock.auctionClosedAt < AFTER_CLOSE)
+end
+
 function Stock.OnWonText(text)
+	if not Stock.AtAuction() then return end
 	if not (ERR_AUCTION_WON_S and type(text) == "string") then return end
 	wonPattern = wonPattern or (ERR_AUCTION_WON_S:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0"):gsub("%%s", "(.+)") .. "$")
 	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
@@ -319,6 +327,8 @@ function Stock.OnLogin()
 	ns.On("MAIL_FAILED", function() sending = nil end)
 	if hooksecurefunc and SendMail then hooksecurefunc("SendMail", Stock.OnSendMail) end
 	ns.On("CHAT_MSG_SYSTEM", Stock.OnSystemMessage)
+	ns.On("AUCTION_HOUSE_SHOW", function() Stock.auctionOpen = true end)
+	ns.On("AUCTION_HOUSE_CLOSED", function() Stock.auctionOpen, Stock.auctionClosedAt = false, GetTime() end)
 	if hooksecurefunc then HookChatFrames() end
 end
 ns.RegisterModule(Stock)

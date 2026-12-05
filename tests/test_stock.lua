@@ -48,6 +48,10 @@ function RUN()
 	local nameByID = C_Item.GetItemNameByID
 	C_Item.GetItemNameByID = function(id) return ({ [MONGOOSE] = "Elixir of the Mongoose", [TITANS] = "Flask of the Titans" })[id] end
 	local before = ns.Stock.Mail(MONGOOSE)
+	-- away from the auction house: the chat is not read
+	WOW.Fire("CHAT_MSG_SYSTEM", "You won an auction for Elixir of the Mongoose (x5)")
+	eq(ns.Stock.Mail(MONGOOSE), before, "not read away from the auction house")
+	WOW.Fire("AUCTION_HOUSE_SHOW")
 	WOW.Fire("CHAT_MSG_SYSTEM", "You won an auction for Elixir of the Mongoose (x5)")
 	eq(ns.Stock.Mail(MONGOOSE), before + 5, "the stack bought, in the mail")
 	WOW.Fire("CHAT_MSG_SYSTEM", "You won an auction for Flask of the Titans")
@@ -58,9 +62,14 @@ function RUN()
 	-- only written into the chat (this client): read there, once over
 	-- the windows, with a timestamp and colours
 	WOW.now = WOW.now + 5
+	WOW.Fire("AUCTION_HOUSE_CLOSED")
+	WOW.now = WOW.now + 3 -- just closed: still read
 	ChatFrame1:AddMessage("04:25:37 |cffffff00You won an auction for Elixir of the Mongoose (x2)|r")
 	ChatFrame2:AddMessage("04:25:37 |cffffff00You won an auction for Elixir of the Mongoose (x2)|r")
 	eq(ns.Stock.Mail(MONGOOSE), before + 7, "from the chat line, once")
+	WOW.now = WOW.now + 20
+	ChatFrame1:AddMessage("You won an auction for Elixir of the Mongoose (x2)")
+	eq(ns.Stock.Mail(MONGOOSE), before + 7, "long after closing: not read")
 	C_Item.GetItemNameByID = nameByID
 
 	-- Forever: a first name and a surname, only the first one at first
