@@ -305,17 +305,15 @@ end
 
 function Rebuff.Create()
 	if Rebuff.frame then return Rebuff.frame end
-	-- container: header + button. Hidden in combat by the game (secure
-	-- snippet), shown or hidden by the addon out of combat only.
-	local ok, f = pcall(CreateFrame, "Frame", "ShConsumsRebuff", UIParent, "SecureHandlerStateTemplate")
-	if not ok then f = CreateFrame("Frame", "ShConsumsRebuff", UIParent) end
+	-- container: header + button. Hidden in combat by the game (its parent's
+	-- visibility driver: a state snippet hiding it did not on Forever),
+	-- shown or hidden by the addon out of combat only.
+	local f = CreateFrame("Frame", "ShConsumsRebuff", W.CombatHider("ShConsumsRebuffHolder"))
 	Rebuff.frame = f
 	f:SetSize(SIZE + 8, SIZE + HEADER + 6)
 	f:SetFrameStrata("HIGH")
 	f:SetClampedToScreen(true)
 	f:SetMovable(true)
-	f:SetAttribute("_onstate-combat", [[ if newstate == "1" then self:Hide() end ]])
-	if RegisterStateDriver then RegisterStateDriver(f, "combat", "[combat] 1; 0") end
 
 	-- header: drag to move, X to close
 	local h = CreateFrame("Frame", nil, f, "BackdropTemplate")

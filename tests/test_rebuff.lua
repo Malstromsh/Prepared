@@ -22,8 +22,7 @@ function RUN()
 	ns.Presets.Changed()
 	local b = ShConsumsRebuffButton
 	local frame = ShConsumsRebuff
-	check(b ~= nil and frame.stateDriver == "[combat] 1; 0", "hidden in combat by the game")
-	check(frame:GetAttribute("_onstate-combat"):find("Hide"), "secure snippet hides it")
+	check(b ~= nil and frame:GetParent().stateDriver == "[combat] hide; show", "hidden in combat by the game (its parent's visibility)")
 	WOW.Advance(1)
 	check(frame:IsShown(), "shown: something is due")
 	-- preparing (shopping): nothing to drink by mistake
@@ -215,7 +214,7 @@ function RUN()
 	end
 	ns.RowClicks.Update()
 	local clicks = ShConsumsRowClicks
-	check(clicks:IsShown() and clicks.stateDriver == "[combat] 1; 0", "line buttons over the tracker, hidden in combat")
+	check(clicks:IsShown() and clicks:GetParent().stateDriver == "[combat] hide; show", "line buttons over the tracker, hidden in combat")
 	local rb = ns.RowClicks.buttons[2] -- the first line, under the Consumables header
 	check(rb and rb:IsShown(), "a button on the first line")
 	rb.scripts.PreClick(rb)

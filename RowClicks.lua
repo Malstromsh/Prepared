@@ -6,6 +6,7 @@
 -- tracker's lines (placed, not anchored), hidden in combat by the game.
 local _, ns = ...
 local L = ns.L -- the client's language (Locales.lua)
+local W = ns.Widgets
 
 local RowClicks = { name = "RowClicks", buttons = {} }
 ns.RowClicks = RowClicks
@@ -61,14 +62,12 @@ local function CreateButton(i)
 end
 
 function RowClicks.Create()
-	local ok, f = pcall(CreateFrame, "Frame", "ShConsumsRowClicks", UIParent, "SecureHandlerStateTemplate")
-	if not ok then f = CreateFrame("Frame", "ShConsumsRowClicks", UIParent) end
+	-- hidden in combat by the game: its parent's visibility driver
+	local f = CreateFrame("Frame", "ShConsumsRowClicks", W.CombatHider("ShConsumsRowClicksHolder"))
 	RowClicks.frame = f
 	f:SetAllPoints(UIParent)
 	f:SetFrameStrata("MEDIUM") -- then the tracker's layer (Update)
 	f:EnableMouse(false) -- only its buttons take the mouse
-	f:SetAttribute("_onstate-combat", [[ if newstate == "1" then self:Hide() end ]])
-	if RegisterStateDriver then RegisterStateDriver(f, "combat", "[combat] 1; 0") end
 end
 
 -- The tracker's layer, just above it: a window over the tracker is over its

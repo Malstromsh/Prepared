@@ -6,6 +6,19 @@ local L = ns.L -- the client's language (Locales.lua)
 local W = {}
 ns.Widgets = W
 
+-- A frame the game hides in combat and shows out of it (a visibility state
+-- driver), over the whole screen: the parent of what can only act out of
+-- combat (the rebuff button, the tracker's line buttons). Its children are
+-- shown or hidden by the addon out of combat, as before.
+function W.CombatHider(name)
+	local ok, holder = pcall(CreateFrame, "Frame", name, UIParent, "SecureHandlerStateTemplate")
+	if not ok then holder = CreateFrame("Frame", name, UIParent) end
+	holder:SetAllPoints(UIParent)
+	holder:EnableMouse(false)
+	if RegisterStateDriver then RegisterStateDriver(holder, "visibility", "[combat] hide; show") end
+	return holder
+end
+
 function W.Button(parent, text, width, height)
 	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
 	-- never narrower than its text (a longer translation): the width given
