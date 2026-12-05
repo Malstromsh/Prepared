@@ -186,6 +186,9 @@ function ns.InitDB()
 	char.name, char.realm = ns.PlayerName(), GetRealmName()
 	char.classID = select(2, ns.ClassInfo())
 	ns.db, ns.char, ns.settings = db, char, db.settings
+	-- /cons demo's made-up characters and presets: never past a reload
+	for k, c in pairs(db.chars) do if c.demo then db.chars[k] = nil end end
+	for i = #db.presets, 1, -1 do if db.presets[i].demo then table.remove(db.presets, i) end end
 	-- shown or not, per character: the tracker, the rebuff button
 	if char.hidden then char.trackerHidden, char.buttonHidden, char.hidden = true, true, nil end
 	if char.buttonHidden == nil and db.settings.rebuffShown == false then char.buttonHidden = true end

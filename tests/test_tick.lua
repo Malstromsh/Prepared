@@ -51,4 +51,16 @@ function RUN()
 	WOW.Advance(1)
 	check(chatContains("each piece") and chatContains("tracker, each second") and chatContains("a chat line"), "perf report, piece by piece")
 	debugprofilestop = nil
+
+	-- /cons demo: made-up characters in Prepare for, then gone
+	local mine = #ns.Presets.Mine()
+	ns.Commands.Run("demo")
+	local others = ns.ConfigUI.OthersPresets()
+	check(#others >= 5, "five made-up characters with presets: " .. #others)
+	eq(#ns.Presets.Mine(), mine, "this character's presets untouched")
+	ns.ConfigUI.Show()
+	ShConsumsConfig.presetBtn:Click()
+	check(WOW.MenuEntry("Aelis") and WOW.MenuEntry("Molten Core"), "in the Prepare for menu")
+	ns.Commands.Run("demo off")
+	eq(#ns.ConfigUI.OthersPresets(), 0, "removed")
 end

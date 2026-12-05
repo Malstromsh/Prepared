@@ -89,6 +89,51 @@ local function Perf()
 	Next()
 end
 
+-- /cons demo: made-up characters of the account with presets, to see the
+-- Prepare for menu full (5 characters, 4 to 5 presets each); /cons demo
+-- off removes them (a reload does too). Nothing of the real data changes.
+local DEMO = {
+	{ "Aelis Demo", "WARRIOR", 1 }, { "Borin Demo", "MAGE", 8 }, { "Cyra Demo", "PRIEST", 5 },
+	{ "Dorn Demo", "ROGUE", 4 }, { "Elya Demo", "HUNTER", 3 },
+}
+local DEMO_PRESETS = { "Raid", "Dungeons", "BRD farm", "Onyxia", "Molten Core" }
+function Commands.DemoOff()
+	for key, c in pairs(ns.db.chars) do if c.demo then ns.db.chars[key] = nil end end
+	for i = #ns.db.presets, 1, -1 do if ns.db.presets[i].demo then table.remove(ns.db.presets, i) end end
+	if ns.char.preparingFor and not ns.db.chars[ns.char.preparingFor] then ns.Presets.SetPreparing(nil) end
+end
+
+local function Demo()
+	Commands.DemoOff()
+	for n, d in ipairs(DEMO) do
+		local first = d[1]:match("^(%S+)")
+		local key = first .. "-" .. (GetRealmName() or "")
+		local bags, bank = {}, {}
+		ns.db.chars[key] = { demo = true, name = first, fullName = d[1], realm = GetRealmName(), faction = ns.char.faction,
+			class = d[2], classID = d[3], bags = bags, bank = bank, mail = {} }
+		-- its consumables: WoWSims' for its class, a few in its bags
+		local items = {}
+		for _, sim in ipairs(ns.WOWSIMS_PRESETS or {}) do
+			if sim.cls == d[3] then
+				for i, pick in ipairs(sim.items) do
+					items[#items + 1] = { id = pick[1], slot = pick[2], want = 5 + i % 4 * 5 }
+					if i % 3 ~= 0 then bags[pick[1]] = (i * 7 + n) % 20 end
+				end
+				break
+			end
+		end
+		for i = 1, 4 + n % 2 do
+			local copy = {}
+			for _, e in ipairs(items) do copy[#copy + 1] = { id = e.id, slot = e.slot, want = e.want } end
+			table.insert(ns.db.presets, { id = ns.db.nextId, name = DEMO_PRESETS[i], class = d[2], auto = true, cond = {},
+				items = copy, scope = "char", owner = key, creator = key, demo = true })
+			ns.db.nextId = ns.db.nextId + 1
+		end
+	end
+	ns.Presets.Changed()
+	ns.Print("5 made-up characters with their presets: open the presets menu > Prepare for. /cons demo off removes them.")
+end
+
 function Commands.Run(msg)
 	local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
 	cmd = (cmd or ""):lower()
@@ -114,6 +159,9 @@ function Commands.Run(msg)
 	elseif cmd == "auto" then ns.Presets.Force(nil)
 	elseif cmd == "force" then Force(rest)
 	elseif cmd == "perf" then Perf()
+	elseif cmd == "demo" then
+		if rest == "off" then Commands.DemoOff(); ns.Presets.Changed(); ns.Print("made-up characters removed")
+		else Demo() end
 	elseif cmd == "status" then
 		local p, how = ns.Presets.Active()
 		ns.Print("preset: %s (%s); here: %s", p and p.name or "none", how or "-", ns.Context.Describe())
