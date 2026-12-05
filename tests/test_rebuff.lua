@@ -201,7 +201,7 @@ function RUN()
 	ns.settings.rebuffPlacement = "free"
 
 	-- /sc alias
-	eq(SLASH_SHCONSUMS4, "/sc", "/sc alias")
+	eq(SLASH_SHCONSUMS3, "/cons", "/cons still works")
 
 	-- clicking a tracker line uses its item
 	CharacterFrame:Show()

@@ -1,7 +1,7 @@
-# ShConsums — how it works (details)
+# Prepared: how it works (details)
 
-Consumable presets per activity for WoW Forever. In the game it is called "Consumables"
-(windows, chat, options, key bindings); the folder and the addon list keep ShConsums.
+Consumable presets per activity for WoW Forever. Written before the addon took the name
+*Prepared* (it was *Consumables*, folder ShConsums): some names below are the old ones.
 
 - **Presets**: a list of consumables (flasks, elixirs, food, weapon stones and oils, scrolls, potions...)
   with how many to keep in the bags (-/+ by stack, Shift by one), in the order of the tracker (drag a
@@ -15,7 +15,7 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
   this character, or all characters (a consumable of another class is left out on the others).
 - **Sharing**: Export... in the presets menu gives the preset as a line of text (`SHC1;...`) to
   paste on Discord or on another account; Import... (also on the welcome screen) makes it a new preset
-  of this character's class, after saying what it holds (another class, unknown items left out) — or a WoWSims export (Export > JSON, with Consumables): the
+  of this character's class, after saying what it holds (another class, unknown items left out): or a WoWSims export (Export > JSON, with Consumables): the
   consumables chosen in the sim become a preset (a stack of each to keep). The
   activation travels with it, but not the places (their names depend on the client's language).
   The link button beside the preset's name puts "[Consumables: Name - Preset]" in the chat box: plain text for the

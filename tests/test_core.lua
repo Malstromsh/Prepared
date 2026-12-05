@@ -285,9 +285,9 @@ function RUN()
 
 	ns.Commands.Run("list")
 	check(chatContains("shopping list for Default"), "/shc list")
-	check(chatContains("^|cff33ccffConsumables|r: "), "chat shows Consumables")
+	check(chatContains("^|cff33ccffPrepared|r: "), "chat shows Prepared")
 	for _, l in ipairs(WOW.chat) do check(not l:find("ShConsums"), "no ShConsums in the chat: " .. l) end
-	eq(SlashCmdList.SHCONSUMS ~= nil and SLASH_SHCONSUMS1, "/cons", "slash command")
+	eq(SlashCmdList.SHCONSUMS ~= nil and SLASH_SHCONSUMS1, "/prep", "slash command")
 
 	-- presets of another class are ignored
 	WOW.className, WOW.class, WOW.classID = "Warrior", "WARRIOR", 1

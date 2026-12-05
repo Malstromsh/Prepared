@@ -44,7 +44,7 @@ function Minimap.AllHidden() return ns.TrackerHidden() and ns.ButtonHidden() end
 function Minimap.ToggleTracker()
 	local hide = not Minimap.AllHidden()
 	ns.SetHidden(hide, hide)
-	ns.Print(hide and L["tracker and rebuff button hidden (right-click the minimap button or /cons show)"]
+	ns.Print(hide and L["tracker and rebuff button hidden (right-click the minimap button or /prep show)"]
 		or L["tracker and rebuff button shown"])
 end
 

@@ -44,7 +44,7 @@ function Auction.Money(copper)
 end
 
 -- The preset's lines left to get as the Auctionator shopping list
--- "Consumables: <preset>" (replaced if there; searched at once at the AH).
+-- "Prepared: <preset>" (replaced if there; searched at once at the AH).
 -- The auction house's window is open (TrackerUI follows its events).
 function Auction.IsOpen() return ns.TrackerUI ~= nil and ns.TrackerUI.auctionOpen == true end
 

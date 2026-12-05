@@ -31,7 +31,7 @@ end
 
 local function Force(name)
 	name = (name or ""):lower()
-	if name == "" then return ns.Print(L["usage: /cons force <preset name>"]) end
+	if name == "" then return ns.Print(L["usage: /prep force <preset name>"]) end
 	for _, p in ipairs(ns.Presets.Mine()) do
 		if p.name:lower():sub(1, #name) == name then return ns.Presets.Force(p.id) end
 	end
@@ -43,7 +43,7 @@ end
 local function Perf()
 	local P, M = C_AddOnProfiler, Enum and Enum.AddOnProfilerMetric
 	if P and P.GetAddOnMetric and M then
-		local function ms(metric) return tonumber(P.GetAddOnMetric("ShConsums", metric)) or 0 end
+		local function ms(metric) return tonumber(P.GetAddOnMetric(ns.ADDON, metric)) or 0 end
 		ns.Print(L["the game's measure: %.3f ms per frame lately, %.3f this session, peak %.2f ms"],
 			ms(M.RecentAverageTime), ms(M.SessionAverageTime), ms(M.PeakTime))
 		if P.GetOverallMetric then
@@ -132,7 +132,7 @@ local function Demo()
 		end
 	end
 	ns.Presets.Changed()
-	ns.Print(L["5 made-up characters with their presets: open the presets menu > Prepare for. /cons demo off removes them."])
+	ns.Print(L["5 made-up characters with their presets: open the presets menu > Prepare for. /prep demo off removes them."])
 end
 
 -- /cons rename <old name>: this character was renamed before the addon
@@ -142,7 +142,7 @@ local function Rename(name)
 	if not key or key == ns.CharKey() then return ns.Print(L["no other character named %s"], name) end
 	local old = ns.db.chars[key]
 	if (old.guid and old.guid ~= ns.char.guid) or (old.class and old.class ~= ns.char.class) then
-		return ns.Print(L["%s is another character, not this one renamed (/cons forget %s if it was deleted)."], old.name or name, old.name or name)
+		return ns.Print(L["%s is another character, not this one renamed (/prep forget %s if it was deleted)."], old.name or name, old.name or name)
 	end
 	ns.TakeOverChar(key)
 	ns.Presets.Changed()
@@ -168,11 +168,11 @@ function Commands.Run(msg)
 	local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
 	cmd = (cmd or ""):lower()
 	if cmd == "" or cmd == "config" then ns.ConfigUI.Toggle()
-	elseif cmd == "prep" or cmd == "prepare" then
+	elseif cmd == "shop" or cmd == "prep" or cmd == "prepare" then
 		-- the preset shown in the window, else the active one; again: stop
 		if ns.char.preparing then ns.Presets.SetPreparing(nil); return ns.Print(L["preparation stopped."]) end
 		local p = (ns.ConfigUI.selected and ns.Presets.Get(ns.ConfigUI.selected)) or ns.Presets.Active()
-		if not p then return ns.Print(L["no preset to prepare: choose one in the window (/cons)."]) end
+		if not p then return ns.Print(L["no preset to prepare: choose one in the window (/prep)."]) end
 		ns.Presets.SetPreparing(p.id)
 		ns.Print(L["preparing %s: the tracker lists what to get."], p.name)
 	elseif cmd == "list" then List()
@@ -203,7 +203,7 @@ function Commands.Run(msg)
 		local p, how = ns.Presets.Active()
 		ns.Print(L["preset: %s (%s); here: %s"], p and p.name or L["none"], how and L[how] or "-", ns.Context.Describe())
 	else
-		ns.Print(L["/cons, /cons prep, /cons list, /cons hide, /cons show, /cons button, /cons reset, /cons auto, /cons force <name>, /cons status, /cons check, /cons perf, /cons rename <old name>, /cons forget <name>"])
+		ns.Print(L["/prep, /prep shop, /prep list, /prep hide, /prep show, /prep button, /prep reset, /prep auto, /prep force <name>, /prep status, /prep check, /prep perf, /prep rename <old name>, /prep forget <name>"])
 	end
 end
 
@@ -217,7 +217,7 @@ local function RegisterOptions()
 	title:SetText(ns.DISPLAY_NAME)
 	local text = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	text:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
-	text:SetText(L["Consumable presets per activity, buff timers and shopping list. Command: /cons"])
+	text:SetText(L["Consumable presets per activity, buff timers and shopping list. Command: /prep"])
 	local open = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
 	open:SetSize(200, 26)
 	open:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -12)
@@ -231,16 +231,15 @@ local function RegisterOptions()
 end
 
 function Commands.OnLogin()
-	SLASH_SHCONSUMS1 = "/cons"
-	SLASH_SHCONSUMS2 = "/consumables"
-	SLASH_SHCONSUMS3 = "/shc"
-	SLASH_SHCONSUMS4 = "/sc"
+	SLASH_SHCONSUMS1 = "/prep"
+	SLASH_SHCONSUMS2 = "/prepared"
+	SLASH_SHCONSUMS3 = "/cons" -- its first name, still typed
 	SlashCmdList.SHCONSUMS = Commands.Run
 	ns.SafeCall("RegisterOptions", RegisterOptions)
 	-- a new install: one line in the chat, once
 	if ns.newInstall then
 		C_Timer.After(6, function()
-			ns.Print(L["type |cffffd100/cons|r to choose the consumables to keep up. The tracker is in the middle of your screen: drag it where you like."])
+			ns.Print(L["type |cffffd100/prep|r to choose the consumables to keep up. The tracker is in the middle of your screen: drag it where you like."])
 		end)
 	end
 end

@@ -73,7 +73,7 @@ function RUN()
 	eq(ns.Auction.Cost(p), 3 * 18300 + 10 * 500, "cost in copper")
 	check(t.listBtn:IsShown(), "an Auctionator list button on the footer")
 	t.listBtn:Click()
-	check(made and made.name == "Consumables: Raid" and #made.terms == 2 and made.terms[1]:find(";3$"), "the shopping list, with the counts")
+	check(made and made.name == "Prepared: Raid" and #made.terms == 2 and made.terms[1]:find(";3$"), "the shopping list, with the counts")
 	check(made.temp == true, "a temporary list: Auctionator does not keep it")
 	-- stopping removes it (no leftover lists)
 	local id = ns.char.preparing

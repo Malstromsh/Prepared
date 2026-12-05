@@ -1,4 +1,4 @@
-# Bêta de Consumables : quoi tester
+# Bêta de Prepared : quoi tester
 
 Merci de tester ! L'addon fonctionne, mais il n'a été utilisé que par une seule personne. Le but
 de la bêta : trouver ce qui casse ou ce qui n'est pas clair chez quelqu'un d'autre, surtout en
@@ -7,13 +7,13 @@ de la bêta : trouver ce qui casse ou ce qui n'est pas clair chez quelqu'un d'au
 ## Installer
 
 1. Télécharge le zip de la dernière version (page *Releases* du dépôt GitHub).
-2. Dézippe-le dans `World of Warcraft\_forever_\Interface\AddOns` : ça crée un dossier `ShConsums`.
+2. Dézippe-le dans `World of Warcraft\_forever_\Interface\AddOns` : ça crée un dossier `Prepared`.
 3. **Redémarre complètement le jeu** (un `/reload` ne suffit pas pour un nouvel addon).
 4. Installe aussi **BugSack** et **BugGrabber** (CurseForge) : ils attrapent les erreurs Lua, que tu
    pourras copier dans ton rapport.
 5. Conseillé : **Auctionator**, pour tester les listes d'achats.
 
-Pour mettre à jour : supprime l'ancien dossier `ShConsums`, dézippe le nouveau, redémarre le jeu.
+Pour mettre à jour : supprime l'ancien dossier `Prepared`, dézippe le nouveau, redémarre le jeu.
 Tes presets et réglages sont gardés (ils sont dans le dossier `WTF`, pas dans celui de l'addon).
 
 ## À tester
@@ -21,7 +21,7 @@ Tes presets et réglages sont gardés (ils sont dans le dossier `WTF`, pas dans 
 Coche ce que tu as essayé, note ce qui t'a surpris. Pas besoin de tout faire.
 
 **1. Premier lancement**
-- [ ] `/cons` ouvre la fenêtre. L'accueil propose de partir des presets WoWSims de ta classe.
+- [ ] `/prep` ouvre la fenêtre. L'accueil propose de partir des presets WoWSims de ta classe.
 - [ ] Crée un preset, ajoute quelques consommables (« Ajouter un consommable », ou glisse un
       objet de tes sacs sur la fenêtre), règle combien en garder.
 - [ ] Les textes sont en français, rien ne déborde des boutons ou des listes.

@@ -16,7 +16,7 @@ ns.Link = Link
 
 local PREFIX = "ShConsums"
 local PART = 220 -- characters of the line per addon message (255 at most)
-local TAG = "Consumables"
+local TAG = ns.DISPLAY_NAME
 local COLOR = "ffffd100"
 
 local function Escape(s) return (s:gsub("[^%w]", function(c) return string.format("%%%02X", c:byte()) end)) end
@@ -24,7 +24,7 @@ local function Unescape(s) return (s:gsub("%%(%x%x)", function(h) return string.
 
 local function PlayerName() return (UnitName("player")) end
 
--- "[Consumables: Jaina - Raid]": the text sent in the chat. Brackets are
+-- "[Prepared: Jaina - Raid]": the text sent in the chat. Brackets are
 -- left out of the name, which would end the link.
 function Link.Text(p)
 	return "[" .. TAG .. ": " .. PlayerName() .. " - " .. p.name:gsub("[%[%]]", "") .. "]"

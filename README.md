@@ -1,9 +1,9 @@
-# Consumables
+# Prepared
 
-**Your consumables, ready for every raid — and one button to put them all back up.**
+**Consumables checklist & one-button rebuff.** Your consumables ready for every raid, and one
+button to put them all back up.
 
-An addon for **World of Warcraft Forever**. In game it is called *Consumables*; its folder is
-`ShConsums`.
+An addon for **World of Warcraft Forever**.
 
 > **Beta.** It works and is used in raids, but it is still being tested. Bugs and ideas:
 > [Issues](../../issues).
@@ -23,7 +23,7 @@ An addon for **World of Warcraft Forever**. In game it is called *Consumables*; 
 - **Raid buffs.** In a group, the tracker shows the class buffs your group can give you
   (Fortitude, Mark of the Wild, Arcane Intellect, blessings...) and which ones you are missing.
 - **Shopping, before the raid.** Click the shopping line at the bottom of the tracker: it lists
-  each consumable you lack and where to find it — your bank, your mailbox, your other characters,
+  each consumable you lack and where to find it: your bank, your mailbox, your other characters,
   or to buy. With [Auctionator](https://www.curseforge.com/wow/addons/auctionator), one click makes
   the shopping list with the quantities. **Preparing for another character** (a mule buying for
   your main): at the mailbox, one click fills the mail; you check it and click Send yourself.
@@ -37,9 +37,9 @@ An addon for **World of Warcraft Forever**. In game it is called *Consumables*; 
 ## Install
 
 1. Download the zip of the latest release from [Releases](../../releases).
-2. Unzip it into `World of Warcraft\_forever_\Interface\AddOns` (it makes a `ShConsums` folder).
+2. Unzip it into `World of Warcraft\_forever_\Interface\AddOns` (it makes a `Prepared` folder).
 3. Restart the game completely (a `/reload` is not enough for a new addon).
-4. Type `/cons`, or click the minimap button.
+4. Type `/prep`, or click the minimap button.
 
 Optional: [Auctionator](https://www.curseforge.com/wow/addons/auctionator) (shopping lists),
 EllesmereUI (its look for the windows), BugSack + BugGrabber (to report errors).
@@ -48,15 +48,15 @@ EllesmereUI (its look for the windows), BugSack + BugGrabber (to report errors).
 
 | Command | What it does |
 | --- | --- |
-| `/cons` | Opens the window (presets, raid buffs, settings) |
-| `/cons prep` | Starts or stops preparing the selected preset |
-| `/cons force <name>` / `/cons auto` | Forces a preset everywhere / back to automatic |
-| `/cons hide` / `/cons show` | Hides or shows the tracker and the rebuff button |
-| `/cons button` | Hides or shows the rebuff button on this character |
-| `/cons rename <old name>` | After a character rename: its presets and data follow |
-| `/cons forget <name>` | Forgets a deleted character |
-| `/cons check` | Compares what the addon knows of your bags, bank and mail with the game |
-| `/cons status` | The active preset, and where you are |
+| `/prep` | Opens the window (presets, raid buffs, settings) |
+| `/prep shop` | Starts or stops preparing the selected preset |
+| `/prep force <name>` / `/prep auto` | Forces a preset everywhere / back to automatic |
+| `/prep hide` / `/prep show` | Hides or shows the tracker and the rebuff button |
+| `/prep button` | Hides or shows the rebuff button on this character |
+| `/prep rename <old name>` | After a character rename: its presets and data follow |
+| `/prep forget <name>` | Forgets a deleted character |
+| `/prep check` | Compares what the addon knows of your bags, bank and mail with the game |
+| `/prep status` | The active preset, and where you are |
 
 ## Reporting a bug
 

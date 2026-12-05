@@ -1523,7 +1523,7 @@ function ConfigUI.Create()
 	f.shop:SetPoint("LEFT", f.shopTitle, "RIGHT", 8, 0)
 	f.bankSeen = W.Text(f.footer, "GameFontDisableSmall")
 	f.bankSeen:SetPoint("LEFT", f.shop, "RIGHT", 8, 0)
-	f.footHint = W.Text(f.footer, "GameFontDisableSmall", L["Open this window any time with /cons, or the gear on the tracker."])
+	f.footHint = W.Text(f.footer, "GameFontDisableSmall", L["Open this window any time with /prep, or the gear on the tracker."])
 	f.footHint:SetPoint("LEFT", f.footer, "LEFT", 10, 0)
 	-- Prepare: the tracker lists what to get for this preset (a bag beside
 	-- the word)

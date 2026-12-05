@@ -53,7 +53,7 @@ local function CreateRow(parent, i)
 			if self.empty == "setup" or self.empty == "nopreset" then
 				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 				GameTooltip:SetText(ns.DISPLAY_NAME)
-				GameTooltip:AddLine(L["Click: choose the consumables to keep up (/cons)."], 1, 1, 1, true)
+				GameTooltip:AddLine(L["Click: choose the consumables to keep up (/prep)."], 1, 1, 1, true)
 				GameTooltip:Show()
 			end
 			return

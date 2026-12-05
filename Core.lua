@@ -40,7 +40,7 @@ function ns.StatText(text)
 end
 -- Name shown in the game (windows, chat, options, key bindings); the addon
 -- list keeps the folder's name.
-ns.DISPLAY_NAME = "Consumables"
+ns.DISPLAY_NAME = "Prepared"
 ns.ICON = "Interface\\Icons\\INV_Potion_62" -- the addon's icon (list of addons, windows, tracker)
 ns.VERSION = "0.6.0-beta.1"
 ns.SCHEMA = 1
