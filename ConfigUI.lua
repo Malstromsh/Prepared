@@ -343,6 +343,8 @@ local function DeletePreset(p)
 	end
 end
 
+local PREPARE_ICON = "|TInterface\\Minimap\\Tracking\\Auctioneer:14:14:0:0|t "
+
 local function NewPreset()
 	W.Prompt("Name of the new preset", "New preset", function(name) Select(ns.Presets.New(name).id) end)
 end
@@ -1327,8 +1329,9 @@ function ConfigUI.Create()
 	f.shop:SetPoint("LEFT", f.shopTitle, "RIGHT", 8, 0)
 	f.bankSeen = W.Text(f.footer, "GameFontDisableSmall")
 	f.bankSeen:SetPoint("LEFT", f.shop, "RIGHT", 8, 0)
-	-- Prepare: the tracker lists what to get for this preset
-	f.shopOpen = W.Button(f.footer, "Prepare", 120, 22)
+	-- Prepare: the tracker lists what to get for this preset (the game's
+	-- auctioneer bag beside the word)
+	f.shopOpen = W.Button(f.footer, PREPARE_ICON .. "Prepare", 132, 22)
 	f.shopOpen:SetPoint("RIGHT", f.footer, "RIGHT", -24, 0) -- clear of the resize grip
 	f.shopOpen:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -1487,7 +1490,7 @@ function ConfigUI.Refresh()
 		f.presetBtn:SetText("Presets - " .. (UnitClass("player") or ""))
 		return
 	end
-	f.shopOpen:SetText(ns.char.preparing == p.id and "Stop preparing" or "Prepare")
+	f.shopOpen:SetText(PREPARE_ICON .. (ns.char.preparing == p.id and "Stop preparing" or "Prepare"))
 	f.presetBtn:SetText(p.name)
 	f.presetIcon.icon:SetTexture(ConfigUI.PresetIcon(p))
 	f.mode:SetValue(ns.char.forced == p.id and "forced" or (p.auto and "auto" or "off"))

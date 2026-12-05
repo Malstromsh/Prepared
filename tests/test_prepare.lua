@@ -22,10 +22,10 @@ function RUN()
 	ns.ConfigUI.selected = p.id
 	ns.ConfigUI.Refresh()
 	local f = ShConsumsConfig
-	eq(f.shopOpen.text, "Prepare", "the footer's button")
+	check(f.shopOpen.text:find("Prepare$"), "the footer's button")
 	f.shopOpen:Click()
 	eq(ns.char.preparing, p.id, "preparing it")
-	eq(f.shopOpen.text, "Stop preparing", "the button turns to stop")
+	check(f.shopOpen.text:find("Stop preparing$"), "the button turns to stop")
 	eq(f.statePill.text.text, "Preparing", "the state says so")
 
 	-- the tracker: every line, the count against the count to keep, where from
