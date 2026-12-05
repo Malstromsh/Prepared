@@ -34,6 +34,11 @@ local function CreateRow(parent, i)
 	row.right = W.Text(row, "GameFontHighlightSmall")
 	row.name = W.Text(row, "GameFontHighlightSmall")
 	if row.name.SetWordWrap then row.name:SetWordWrap(false) end
+	-- preparing: where the missing ones come from, under the name
+	row.sub = W.Text(row, "GameFontDisableSmall")
+	if row.sub.SetWordWrap then row.sub:SetWordWrap(false) end
+	row.sub:SetJustifyH("LEFT")
+	row.sub:Hide()
 	-- the empty tracker's line opens the window (a new install: set up)
 	row:SetScript("OnClick", function(self)
 		if self.empty == "setup" or self.empty == "nopreset" then ns.ConfigUI.Show() end
@@ -163,24 +168,8 @@ function TrackerUI.Create()
 	f:SetFrameStrata("MEDIUM")
 	f:SetClampedToScreen(true)
 	f.gear:SetScript("OnClick", function() ns.ConfigUI.Toggle() end)
-	f.footer:SetScript("OnClick", function()
-		local p = ns.Presets.Active()
-		ns.Prep.Show(p and p.id)
-	end)
-	f.footer:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText("Shopping list")
-		local p = ns.Presets.Active()
-		for _, r in ipairs(ns.Presets.Shopping(p)) do
-			if r.need > 0 then
-				local how = {}
-				for _, h in ipairs(ns.Presets.HowToGet(r)) do how[#how + 1] = h[1] end
-				GameTooltip:AddDoubleLine(ns.Catalog.Name(r.id), table.concat(how, ", "), 1, 1, 1, 1, 0.6, 0.2)
-			end
-		end
-		GameTooltip:Show()
-	end)
-	f.footer:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- the shopping line sums up; what to get is on the lines (Prepare)
+
 
 	-- dragging (floating placement only)
 	f:SetMovable(true)
@@ -363,12 +352,17 @@ local DUE_STATES = { missing = true, low = true, other = true, notwanted = true,
 
 -- A line: icon, name, time on the right. A compact cell: bigger icon, the
 -- time under it, no name.
+local SUB_H = 11 -- the second line of a line being prepared
+
 local function LayoutRow(row, compact)
-	if row.compact == compact then return end
-	row.compact = compact
+	local tall = row.tall and not compact
+	row.sub:SetShown(tall and true or false)
+	if row.compact == compact and row.wasTall == tall then return end
+	row.compact, row.wasTall = compact, tall
 	row.icon:ClearAllPoints()
 	row.right:ClearAllPoints()
 	row.name:ClearAllPoints()
+	row.sub:ClearAllPoints()
 	if compact then
 		row:SetSize(CELL_W, CELL_H)
 		row.icon:SetSize(CELL_ICON, CELL_ICON)
@@ -377,14 +371,17 @@ local function LayoutRow(row, compact)
 		row.right:SetJustifyH("CENTER")
 		row.name:Hide()
 	else
-		row:SetSize(Inner(), ROW_HEIGHT)
+		row:SetSize(Inner(), ROW_HEIGHT + (tall and SUB_H or 0))
 		row.icon:SetSize(ICON, ICON)
-		row.icon:SetPoint("LEFT", 0, 0)
-		row.right:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+		-- held from the top: a line being prepared is taller, its first line the same
+		row.icon:SetPoint("LEFT", row, "TOPLEFT", 0, -ROW_HEIGHT / 2)
+		row.right:SetPoint("RIGHT", row, "TOPRIGHT", 0, -ROW_HEIGHT / 2)
 		row.right:SetJustifyH("RIGHT")
 		row.name:SetPoint("LEFT", row.icon, "RIGHT", 5, 0)
-		row.name:SetPoint("RIGHT", row, "RIGHT", -52, 0)
+		row.name:SetPoint("RIGHT", row, "TOPRIGHT", -52, -ROW_HEIGHT / 2)
 		row.name:SetJustifyH("LEFT")
+		row.sub:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -1)
+		row.sub:SetPoint("RIGHT", row, "RIGHT", 0, 0)
 		row.name:Show()
 	end
 end
@@ -400,7 +397,7 @@ local function Layout(f, slots, compact)
 		if not compact then
 			row:SetWidth(Inner())
 			row:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, -y)
-			y = y + ROW_HEIGHT
+			y = y + ROW_HEIGHT + (row.tall and SUB_H or 0)
 		elseif HEADERS[d] then
 			if col > 0 then y, col = y + CELL_H, 0 end
 			row:Hide()
@@ -428,7 +425,16 @@ function TrackerUI.InCapital()
 	return false
 end
 
+-- A line being prepared: "12/20", green when there are enough.
+local HOW_COLORS = { bank = ORANGE, mail = ORANGE, alt = ORANGE, get = RED, ask = "8888ff" }
+local function PrepHow(d)
+	local parts = {}
+	for _, h in ipairs(d.how) do parts[#parts + 1] = W.Color(HOW_COLORS[h[2]] or GREY, h[1]) end
+	return table.concat(parts, W.Color(GREY, ", "))
+end
+
 local function RowRight(d, now)
+	if d.prep then return W.Color(d.need > 0 and RED or GREEN, d.bags .. "/" .. d.want) end
 	if d.state == "stock" or d.state == "unknown" then
 		local want = d.entry.want or 0
 		return W.Color(d.bags < want and RED or GREY, want > 0 and (d.bags .. "/" .. want) or ("x" .. d.bags))
@@ -450,6 +456,7 @@ local EMPTY = {
 	nopreset = { "No preset for here", GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
 	noitems = { "No consumable in this preset", GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
 	allup = { "All buffs up", GREEN, "Interface\\RaidFrame\\ReadyCheck-Ready" },
+	prepnone = { "Nothing to keep: set the counts in the preset", GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
 }
 
 local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon)
@@ -476,6 +483,8 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon)
 	for i, d in ipairs(slots) do
 		local row = f.rows[i] or CreateRow(f, i)
 		f.rows[i] = row
+		row.tall = type(d) == "table" and d.prep and #d.how > 0 or false
+		if row.tall then row.sub:SetText(PrepHow(d)) end
 		if type(d) == "string" then
 			row.data = nil
 			row.empty = EMPTY[d] and d or nil
@@ -506,7 +515,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon)
 			row.data = d
 			local shownId = d.via or d.id
 			row.icon:SetTexture(ns.Catalog.Icon(shownId))
-			local dim = d.state == "missing" or d.state == "other"
+			local dim = d.state == "missing" or d.state == "other" or (d.prep and d.bags == 0)
 			if row.icon.SetDesaturated then row.icon:SetDesaturated(dim) end
 			row.icon:SetAlpha(dim and 0.6 or 1)
 			local name = ns.Catalog.Name(shownId)
@@ -559,6 +568,8 @@ function TrackerUI.Refresh()
 	local parent = f:GetParent()
 	if parent and not parent:IsVisible() then return end
 	local look = ns.Look()
+	local prep = ns.Presets.Preparing()
+	if prep then return TrackerUI.DrawPreparing(f, prep, look) end
 	local rows = ns.Tracker.Rows(p)
 	local raid = look.showRaid and ns.RaidBuffs and ns.RaidBuffs.Rows(p) or {}
 	-- "only what needs a refresh" and nothing needs it: hidden (shown with
@@ -594,6 +605,37 @@ function TrackerUI.Refresh()
 	local h = Draw(f, title, sub, rows, raid, shopText, look, GetTime(), empty, icon)
 	if ns.RowClicks then ns.RowClicks.Update() end
 	-- the rebuff button docked under the tracker follows its height
+	if h ~= f.lastHeight then
+		f.lastHeight = h
+		if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
+	end
+end
+
+-- Preparing a preset (the Prepare button): its consumables with the count in
+-- the bags against the count to keep and, under each one missing, where the
+-- rest comes from (bank, mail, other characters, to get). Every line shows,
+-- "only what needs a refresh" or not; no raid buffs.
+function TrackerUI.PrepRows(p)
+	local rows = {}
+	for _, r in ipairs(ns.Presets.Shopping(p)) do
+		if (r.want or 0) > 0 then
+			rows[#rows + 1] = { prep = true, id = r.id, bags = r.bags, want = r.want, need = r.need,
+				how = ns.Presets.HowToGet(r), state = r.need > 0 and "missing" or "active" }
+		end
+	end
+	return rows
+end
+
+function TrackerUI.DrawPreparing(f, p, look)
+	TrackerUI.raidOnly, TrackerUI.allUp = false, false
+	if not TrackerUI.UpdateShown(p) or not f:IsVisible() then return end
+	local rows = TrackerUI.PrepRows(p)
+	local c = ns.Presets.ShoppingCounts(p)
+	local shopText = c.total > 0 and (c.ready == c.total and "All ready" or (c.ready .. "/" .. c.total .. " ready")) or nil
+	local all = setmetatable({ onlyDue = false }, { __index = look })
+	local h = Draw(f, p.name, W.Color(GOLD, "preparing"), rows, {}, shopText, all, GetTime(), "prepnone",
+		ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON)
+	if ns.RowClicks then ns.RowClicks.Update() end
 	if h ~= f.lastHeight then
 		f.lastHeight = h
 		if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end

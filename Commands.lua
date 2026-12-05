@@ -1,6 +1,6 @@
 -- ShConsums - Commands
 -- /cons            open or close the preset editor
--- /cons prep       preparation checklist (bags and bank against the counts to carry)
+-- /cons prep       prepare the preset in the window (else the active one): the tracker lists what to get; again: stop
 -- /cons list       shopping list of the active preset in the chat
 -- /cons auto       back to the automatic preset
 -- /cons force <n>  force the preset named <n> (start of the name is enough)
@@ -41,7 +41,13 @@ function Commands.Run(msg)
 	local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
 	cmd = (cmd or ""):lower()
 	if cmd == "" or cmd == "config" then ns.ConfigUI.Toggle()
-	elseif cmd == "prep" or cmd == "check" then ns.Prep.Toggle()
+	elseif cmd == "prep" or cmd == "prepare" then
+		-- the preset shown in the window, else the active one; again: stop
+		if ns.char.preparing then ns.Presets.SetPreparing(nil); return ns.Print("preparation stopped.") end
+		local p = (ns.ConfigUI.selected and ns.Presets.Get(ns.ConfigUI.selected)) or ns.Presets.Active()
+		if not p then return ns.Print("no preset to prepare: choose one in the window (/cons).") end
+		ns.Presets.SetPreparing(p.id)
+		ns.Print("preparing %s: the tracker lists what to get.", p.name)
 	elseif cmd == "list" then List()
 	elseif cmd == "probe" then
 		local probe = ns.db.probe

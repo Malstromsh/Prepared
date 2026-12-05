@@ -47,9 +47,10 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
   other characters of the account (same realm and faction: their bags, bank and mailbox), then what
   is left to get. Each character's bags are remembered as they change, its bank and mailbox when
   opened; mail sent to one of them counts in its mailbox. Opening the bank prints what to take.
-- **Preparation checklist** (`/cons prep`, or the shopping line of the tracker): for the preset being
-  prepared, or every preset combined, each consumable with the count in the bags against the count to
-  keep and what is left: take from the bank or get. It follows the bags live.
+- **Preparing** (the Prepare button under a preset, `/cons prep`): the tracker lists that preset's
+  consumables wherever the character is, every one with the count in the bags against the count to
+  keep and, under each one missing, where the rest comes from (bank, mail, other characters, to get),
+  until Stop preparing or entering an instance.
 - **WoWSims setups**: "From WoWSims" adds to a preset the consumables the simulator sets up for a spec
   or build of the class, with a default count to keep per kind, to adjust.
 - **Rebuff button** (and key binding, set in the Settings tab or Key Bindings > AddOns > Consumables): one press per consumable,

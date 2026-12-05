@@ -15,7 +15,7 @@ local function PreClick(self)
 	if ns.InCombat() then return end
 	local row = Row(self)
 	local d = row and row:IsVisible() and row.data
-	local usable = d and not d.raid and d.bags > 0
+	local usable = d and not d.raid and not d.prep and d.bags > 0
 	self:SetAttribute("type1", usable and "macro" or nil)
 	self:SetAttribute("macrotext1", usable and ns.Rebuff.Macro(d) or nil)
 	if usable then ns.Rebuff.lastId, ns.Rebuff.lastAt = d.id, GetTime() end
@@ -34,7 +34,7 @@ local function CreateButton(i)
 		local onEnter = row and row:GetScript("OnEnter")
 		if onEnter then onEnter(row) end
 		local d = row and row.data
-		if d and not d.raid and d.bags > 0 then
+		if d and not d.raid and not d.prep and d.bags > 0 then
 			GameTooltip:AddLine("Click: use it", 0.4, 0.87, 0.4)
 			GameTooltip:Show()
 		end

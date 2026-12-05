@@ -564,7 +564,6 @@ local function PresetsMenu(_, root)
 		if mine[1] == p and up.SetEnabled then up:SetEnabled(false) end
 		if mine[#mine] == p and down.SetEnabled then down:SetEnabled(false) end
 	end
-	root:CreateButton("Preparation checklist", function() ns.Prep.Show(p.id) end)
 	root:CreateButton(W.Color(RED, "Delete..."), function() DeletePreset(p) end)
 end
 
@@ -1328,17 +1327,23 @@ function ConfigUI.Create()
 	f.shop:SetPoint("LEFT", f.shopTitle, "RIGHT", 8, 0)
 	f.bankSeen = W.Text(f.footer, "GameFontDisableSmall")
 	f.bankSeen:SetPoint("LEFT", f.shop, "RIGHT", 8, 0)
-	f.shopOpen = W.Button(f.footer, "Checklist", 96, 22)
+	-- Prepare: the tracker lists what to get for this preset
+	f.shopOpen = W.Button(f.footer, "Prepare", 120, 22)
 	f.shopOpen:SetPoint("RIGHT", f.footer, "RIGHT", -24, 0) -- clear of the resize grip
 	f.shopOpen:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText("Preparation checklist")
-		GameTooltip:AddLine("Each consumable with the count in your bags against the count to keep: "
-			.. "what to take from the bank, what to buy or craft.", 1, 1, 1, true)
+		GameTooltip:SetText("Prepare")
+		GameTooltip:AddLine("The tracker lists this preset's consumables with what is missing and where to "
+			.. "find it: bank, mail, your other characters, or to get. Until you stop or enter an instance.", 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	f.shopOpen:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	f.shopOpen:SetScript("OnClick", function() ns.Prep.Show(ConfigUI.selected) end)
+	f.shopOpen:SetScript("OnClick", function()
+		local id = ConfigUI.selected
+		if not id then return end
+		ns.Presets.SetPreparing(ns.char.preparing ~= id and id or nil)
+		ConfigUI.Refresh()
+	end)
 
 	ConfigUI.CreateResizeGrip(f)
 	ns.Skin.Track("shell", f)
@@ -1482,12 +1487,15 @@ function ConfigUI.Refresh()
 		f.presetBtn:SetText("Presets - " .. (UnitClass("player") or ""))
 		return
 	end
+	f.shopOpen:SetText(ns.char.preparing == p.id and "Stop preparing" or "Prepare")
 	f.presetBtn:SetText(p.name)
 	f.presetIcon.icon:SetTexture(ConfigUI.PresetIcon(p))
 	f.mode:SetValue(ns.char.forced == p.id and "forced" or (p.auto and "auto" or "off"))
 	-- state: active (or forced), matching but behind another preset, not here, off
 	local label, color
-	if p == active then
+	if ns.char.preparing == p.id then
+		label, color = "Preparing", { 1, 0.82, 0 }
+	elseif p == active then
 		label, color = how == "forced" and "Forced" or "Active", how == "forced" and { 1, 0.6, 0.2 } or { 0.4, 0.87, 0.4 }
 	elseif not p.auto then
 		label, color = "Off", { 0.6, 0.6, 0.6 }

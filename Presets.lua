@@ -409,7 +409,27 @@ function Presets.ShoppingCounts(p)
 	return c
 end
 
+-- The preset being prepared (the Prepare button): the tracker lists what to
+-- get for it, wherever the character is, until stopped or an instance.
+function Presets.Preparing()
+	local p = ns.char.preparing and Presets.Get(ns.char.preparing)
+	return p and Presets.Visible(p) and p or nil
+end
+
+function Presets.SetPreparing(id)
+	ns.char.preparing = id
+	Presets.Changed()
+end
+
 function Presets.OnLogin()
+	-- entering an instance ends a preparation
+	ns.Context.Listen(function()
+		if ns.char.preparing and ns.Context.instance and ns.Context.instance ~= "world" then
+			ns.char.preparing = nil
+			ns.Print("preparation over (in an instance).")
+			Presets.Changed()
+		end
+	end)
 	Presets.Resolve()
 	Presets.announce = true
 	ns.Context.Listen(Presets.Changed)
