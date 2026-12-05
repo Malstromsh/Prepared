@@ -52,10 +52,27 @@ function RUN()
 	local t = ShConsumsTracker
 	check(t.sub.text:find("preparing for Jaina"), "title: " .. tostring(t.sub.text))
 
+	-- at the auction house: beside its window, back to its place after
+	AuctionFrame = CreateFrame("Frame", "AuctionFrame", UIParent)
+	AuctionFrame:Show()
+	WOW.Fire("AUCTION_HOUSE_SHOW")
+	WOW.Advance(0.1)
+	check(t.point[1] == "TOPLEFT" and t.point[2] == AuctionFrame, "beside the auction house")
+	AuctionFrame:Hide()
+	WOW.Fire("AUCTION_HOUSE_CLOSED")
+	check(t.point[2] ~= AuctionFrame and not ns.TrackerUI.docked, "back to its place")
+	AuctionFrame:Show()
+	WOW.Fire("AUCTION_HOUSE_SHOW")
+	WOW.Advance(0.1)
+	check(ns.TrackerUI.docked == AuctionFrame, "beside it again")
+
 	-- the cross on the tracker stops it
 	check(t.stopPrep:IsShown(), "a stop cross on the tracker")
 	t.stopPrep:Click()
 	check(ns.char.preparing == nil and not t.stopPrep:IsShown(), "stopped from the tracker")
+	check(not ns.TrackerUI.docked and t.point[2] ~= AuctionFrame, "not preparing: its own place, the auction house open")
+	AuctionFrame:Hide()
+	WOW.Fire("AUCTION_HOUSE_CLOSED")
 
 	-- this character's own Prepare button prepares its own instead
 	local mine = P.New("Mine")

@@ -215,7 +215,7 @@ function TrackerUI.Create()
 	f:EnableMouse(true)
 	f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", function(self)
-		if ns.settings.placement == "float" and not ns.settings.trackerLocked then
+		if ns.settings.placement == "float" and not ns.settings.trackerLocked and not TrackerUI.docked then
 			self:StartMoving()
 			self.dragging = true
 			-- the line buttons would stay behind: hidden until the drop
@@ -287,7 +287,7 @@ end
 -- stays). In the frame's own units, as its anchor offsets are.
 function TrackerUI.SavePosition()
 	local f = TrackerUI.frame
-	if not f or ns.settings.placement ~= "float" then return end
+	if not f or ns.settings.placement ~= "float" or TrackerUI.docked then return end
 	local left, top, bottom = f:GetLeft(), f:GetTop(), f:GetBottom()
 	if not (left and top and bottom) then return end
 	if ns.Look().grow == "up" then
@@ -300,11 +300,28 @@ function TrackerUI.SavePosition()
 	f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
 end
 
+-- Preparing at the auction house: the tracker beside its window (the
+-- shopping list next to the shop), back to its own place when the window
+-- closes or preparing stops.
+function TrackerUI.AuctionDock()
+	if not TrackerUI.auctionOpen or not ns.Presets.Preparing() then return nil end
+	-- AuctionHouseFrame (newer clients) or AuctionFrame, whichever exists
+	if AuctionHouseFrame and AuctionHouseFrame:IsShown() then return AuctionHouseFrame end
+	if AuctionFrame and AuctionFrame:IsShown() then return AuctionFrame end
+end
+
 function TrackerUI.Place()
 	local f = TrackerUI.frame
 	if not f then return end
 	f:ClearAllPoints()
-	if ns.settings.placement == "sheet" and CharacterFrame then
+	local dock = TrackerUI.AuctionDock()
+	TrackerUI.docked = dock
+	if dock then
+		f:SetParent(UIParent)
+		f:SetFrameStrata(dock:GetFrameStrata() or "MEDIUM")
+		f:SetPoint("TOPLEFT", dock, "TOPRIGHT", 4, 0)
+		TrackerUI.UpdateShown()
+	elseif ns.settings.placement == "sheet" and CharacterFrame then
 		f:SetParent(CharacterFrame)
 		f:SetFrameStrata(CharacterFrame:GetFrameStrata() or "MEDIUM")
 		if ns.Look().side == "left" then
@@ -322,6 +339,8 @@ function TrackerUI.Place()
 		else f:SetPoint("CENTER", UIParent, "CENTER", 0, 0) end -- a new install: in sight, to move
 		TrackerUI.UpdateShown()
 	end
+	if ns.RowClicks and not ns.InCombat() then ns.RowClicks.Update() end
+	if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
 end
 
 -- Hidden without an active preset (option), and floating in combat
@@ -611,6 +630,8 @@ local function ShopShown(look) return not look.shopCapitalOnly or TrackerUI.InCa
 function TrackerUI.Refresh()
 	local f = TrackerUI.frame
 	if not f then return end
+	-- preparing started or stopped at the auction house
+	if (TrackerUI.AuctionDock() or false) ~= (TrackerUI.docked or false) then TrackerUI.Place() end
 	local p, how = ns.Presets.Active()
 	-- docked to a closed character sheet: nothing to draw
 	local parent = f:GetParent()
@@ -775,6 +796,15 @@ function TrackerUI.OnLogin()
 	end)
 	ns.On("PLAYER_REGEN_ENABLED", function()
 		if ns.settings.placement == "float" then TrackerUI.Refresh() end
+	end)
+	-- the auction house's window is shown once the event is handled
+	ns.On("AUCTION_HOUSE_SHOW", function()
+		TrackerUI.auctionOpen = true
+		C_Timer.After(0, TrackerUI.Refresh)
+	end)
+	ns.On("AUCTION_HOUSE_CLOSED", function()
+		TrackerUI.auctionOpen = false
+		TrackerUI.Refresh()
 	end)
 	if CharacterFrame and CharacterFrame.HookScript then
 		CharacterFrame:HookScript("OnShow", function()
