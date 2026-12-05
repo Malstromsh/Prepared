@@ -41,6 +41,9 @@ function RUN()
 		and lines[MONGOOSE].sub.text:find("3 to get"), "where from, under it: " .. tostring(lines[MONGOOSE].sub.text))
 	check(not lines[TITANS].tall and lines[TITANS].right.text:find("2/2"), "a full one: one line")
 	check(t.footer.text.text:find("1/3 ready"), "the summary: " .. tostring(t.footer.text.text))
+	-- hovering a line: its tooltip, no error
+	lines[MONGOOSE].scripts.OnEnter(lines[MONGOOSE])
+	check(GameTooltip:IsShown(), "a line's tooltip")
 
 	-- entering an instance ends it
 	WOW.state.instance = { name = "Molten Core", type = "raid", max = 40, id = 409 }

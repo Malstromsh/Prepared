@@ -54,6 +54,11 @@ local function CreateRow(parent, i)
 			return
 		end
 		if self.data.raid then return TrackerUI.RaidTooltip(self, self.data) end
+		-- a line being prepared: the item, the counts (where from is on the line)
+		if self.data.prep then
+			local d = self.data
+			return W.ItemTooltip(self, d.id, { { string.format("In bags: %d (keep %d)", d.bags, d.want), 0.7, 0.7, 0.7 } })
+		end
 		local d, lines = self.data, {}
 		if d.via then lines[#lines + 1] = { "Covered by " .. ns.Catalog.Name(d.via) .. " (they do not stack)", 0.4, 0.87, 0.4 } end
 		if d.coveredBy then lines[#lines + 1] = { "Covered by " .. d.coveredBy .. ", stronger: the scroll cannot go on", 0.4, 0.87, 0.4 } end
