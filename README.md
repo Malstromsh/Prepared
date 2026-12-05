@@ -1,133 +1,75 @@
-# ShConsums
+# Consumables
 
-Consumable presets per activity for WoW Forever. In the game it is called "Consumables"
-(windows, chat, options, key bindings); the folder and the addon list keep ShConsums.
+**Your consumables, ready for every raid — and one button to put them all back up.**
 
-- **Presets**: a list of consumables (flasks, elixirs, food, weapon stones and oils, scrolls, potions...)
-  with how many to keep in the bags (-/+ by stack, Shift by one), in the order of the tracker (drag a
-  line to move it; right-click: options, Wowhead link). The editor opens on a card of the selected
-  preset: its icon (chosen, or its first consumable's; also on the tracker), its name (click: the
-  class's presets: switch, new, rename, duplicate, order, delete), its mode (Auto / Off / Forced),
-  its state and its activation conditions (click: edit). With Auto, a preset activates by itself
-  when its conditions match (group type, instance type, raid size, places); the first matching
-  preset in the list wins. Off: only when forced. Forced: everywhere (`/cons force <name>`,
-  `/cons auto`). Shared with (in the presets menu): all characters of the class (default), only
-  this character, or all characters (a consumable of another class is left out on the others).
-- **Sharing**: Export... in the presets menu gives the preset as a line of text (`SHC1;...`) to
-  paste on Discord or on another account; Import... (also on the welcome screen) makes it a new preset
-  of this character's class, after saying what it holds (another class, unknown items left out) — or a WoWSims export (Export > JSON, with Consumables): the
-  consumables chosen in the sim become a preset (a stack of each to keep). The
-  activation travels with it, but not the places (their names depend on the client's language).
-  The link button beside the preset's name puts "[Consumables: Name - Preset]" in the chat box: plain text for the
-  server, turned into a link by the addon for those who have it (as ForeverAuras does). A click asks
-  the sender (online) for the preset by addon whisper; it answers with the exported line, and the
-  clicker gets the import confirmation.
-- **Stacking**: what each consumable really adds, by the rules WoWSims Forever simulates (its
-  ruling R-0054, from in-game checks): one elixir of each exclusive group (the first in the list;
-  the five 25 stat + 2% crit elixirs share one), each stat of the elixirs, scrolls, Jujus and Bogling
-  Root counted at its strongest amount only, one 2% crit, and Arcane Intellect, Divine Spirit and
-  Power Word: Fortitude overwriting their stat when the group gives them. Each line greys what
-  another consumable already gives (and names it), its tooltip says why; the item picker and
-  "Replace with" show what an item would add to the preset; the info button beside "Consumables"
-  sums up what the preset gives.
-- **First start**: the tracker sits in the middle of the screen with a line to click; the window
-  welcomes a class without a preset with one button per WoWSims setup of the class (a preset with its
-  consumables, active everywhere until told where) or an empty preset.
-- **Minimap button** (LibDBIcon, hidden from Settings > General): click opens the window on its
-  presets (closes it when already there), right-click hides or shows the tracker and the rebuff button
-  for this character (`/cons hide`, `/cons show`). Minimap button collectors (SexyMap, EllesmereUI...) gather it; info bars (Titan Panel,
-  ChocolateBar...) show the active preset and what is due (LibDataBroker). Also in the game's addons
-  button by the minimap. Embedded libraries in `Libs/`: LibStub, CallbackHandler-1.0,
-  LibDataBroker-1.1, LibDBIcon-1.0.
-- **Tracker**: the active preset's consumables with the time left, floating (by default) or beside
-  the character sheet. A missing consumable stays in the list, greyed, with the count in the bags. An elixir
-  of the same exclusive group (they do not stack) counts as done. Auras are hidden from addons in
-  combat: the tracker reads them out of combat and counts down in combat.
-- **Shopping list**: what is missing in the bags and where to find it: the bank, the mailbox, the
-  other characters of the account (same realm and faction: their bags, bank and mailbox), then what
-  is left to get. Each character's bags are remembered as they change, its bank and mailbox when
-  opened; mail sent to one of them counts in its mailbox. Opening the bank prints what to take.
-- **Preparing** (the Prepare button under a preset, `/cons prep`): the tracker lists that preset's
-  consumables wherever the character is, every one with the count in the bags against the count to
-  keep and, under each one missing, where the rest comes from (bank, mail, other characters, to get),
-  until Stop preparing or entering an instance. Shift-click on a line links the item (the chat, the
-  auction house's search). With Auctionator: the bottom line adds the cost of what is left to get at
-  its last prices, and a click on it makes that an Auctionator shopping list with the counts
-  ("Consumables: <preset>", its Shopping tab).
-  Prepare for (presets menu): another character's preset prepared from this one, a bank character
-  say: that character's bags and counts, its bank and mail first, then what this one has ("here"),
-  then the others, then to buy.
-- **WoWSims setups**: "From WoWSims" adds to a preset the consumables the simulator sets up for a spec
-  or build of the class, with a default count to keep per kind, to adjust.
-- **Rebuff button** (and key binding, set in the Settings tab or Key Bindings > AddOns > Consumables): one press per consumable,
-  out of combat, in order: the instant buffs that would cancel a meal (scrolls, rums, chili, Jujus),
-  weapon stones and oils (standing), the Well Fed food, then flasks and elixirs while eating. A
-  consumable is due when it is missing or has less than a share of its duration left. When the game
-  asks to replace a weapon enchant, the next press confirms it. The button shows the item's cooldown,
-  is shown only when something is due, hides in combat, follows the tracker (by default) or is
-  dragged by its header (X hides it on this character, `/cons button` back on). Shown or not per
-  character: the tracker and the button each have their checkbox in Settings; the minimap button's
-  right-click hides or shows both (a hidden one stays hidden with the Settings tab open: its preview
-  shows it). With the tracker hidden, a button set to follow it stands alone in its own place.
-- **Raid buffs** (in a group): a section of the tracker lists the class buffs the group can give
-  (Fortitude, Divine Spirit, Arcane Intellect, Mark of the Wild, Battle Shout from the own party) and
-  the paladin blessings, by priority, as many expected as there are paladins. A blessing not listed
-  shows as not wanted. A healthstone is expected when a warlock is there. All of it is set in the
-  **Raid buffs** tab, for the character (not per preset): shown in the tracker or not, also without a
-  preset, the buffs expected, the blessings' order (arrows), and where each stands now (on you,
-  missing, nobody in the group to give it).
-  `/cons probe` tells whether the game lets addons read the player's buffs in combat (probed in the
-  first fight with a raid buff on); when it does, they are read in combat too.
-- **Settings** (third tab, one scrolling page with a section per element: general (style, item picker), tracker,
-  rebuff button; live previews of the tracker and the button in a drawer beside the window): tracker placement, refresh threshold, background and border colors, scale, width, side of the
-  character sheet when docked, title, "only what needs a refresh", hidden in combat when
-  floating, compact mode (icons and times in a grid), shopping line in capital cities only; rebuff button size, side of the tracker it sits on, header, and a small icon of the
-  consumable after the next one.
-- While the Settings tab is open, the tracker and the rebuff button show even when they would hide
-  (no preset, nothing due), the button with a placeholder, to see where they sit.
-- **Style** (Settings tab): classic by default; with EllesmereUI installed, its look can dress the
-  windows, tracker and rebuff button (through its public skinning API, EllesmereUI.RegisterSkin).
-- The editor window resizes vertically (grip in the bottom right corner; right-click: default height).
-- **Item picker**: filtered by the character's roles (from the talents, or chosen in the General section of the Settings tab);
-  "Show all consumables" lifts the filter. Other items can be added by ID or link.
+An addon for **World of Warcraft Forever**. In game it is called *Consumables*; its folder is
+`ShConsums`.
 
-Commands: `/cons` or `/consumables` (editor), `/cons prep`, `/cons list`, `/cons status`, `/cons auto`,
-`/cons force <name>`, `/cons button`, `/cons reset`, `/cons probe`; `/shc` and `/sc` work too.
+> **Beta.** It works and is used in raids, but it is still being tested. Bugs and ideas:
+> [Issues](../../issues).
 
-## Data
+## What it does
 
-`Data.lua` is generated from the [WoWSims Forever](https://github.com/wowsims/forever) database
-(MIT license) by `tools/gen_data.py`:
+- **A preset per activity.** Raid, dungeon, farming, fire resistance... each preset lists the
+  consumables to keep up and how many to carry. It switches on by itself where it applies (raid,
+  dungeon, a given place), or by hand.
+- **A tracker.** The active preset's buffs with their time left, what is missing, what needs a
+  rebuff soon, and how many you have in your bags.
+- **One rebuff button** (or a key). Each press uses the next consumable due, in the right order:
+  the buffs that would cancel a meal first, then weapon stones and oils, then the food, then the
+  elixirs while you eat, and **the flask last**. Running back to the boss after a wipe? It offers
+  what works on the move first. Outside instances it asks before the first use, so a misclick in
+  town does not drink a flask.
+- **Raid buffs.** In a group, the tracker shows the class buffs your group can give you
+  (Fortitude, Mark of the Wild, Arcane Intellect, blessings...) and which ones you are missing.
+- **Shopping, before the raid.** Click the shopping line at the bottom of the tracker: it lists
+  each consumable you lack and where to find it — your bank, your mailbox, your other characters,
+  or to buy. With [Auctionator](https://www.curseforge.com/wow/addons/auctionator), one click makes
+  the shopping list with the quantities. **Preparing for another character** (a mule buying for
+  your main): at the mailbox, one click fills the mail; you check it and click Send yourself.
+- **WoWSims setups.** Start a preset from what [WoWSims Forever](https://github.com/wowsims/forever)
+  sets up for your spec, or import a WoWSims export.
+- **Stacking rules.** The editor tells what each consumable really adds: elixirs that do not
+  stack, a stat already given by another one or by a raid buff.
+- **Sharing.** Put a preset in the chat as a link: those with the addon click it to import it.
+- **English and French.**
 
-```sh
-python3 tools/gen_data.py <wowsims-forever>/assets/database/db.json > Data.lua
-```
+## Install
 
-`WowSimsPresets.lua` (the consumables of each spec and build) by `tools/gen_presets.py`:
+1. Download the zip of the latest release from [Releases](../../releases).
+2. Unzip it into `World of Warcraft\_forever_\Interface\AddOns` (it makes a `ShConsums` folder).
+3. Restart the game completely (a `/reload` is not enough for a new addon).
+4. Type `/cons`, or click the minimap button.
 
-```sh
-python3 tools/gen_presets.py <wowsims-forever checkout> > WowSimsPresets.lua
-```
+Optional: [Auctionator](https://www.curseforge.com/wow/addons/auctionator) (shopping lists),
+EllesmereUI (its look for the windows), BugSack + BugGrabber (to report errors).
 
-## Tests
+## Commands
 
-```sh
-python3 tests/run.py
-```
+| Command | What it does |
+| --- | --- |
+| `/cons` | Opens the window (presets, raid buffs, settings) |
+| `/cons prep` | Starts or stops preparing the selected preset |
+| `/cons force <name>` / `/cons auto` | Forces a preset everywhere / back to automatic |
+| `/cons hide` / `/cons show` | Hides or shows the tracker and the rebuff button |
+| `/cons button` | Hides or shows the rebuff button on this character |
+| `/cons rename <old name>` | After a character rename: its presets and data follow |
+| `/cons forget <name>` | Forgets a deleted character |
+| `/cons check` | Compares what the addon knows of your bags, bank and mail with the game |
+| `/cons status` | The active preset, and where you are |
 
-Runs the addon in Lua 5.1 (lupa) against a mocked WoW API.
+## Reporting a bug
 
-## Updating from WoWSims
+Open an [issue](../../issues) with what you did, what you expected and what happened. With
+BugSack installed, paste the error it shows. Screenshots help.
 
-WoWSims Forever (https://github.com/wowsims/forever, MIT) is updated often and is the reference for
-the consumables, the specs' setups and the stacking rules (its `docs/rulings`). To follow it:
+## Credits
 
-```sh
-python3 tools/update_wowsims.py            # sparse checkout in ../.wowsims-forever
-```
+- Consumable data, spec setups and stacking rules: [WoWSims Forever](https://github.com/wowsims/forever)
+  (MIT license).
+- Libraries: LibStub, CallbackHandler-1.0, LibDataBroker-1.1, LibDBIcon-1.0.
+- How it works in detail, for the curious and for contributors: [docs/DETAILS.md](docs/DETAILS.md).
 
-It regenerates `Data.lua` and `WowSimsPresets.lua`, lists the consumables added, removed, regrouped
-or whose stats changed, the rulings and evidence about consumables changed since the last update
-(`tools/WOWSIMS_VERSION`), and runs the tests: `test_wowsims.lua` (every WoWSims pick offered to its
-spec) and `test_stacking.lua` (the ruling R-0054's examples) tell when the addon has to follow.
+## License
 
+[MIT](LICENSE) © Malström
