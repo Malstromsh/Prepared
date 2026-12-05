@@ -626,6 +626,9 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon)
 		f.footer.text:SetText(W.Color(ORANGE, shopText))
 		f.footer:ClearAllPoints()
 		f.footer:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, -contentH - 2)
+		-- as wide as the tracker now (preparing widens it): the button on
+		-- the right edge, the text the rest
+		f.footer:SetWidth(Inner())
 		local list = TrackerUI.listOffered and true or false
 		f.listBtn:SetShown(list)
 		f.footer.text:SetPoint("RIGHT", list and f.listBtn or f.footer, list and "LEFT" or "RIGHT", list and -6 or 0, 0)
