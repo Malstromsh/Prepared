@@ -399,6 +399,15 @@ function ConfigUI.CreateWelcome(f, page)
 	w.text:SetWidth(WELCOME_W)
 	w.text:SetJustifyH("CENTER")
 	w.text:SetPoint("TOP", w.title, "BOTTOM", 0, -12)
+	-- a character without presets while others have some (a bank
+	-- character): their presets to prepare, one click each
+	w.prep = CreateFrame("Frame", nil, w)
+	w.prep:SetSize(WELCOME_W, 20)
+	w.prep:SetPoint("TOP", w.title, "BOTTOM", 0, -14)
+	w.prep.head = W.Text(w.prep, "GameFontNormal", "Prepare for another character:")
+	w.prep.head:SetPoint("TOP", w.prep, "TOP", 0, 0)
+	w.prep.lines, w.prep.buttons = {}, {}
+	w.prep:Hide()
 	w.start = W.Text(w, "GameFontNormal", "Start with what WoWSims sets up for your class:")
 	w.start:SetPoint("TOP", w.text, "BOTTOM", 0, -18)
 	w.sims = {}
@@ -435,6 +444,76 @@ function ConfigUI.CreateWelcome(f, page)
 	if #sims == 0 then w.start:SetText("Make your first preset:") end
 	w.hint = W.Text(w, "GameFontDisableSmall", "Open this window any time with /cons, or the gear on the tracker.")
 	w.hint:SetPoint("TOP", w.orText, "BOTTOM", 0, -48)
+end
+
+-- The welcome, again: the other characters' presets to prepare when there
+-- are some (then the long welcome text gives way), else as made.
+local PREP_BTN_W, NAME_W = 130, 90
+function ConfigUI.RefreshWelcome()
+	local w = ConfigUI.frame and ConfigUI.frame.welcome
+	if not w then return end
+	local others = {}
+	for _, o in ipairs(ns.Stock.OtherChars()) do
+		local presets = ns.Presets.For(o.key)
+		if #presets > 0 then others[#others + 1] = { o = o, presets = presets } end
+	end
+	local prep = w.prep
+	for _, l in ipairs(prep.lines) do l:Hide() end
+	for _, b in ipairs(prep.buttons) do b:Hide() end
+	if #others == 0 then
+		prep:Hide()
+		w.title:SetText("Welcome to " .. ns.DISPLAY_NAME)
+		w.text:Show()
+		w.start:ClearAllPoints()
+		w.start:SetPoint("TOP", w.text, "BOTTOM", 0, -18)
+		return
+	end
+	w.title:SetText("No preset on this character")
+	w.text:Hide()
+	local y, nl, nb = 24, 0, 0
+	local perLine = math.max(1, math.floor((WELCOME_W - NAME_W) / (PREP_BTN_W + 6)))
+	for _, entry in ipairs(others) do
+		nl = nl + 1
+		local label = prep.lines[nl] or W.Text(prep, "GameFontHighlight")
+		prep.lines[nl] = label
+		local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[entry.o.char.class or ""]
+		label:SetText(color and color.colorStr and ("|c" .. color.colorStr .. entry.o.name .. "|r") or entry.o.name)
+		label:ClearAllPoints()
+		label:SetPoint("TOPLEFT", prep, "TOPLEFT", 0, -y - 5)
+		label:SetWidth(NAME_W - 6)
+		label:SetJustifyH("RIGHT")
+		label:Show()
+		for i, q in ipairs(entry.presets) do
+			nb = nb + 1
+			local b = prep.buttons[nb] or W.Button(prep, "", PREP_BTN_W, 22)
+			prep.buttons[nb] = b
+			local col, row = (i - 1) % perLine, math.floor((i - 1) / perLine)
+			b:ClearAllPoints()
+			b:SetPoint("TOPLEFT", prep, "TOPLEFT", NAME_W + col * (PREP_BTN_W + 6), -y - row * 26)
+			local on = ns.char.preparing == q.id and ns.char.preparingFor == entry.o.key
+			b:SetText((on and PREPARE_ICON or "") .. q.name)
+			local key, id = entry.o.key, q.id
+			b:SetScript("OnClick", function()
+				if ns.char.preparing == id and ns.char.preparingFor == key then ns.Presets.SetPreparing(nil)
+				else ns.Presets.SetPreparing(id, key) end
+				ConfigUI.Refresh()
+			end)
+			b:SetScript("OnEnter", function(self)
+				GameTooltip:SetOwner(self, "ANCHOR_TOP")
+				GameTooltip:SetText(q.name)
+				GameTooltip:AddLine(on and "Click: stop preparing." or ("Click: the tracker lists what " .. entry.o.name
+					.. " needs for it, with what this character has."), 1, 1, 1, true)
+				GameTooltip:Show()
+			end)
+			b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+			b:Show()
+		end
+		y = y + math.ceil(#entry.presets / perLine) * 26 + 4
+	end
+	prep:SetHeight(y)
+	prep:Show()
+	w.start:ClearAllPoints()
+	w.start:SetPoint("TOP", prep, "BOTTOM", 0, -18)
 end
 
 -- "active", "forced", "auto: raid instance", "manual only"
@@ -1523,6 +1602,7 @@ function ConfigUI.Refresh()
 	end
 	f.none:SetShown(not hasPreset)
 	f.new:SetShown(not hasPreset)
+	if not p then ConfigUI.RefreshWelcome() end
 	if not p then
 		f.presetBtn:SetText("Presets - " .. (UnitClass("player") or ""))
 		return

@@ -159,6 +159,21 @@ local function BuildFrame(f)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(ns.DISPLAY_NAME .. " presets"); GameTooltip:Show()
 	end)
 	f.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- preparing: a cross beside the gear stops it
+	f.stopPrep = CreateFrame("Button", nil, f)
+	f.stopPrep:SetSize(14, 14)
+	f.stopPrep:SetPoint("RIGHT", f.gear, "LEFT", -4, 0)
+	f.stopPrep:SetNormalTexture("Interface\\Buttons\\UI-StopButton")
+	f.stopPrep:SetHighlightTexture("Interface\\Buttons\\UI-StopButton", "ADD")
+	f.stopPrep:SetScript("OnClick", function()
+		ns.Presets.SetPreparing(nil)
+		if ns.ConfigUI.frame and ns.ConfigUI.frame:IsShown() then ns.ConfigUI.Refresh() end
+	end)
+	f.stopPrep:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Stop preparing"); GameTooltip:Show()
+	end)
+	f.stopPrep:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	f.stopPrep:Hide()
 	f.content = CreateFrame("Frame", nil, f)
 	f.content:SetSize(Inner(), ROW_HEIGHT)
 	f.footer = CreateFrame("Button", nil, f)
@@ -603,6 +618,7 @@ function TrackerUI.Refresh()
 	local look = ns.Look()
 	local prep = ns.Presets.Preparing()
 	if prep then return TrackerUI.DrawPreparing(f, prep, look) end
+	f.stopPrep:Hide()
 	if TrackerUI.minWidth then
 		TrackerUI.minWidth, TrackerUI.howWidth = nil, nil
 		f:SetWidth(Width())
@@ -666,6 +682,7 @@ end
 function TrackerUI.DrawPreparing(f, p, look)
 	TrackerUI.raidOnly, TrackerUI.allUp = false, false
 	if not TrackerUI.UpdateShown(p) or not f:IsVisible() then return end
+	f.stopPrep:SetShown(look.showTitle and true or false)
 	local rows = TrackerUI.PrepRows(p)
 	-- the where-from column as wide as its longest text
 	f.measure = f.measure or W.Text(f, "GameFontDisableSmall")
