@@ -421,11 +421,7 @@ function TrackerUI.UpdateShown(p)
 	if p == nil then p = ns.Presets.Preparing() or ns.Presets.Active() end
 	local want = true
 	local settingsOpen = ns.ConfigUI.SettingsOpen()
-	-- (not before the first preset: the tracker's line is where to start)
-	if ns.settings.hideNoPreset and not p and not TrackerUI.raidOnly and not settingsOpen
-		and #ns.Presets.Mine() > 0 then
-		want = false
-	end
+	if ns.settings.hideNoPreset and not p and not TrackerUI.raidOnly and not settingsOpen then want = false end
 	if TrackerUI.allUp and not settingsOpen then want = false end
 	if ns.TrackerHidden() then want = false end -- hidden on this character
 	if ns.settings.placement == "float" and ns.Look().hideInCombat and ns.InCombat() then want = false end
@@ -803,7 +799,7 @@ function TrackerUI.Refresh()
 	if p then
 		title = p.name
 		-- the conditions are in the editor; only "forced" is worth a line
-		sub = how == "forced" and W.Color(ORANGE, L["forced"]) or ""
+		sub = how == "forced" and W.Color(ORANGE, L["always"]) or ""
 	else
 		title, sub = ns.DISPLAY_NAME, "" -- the line below says there is no preset
 	end

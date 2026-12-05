@@ -167,7 +167,7 @@ function Share.Import(data)
 		if q.name == name then name = name .. L[" (imported)"]; break end
 	end
 	local p = ns.Presets.New(name)
-	p.icon, p.auto, p.cond = data.icon, data.auto, data.cond or {}
+	p.icon, p.auto, p.cond, p.unset = data.icon, data.auto, data.cond or {}, nil
 	for _, e in ipairs(data.items) do
 		local item = { id = e.id, want = e.want, slot = e.slot, off = e.off }
 		if not item.want then ns.Presets.SetDefaultWant(item) end -- WoWSims: a stack

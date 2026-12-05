@@ -31,6 +31,22 @@ end
 -------------------------------------------------------------------------------
 -- Menus
 -------------------------------------------------------------------------------
+-- A preset made in the editor: Off until told where it activates (unset:
+-- the editor asks; the first condition chosen turns it to Auto).
+function ConfigUI.NewPreset(name)
+	local p = ns.Presets.New(name)
+	p.auto, p.unset = false, true
+	ns.Presets.Changed()
+	return p
+end
+
+-- A condition chosen: a new preset (Off until told where) activates by
+-- itself from then on.
+local function CondChosen(p)
+	if p.unset then p.unset, p.auto = nil, true end
+	ns.Presets.Changed()
+end
+
 local function CondMenu(field, entries, title)
 	return function(_, root)
 		local p = Selected()
@@ -40,10 +56,10 @@ local function CondMenu(field, entries, title)
 		for _, e in ipairs(entries) do
 			root:CreateCheckbox(e.label .. (e.key == here and W.Color(GREY, L["  (here)"]) or ""),
 				function() return p.cond[field] and p.cond[field][e.key] or false end,
-				function() W.ToggleSet(p.cond, field, e.key); ns.Presets.Changed() end)
+				function() W.ToggleSet(p.cond, field, e.key); CondChosen(p) end)
 		end
 		root:CreateDivider()
-		root:CreateButton(L["Any (clear)"], function() p.cond[field] = nil; ns.Presets.Changed() end)
+		root:CreateButton(L["Any (clear)"], function() p.cond[field] = nil; CondChosen(p) end)
 	end
 end
 
@@ -58,7 +74,7 @@ local PLACE_KINDS = { { "dungeon", L["Dungeons"] }, { "raid", L["Raids"] }, { "p
 local function PlacesMenu(_, root)
 	local p = Selected()
 	if not p then return end
-	local function toggle(key) return function() W.ToggleSet(p.cond, "places", key); ns.Presets.Changed() end end
+	local function toggle(key) return function() W.ToggleSet(p.cond, "places", key); CondChosen(p) end end
 	local function isSet(key) return function() return p.cond.places and p.cond.places[key] or false end end
 	root:CreateTitle(L["Active in any of these places"])
 	local here = ns.Context.primary
@@ -78,7 +94,7 @@ local function PlacesMenu(_, root)
 		end
 	end
 	root:CreateDivider()
-	root:CreateButton(L["Anywhere (clear)"], function() p.cond.places = nil; ns.Presets.Changed() end)
+	root:CreateButton(L["Anywhere (clear)"], function() p.cond.places = nil; CondChosen(p) end)
 end
 
 -- Every activation setting in one menu: automatic, then one submenu per
@@ -93,7 +109,7 @@ local function ActivationMenu(owner, root)
 		or W.Color(GREY, L["This preset's conditions do not match here"]))
 	root:CreateDivider()
 	root:CreateCheckbox(L["Activate automatically"], function() return p.auto end,
-		function() p.auto = not p.auto; ns.Presets.Changed() end)
+		function() p.auto = not p.auto; p.unset = nil; ns.Presets.Changed() end)
 	root:CreateDivider()
 	root:CreateTitle(L["Where (every condition must match)"])
 	local group = root:CreateButton(L["Group"])
@@ -105,7 +121,7 @@ local function ActivationMenu(owner, root)
 	local places = root:CreateButton(L["Places"])
 	PlacesMenu(owner, places)
 	root:CreateDivider()
-	root:CreateButton(L["Anywhere (clear every condition)"], function() p.cond = {}; ns.Presets.Changed() end)
+	root:CreateButton(L["Anywhere (clear every condition)"], function() p.cond = {}; CondChosen(p) end)
 end
 
 local function RolesText()
@@ -355,7 +371,7 @@ end
 local PREPARE_ICON = "|TInterface\\GossipFrame\\VendorGossipIcon:14:14:0:0|t "
 
 local function NewPreset()
-	W.Prompt(L["Name of the new preset"], L["New preset"], function(name) Select(ns.Presets.New(name).id) end)
+	W.Prompt(L["Name of the new preset"], L["New preset"], function(name) Select(ConfigUI.NewPreset(name).id) end)
 end
 
 -- A preset as a line of text to copy, and a pasted line as a new preset
@@ -402,10 +418,10 @@ end
 
 -- A first preset from a WoWSims setup, active everywhere until told where.
 function ConfigUI.StartFromWowSims(sim)
-	local p = ns.Presets.New(ConfigUI.SimLabel(sim))
+	local p = ConfigUI.NewPreset(ConfigUI.SimLabel(sim))
 	local n = ns.Presets.ImportWowSims(p, sim)
 	Select(p.id)
-	ns.Print(L["preset %s made with the %d consumables WoWSims sets up. It is active everywhere until you choose where (the dropdown under its name): raids, dungeons..."], p.name, n)
+	ns.Print(L["preset %s made with the %d consumables WoWSims sets up. Choose where it turns on (Activation, under its name): raids, dungeons..."], p.name, n)
 end
 
 -- The welcome (no preset for this character yet): what a preset is, then
@@ -510,7 +526,7 @@ end
 
 -- "active", "forced", "auto: raid instance", "manual only"
 local function PresetState(q, active, how)
-	if q == active then return how == "forced" and W.Color(ORANGE, L["forced"]) or W.Color(GREEN, L["active"]) end
+	if q == active then return how == "forced" and W.Color(ORANGE, L["always"]) or W.Color(GREEN, L["active"]) end
 	if not q.auto then return W.Color(GREY, L["manual only"]) end
 	return W.Color(GREY, ns.Context.DescribeCond(q.cond))
 end
@@ -527,6 +543,7 @@ end
 function ConfigUI.SetMode(key)
 	local p = Selected()
 	if not p then return end
+	p.unset = nil -- a mode chosen: no more "choose where"
 	if key == "forced" then
 		ns.Presets.Force(p.id)
 		return
@@ -1350,17 +1367,18 @@ function ConfigUI.Create()
 		{ key = "auto", label = L["Auto"], color = { 0.4, 0.87, 0.4 },
 			tooltip = { L["Auto"], L["Activates by itself where its conditions match."] } },
 		{ key = "off", label = L["Off"], color = { 1, 1, 1 },
-			tooltip = { L["Off"], L["Never activates by itself (Forced still works)."] } },
-		{ key = "forced", label = L["Forced"], color = { 1, 0.6, 0.2 },
-			tooltip = { L["Forced"], L["Used everywhere, whatever the conditions, until you pick Auto or Off."] } },
+			tooltip = { L["Off"], L["Never activates by itself (Always still works)."] } },
+		{ key = "forced", label = L["Always"], color = { 1, 0.6, 0.2 },
+			tooltip = { L["Always"], L["Used everywhere, whatever the conditions, until you pick Auto or Off."] } },
 	}, 174, 22, function(key) ConfigUI.SetMode(key) end)
-	f.mode:SetPoint("TOPRIGHT", f.header, "TOPRIGHT", -10, -7)
 
-	-- its name (click: the presets menu), from the icon to the mode
+	-- row 1: the presets (dropdown), its state, the link button; row 2: its
+	-- activation (dropdown), the modes beside it
 	-- the preset in the chat: a link others with the addon import (Link.lua)
 	f.linkBtn = CreateFrame("Button", nil, page)
 	f.linkBtn:SetSize(22, 22)
-	f.linkBtn:SetPoint("RIGHT", f.mode, "LEFT", -6, 0)
+	f.linkBtn:SetPoint("TOPRIGHT", f.header, "TOPRIGHT", -10, -6)
+	f.mode:SetPoint("TOPRIGHT", f.linkBtn, "BOTTOMRIGHT", 0, -3)
 	f.linkBtn:SetNormalTexture("Interface\\Buttons\\UI-LinkProfession-Up")
 	f.linkBtn:SetPushedTexture("Interface\\Buttons\\UI-LinkProfession-Down")
 	f.linkBtn:SetHighlightTexture("Interface\\Buttons\\UI-LinkProfession-Highlight", "ADD")
@@ -1384,8 +1402,7 @@ function ConfigUI.Create()
 	f.linkBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.presetBtn = W.DropButton(page, 200, PresetsMenu)
 	f.presetBtn:SetHeight(22)
-	f.presetBtn:SetPoint("TOPLEFT", f.presetIcon, "TOPRIGHT", 8, 0)
-	f.presetBtn:SetPoint("RIGHT", f.linkBtn, "LEFT", -6, 0)
+	f.presetBtn:SetPoint("TOPLEFT", f.presetIcon, "TOPRIGHT", 8, 3)
 	if f.presetBtn.label.SetFontObject then f.presetBtn.label:SetFontObject("GameFontNormalLarge") end
 	f.hTitle = f.presetBtn.label
 	f.presetBtn:HookScript("OnEnter", function(self)
@@ -1399,14 +1416,21 @@ function ConfigUI.Create()
 	-- its state on the right, its conditions (click: edit) under the name
 	f.statePill = CreateFrame("Frame", nil, page, "BackdropTemplate")
 	f.statePill:SetHeight(18)
-	f.statePill:SetPoint("TOPRIGHT", f.mode, "BOTTOMRIGHT", 0, -4)
+	f.statePill:SetPoint("RIGHT", f.linkBtn, "LEFT", -6, 0)
+	f.presetBtn:SetPoint("RIGHT", f.statePill, "LEFT", -6, 0)
 	if f.statePill.SetBackdrop then f.statePill:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" }) end
 	f.statePill.text = W.Text(f.statePill, "GameFontHighlightSmall")
 	f.statePill.text:SetPoint("CENTER")
 	f.activation = W.DropButton(page, 200, ActivationMenu)
-	f.activation:SetHeight(18)
-	f.activation:SetPoint("TOPLEFT", f.presetBtn, "BOTTOMLEFT", 0, -4)
-	f.activation:SetPoint("RIGHT", f.statePill, "LEFT", -8, 0)
+	f.activation:SetHeight(22)
+	f.activation:SetPoint("TOPLEFT", f.presetBtn, "BOTTOMLEFT", 0, -3)
+	f.activation:SetPoint("RIGHT", f.mode, "LEFT", -8, 0)
+	-- not set yet (a new preset): its border pulses until a choice
+	f.activation:HookScript("OnUpdate", function(self)
+		if not self.pulse or not self.SetBackdropBorderColor then return end
+		local a = 0.55 + 0.45 * math.sin(GetTime() * 4)
+		self:SetBackdropBorderColor(1, 0.6, 0.2, a)
+	end)
 	f.activation:HookScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
 		GameTooltip:SetText(L["Activation"])
@@ -1711,7 +1735,7 @@ function ConfigUI.Refresh()
 	if preparingThis then
 		label, color = L["Preparing"], { 1, 0.82, 0 }
 	elseif p == active then
-		label, color = how == "forced" and L["Forced"] or L["Active"], how == "forced" and { 1, 0.6, 0.2 } or { 0.4, 0.87, 0.4 }
+		label, color = how == "forced" and L["Always"] or L["Active"], how == "forced" and { 1, 0.6, 0.2 } or { 0.4, 0.87, 0.4 }
 	elseif not p.auto then
 		label, color = L["Off"], { 0.6, 0.6, 0.6 }
 	elseif ns.Context.Matches(p.cond) then
@@ -1723,7 +1747,16 @@ function ConfigUI.Refresh()
 	f.statePill.text:SetTextColor(color[1], color[2], color[3])
 	if f.statePill.SetBackdropColor then f.statePill:SetBackdropColor(color[1], color[2], color[3], 0.2) end
 	f.statePill:SetWidth((tonumber(f.statePill.text:GetStringWidth()) or 40) + 14)
-	f.activation:SetText(p.auto and ActivationText(p) or W.Color(GREY, ActivationText(p)))
+	-- the activation in its dropdown, labelled; a new preset: where to click
+	local unset = p.unset and not p.auto and ns.char.forced ~= p.id
+	if unset then
+		f.activation:SetText(W.Color(ORANGE, L["Activation: choose where it turns on"]))
+	else
+		local text = L["Activation: %s"]:format(ActivationText(p))
+		f.activation:SetText(p.auto and text or W.Color(GREY, text))
+	end
+	f.activation.pulse = unset or nil
+	if not unset and f.activation.SetBackdropBorderColor then f.activation:SetBackdropBorderColor(0.4, 0.4, 0.4, 1) end
 
 	local conflicts = ns.Presets.Conflicts(p)
 	-- what each consumable really adds (WoWSims' stacking rules), with the

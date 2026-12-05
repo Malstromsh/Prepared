@@ -223,10 +223,22 @@ function Commands.Run(msg)
 		else Demo() end
 	elseif cmd == "status" then
 		local p, how = ns.Presets.Active()
-		ns.Print(L["preset: %s (%s); here: %s"], p and p.name or L["none"], how and L[how] or "-", ns.Context.Describe())
+		ns.Print(L["preset: %s (%s); here: %s"], p and p.name or L["none"], how and (how == "forced" and L["always"] or L[how]) or "-", ns.Context.Describe())
 	else
 		ns.Print(L["/prep, /prep shop, /prep list, /prep hide, /prep show, /prep button, /prep reset, /prep auto, /prep force <name>, /prep status, /prep check, /prep perf, /prep rename <old name>, /prep forget <name>"])
 	end
+end
+
+-- The welcome of a new install: what the addon does, and where to start.
+function Commands.Welcome()
+	if not (StaticPopup_Show and StaticPopupDialogs) then return end
+	StaticPopupDialogs.PREPARED_WELCOME = StaticPopupDialogs.PREPARED_WELCOME or {
+		text = L["Welcome to Prepared!"] .. "\n\n" .. L["Make a preset for each activity (raid, dungeon, farm): the tracker shows what is missing, and one button puts your buffs back up."],
+		button1 = L["Open Prepared"], button2 = L["Later"],
+		OnAccept = function() ns.ConfigUI.Show() end,
+		timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+	}
+	StaticPopup_Show("PREPARED_WELCOME")
 end
 
 -- Esc > Options > AddOns entry
@@ -258,8 +270,10 @@ function Commands.OnLogin()
 	SLASH_SHCONSUMS3 = "/cons" -- its first name, still typed
 	SlashCmdList.SHCONSUMS = Commands.Run
 	ns.SafeCall("RegisterOptions", RegisterOptions)
-	-- a new install: one line in the chat, once
+	-- a new install: a welcome window, once per account (the tracker stays
+	-- hidden without a preset), and one line in the chat
 	if ns.newInstall then
+		C_Timer.After(5, function() Commands.Welcome() end)
 		C_Timer.After(6, function()
 			ns.Print(L["type |cffffd100/prep|r to choose the consumables to keep up. The tracker is in the middle of your screen: drag it where you like."])
 		end)

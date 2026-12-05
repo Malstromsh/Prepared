@@ -82,7 +82,7 @@ function Presets.New(name, copyFrom)
 		creator = ns.CharKey() }
 	db.nextId = db.nextId + 1
 	if copyFrom then
-		p.auto = copyFrom.auto
+		p.auto, p.unset = copyFrom.auto, copyFrom.unset
 		p.scope, p.owner = copyFrom.scope, copyFrom.owner
 		-- a copy of another character's preset: this character's own
 		if copyFrom.creator and copyFrom.creator ~= ns.CharKey() and p.scope ~= nil then
