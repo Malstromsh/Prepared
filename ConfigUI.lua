@@ -1456,7 +1456,7 @@ function ConfigUI.Create()
 		dragging = false
 		if pending then ApplyScale(pending); pending = nil end
 	end)
-	if f.CloseButton then f.sizeSlider:SetPoint("RIGHT", f.CloseButton, "LEFT", 2, 0)
+	if f.CloseButton then f.sizeSlider:SetPoint("RIGHT", f.CloseButton, "LEFT", -8, 0)
 	else f.sizeSlider:SetPoint("TOPRIGHT", f, "TOPRIGHT", -28, -2) end
 	f.sizeSlider:Refresh()
 	f.sizeSlider.slider:SetScript("OnEnter", function(self)
