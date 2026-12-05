@@ -190,8 +190,22 @@ local function Ask(action)
 	Rebuff.Refresh()
 end
 
-local function PreClick(self)
+-- A press comes as two clicks (down, then up: the button takes both, for
+-- the "on key down" option); the game acts on one of them only. The other
+-- does nothing here: it would answer the question the first one asked.
+local function ActingClick(down)
+	if down == nil then return true end
+	local onDown = GetCVarBool and GetCVarBool("ActionButtonUseKeyDown") or false
+	return (down and true or false) == (onDown and true or false)
+end
+
+local function PreClick(self, _, down)
 	if ns.InCombat() then return end
+	if not ActingClick(down) then
+		self.action = nil
+		self:SetAttribute("type1", nil)
+		return
+	end
 	local action = Rebuff.Next()
 	if Rebuff.MustAsk(action) then
 		if not Rebuff.Asking() then
