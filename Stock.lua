@@ -206,20 +206,40 @@ local function IdByName(name)
 	end
 end
 
-local wonPattern
-function Stock.OnSystemMessage(_, message)
-	if not (ERR_AUCTION_WON_S and type(message) == "string") then return end
-	wonPattern = wonPattern or ("^" .. ERR_AUCTION_WON_S:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0"):gsub("%%s", "(.+)") .. "$")
-	local name = message:match(wonPattern)
+-- The message comes as a system message on some clients; on others (this
+-- one) it is only written into the chat windows: read there too, once
+-- (several windows, timestamps and colours aside).
+local wonPattern, recent = nil, {}
+function Stock.OnWonText(text)
+	if not (ERR_AUCTION_WON_S and type(text) == "string") then return end
+	wonPattern = wonPattern or (ERR_AUCTION_WON_S:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0"):gsub("%%s", "(.+)") .. "$")
+	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+	local name = text:match(wonPattern)
 	if not name then return end
 	local count = 1
 	local base, n = name:match("^(.-) %(x(%d+)%)$")
 	if base then name, count = base, tonumber(n) end
+	-- the same purchase seen again (another window, the event then the line)
+	local key, now = name .. "#" .. count, GetTime()
+	if recent[key] and now - recent[key] < 1 then return end
+	recent[key] = now
 	local id = IdByName(name)
 	if not id then return end
 	ns.char.mail = ns.char.mail or {}
 	ns.char.mail[id] = (ns.char.mail[id] or 0) + count
 	Stock.Changed()
+end
+
+function Stock.OnSystemMessage(_, message) Stock.OnWonText(message) end
+
+local function HookChatFrames()
+	for i = 1, (NUM_CHAT_WINDOWS or 10) do
+		local cf = _G["ChatFrame" .. i]
+		if cf and cf.AddMessage and not cf.shcHooked then
+			cf.shcHooked = true
+			hooksecurefunc(cf, "AddMessage", function(_, text) pcall(Stock.OnWonText, text) end)
+		end
+	end
 end
 
 function Stock.OnLogin()
@@ -248,5 +268,6 @@ function Stock.OnLogin()
 	ns.On("MAIL_FAILED", function() sending = nil end)
 	if hooksecurefunc and SendMail then hooksecurefunc("SendMail", Stock.OnSendMail) end
 	ns.On("CHAT_MSG_SYSTEM", Stock.OnSystemMessage)
+	if hooksecurefunc then HookChatFrames() end
 end
 ns.RegisterModule(Stock)

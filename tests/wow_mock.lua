@@ -302,3 +302,11 @@ function GetSendMailItem(i) local it = WOW.sendMail[i]; if it then return "item"
 function UnitFactionGroup() return "Alliance", "Alliance" end
 -- auction house: the message of a won auction
 ERR_AUCTION_WON_S = "You won an auction for %s"
+-- chat windows (lines written into them)
+for i = 1, 2 do
+	local cf = CreateFrame("Frame", "ChatFrame" .. i)
+	_G["ChatFrame" .. i] = cf
+	cf.lines = {}
+	function cf:AddMessage(text) table.insert(self.lines, text) end
+end
+NUM_CHAT_WINDOWS = 2

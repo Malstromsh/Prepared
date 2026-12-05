@@ -55,5 +55,11 @@ function RUN()
 	WOW.Fire("CHAT_MSG_SYSTEM", "You won an auction for Something Else (x3)")
 	WOW.Fire("CHAT_MSG_SYSTEM", "Bid accepted.")
 	eq(ns.Stock.Mail(MONGOOSE), before + 5, "other messages: nothing")
+	-- only written into the chat (this client): read there, once over
+	-- the windows, with a timestamp and colours
+	WOW.now = WOW.now + 5
+	ChatFrame1:AddMessage("04:25:37 |cffffff00You won an auction for Elixir of the Mongoose (x2)|r")
+	ChatFrame2:AddMessage("04:25:37 |cffffff00You won an auction for Elixir of the Mongoose (x2)|r")
+	eq(ns.Stock.Mail(MONGOOSE), before + 7, "from the chat line, once")
 	C_Item.GetItemNameByID = nameByID
 end
