@@ -173,7 +173,22 @@ function TrackerUI.Create()
 	f:SetFrameStrata("MEDIUM")
 	f:SetClampedToScreen(true)
 	f.gear:SetScript("OnClick", function() ns.ConfigUI.Toggle() end)
-	-- the shopping line sums up; what to get is on the lines (Prepare)
+	-- the shopping line sums up; what to get is on the lines (Prepare).
+	-- Preparing, with Auctionator: a click makes what is left to get its
+	-- shopping list
+	f.footer:SetScript("OnClick", function()
+		local p = ns.Presets.Preparing()
+		if p and ns.Auction.Available() then ns.Auction.ShoppingList(p) end
+	end)
+	f.footer:SetScript("OnEnter", function(self)
+		local p = ns.Presets.Preparing()
+		if not (p and ns.Auction.Available()) then return end
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText("Auctionator")
+		GameTooltip:AddLine("Click: what is left to get as a shopping list, with the counts.", 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	f.footer:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 
 	-- dragging (floating placement only)
@@ -637,6 +652,11 @@ function TrackerUI.DrawPreparing(f, p, look)
 	local rows = TrackerUI.PrepRows(p)
 	local c = ns.Presets.ShoppingCounts(p)
 	local shopText = c.total > 0 and (c.ready == c.total and "All ready" or (c.ready .. "/" .. c.total .. " ready")) or nil
+	-- what is left to get, at Auctionator's last prices ("+": some unknown)
+	if shopText and c.get > 0 and ns.Auction.Available() then
+		local cost, unknown = ns.Auction.Cost(p)
+		if cost > 0 then shopText = shopText .. ", to buy: " .. ns.Auction.Money(cost) .. (unknown > 0 and "+" or "") end
+	end
 	local all = setmetatable({ onlyDue = false }, { __index = look })
 	local h = Draw(f, p.name, W.Color(GOLD, "preparing"), rows, {}, shopText, all, GetTime(), "prepnone",
 		ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON)

@@ -50,7 +50,10 @@ Consumable presets per activity for WoW Forever. In the game it is called "Consu
 - **Preparing** (the Prepare button under a preset, `/cons prep`): the tracker lists that preset's
   consumables wherever the character is, every one with the count in the bags against the count to
   keep and, under each one missing, where the rest comes from (bank, mail, other characters, to get),
-  until Stop preparing or entering an instance.
+  until Stop preparing or entering an instance. Shift-click on a line links the item (the chat, the
+  auction house's search). With Auctionator: the bottom line adds the cost of what is left to get at
+  its last prices, and a click on it makes that an Auctionator shopping list with the counts
+  ("Consumables: <preset>", its Shopping tab).
 - **WoWSims setups**: "From WoWSims" adds to a preset the consumables the simulator sets up for a spec
   or build of the class, with a default count to keep per kind, to adjust.
 - **Rebuff button** (and key binding, set in the Settings tab or Key Bindings > AddOns > Consumables): one press per consumable,

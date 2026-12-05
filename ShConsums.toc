@@ -23,6 +23,7 @@ Catalog.lua
 Context.lua
 Presets.lua
 Stock.lua
+Auction.lua
 Tracker.lua
 RaidBuffs.lua
 Stacking.lua

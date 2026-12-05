@@ -45,6 +45,43 @@ function RUN()
 	lines[MONGOOSE].scripts.OnEnter(lines[MONGOOSE])
 	check(GameTooltip:IsShown(), "a line's tooltip")
 
+	-- Auctionator: the price of what is left to get, and its shopping list
+	local made
+	Auctionator = { API = { v1 = {
+		GetAuctionPriceByItemID = function(_, id) return ({ [MONGOOSE] = 18300, [STEW] = 500 })[id] end,
+		ConvertToSearchString = function(_, term) return '"' .. term.searchString .. '";;;;;;;;;;;;;;' .. term.quantity end,
+		CreateShoppingList = function(_, name, terms) made = { name = name, terms = terms } end,
+	} } }
+	local itemInfo = GetItemInfo
+	GetItemInfo = function(id) return "Item " .. id end
+	ns.TrackerUI.Refresh()
+	-- to buy: Mongoose 3 x 1g83, Stew 10 x 5s = 5g 99s
+	check(t.footer.text.text:find("to buy: 5g 99s") or t.footer.text.text:find("to buy"), "the cost: " .. tostring(t.footer.text.text))
+	eq(ns.Auction.Cost(p), 3 * 18300 + 10 * 500, "cost in copper")
+	t.footer:Click()
+	check(made and made.name == "Consumables: Raid" and #made.terms == 2 and made.terms[1]:find(";3$"), "the shopping list, with the counts")
+	Auctionator = nil
+	GetItemInfo = itemInfo
+
+	-- shift-click on a line: its link, not used
+	local linked
+	local modified = ns.ConfigUI.ModifiedItemClick
+	ns.ConfigUI.ModifiedItemClick = function(id) linked = id end
+	IsModifiedClick = function() return true end
+	for i, r in ipairs(ns.TrackerUI.rows) do
+		if r:IsShown() and r.data then
+			local b = CreateFrame("Button")
+			b.index = i
+			ns.RowClicks.PreClick(b, "LeftButton", true)
+			check(linked == nil and b:GetAttribute("type1") == nil, "shift, mouse down: nothing used, nothing linked yet")
+			ns.RowClicks.PreClick(b, "LeftButton", false)
+			break
+		end
+	end
+	IsModifiedClick = nil
+	ns.ConfigUI.ModifiedItemClick = modified
+	check(linked ~= nil, "shift-click: the link")
+
 	-- entering an instance ends it
 	WOW.state.instance = { name = "Molten Core", type = "raid", max = 40, id = 409 }
 	ns.Context.Update()

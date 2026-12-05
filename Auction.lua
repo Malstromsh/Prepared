@@ -1,0 +1,69 @@
+-- ShConsums - Auction
+-- Auctionator, when installed (its API v1): the price of what is left to get
+-- while preparing a preset, and that list as an Auctionator shopping list
+-- (its Shopping tab buys it in one go, with the counts).
+local _, ns = ...
+
+local Auction = {}
+ns.Auction = Auction
+
+local CALLER = "ShConsums"
+
+local function API() return Auctionator and Auctionator.API and Auctionator.API.v1 end
+
+function Auction.Available() return API() ~= nil end
+
+-- The lowest buyout Auctionator last saw for an item, in copper, or nil.
+function Auction.Price(id)
+	local api = API()
+	if not (api and api.GetAuctionPriceByItemID) then return nil end
+	local ok, price = pcall(api.GetAuctionPriceByItemID, CALLER, id)
+	return ok and tonumber(price) or nil
+end
+
+-- What is left to get for a preset: its cost (copper) and how many of its
+-- lines have no price known.
+function Auction.Cost(p)
+	local total, unknown = 0, 0
+	for _, r in ipairs(ns.Presets.Shopping(p)) do
+		if r.toGet > 0 then
+			local price = Auction.Price(r.id)
+			if price then total = total + price * r.toGet else unknown = unknown + 1 end
+		end
+	end
+	return total, unknown
+end
+
+-- "12g 30s" (the game's coin icons when it has them).
+function Auction.Money(copper)
+	copper = math.floor((copper or 0) + 0.5)
+	if GetCoinTextureString then return GetCoinTextureString(copper) end
+	local g, s = math.floor(copper / 10000), math.floor(copper / 100) % 100
+	return (g > 0 and (g .. "g ") or "") .. s .. "s"
+end
+
+-- The preset's lines left to get as the Auctionator shopping list
+-- "Consumables: <preset>" (replaced if there; searched at once at the AH).
+function Auction.ShoppingList(p)
+	local api = API()
+	if not (api and api.CreateShoppingList and api.ConvertToSearchString) then
+		return ns.Print("Auctionator is not installed.")
+	end
+	local terms, skipped = {}, 0
+	for _, r in ipairs(ns.Presets.Shopping(p)) do
+		if r.toGet > 0 then
+			local name = GetItemInfo and GetItemInfo(r.id)
+			if name then
+				terms[#terms + 1] = api.ConvertToSearchString(CALLER, { searchString = name, isExact = true, quantity = r.toGet })
+			else
+				skipped = skipped + 1 -- not known to the game yet
+			end
+		end
+	end
+	if #terms == 0 then return ns.Print("nothing to buy for %s.", p.name) end
+	local list = ns.DISPLAY_NAME .. ": " .. p.name
+	local ok, err = pcall(api.CreateShoppingList, CALLER, list, terms)
+	if not ok then return ns.Print("Auctionator refused the list: %s", tostring(err)) end
+	ns.Print("Auctionator shopping list \"%s\": %d item%s%s (its Shopping tab).", list, #terms, #terms == 1 and "" or "s",
+		skipped > 0 and (", " .. skipped .. " not loaded yet: try again") or "")
+end

@@ -11,15 +11,24 @@ ns.RowClicks = RowClicks
 
 local function Row(button) return ns.TrackerUI.rows[button.index] end
 
-local function PreClick(self)
+local function PreClick(self, _, down)
 	if ns.InCombat() then return end
 	local row = Row(self)
 	local d = row and row:IsVisible() and row.data
+	-- shift: the item's link, as everywhere (the chat, the auction house's
+	-- search, Auctionator's), not used
+	if d and not d.raid and IsModifiedClick and IsModifiedClick() then
+		self:SetAttribute("type1", nil)
+		if not down then ns.ConfigUI.ModifiedItemClick(d.id) end
+		return
+	end
 	local usable = d and not d.raid and not d.prep and d.bags > 0
 	self:SetAttribute("type1", usable and "macro" or nil)
 	self:SetAttribute("macrotext1", usable and ns.Rebuff.Macro(d) or nil)
 	if usable then ns.Rebuff.lastId, ns.Rebuff.lastAt = d.id, GetTime() end
 end
+
+RowClicks.PreClick = PreClick
 
 local function CreateButton(i)
 	local b = CreateFrame("Button", "ShConsumsRowClick" .. i, RowClicks.frame, "SecureActionButtonTemplate")
