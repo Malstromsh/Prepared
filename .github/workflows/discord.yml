@@ -14,6 +14,10 @@ jobs:
           WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "::error::The DISCORD_WEBHOOK repository secret is missing (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1 --json tagName --jq '.[0].tagName')
             gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName,body,url > release.json
