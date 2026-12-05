@@ -105,7 +105,7 @@ function RUN()
 
 	-- the auction house open: a plain click searches the item (Auctionator)
 	local searched
-	Auctionator = { API = { v1 = { MultiSearchExact = function(_, terms) searched = terms end } } }
+	Auctionator = { API = { v1 = { MultiSearchAdvanced = function(_, terms) searched = terms end } } }
 	C_Item.GetItemNameByID = function(id) return "Item " .. id end
 	WOW.Fire("AUCTION_HOUSE_SHOW")
 	for i, r in ipairs(ns.TrackerUI.rows) do
@@ -115,7 +115,10 @@ function RUN()
 			ns.RowClicks.PreClick(b, "LeftButton", true)
 			check(searched == nil and b:GetAttribute("type1") == nil, "mouse down: nothing yet")
 			ns.RowClicks.PreClick(b, "LeftButton", false)
-			eq(searched and searched[1], "Item " .. r.data.id, "searched at the auction house")
+			check(searched and searched[1].searchString == "Item " .. r.data.id and searched[1].isExact, "searched at the auction house")
+			local left
+			for _, x in ipairs(ns.Presets.Shopping(ns.Presets.Preparing())) do if x.id == r.data.id then left = x.toGet end end
+			eq(searched[1].quantity, left and left > 0 and left or nil, "with the count left to buy")
 			break
 		end
 	end

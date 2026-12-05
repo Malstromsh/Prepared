@@ -47,12 +47,25 @@ end
 -- The auction house's window is open (TrackerUI follows its events).
 function Auction.IsOpen() return ns.TrackerUI ~= nil and ns.TrackerUI.auctionOpen == true end
 
--- Searches an item at the open auction house: Auctionator's Shopping tab,
--- else the game's own search.
+-- How many of an item are left to buy for the preparation, or nil.
+local function ToBuy(id)
+	local p = ns.Presets.Preparing()
+	if not p then return nil end
+	for _, r in ipairs(ns.Presets.Shopping(p, ns.Presets.PreparingFor())) do
+		if r.id == id and (r.toGet or 0) > 0 then return r.toGet end
+	end
+end
+
+-- Searches an item at the open auction house: Auctionator's Shopping tab
+-- (with the count left to buy, as in the list), else the game's own search.
 function Auction.Search(id)
 	local name = ns.Catalog.GameName(id)
 	if not name then return ns.Print("the item's name is not loaded yet: try again in a moment.") end
 	local api = API()
+	if api and api.MultiSearchAdvanced
+		and pcall(api.MultiSearchAdvanced, CALLER, { { searchString = name, isExact = true, quantity = ToBuy(id) } }) then
+		return true
+	end
 	if api and api.MultiSearchExact and pcall(api.MultiSearchExact, CALLER, { name }) then return true end
 	local modern = AuctionHouseFrame and AuctionHouseFrame.SearchBar
 	if modern and modern.SetSearchText and modern.StartSearch then
