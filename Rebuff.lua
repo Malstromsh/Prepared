@@ -30,15 +30,17 @@ local EAT_PENDING = 1.5 -- seconds between pressing the food and the eating aura
 local SLOT_ID = { mh = 16, oh = 17 }
 local DUE = { missing = true, low = true, other = true }
 
-local PHASE_INSTANT, PHASE_WEAPON, PHASE_FOOD, PHASE_DRINK = 1, 2, 3, 4
+-- the flask last: the most precious, drunk once the rest went well
+local PHASE_INSTANT, PHASE_WEAPON, PHASE_FOOD, PHASE_DRINK, PHASE_FLASK = 1, 2, 3, 4, 5
 Rebuff.PHASE_TEXT = { L["instant buff, before eating"], L["weapon (stand still)"], L["food (sit and eat)"],
-	L["elixir or flask (fine while eating)"] }
+	L["elixir (fine while eating)"], L["flask, last (fine while eating)"] }
 
 local function Phase(row)
 	local c = row.c
 	if ns.Catalog.WEAPON_KINDS[c.k] then return PHASE_WEAPON end
 	if c.k == "food" then return ns.Catalog.Stacks(row.id) and PHASE_INSTANT or PHASE_FOOD end
-	if c.k == "elixir" or c.k == "flask" then return PHASE_DRINK end
+	if c.k == "flask" then return PHASE_FLASK end
+	if c.k == "elixir" then return PHASE_DRINK end
 	return PHASE_INSTANT -- scrolls and the other buffs interrupt eating
 end
 
@@ -135,7 +137,7 @@ function Rebuff.Next()
 	local moving = not eating and Rebuff.Moving()
 	local best, bestPhase, waiting, held
 	for _, step in ipairs(plan) do
-		if eating and step.phase ~= PHASE_DRINK then
+		if eating and step.phase < PHASE_DRINK then
 			waiting = true -- would cancel the meal (or is the meal): after it
 		elseif moving and STILL[step.phase] then
 			held = held or step.row -- once the character stops
