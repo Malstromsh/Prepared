@@ -53,13 +53,14 @@ ns.DEFAULT_SETTINGS = {
 	rebuffLocked = false,
 	rebuffPlacement = "tracker", -- "tracker" (follows the tracker) or "free" (dragged by its header)
 	rebuffConfirmWorld = true,   -- outside an instance, the first press of the rebuff button asks
+	hideNoPreset = true,         -- no active preset: no tracker, no rebuff button
 }
 
 -- Appearance of the tracker and the rebuff button (Appearance tab).
 ns.LOOK_DEFAULTS = {
 	bg = { 0, 0, 0, 0.75 }, border = { 0.4, 0.4, 0.4, 0.9 }, borderShown = true,
 	scale = 1, width = 214, side = "right", -- side of the character sheet when docked
-	showTitle = true, showRaid = true, onlyDue = false, hideInCombat = false,
+	showTitle = true, showRaid = true, onlyDue = true, hideInCombat = false,
 	compact = false,        -- icons and times in a grid, no names
 	grow = "down",          -- floating tracker: the edge that stays when its height changes
 	shopCapitalOnly = true, -- the shopping line only in capital cities

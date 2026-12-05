@@ -6,6 +6,7 @@ function SETUP() WOW.state.bags[MONGOOSE] = 5 end
 
 function RUN()
 	login()
+	ShConsums.Look().onlyDue = false -- every line (the default shows only what needs a refresh)
 	local ns = ShConsums
 	local p = ns.Presets.New("Raid")
 	ns.Presets.AddItem(p, MONGOOSE).want = 5

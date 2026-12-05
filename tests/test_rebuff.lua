@@ -12,6 +12,7 @@ end
 
 function RUN()
 	login()
+	ShConsums.Look().onlyDue = false -- every line (the default shows only what needs a refresh)
 	local ns = ShConsums
 	ns.settings.placement, ns.settings.rebuffPlacement = "sheet", "free" -- this test starts docked, the button free
 	ns.settings.rebuffConfirmWorld = false -- the asking outside instances: tested at the end

@@ -7,6 +7,7 @@ end
 
 function RUN()
 	login()
+	ShConsums.Look().onlyDue = false -- every line (the default shows only what needs a refresh)
 	local ns = ShConsums
 	local look = ns.Look()
 	eq(look.width, 214, "defaults")
@@ -154,7 +155,8 @@ function RUN()
 	o.trackerReset:Click()
 	WOW.MenuClick("Everything in this section")
 	asked()
-	check(look.onlyDue == false and ns.settings.refreshShare == 12 and look.showRaid == true, "tracker reset all: options too, raid buffs kept")
+	check(look.onlyDue == true and ns.settings.refreshShare == 12 and look.showRaid == true, "tracker reset all: options too (only what needs a refresh, the default), raid buffs kept")
+	look.onlyDue = false -- the rest of this test: every line
 	look.rebuffHeader = false
 	o.rebuffReset:Click()
 	WOW.MenuClick("Look and position")

@@ -8,6 +8,7 @@ end
 
 function RUN()
 	login()
+	ShConsums.Look().onlyDue = false -- every line (the default shows only what needs a refresh)
 	local ns = ShConsums
 	local tracker = ShConsumsTracker
 	check(tracker ~= nil, "tracker created")

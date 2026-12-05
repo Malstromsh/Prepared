@@ -421,7 +421,11 @@ function TrackerUI.UpdateShown(p)
 	if p == nil then p = ns.Presets.Preparing() or ns.Presets.Active() end
 	local want = true
 	local settingsOpen = ns.ConfigUI.SettingsOpen()
-	if ns.settings.hideNoPreset and not p and not TrackerUI.raidOnly and not settingsOpen then want = false end
+	-- (not before the first preset: the tracker's line is where to start)
+	if ns.settings.hideNoPreset and not p and not TrackerUI.raidOnly and not settingsOpen
+		and #ns.Presets.Mine() > 0 then
+		want = false
+	end
 	if TrackerUI.allUp and not settingsOpen then want = false end
 	if ns.TrackerHidden() then want = false end -- hidden on this character
 	if ns.settings.placement == "float" and ns.Look().hideInCombat and ns.InCombat() then want = false end
