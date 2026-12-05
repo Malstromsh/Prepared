@@ -343,8 +343,8 @@ local function DeletePreset(p)
 	end
 end
 
--- a bag (an item icon: square and centred), its border trimmed
-local PREPARE_ICON = "|TInterface\\Icons\\INV_Misc_Bag_10:16:16:0:0:64:64:5:59:5:59|t "
+-- the merchant bag of the gossip menus: drawn on transparency, no pointer
+local PREPARE_ICON = "|TInterface\\GossipFrame\\VendorGossipIcon:14:14:0:0|t "
 
 local function NewPreset()
 	W.Prompt("Name of the new preset", "New preset", function(name) Select(ns.Presets.New(name).id) end)
