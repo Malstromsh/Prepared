@@ -152,3 +152,96 @@ function Auction.ShoppingList(p, forKey)
 	ns.Print(L["Auctionator shopping list \"%s\": %d item%s%s (its Shopping tab, removed when you stop preparing)."], list, #terms, #terms == 1 and "" or "s",
 		skipped > 0 and L[", %d not loaded yet: try again"]:format(skipped) or "")
 end
+
+-------------------------------------------------------------------------------
+-- What a preset costs: a full buff, a death, an hour (farming)
+-------------------------------------------------------------------------------
+-- Prices: what a vendor sells it for (noted at the vendor: the game only
+-- gives the sell price elsewhere), else Auctionator's last scan.
+Auction.name = "Auction"
+
+local function NoteVendorPrices()
+	if not (GetMerchantNumItems and GetMerchantItemInfo and GetMerchantItemLink) then return end
+	ns.db.vendorPrices = ns.db.vendorPrices or {}
+	for i = 1, (tonumber(GetMerchantNumItems()) or 0) do
+		local link = GetMerchantItemLink(i)
+		local id = link and tonumber(link:match("item:(%d+)"))
+		if id and ns.Catalog.Get(id) then
+			local _, _, price, quantity, _, _, _, extendedCost = GetMerchantItemInfo(i)
+			price, quantity = tonumber(price), tonumber(quantity) or 1
+			if price and price > 0 and quantity > 0 and not extendedCost then
+				ns.db.vendorPrices[id] = price / quantity
+			end
+		end
+	end
+	if ns.ConfigUI and ns.ConfigUI.Refresh then ns.ConfigUI.Refresh() end
+end
+
+function Auction.OnLogin()
+	ns.On("MERCHANT_SHOW", function() ns.SafeCall("vendor prices", NoteVendorPrices) end)
+	ns.On("MERCHANT_UPDATE", function() ns.SafeCall("vendor prices", NoteVendorPrices) end)
+end
+ns.RegisterModule(Auction)
+
+-- One item's price (copper): the vendor's when known, else the auction
+-- house's; second value: where it comes from ("vendor", "auction").
+function Auction.UnitPrice(id)
+	local vendor = ns.db and ns.db.vendorPrices and ns.db.vendorPrices[id]
+	if vendor then return vendor, "vendor" end
+	local ah = Auction.Price(id)
+	if ah then return ah, "auction" end
+	return nil
+end
+
+-- What is bought for its buff, how long that lasts by default (seconds),
+-- and whether it stays on through a death (the flask; what is on the
+-- weapon).
+local COST_KINDS = {
+	elixir = { 3600 }, flask = { 7200, true }, food = { 900 }, scroll = { 1800 },
+	weapon = { 1800, true }, imbue = { 1800, true }, other = { 1800 },
+}
+Auction.COST_KINDS = COST_KINDS
+
+-- The buff's length: the one on the character when it is up, else the
+-- kind's usual length.
+local function BuffLength(c)
+	local snap = ns.Tracker and ns.Tracker.snapshot or {}
+	local rec = c.k == "food" and snap.wellFed or (c.b and snap.auras and snap.auras[c.b])
+	local d = rec and tonumber(rec.duration)
+	if d and d > 60 then return d end
+	return COST_KINDS[c.k][1]
+end
+
+-- { buff, death, hour (copper), lines = { { id, price, source, length,
+-- staysOnDeath } }, unknown = { ids }, untradable = { ids } }
+function Auction.PresetCost(p)
+	local out = { buff = 0, death = 0, hour = 0, lines = {}, unknown = {}, untradable = {} }
+	for _, e in ipairs(ns.Presets.Enabled(p)) do
+		local c = ns.Catalog.Get(e.id)
+		if c and COST_KINDS[c.k] then
+			if ns.Catalog.Tradable(e.id) == false then
+				table.insert(out.untradable, e.id)
+			else
+				local price, source = Auction.UnitPrice(e.id)
+				if not price then
+					table.insert(out.unknown, e.id)
+				else
+					local length, stays = BuffLength(c), COST_KINDS[c.k][2] == true
+					out.buff = out.buff + price
+					if not stays then out.death = out.death + price end
+					out.hour = out.hour + price * 3600 / length
+					table.insert(out.lines, { id = e.id, price = price, source = source, length = length, stays = stays })
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- Rounded for a glance: whole gold from 1 gold, else silver.
+function Auction.ShortMoney(copper)
+	copper = copper or 0
+	if copper >= 10000 then copper = math.floor(copper / 10000 + 0.5) * 10000
+	else copper = math.max(math.floor(copper / 100 + 0.5), copper > 0 and 1 or 0) * 100 end
+	return Auction.Money(copper)
+end

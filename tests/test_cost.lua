@@ -1,0 +1,52 @@
+-- What a preset costs: a full buff, a death (the flask and the weapon stay),
+-- an hour (each buff as often as it runs out).
+local TITANS, MONGOOSE, STEW, SCROLL, STONE = 13510, 13452, 250068, 10310, 12404
+
+function SETUP()
+	for _, id in ipairs({ TITANS, MONGOOSE, STEW, SCROLL, STONE }) do WOW.state.bags[id] = 5 end
+end
+
+function RUN()
+	login()
+	local ns = ShConsums
+	local p = ns.Presets.New("Raid")
+	for _, id in ipairs({ TITANS, MONGOOSE, STEW, SCROLL, STONE }) do ns.Presets.AddItem(p, id) end
+	ns.Presets.Changed()
+	WOW.Advance(1)
+	check(ns.Catalog.Get(STONE) and ns.Auction.COST_KINDS[ns.Catalog.Get(STONE).k], "the stone is a weapon buff")
+
+	-- no price known
+	local cost = ns.Auction.PresetCost(p)
+	eq(#cost.lines, 0, "no price: no line")
+	eq(#cost.unknown, 5, "five without a price")
+	check(ns.ConfigUI.CostText(p):find("unknown"), "text: prices unknown")
+
+	-- prices noted (vendor): flask 10g, elixir 1g, food 50s, scroll 30s, stone 20s
+	ns.db.vendorPrices = { [TITANS] = 100000, [MONGOOSE] = 10000, [STEW] = 5000, [SCROLL] = 3000, [STONE] = 2000 }
+	cost = ns.Auction.PresetCost(p)
+	eq(cost.buff, 120000, "full buff 12g")
+	eq(cost.death, 18000, "a death: elixir, food, scroll (1g 80s)")
+	-- an hour: flask 10g / 2h, elixir 1g / 1h, food 50s / 15 min, scroll 30s / 30 min, stone 20s / 30 min
+	eq(math.floor(cost.hour + 0.5), 50000 + 10000 + 20000 + 6000 + 4000, "an hour: 9g")
+	local text = ns.ConfigUI.CostText(p)
+	check(text:find("/buff") and text:find("/death") and text:find("/h"), "text: " .. text)
+	check(not text:find("%+"), "every price known: no +")
+
+	-- the buff's real length when it is up (a 30-minute elixir)
+	WOW.state.auras[ns.Catalog.Get(MONGOOSE).b] = { expirationTime = WOW.now + 1800, duration = 1800 }
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	cost = ns.Auction.PresetCost(p)
+	eq(math.floor(cost.hour + 0.5), 100000, "the elixir up for 30 min: twice an hour")
+
+	-- one price missing: counted apart, a + on the text
+	ns.db.vendorPrices[SCROLL] = nil
+	cost = ns.Auction.PresetCost(p)
+	eq(#cost.unknown, 1, "the scroll without a price")
+	check(ns.ConfigUI.CostText(p):find("%+"), "a + when a price is missing")
+	ns.ConfigUI.CostTooltip(WOW.Stub)
+
+	-- a disabled item is not counted
+	p.items[1].off = true
+	cost = ns.Auction.PresetCost(p)
+	eq(cost.buff, 17000, "the flask off: elixir, food and stone (1g 70s)")
+end

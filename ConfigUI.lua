@@ -1690,6 +1690,19 @@ function ConfigUI.Create()
 	f.itemAdd = W.Button(page, L["Add"], 44)
 	f.itemBox:SetPoint("RIGHT", f.itemAdd, "LEFT", -4, 0)
 	f.itemAdd:SetScript("OnClick", AddTyped)
+	-- what the preset costs, between Add consumable and the item box
+	f.cost = CreateFrame("Frame", nil, page)
+	f.cost:SetHeight(20)
+	f.cost:SetPoint("LEFT", f.add, "RIGHT", 10, 0)
+	f.cost:SetPoint("RIGHT", f.itemBox, "LEFT", -10, 0)
+	f.cost:EnableMouse(true)
+	f.cost.text = W.Text(f.cost, "GameFontHighlightSmall", "")
+	f.cost.text:SetPoint("LEFT")
+	f.cost.text:SetPoint("RIGHT")
+	if f.cost.text.SetJustifyH then f.cost.text:SetJustifyH("LEFT") end
+	if f.cost.text.SetWordWrap then f.cost.text:SetWordWrap(false) end
+	f.cost:SetScript("OnEnter", function(self) ConfigUI.CostTooltip(self) end)
+	f.cost:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 	f.itemsPanel = W.Panel(page)
 	f.itemsPanel:SetPoint("TOPLEFT", page, "TOPLEFT", x, BODY_TOP - 26)
@@ -1884,6 +1897,53 @@ local function ShoppingText(p)
 	return table.concat(parts, ", ")
 end
 
+-- What the preset costs, at a glance: "12g/buff · 8g/death · 6g/h"
+-- (a + when some prices are unknown).
+function ConfigUI.CostText(p)
+	local cost = ns.Auction.PresetCost(p)
+	if #cost.lines == 0 then
+		return #cost.unknown > 0 and W.Color(GREY, L["Cost: prices unknown"]) or ""
+	end
+	local more = #cost.unknown > 0 and "+" or ""
+	local m = ns.Auction.ShortMoney
+	return L["%s/buff · %s/death · %s/h"]:format(m(cost.buff) .. more, m(cost.death) .. more, m(cost.hour) .. more)
+end
+
+function ConfigUI.CostTooltip(owner)
+	local p = Selected()
+	if not p then return end
+	local cost = ns.Auction.PresetCost(p)
+	GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
+	GameTooltip:SetText(L["What this preset costs"])
+	GameTooltip:AddLine(L["A full buff: one of each. A death: what it takes away (the flask and what is on the weapon stay). An hour: each buff as often as it runs out."], 1, 1, 1, true)
+	local m = ns.Auction.Money
+	if #cost.lines > 0 then
+		GameTooltip:AddLine(" ")
+		GameTooltip:AddDoubleLine(L["Full buff"], m(cost.buff), 1, 0.82, 0, 1, 1, 1)
+		GameTooltip:AddDoubleLine(L["A death"], m(cost.death), 1, 0.82, 0, 1, 1, 1)
+		GameTooltip:AddDoubleLine(L["An hour"], m(cost.hour), 1, 0.82, 0, 1, 1, 1)
+		GameTooltip:AddLine(" ")
+		for _, line in ipairs(cost.lines) do
+			local where = line.source == "vendor" and L["vendor"] or L["auction"]
+			GameTooltip:AddDoubleLine(ns.Catalog.Name(line.id) .. W.Color(GREY, " (" .. where .. ", " .. math.floor(line.length / 60 + 0.5) .. " min)"),
+				m(line.price), 1, 1, 1, 1, 1, 1)
+		end
+	end
+	if #cost.unknown > 0 then
+		GameTooltip:AddLine(" ")
+		local names = {}
+		for _, id in ipairs(cost.unknown) do names[#names + 1] = ns.Catalog.Name(id) end
+		GameTooltip:AddLine(L["No price yet (not counted): %s"]:format(table.concat(names, ", ")), 1, 0.6, 0.2, true)
+		GameTooltip:AddLine(L["Prices come from Auctionator's last scan, or from the vendor once you open its window."], 0.7, 0.7, 0.7, true)
+	end
+	if #cost.untradable > 0 then
+		local names = {}
+		for _, id in ipairs(cost.untradable) do names[#names + 1] = ns.Catalog.Name(id) end
+		GameTooltip:AddLine(L["Not bought (farmed or conjured): %s"]:format(table.concat(names, ", ")), 0.6, 0.6, 0.6, true)
+	end
+	GameTooltip:Show()
+end
+
 -- "Raid group · Raid instance", "Anywhere", "Manual only"
 local function ActivationText(p)
 	local text = ns.Context.DescribeCond(p.cond)
@@ -1905,7 +1965,7 @@ function ConfigUI.Refresh()
 
 	local p = Selected()
 	local hasPreset = p ~= nil
-	for _, w in ipairs({ f.presetIcon, f.linkBtn, f.mode, f.statePill, f.activation, f.itemsTitle, f.statsInfo, f.add,
+	for _, w in ipairs({ f.presetIcon, f.linkBtn, f.mode, f.statePill, f.activation, f.itemsTitle, f.statsInfo, f.add, f.cost,
 		f.itemBox, f.itemAdd, f.itemsPanel, f.shopTitle, f.shop, f.bankSeen, f.shopOpen }) do
 		w:SetShown(hasPreset)
 	end
@@ -1988,6 +2048,7 @@ function ConfigUI.Refresh()
 	f.empty:SetShown(#p.items == 0)
 
 	f.shop:SetText(ShoppingText(p))
+	f.cost.text:SetText(ConfigUI.CostText(p))
 	f.bankSeen:SetText(ns.char.bankSeen and "" or W.Color(ORANGE, L["open your bank once to count it"]))
 end
 
