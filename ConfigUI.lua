@@ -291,26 +291,32 @@ PickerMenu = function(owner, root)
 			end
 		end
 	end
+	ConfigUI.WowSimsInto(root, p)
 end
 
-local function WowSimsMenu(_, root)
-	local p = Selected()
-	if not p then return end
+-- what a WoWSims setup holds, in a tooltip
+function ConfigUI.SimTooltip(tooltip, sim, note)
+	tooltip:SetText(ConfigUI.SimLabel(sim))
+	for _, pick in ipairs(sim.items) do
+		tooltip:AddLine(ns.Catalog.Name(pick[1]) .. (pick[2] and (" (" .. pick[2]:upper() .. ")") or ""), 1, 1, 1)
+	end
+	if note then tooltip:AddLine(note, 0.6, 0.6, 0.6, true) end
+end
+
+-- Add consumable > From WoWSims: a setup's consumables added to this preset
+function ConfigUI.WowSimsInto(root, p)
 	local sims = ns.Presets.WowSimsForClass()
-	root:CreateTitle(#sims > 0 and "Add the consumables WoWSims sets up for" or "WoWSims has no setup for this class")
+	if #sims == 0 then return end
+	root:CreateDivider()
+	local sub = root:CreateButton("From WoWSims")
+	sub:CreateTitle("Add what WoWSims sets up for")
 	for _, sim in ipairs(sims) do
-		local b = root:CreateButton(string.format("%s - %s (%d items)", sim.spec, sim.name, #sim.items), function()
+		local b = sub:CreateButton(string.format("%s (%d items)", ConfigUI.SimLabel(sim), #sim.items), function()
 			local n = ns.Presets.ImportWowSims(p, sim)
-			ns.Print("%d consumables added from WoWSims %s - %s", n, sim.spec, sim.name)
+			ns.Print("%d consumables added from WoWSims %s", n, ConfigUI.SimLabel(sim))
 		end)
 		if b and b.SetTooltip then
-			b:SetTooltip(function(tooltip)
-				tooltip:SetText(sim.spec .. " - " .. sim.name)
-				for _, pick in ipairs(sim.items) do
-					tooltip:AddLine(ns.Catalog.Name(pick[1]) .. (pick[2] and (" (" .. pick[2]:upper() .. ")") or ""), 1, 1, 1)
-				end
-				tooltip:AddLine("Items already in the preset are kept as they are.", 0.6, 0.6, 0.6, true)
-			end)
+			b:SetTooltip(function(tooltip) ConfigUI.SimTooltip(tooltip, sim, "Items already in the preset are kept as they are.") end)
 		end
 	end
 end
@@ -388,6 +394,29 @@ end
 -- the starts, as a list on the left like the rest of the window: one line
 -- per WoWSims setup of the class, an empty preset, an import.
 local SIM_ROW_H = 26
+
+-- What sets a WoWSims setup apart from the class's others (often only the
+-- weapon oil or stone): its items the others do not all have, two at most.
+function ConfigUI.SimOwnItems(sim, sims)
+	if #sims < 2 then return {} end
+	local seen = {}
+	for _, other in ipairs(sims) do
+		for _, pick in ipairs(other.items) do
+			local key = pick[1] .. ":" .. (pick[2] or "")
+			seen[key] = (seen[key] or 0) + 1
+		end
+	end
+	local out, more = {}, 0
+	for _, pick in ipairs(sim.items) do
+		if seen[pick[1] .. ":" .. (pick[2] or "")] < #sims then
+			if #out < 2 then
+				out[#out + 1] = ns.Catalog.Name(pick[1]) .. (pick[2] == "oh" and " (OH)" or "")
+			else more = more + 1 end
+		end
+	end
+	if more > 0 then out[#out] = out[#out] .. " +" .. more end
+	return out
+end
 function ConfigUI.CreateWelcome(f, page)
 	local w = CreateFrame("Frame", nil, page)
 	w:SetPoint("TOPLEFT", page, "TOPLEFT", 18, -(22 + HEADER_H + 8) - 10)
@@ -396,8 +425,8 @@ function ConfigUI.CreateWelcome(f, page)
 	w.title = W.Text(w, "GameFontNormalLarge", "Welcome to " .. ns.DISPLAY_NAME)
 	w.title:SetPoint("TOPLEFT", w, "TOPLEFT", 0, 0)
 	w.text = W.Text(w, "GameFontHighlight",
-		"A preset is the list of consumables to keep up for an activity: raids, dungeons, farming. "
-		.. "The tracker shows what is missing, the rebuff button uses the next one due.")
+		"Never pull without your flask again. Make a preset for each activity (raids, dungeons, farming): "
+		.. "the tracker shows what is missing, and the rebuff button puts it back up in one click.")
 	w.text:SetPoint("TOPLEFT", w.title, "BOTTOMLEFT", 0, -8)
 	w.text:SetPoint("RIGHT", w, "RIGHT", 0, 0)
 	w.text:SetJustifyH("LEFT")
@@ -416,18 +445,19 @@ function ConfigUI.CreateWelcome(f, page)
 		row.hl:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.03 or 0)
 		row.name = W.Text(row, "GameFontHighlight", ConfigUI.SimLabel(sim))
 		row.name:SetPoint("LEFT", row, "LEFT", 6, 0)
-		row.count = W.Text(row, "GameFontDisableSmall", #sim.items .. " consumables")
+		local own = ConfigUI.SimOwnItems(sim, sims)
+		row.count = W.Text(row, "GameFontDisableSmall", #sim.items .. " consumables"
+			.. (#own > 0 and (", with " .. table.concat(own, ", ")) or ""))
 		row.count:SetPoint("LEFT", row.name, "RIGHT", 8, 0)
+		row.count:SetJustifyH("LEFT")
+		if row.count.SetWordWrap then row.count:SetWordWrap(false) end
 		local b = W.Button(row, "Create", 70, 20)
 		b:SetPoint("RIGHT", row, "RIGHT", -2, 0)
+		row.count:SetPoint("RIGHT", b, "LEFT", -8, 0)
 		b:SetScript("OnClick", function() ConfigUI.StartFromWowSims(sim) end)
 		b:SetScript("OnEnter", function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:SetText(ConfigUI.SimLabel(sim))
-			for _, pick in ipairs(sim.items) do
-				GameTooltip:AddLine(ns.Catalog.Name(pick[1]) .. (pick[2] and (" (" .. pick[2]:upper() .. ")") or ""), 1, 1, 1)
-			end
-			GameTooltip:AddLine("A preset with these consumables, to adjust as you like.", 0.6, 0.6, 0.6, true)
+			ConfigUI.SimTooltip(GameTooltip, sim, "A preset with these consumables, to adjust as you like.")
 			GameTooltip:Show()
 		end)
 		b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -623,6 +653,26 @@ function ConfigUI.ScopeMenu(root, p)
 	end
 end
 
+-- New preset: empty, from a WoWSims setup of the class (like the
+-- welcome), or imported
+function ConfigUI.NewPresetMenu(root)
+	local sub = root:CreateButton("New preset")
+	sub:CreateButton("Empty preset...", NewPreset)
+	local sims = ns.Presets.WowSimsForClass()
+	if #sims > 0 then
+		sub:CreateDivider()
+		sub:CreateTitle("From WoWSims - " .. (UnitClass("player") or ""))
+		for _, sim in ipairs(sims) do
+			local b = sub:CreateButton(ConfigUI.SimLabel(sim), function() ConfigUI.StartFromWowSims(sim) end)
+			if b and b.SetTooltip then
+				b:SetTooltip(function(tooltip) ConfigUI.SimTooltip(tooltip, sim, "A new preset with these consumables.") end)
+			end
+		end
+	end
+	sub:CreateDivider()
+	sub:CreateButton("Import...", function() ConfigUI.ImportPreset() end)
+end
+
 local function PresetsMenu(_, root)
 	local mine = ns.Presets.Mine()
 	local active, how = ns.Presets.Active()
@@ -636,8 +686,7 @@ local function PresetsMenu(_, root)
 			function() return ConfigUI.selected == id end, function() Select(id) end)
 	end
 	if #mine == 0 then root:CreateTitle(W.Color(GREY, "none yet")) end
-	root:CreateButton("New preset...", NewPreset)
-	root:CreateButton("Import...", function() ConfigUI.ImportPreset() end)
+	ConfigUI.NewPresetMenu(root)
 	ConfigUI.PrepareForMenu(root)
 	local p = Selected()
 	if not p then return end
@@ -1350,12 +1399,9 @@ function ConfigUI.Create()
 	f.add = W.Button(page, "Add consumable", 120)
 	f.add:SetPoint("LEFT", f.itemsTitle, "LEFT", controlX - labelX, 0) -- clear of the info button
 	f.add:SetScript("OnClick", function(self) W.OpenMenu(self, PickerMenu) end)
-	f.wowsims = W.Button(page, "From WoWSims", 104)
-	f.wowsims:SetPoint("LEFT", f.add, "RIGHT", 4, 0)
-	f.wowsims:SetScript("OnClick", function(self) W.OpenMenu(self, WowSimsMenu) end)
 	f.itemBox = ns.Skin.Track("editbox", CreateFrame("EditBox", nil, page, "InputBoxTemplate"))
 	f.itemBox:SetSize(84, 20)
-	f.itemBox:SetPoint("LEFT", f.wowsims, "RIGHT", 12, 0)
+	f.itemBox:SetPoint("LEFT", f.add, "RIGHT", 12, 0)
 	f.itemBox:SetAutoFocus(false)
 	f.itemBox:SetScript("OnEnterPressed", AddTyped)
 	f.itemBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
@@ -1403,7 +1449,7 @@ function ConfigUI.Create()
 	f.drop:SetFrameLevel(math.max(0, (tonumber(f.scroll:GetFrameLevel()) or 1) - 1))
 	f.drop:SetScript("OnReceiveDrag", DropCursorItem)
 	f.drop:SetScript("OnClick", DropCursorItem)
-	f.empty = W.Text(f.content, "GameFontDisable", "No consumable yet: Add consumable, From WoWSims, or drop an item here.")
+	f.empty = W.Text(f.content, "GameFontDisable", "No consumable yet: Add consumable, or drop an item here.")
 	f.empty:SetPoint("TOPLEFT", 4, -6)
 	-- column header over the counts
 	f.keepHeader = W.Text(page, "GameFontDisableSmall", "keep in bags")
@@ -1594,7 +1640,7 @@ function ConfigUI.Refresh()
 
 	local p = Selected()
 	local hasPreset = p ~= nil
-	for _, w in ipairs({ f.presetIcon, f.linkBtn, f.mode, f.statePill, f.activation, f.itemsTitle, f.statsInfo, f.add, f.wowsims,
+	for _, w in ipairs({ f.presetIcon, f.linkBtn, f.mode, f.statePill, f.activation, f.itemsTitle, f.statsInfo, f.add,
 		f.itemBox, f.itemAdd, f.itemsPanel, f.shopTitle, f.shop, f.bankSeen, f.shopOpen, f.keepHeader }) do
 		w:SetShown(hasPreset)
 	end

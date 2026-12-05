@@ -44,6 +44,17 @@ function RUN()
 	check(not f.none:IsShown(), "editor shown")
 
 	eq(f.hTitle.text, "New preset", "header shows the preset")
+	-- WoWSims: in New preset (a new one), and Add consumable > From WoWSims (into this one)
+	check(f.wowsims == nil, "no From WoWSims button in the editor")
+	f.presetBtn:Click()
+	eq(WOW.MenuEntry(ns.ConfigUI.SimLabel(ns.Presets.WowSimsForClass()[1])).parent, "New preset", "WoWSims starts under New preset")
+	f.add:Click()
+	check(WOW.MenuEntry("Add what WoWSims sets up for").parent == "From WoWSims", "From WoWSims in Add consumable")
+	-- what sets the hunter's setups apart: their weapon oil or stone
+	local hunter = {}
+	for _, sim in ipairs(ns.WOWSIMS_PRESETS) do if sim.cls == 3 then hunter[#hunter + 1] = sim end end
+	eq(table.concat(ns.ConfigUI.SimOwnItems(hunter[1], hunter), ", "), ns.Catalog.Name(20748), "Beast Mastery: its mana oil")
+	eq(#ns.ConfigUI.SimOwnItems(hunter[2], hunter), 2, "Survival melee: its stone and the off hand's")
 
 	-- rename from the right-click menu (the dialog is accepted as is in the tests)
 	local renamePrompt = nil
