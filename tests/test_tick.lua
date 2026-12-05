@@ -39,6 +39,7 @@ function RUN()
 	-- /cons perf: the pieces timed, no error (no profiler in the mock)
 	debugprofilestop = function() return os.clock() * 1000 end
 	ns.Commands.Run("perf")
-	check(chatContains("each piece") and chatContains("tracker, each second"), "perf report")
+	WOW.Advance(1)
+	check(chatContains("each piece") and chatContains("tracker, each second") and chatContains("a chat line"), "perf report, piece by piece")
 	debugprofilestop = nil
 end

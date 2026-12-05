@@ -54,22 +54,30 @@ local function Perf()
 		ns.Print("this client has no addon profiler: the pieces timed here only")
 	end
 	if not debugprofilestop then return end
-	local function time(label, fn, n)
-		n = n or 20
-		local start = debugprofilestop()
-		for _ = 1, n do fn() end
-		ns.Print("  %s: %.3f ms", label, (debugprofilestop() - start) / n)
+	-- each piece in a frame of its own, a few times at most: timed all in
+	-- one frame they made a spike of their own (some 50 ms)
+	local pieces = {
+		{ "tracker, each second (timers)", ns.TrackerUI.Tick, 20 },
+		{ "tracker, full redraw (on an event)", ns.TrackerUI.Refresh, 1 },
+		{ "buffs read (an aura change)", function() ns.Tracker.Snapshot() end, 1, true },
+		{ "rebuff button", ns.Rebuff.Refresh, 1, true },
+		{ "bags read (after a bag change)", ns.Stock.ScanBags, 1, true },
+		{ "a chat line", function() ns.Stock.OnWonText("[Trade] WTS") end, 20 },
+	}
+	ns.Print("each piece, once (ms), one per frame:")
+	local i = 0
+	local function Next()
+		i = i + 1
+		local piece = pieces[i]
+		if not piece then return ns.TrackerUI.Refresh() end
+		if not (piece[4] and ns.InCombat()) then
+			local start = debugprofilestop()
+			for _ = 1, piece[3] do piece[2]() end
+			ns.Print("  %s: %.3f ms", piece[1], (debugprofilestop() - start) / piece[3])
+		end
+		C_Timer.After(0.1, Next)
 	end
-	ns.Print("each piece, once (ms):")
-	time("tracker, each second (timers)", ns.TrackerUI.Tick, 100)
-	time("tracker, full redraw (on an event)", ns.TrackerUI.Refresh)
-	if not ns.InCombat() then
-		time("buffs read (an aura change)", function() ns.Tracker.Snapshot() end)
-		time("rebuff button", ns.Rebuff.Refresh)
-		time("bags read (after a bag change)", ns.Stock.ScanBags, 5)
-	end
-	time("a chat line", function() ns.Stock.OnWonText("[Trade] WTS") end, 200)
-	ns.TrackerUI.Refresh()
+	Next()
 end
 
 function Commands.Run(msg)
