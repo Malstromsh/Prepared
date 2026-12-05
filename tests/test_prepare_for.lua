@@ -52,6 +52,14 @@ function RUN()
 	local t = ShConsumsTracker
 	check(t.sub.text:find("preparing for Jaina"), "title: " .. tostring(t.sub.text))
 
+	-- hidden then shown again from the minimap button while preparing,
+	-- with no active preset here (hidden without one: the default)
+	ns.settings.hideNoPreset = true
+	ns.Minimap.ToggleTracker()
+	check(not t:IsShown(), "hidden")
+	ns.Minimap.ToggleTracker()
+	check(t:IsShown() and t.sub.text:find("preparing for Jaina"), "shown again, preparing")
+
 	-- at the auction house: beside its window, back to its place after
 	AuctionFrame = CreateFrame("Frame", "AuctionFrame", UIParent)
 	AuctionFrame:Show()

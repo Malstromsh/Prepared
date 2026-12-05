@@ -348,7 +348,8 @@ end
 function TrackerUI.UpdateShown(p)
 	local f = TrackerUI.frame
 	if not f then return false end
-	if p == nil then p = ns.Presets.Active() end
+	-- preparing: its preset, even without an active one (a bank character)
+	if p == nil then p = ns.Presets.Preparing() or ns.Presets.Active() end
 	local want = true
 	local settingsOpen = ns.ConfigUI.SettingsOpen()
 	if ns.settings.hideNoPreset and not p and not TrackerUI.raidOnly and not settingsOpen then want = false end
