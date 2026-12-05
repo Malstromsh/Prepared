@@ -44,14 +44,16 @@ function RUN()
 	ns.Stock.OnMailSent()
 	check(ns.db.chars["Stranger-Bite"] == nil, "mail to someone else: nothing")
 
-	-- a buyout at the auction house: in the mailbox once the auction is won
+	-- won at the auction house: in the mailbox, from the game's message
+	local nameByID = C_Item.GetItemNameByID
+	C_Item.GetItemNameByID = function(id) return ({ [MONGOOSE] = "Elixir of the Mongoose", [TITANS] = "Flask of the Titans" })[id] end
 	local before = ns.Stock.Mail(MONGOOSE)
-	WOW.auctions = { [1] = { "Elixir of the Mongoose", 5, 90000, MONGOOSE }, [2] = { "Elixir of the Mongoose", 2, 50000, MONGOOSE } }
-	PlaceAuctionBid("list", 2, 30000)
-	PlaceAuctionBid("list", 1, 90000)
-	eq(ns.Stock.Mail(MONGOOSE), before, "not before the auction is won")
 	WOW.Fire("CHAT_MSG_SYSTEM", "You won an auction for Elixir of the Mongoose (x5)")
-	eq(ns.Stock.Mail(MONGOOSE), before + 5, "the stack bought, in the mail (a bid alone: no)")
-	WOW.Fire("CHAT_MSG_SYSTEM", "You won an auction for Elixir of the Mongoose")
-	eq(ns.Stock.Mail(MONGOOSE), before + 5, "counted once")
+	eq(ns.Stock.Mail(MONGOOSE), before + 5, "the stack bought, in the mail")
+	WOW.Fire("CHAT_MSG_SYSTEM", "You won an auction for Flask of the Titans")
+	eq(ns.Stock.Mail(TITANS), 1, "no count in the message: one")
+	WOW.Fire("CHAT_MSG_SYSTEM", "You won an auction for Something Else (x3)")
+	WOW.Fire("CHAT_MSG_SYSTEM", "Bid accepted.")
+	eq(ns.Stock.Mail(MONGOOSE), before + 5, "other messages: nothing")
+	C_Item.GetItemNameByID = nameByID
 end

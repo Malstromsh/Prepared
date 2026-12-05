@@ -191,37 +191,35 @@ local function BankReminder()
 	if #parts > 0 then ns.Print("take from the bank for %s: %s", p.name, table.concat(parts, ", ")) end
 end
 
--- Bought at the auction house (a buyout, Auctionator's included): in this
--- character's mailbox from then, until the mailbox is opened and read.
--- The bid is held until the game says the auction is won.
-local bought = {}
-function Stock.OnBid(listType, index, bid)
-	if not GetAuctionItemInfo then return end
-	local name, _, count, _, _, _, _, _, _, buyout, _, _, _, _, _, _, itemID = GetAuctionItemInfo(listType, index)
-	itemID, buyout = tonumber(itemID), tonumber(buyout) or 0
-	if not (name and itemID and buyout > 0 and (tonumber(bid) or 0) >= buyout) then return end
-	local now = GetTime()
-	for i = #bought, 1, -1 do if now - bought[i].at > 60 then table.remove(bought, i) end end
-	bought[#bought + 1] = { name = name, id = itemID, count = tonumber(count) or 1, at = now }
-end
-
-function Stock.OnSystemMessage(_, message)
-	if not (ERR_AUCTION_WON_S and message) or #bought == 0 then return end
-	for i, b in ipairs(bought) do
-		-- "You won an auction for Elixir of Greater Defense", some clients
-		-- adding the count: " (x2)"
-		local won = ERR_AUCTION_WON_S:format(b.name)
-		local rest = message:sub(1, #won) == won and message:sub(#won + 1)
-		if rest and (rest == "" or rest:match("^ %(x%d+%)$")) then
-			table.remove(bought, i)
-			if TrackedIds()[b.id] then
-				ns.char.mail = ns.char.mail or {}
-				ns.char.mail[b.id] = (ns.char.mail[b.id] or 0) + (tonumber(rest:match("%(x(%d+)%)")) or b.count)
-				Stock.Changed()
-			end
-			return
+-- Bought at the auction house: in this character's mailbox from then,
+-- until the mailbox is opened and read. From the game's message, "You won
+-- an auction for Dense Weightstone (x4)" (the count: some clients), the
+-- item found by its name among the presets' items, then the consumables.
+local function IdByName(name)
+	for _, p in ipairs(ns.db.presets) do
+		for _, e in ipairs(p.items) do
+			if ns.Catalog.GameName(e.id) == name then return e.id end
 		end
 	end
+	for id in pairs(ns.Catalog.byId) do
+		if ns.Catalog.GameName(id) == name then return id end
+	end
+end
+
+local wonPattern
+function Stock.OnSystemMessage(_, message)
+	if not (ERR_AUCTION_WON_S and type(message) == "string") then return end
+	wonPattern = wonPattern or ("^" .. ERR_AUCTION_WON_S:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0"):gsub("%%s", "(.+)") .. "$")
+	local name = message:match(wonPattern)
+	if not name then return end
+	local count = 1
+	local base, n = name:match("^(.-) %(x(%d+)%)$")
+	if base then name, count = base, tonumber(n) end
+	local id = IdByName(name)
+	if not id then return end
+	ns.char.mail = ns.char.mail or {}
+	ns.char.mail[id] = (ns.char.mail[id] or 0) + count
+	Stock.Changed()
 end
 
 function Stock.OnLogin()
@@ -249,7 +247,6 @@ function Stock.OnLogin()
 	ns.On("MAIL_SEND_SUCCESS", Stock.OnMailSent)
 	ns.On("MAIL_FAILED", function() sending = nil end)
 	if hooksecurefunc and SendMail then hooksecurefunc("SendMail", Stock.OnSendMail) end
-	if hooksecurefunc and PlaceAuctionBid then hooksecurefunc("PlaceAuctionBid", Stock.OnBid) end
 	ns.On("CHAT_MSG_SYSTEM", Stock.OnSystemMessage)
 end
 ns.RegisterModule(Stock)
