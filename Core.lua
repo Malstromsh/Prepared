@@ -26,6 +26,7 @@ ns.DEFAULT_SETTINGS = {
 	trackerLocked = false,
 	rebuffLocked = false,
 	rebuffPlacement = "tracker", -- "tracker" (follows the tracker) or "free" (dragged by its header)
+	rebuffConfirmWorld = true,   -- outside an instance, the first press of the rebuff button asks
 }
 
 -- Appearance of the tracker and the rebuff button (Appearance tab).

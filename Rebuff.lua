@@ -150,9 +150,61 @@ local function ItemCooldown(id)
 	return tonumber(start) or 0, tonumber(duration) or 0
 end
 
+-- Outside an instance a press asks first (a flask drunk by mistake in
+-- town): the first press shows a warning, the next one while it is shown
+-- uses the consumable, and the presses of the next minute go through.
+-- A setting turns it off.
+local ASK_TIME, TRUST_TIME = 10, 60
+function Rebuff.MustAsk(action)
+	if not (action and action.kind == "use") or ns.settings.rebuffConfirmWorld == false then return false end
+	local where = ns.Context.instance
+	if where and where ~= "world" then return false end
+	return not (Rebuff.trustedUntil and GetTime() < Rebuff.trustedUntil)
+end
+
+function Rebuff.Asking() return Rebuff.askUntil ~= nil and GetTime() < Rebuff.askUntil end
+
+function Rebuff.StopAsking()
+	if not Rebuff.askUntil then return end
+	Rebuff.askUntil = nil
+	if StaticPopup_Hide then StaticPopup_Hide("SHCONSUMS_REBUFF_WORLD") end
+	Rebuff.Refresh()
+end
+
+local function Ask(action)
+	Rebuff.askUntil = GetTime() + ASK_TIME
+	local name = ns.Catalog.Name(action.id)
+	if StaticPopup_Show and StaticPopupDialogs then
+		StaticPopupDialogs.SHCONSUMS_REBUFF_WORLD = StaticPopupDialogs.SHCONSUMS_REBUFF_WORLD or {
+			text = "You are not in an instance.\nPress the rebuff button again to use %s.",
+			button1 = CANCEL or "Cancel",
+			OnAccept = function() Rebuff.StopAsking() end,
+			OnCancel = function() Rebuff.StopAsking() end,
+			timeout = ASK_TIME, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+		}
+		StaticPopup_Show("SHCONSUMS_REBUFF_WORLD", name)
+	else
+		ns.Print("not in an instance: press again to use %s.", name)
+	end
+	C_Timer.After(ASK_TIME + 0.1, Rebuff.Refresh)
+	Rebuff.Refresh()
+end
+
 local function PreClick(self)
 	if ns.InCombat() then return end
 	local action = Rebuff.Next()
+	if Rebuff.MustAsk(action) then
+		if not Rebuff.Asking() then
+			-- this press only asks
+			Ask(action)
+			action = nil
+		else
+			-- the second press: used, and the next minute without asking
+			Rebuff.trustedUntil = GetTime() + TRUST_TIME
+			Rebuff.askUntil = nil
+			if StaticPopup_Hide then StaticPopup_Hide("SHCONSUMS_REBUFF_WORLD") end
+		end
+	end
 	self.action = action
 	self:SetAttribute("type1", action and "macro" or nil)
 	self:SetAttribute("macrotext1", action and action.macro or nil)
@@ -514,7 +566,7 @@ function Rebuff.Refresh()
 		b.icon:SetTexture(ns.Catalog.Icon(id or 0))
 		if b.icon.SetDesaturated then b.icon:SetDesaturated(false) end
 		b.count:SetText(action.row and action.row.bags or "")
-		b.label:SetText(action.kind == "confirm" and W.Color("ff9933", "confirm") or "")
+		b.label:SetText((action.kind == "confirm" or Rebuff.Asking()) and W.Color("ff9933", Rebuff.Asking() and "again?" or "confirm") or "")
 	elseif why == "eating" then
 		b.icon:SetTexture(WAIT_ICON)
 		if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end

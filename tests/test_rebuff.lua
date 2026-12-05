@@ -14,6 +14,7 @@ function RUN()
 	login()
 	local ns = ShConsums
 	ns.settings.placement, ns.settings.rebuffPlacement = "sheet", "free" -- this test starts docked, the button free
+	ns.settings.rebuffConfirmWorld = false -- the asking outside instances: tested at the end
 	ns.TrackerUI.Place(); ns.Rebuff.Place()
 	local p = ns.Presets.New("Raid")
 	for _, id in ipairs({ MONGOOSE, RUM, STEW, TITANS, DENSE, SCROLL }) do ns.Presets.AddItem(p, id) end
@@ -229,4 +230,33 @@ function RUN()
 	ns.settings.rebuffShown = false
 	ns.InitDB()
 	check(ns.ButtonHidden(), "the account-wide setting taken over")
+
+	-- outside an instance: the first press asks, the second uses, then a
+	-- minute without asking; in an instance, or with the setting off: never
+	ns.char.buttonHidden = nil
+	ns.settings.rebuffConfirmWorld = true
+	for _, id in ipairs({ MONGOOSE, RUM, STEW, TITANS, DENSE, SCROLL }) do WOW.state.bags[id] = 5 end
+	WOW.state.auras = {}
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	local due = ns.Rebuff.Next()
+	check(due and due.kind == "use", "something to use")
+	b.scripts.PreClick(b)
+	check(b:GetAttribute("type1") == nil and ns.Rebuff.Asking(), "first press outside: asks, uses nothing")
+	check(chatContains("not in an instance") or (StaticPopup_Show ~= nil), "the warning")
+	b.scripts.PreClick(b)
+	eq(b:GetAttribute("type1"), "macro", "second press: used")
+	b.scripts.PreClick(b)
+	eq(b:GetAttribute("type1"), "macro", "then no asking for a while")
+	WOW.Advance(61)
+	b.scripts.PreClick(b)
+	check(b:GetAttribute("type1") == nil, "a minute later: asks again")
+	WOW.Advance(11)
+	check(not ns.Rebuff.Asking(), "the question goes after 10 s")
+	ns.Context.instance = "raid"
+	b.scripts.PreClick(b)
+	eq(b:GetAttribute("type1"), "macro", "in an instance: no asking")
+	ns.Context.instance = "world"
+	ns.settings.rebuffConfirmWorld = false
+	b.scripts.PreClick(b)
+	eq(b:GetAttribute("type1"), "macro", "setting off: no asking")
 end

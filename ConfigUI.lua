@@ -1825,7 +1825,7 @@ local RESETS = {
 	},
 	rebuff = {
 		look = { "rebuffSize", "rebuffAnchor", "rebuffHeader", "rebuffPreview" },
-		options = { settings = { "rebuffPlacement", "rebuffLocked" } },
+		options = { settings = { "rebuffPlacement", "rebuffLocked", "rebuffConfirmWorld" } },
 		pos = "rebuffPos",
 	},
 }
@@ -2177,6 +2177,9 @@ function ConfigUI.CreateSettingsPage(f)
 	end))
 	o.bindKey = KeyBinder(s.panel, REBUFF_COMMAND, DROP_W)
 	s:Row("Key", o.bindKey)
+	o.rebuffConfirm = s:Check(W.Check(s.panel, "Outside instances, ask before the first use", function(checked)
+		ns.settings.rebuffConfirmWorld = checked
+	end))
 	s:Sep("Position")
 	o.rebuffPlace = W.DropButton(s.panel, DROP_W, function(_, root)
 		for _, e in ipairs({ { "free", "Free (drag its header)" }, { "tracker", "With the tracker (shown with it)" } }) do
@@ -2199,7 +2202,7 @@ function ConfigUI.CreateSettingsPage(f)
 	o.preview = s:Check(Look(s.panel, "Show the next one (small icon)", "rebuffPreview"))
 	o.rebuffReset = s:Reset(ResetMenu("rebuff", "rebuff button",
 		"Size, side of the tracker, header, next one icon, free position.",
-		"Its look and position, and enabled, placement and lock. The key stays bound."))
+		"Its look and position, and enabled, asking outside instances, placement and lock. The key stays bound."))
 	o.rebuffHelp = s:Help("One button, or its key, for all the rebuffs: each press uses the next consumable due "
 		.. "in the active preset, out of combat.",
 		"Order: first the instant buffs that would cancel a meal (scrolls, rums, chili...), then weapon stones "
@@ -2304,6 +2307,7 @@ function ConfigUI.RefreshSettings()
 	o.rebuffPlace:SetText(tracker and "With the tracker" or "Free")
 	o.anchor:SetText(ChoiceText("rebuffAnchor"))
 	o.anchor:SetEnabled(tracker)
+	o.rebuffConfirm:SetChecked(s.rebuffConfirmWorld ~= false)
 	o.rebuffLock:SetChecked(s.rebuffLocked)
 	o.rebuffLock:SetEnabled(not ns.ButtonHidden() and not tracker)
 	o.rebuffResetPos:SetEnabled(not tracker)
