@@ -409,7 +409,7 @@ function Presets.ShoppingFor(p, forKey)
 			left = left - fromMail
 			-- this character: its bags and bank, then its mailbox (bought at
 			-- the auction house for the other one)
-			local fromHere = math.min(left, ns.Stock.Bags(id) + ns.Stock.Bank(id))
+			local fromHere = math.min(left, ns.Stock.Bags(id) + ns.Stock.Bank(id) + ns.Stock.Attached(id))
 			left = left - fromHere
 			local fromHereMail = math.min(left, ns.Stock.Mail(id))
 			left = left - fromHereMail

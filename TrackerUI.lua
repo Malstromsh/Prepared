@@ -190,6 +190,12 @@ local function BuildFrame(f)
 	if f.listBtn.SetHighlightFontObject then f.listBtn:SetHighlightFontObject("GameFontHighlightSmall") end
 	f.listBtn:SetPoint("RIGHT", f.footer, "RIGHT", 0, 0)
 	f.listBtn:Hide()
+	-- preparing for another character, at the mailbox: the mail to it
+	f.mailBtn = W.Button(f.footer, "", 120, 18)
+	if f.mailBtn.SetNormalFontObject then f.mailBtn:SetNormalFontObject("GameFontNormalSmall") end
+	if f.mailBtn.SetHighlightFontObject then f.mailBtn:SetHighlightFontObject("GameFontHighlightSmall") end
+	f.mailBtn:SetPoint("RIGHT", f.footer, "RIGHT", 0, 0)
+	f.mailBtn:Hide()
 end
 
 function TrackerUI.Create()
@@ -217,6 +223,9 @@ function TrackerUI.Create()
 		GameTooltip:Show()
 	end)
 	f.listBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	f.mailBtn:SetScript("OnClick", function() ns.MailPrep.Fill() end)
+	f.mailBtn:SetScript("OnEnter", function(self) ns.MailPrep.Tooltip(self) end)
+	f.mailBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 
 	-- dragging (floating placement only)
@@ -309,21 +318,29 @@ function TrackerUI.SavePosition()
 	f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
 end
 
--- Preparing at the auction house: the tracker beside its window (the
--- shopping list next to the shop), back to its own place when the window
--- closes or preparing stops.
-function TrackerUI.AuctionDock()
-	if not TrackerUI.auctionOpen or not ns.Presets.Preparing() then return nil end
-	-- AuctionHouseFrame (newer clients) or AuctionFrame, whichever exists
-	if AuctionHouseFrame and AuctionHouseFrame:IsShown() then return AuctionHouseFrame end
-	if AuctionFrame and AuctionFrame:IsShown() then return AuctionFrame end
+-- Preparing at the auction house or the mailbox: the tracker beside its
+-- window (the shopping list next to the shop), back to its own place when
+-- the window closes or preparing stops.
+function TrackerUI.Dock()
+	if not ns.Presets.Preparing() then return nil end
+	if TrackerUI.auctionOpen then
+		-- AuctionHouseFrame (newer clients) or AuctionFrame, whichever exists
+		if AuctionHouseFrame and AuctionHouseFrame:IsShown() then return AuctionHouseFrame end
+		if AuctionFrame and AuctionFrame:IsShown() then return AuctionFrame end
+	end
+	if TrackerUI.mailOpen and MailFrame and MailFrame:IsShown() then
+		-- a mail being read opens on the mailbox's right: beside it then
+		if OpenMailFrame and OpenMailFrame:IsShown() then return OpenMailFrame end
+		return MailFrame
+	end
 end
+TrackerUI.AuctionDock = TrackerUI.Dock
 
 function TrackerUI.Place()
 	local f = TrackerUI.frame
 	if not f then return end
 	f:ClearAllPoints()
-	local dock = TrackerUI.AuctionDock()
+	local dock = TrackerUI.Dock()
 	TrackerUI.docked = dock
 	if dock then
 		f:SetParent(UIParent)
@@ -629,9 +646,11 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon)
 		-- as wide as the tracker now (preparing widens it): the button on
 		-- the right edge, the text the rest
 		f.footer:SetWidth(Inner())
-		local list = TrackerUI.listOffered and true or false
-		f.listBtn:SetShown(list)
-		f.footer.text:SetPoint("RIGHT", list and f.listBtn or f.footer, list and "LEFT" or "RIGHT", list and -6 or 0, 0)
+		local btn = (TrackerUI.footerButton == "list" and f.listBtn) or (TrackerUI.footerButton == "mail" and f.mailBtn) or nil
+		f.listBtn:SetShown(btn == f.listBtn)
+		f.mailBtn:SetShown(btn == f.mailBtn)
+		local list = btn ~= nil
+		f.footer.text:SetPoint("RIGHT", btn or f.footer, list and "LEFT" or "RIGHT", list and -6 or 0, 0)
 		f.footer:SetHeight(list and 20 or 14)
 		f.footer:Show()
 		h = h + (list and 22 or 16)
@@ -648,7 +667,7 @@ function TrackerUI.Refresh()
 	local f = TrackerUI.frame
 	if not f then return end
 	-- preparing started or stopped at the auction house
-	if (TrackerUI.AuctionDock() or false) ~= (TrackerUI.docked or false) then TrackerUI.Place() end
+	if (TrackerUI.Dock() or false) ~= (TrackerUI.docked or false) then TrackerUI.Place() end
 	local p, how = ns.Presets.Active()
 	-- docked to a closed character sheet: nothing to draw
 	local parent = f:GetParent()
@@ -693,7 +712,7 @@ function TrackerUI.Refresh()
 	-- "all buffs up" only with a preset
 	local icon = ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON
 	local empty = (not p and #raid == 0 and (#ns.Presets.Mine() == 0 and "setup" or "nopreset")) or ((#rows == 0 and #raid == 0) and "noitems") or "allup"
-	TrackerUI.listOffered = false
+	TrackerUI.footerButton = nil
 	local h = Draw(f, title, sub, rows, raid, shopText, look, GetTime(), empty, icon)
 	if ns.RowClicks then ns.RowClicks.Update() end
 	-- the rebuff button docked under the tracker follows its height
@@ -746,7 +765,20 @@ function TrackerUI.DrawPreparing(f, p, look)
 		local cost, unknown = ns.Auction.Cost(p, forKey)
 		if cost > 0 then shopText = shopText .. ", to buy: " .. ns.Auction.Money(cost) .. (unknown > 0 and "+" or "") end
 	end
-	TrackerUI.listOffered = c.get > 0 and ns.Auction.Available()
+	-- the footer's button: the mail to the other character at the mailbox,
+	-- else the Auctionator list
+	TrackerUI.footerButton = nil
+	if TrackerUI.mailOpen and forKey then
+		local plan, inMail = ns.MailPrep.Plan()
+		if plan and (#plan > 0 or inMail > 0) then
+			TrackerUI.footerButton = "mail"
+			local name = ns.db.chars[forKey] and ns.db.chars[forKey].name or forKey
+			f.mailBtn:SetText("Fill mail to " .. name)
+			local textW = f.mailBtn.GetTextWidth and tonumber(f.mailBtn:GetTextWidth()) or 90
+			f.mailBtn:SetWidth(textW + 24)
+		end
+	end
+	if not TrackerUI.footerButton and c.get > 0 and ns.Auction.Available() then TrackerUI.footerButton = "list" end
 	local all = setmetatable({ onlyDue = false }, { __index = look })
 	local forName = forKey and (ns.db.chars[forKey].name or forKey)
 	local h = Draw(f, p.name, W.Color(GOLD, forName and ("preparing for " .. forName) or "preparing"), rows, {}, shopText, all, GetTime(), "prepnone",
@@ -825,6 +857,19 @@ function TrackerUI.OnLogin()
 		TrackerUI.auctionOpen = false
 		TrackerUI.Refresh()
 	end)
+	ns.On("MAIL_SHOW", function()
+		TrackerUI.mailOpen = true
+		C_Timer.After(0, TrackerUI.Refresh)
+	end)
+	ns.On("MAIL_CLOSED", function()
+		TrackerUI.mailOpen = false
+		TrackerUI.Refresh()
+	end)
+	-- a mail opened or closed: beside the right window
+	if OpenMailFrame and OpenMailFrame.HookScript then
+		OpenMailFrame:HookScript("OnShow", function() TrackerUI.Refresh() end)
+		OpenMailFrame:HookScript("OnHide", function() TrackerUI.Refresh() end)
+	end
 	if CharacterFrame and CharacterFrame.HookScript then
 		CharacterFrame:HookScript("OnShow", function()
 			-- the tabs have their final place once the sheet is laid out

@@ -43,16 +43,30 @@ function RUN()
 	WOW.state.bags[TITANS] = 1
 	WOW.sendMail = {}
 
-	-- not preparing for anyone: no button
+	ns.settings.placement = "float"; ns.TrackerUI.Place()
+	local t = ShConsumsTracker
+	local b = t.mailBtn
+
+	-- not preparing for anyone: no button, the tracker where it is
 	MailFrame:Show()
 	WOW.Fire("MAIL_SHOW")
 	WOW.Advance(0.5)
-	check(not (ns.MailPrep.button and ns.MailPrep.button:IsShown()), "no button without a preparation for another")
+	check(not b:IsShown() and t.point[2] ~= MailFrame, "no button nor docking without a preparation")
 
+	-- preparing for Jaina: beside the mailbox, the button at the foot
 	P.SetPreparing(900, "Jaina-Bite")
 	WOW.Advance(0.5)
-	local b = ns.MailPrep.button
-	check(b and b:IsShown() and b.text:find("Fill mail to Jaina"), "the button: " .. tostring(b and b.text))
+	ns.TrackerUI.Refresh()
+	check(t.point[1] == "TOPLEFT" and t.point[2] == MailFrame, "the tracker beside the mailbox")
+	check(b:IsShown() and b.text:find("Fill mail to Jaina"), "the footer button: " .. tostring(b.text))
+	-- a mail being read opens on the right: beside that one
+	OpenMailFrame = CreateFrame("Frame", "OpenMailFrame")
+	OpenMailFrame:Show()
+	ns.TrackerUI.Refresh()
+	check(t.point[2] == OpenMailFrame, "beside the mail being read")
+	OpenMailFrame:Hide()
+	ns.TrackerUI.Refresh()
+	check(t.point[2] == MailFrame, "back beside the mailbox")
 
 	-- Jaina needs 5 Mongoose and 2 Titans: 5 (2 + 3 split from the 5) and 1 here
 	b:Click()
@@ -64,19 +78,26 @@ function RUN()
 	eq(sent[MONGOOSE], 5, "5 Mongoose attached (a stack and a split)")
 	eq(sent[TITANS], 1, "the Titans attached")
 	check(WOW.cursorItem == nil, "nothing left on the cursor")
+	-- attached, not sent: still here, not to buy
+	WOW.state.bags[MONGOOSE], WOW.state.bags[TITANS] = 2, 0
+	local rows = {}
+	for _, r in ipairs(P.Shopping(raid, "Jaina-Bite")) do rows[r.id] = r end
+	check(rows[MONGOOSE].fromHere == 5 and rows[MONGOOSE].toGet == 0, "the attached Mongoose count as here")
+	check(rows[TITANS].fromHere == 1 and rows[TITANS].toGet == 1, "the attached Titans too")
+	local plan = ns.MailPrep.Plan()
+	eq(#plan, 0, "nothing more to attach")
 
 	-- a second click with items attached: nothing more
 	local n = 0
 	for _ in pairs(WOW.sendMail) do n = n + 1 end
-	b:Click()
+	ns.MailPrep.Fill()
 	WOW.Advance(2)
 	local m = 0
 	for _ in pairs(WOW.sendMail) do m = m + 1 end
 	eq(m, n, "the mail already holds items: left as it is")
-	check(chatContains("already holds items"), "said so")
 
-	-- the mailbox closed: no button
+	-- the mailbox closed: back to its place, no button
 	MailFrame:Hide()
 	WOW.Fire("MAIL_CLOSED")
-	check(not b:IsShown(), "hidden with the mailbox")
+	check(not b:IsShown() and t.point[2] ~= MailFrame, "its place again, no button")
 end

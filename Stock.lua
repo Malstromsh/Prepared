@@ -48,6 +48,18 @@ end
 -- The account's other characters that mail reaches: same realm, same faction.
 -- Their realm and name are kept (char.realm, char.name), else read from the
 -- key "Name-Realm".
+-- What the mail being written holds (attached, not sent yet): still here.
+function Stock.Attached(id)
+	if not (GetSendMailItem and MailFrame and MailFrame:IsShown()) then return 0 end
+	local ids, n = {}, 0
+	for _, i in ipairs(ns.Catalog.Equivalents(id)) do ids[i] = true end
+	for i = 1, (ATTACHMENTS_MAX_SEND or 12) do
+		local _, itemID, _, count = GetSendMailItem(i)
+		if ids[tonumber(itemID) or 0] then n = n + (tonumber(count) or 1) end
+	end
+	return n
+end
+
 function Stock.OtherChars()
 	local me, realm = ns.CharKey(), GetRealmName()
 	local out = {}
@@ -325,7 +337,8 @@ function MailPrep.Plan()
 	if not (p and key) then return nil end
 	local out, inMail = {}, 0
 	for _, r in ipairs(ns.Presets.Shopping(p, key)) do
-		local fromBags = math.min(r.fromHere or 0, ns.Stock.Bags(r.id))
+		-- what is already attached is not taken again
+		local fromBags = math.min(math.max(0, (r.fromHere or 0) - ns.Stock.Attached(r.id)), ns.Stock.Bags(r.id))
 		if fromBags > 0 then out[#out + 1] = { id = r.id, n = fromBags } end
 		inMail = inMail + (r.fromHereMail or 0)
 	end
@@ -397,50 +410,18 @@ function MailPrep.Fill()
 	Next()
 end
 
--- The button, above the mail window's right corner while preparing for
--- another character.
-local function Button()
-	if MailPrep.button or not MailFrame then return MailPrep.button end
-	local b = ns.Widgets.Button(MailFrame, "", 170, 22)
-	b:SetPoint("BOTTOMRIGHT", MailFrame, "TOPRIGHT", -4, 2)
-	b:SetScript("OnClick", MailPrep.Fill)
-	b:SetScript("OnEnter", function(self)
-		local plan, inMail, p = MailPrep.Plan()
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText("Fill the mail")
-		GameTooltip:AddLine("To the character you prepare " .. (p and p.name or "") .. " for: its name, a subject, "
-			.. "and what your bags hold of what it needs. You check, then click Send.", 1, 1, 1, true)
-		for _, item in ipairs(plan or {}) do
-			GameTooltip:AddLine(item.n .. " " .. ns.Catalog.Name(item.id), 0.8, 0.8, 0.8)
-		end
-		if (inMail or 0) > 0 then
-			GameTooltip:AddLine(inMail .. " in your mailbox: take them first.", 1, 0.6, 0.2, true)
-		end
-		GameTooltip:Show()
-	end)
-	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	MailPrep.button = b
-	return b
-end
-
-function MailPrep.Update()
-	local open = MailFrame and MailFrame:IsShown()
-	local plan, inMail, _, key = MailPrep.Plan()
-	local show = open and plan ~= nil and (#plan > 0 or inMail > 0)
-	local b = (show or MailPrep.button) and Button()
-	if not b then return end
-	if show then
-		local name = ns.db.chars[key] and ns.db.chars[key].name or key
-		b:SetText("|TInterface\\GossipFrame\\VendorGossipIcon:14:14:0:0|t Fill mail to " .. name)
+-- The tracker's footer button (TrackerUI): what it fills.
+function MailPrep.Tooltip(owner)
+	local plan, inMail, p = MailPrep.Plan()
+	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+	GameTooltip:SetText("Fill the mail")
+	GameTooltip:AddLine("To the character you prepare " .. (p and p.name or "") .. " for: its name, a subject, "
+		.. "and what your bags hold of what it needs. You check, then click Send.", 1, 1, 1, true)
+	for _, item in ipairs(plan or {}) do
+		GameTooltip:AddLine(item.n .. " " .. ns.Catalog.Name(item.id), 0.8, 0.8, 0.8)
 	end
-	b:SetShown(show and true or false)
+	if (inMail or 0) > 0 then
+		GameTooltip:AddLine(inMail .. " in your mailbox: take them first.", 1, 0.6, 0.2, true)
+	end
+	GameTooltip:Show()
 end
-
-function MailPrep.OnLogin()
-	local update = ns.Debounce(0.2, MailPrep.Update)
-	ns.On("MAIL_SHOW", update)
-	ns.On("MAIL_CLOSED", function() if MailPrep.button then MailPrep.button:Hide() end end)
-	ns.Presets.Listen(update)
-	ns.Stock.Listen(update)
-end
-ns.RegisterModule(MailPrep)
