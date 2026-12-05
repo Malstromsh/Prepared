@@ -407,10 +407,13 @@ function Presets.ShoppingFor(p, forKey)
 			local left = need - fromBank
 			local fromMail = math.min(left, mail)
 			left = left - fromMail
-			-- this character: its bags and bank, then its mailbox (bought at
-			-- the auction house for the other one)
-			local fromHere = math.min(left, ns.Stock.Bags(id) + ns.Stock.Bank(id) + ns.Stock.Attached(id))
-			left = left - fromHere
+			-- this character: its bags (and the mail being written), its bank,
+			-- then its mailbox (bought at the auction house for the other one)
+			local fromHereBags = math.min(left, ns.Stock.Bags(id) + ns.Stock.Attached(id))
+			left = left - fromHereBags
+			local fromHereBank = math.min(left, ns.Stock.Bank(id))
+			left = left - fromHereBank
+			local fromHere = fromHereBags + fromHereBank
 			local fromHereMail = math.min(left, ns.Stock.Mail(id))
 			left = left - fromHereMail
 			local alts, fromAlts = {}, 0
@@ -422,8 +425,9 @@ function Presets.ShoppingFor(p, forKey)
 				end
 			end
 			rows[#rows + 1] = { id = id, want = want, bags = bags, bank = bank, need = need, fromBank = fromBank,
-				fromMail = fromMail, fromHere = fromHere, fromHereMail = fromHereMail, fromAlts = fromAlts, alts = alts,
-				toGet = left - fromAlts, ask = 0 }
+				fromMail = fromMail, fromHere = fromHere, fromHereBags = fromHereBags, fromHereBank = fromHereBank,
+				fromHereMail = fromHereMail, fromAlts = fromAlts, alts = alts, toGet = left - fromAlts, ask = 0,
+				forName = target.name or forKey }
 		end
 	end
 	return rows
@@ -434,6 +438,28 @@ end
 function Presets.HowToGet(r)
 	-- { full text, kind, short text (the tracker's column) }
 	local out = {}
+	-- preparing for another character: every place named by whose it is
+	-- ("2 Chat bank", "4 Mule bags"), the two characters being in play
+	if r.forName then
+		local them, me = r.forName, (ns.char.name or UnitName("player") or "this character")
+		local function add(n, whose, place, kind, full)
+			if (n or 0) > 0 then out[#out + 1] = { n .. " " .. full, kind, n .. " " .. whose .. " " .. place } end
+		end
+		add(r.fromBank, them, "bank", "bank", "in " .. them .. "'s bank")
+		add(r.fromMail, them, "mail", "mail", "in " .. them .. "'s mailbox")
+		add(r.fromHereBags, me, "bags", "here", "in " .. me .. "'s bags (this character)")
+		add(r.fromHereBank, me, "bank", "here", "in " .. me .. "'s bank (this character)")
+		add(r.fromHereMail, me, "mail", "here", "in " .. me .. "'s mailbox (this character)")
+		for _, a in ipairs(r.alts or {}) do
+			add(a.n, a.name, a.where, "alt", "in " .. a.name .. "'s " .. (a.where == "mail" and "mailbox" or a.where))
+		end
+		if r.toGet > 0 then out[#out + 1] = { r.toGet .. " to buy", "get", r.toGet .. " buy" } end
+		if r.ask > 0 then
+			local full = r.source == "self" and "to conjure" or (r.source == "other" and "to conjure (its own)" or "ask a warlock")
+			out[#out + 1] = { full, "ask", r.source == "warlock" and "warlock" or "conjure" }
+		end
+		return out
+	end
 	if r.fromBank > 0 then out[#out + 1] = { r.fromBank .. " from the bank", "bank", r.fromBank .. " bank" } end
 	if (r.fromMail or 0) > 0 then out[#out + 1] = { r.fromMail .. " in the mail", "mail", r.fromMail .. " mail" } end
 	if (r.fromHere or 0) > 0 then out[#out + 1] = { r.fromHere .. " here (this character)", "here", r.fromHere .. " here" } end

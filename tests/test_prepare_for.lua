@@ -44,12 +44,14 @@ function RUN()
 	check(rows[POISON] == nil, "a rogue's poison left out for a warrior")
 	local how = {}
 	for _, h in ipairs(P.HowToGet(m)) do how[#how + 1] = h[3] end
-	eq(table.concat(how, ", "), "2 bank, 3 here, 5 Other", "short where from")
+	local me = ns.char.name
+	eq(table.concat(how, ", "), "2 Jaina bank, 3 " .. me .. " bags, 5 Other bags", "short where from: whose and where")
 	-- bought at the auction house from here: in this character's mailbox
 	ns.char.mail = { [TITANS] = 1 }
 	for _, r in ipairs(P.Shopping(raid, "Jaina-Bite")) do rows[r.id] = r end
 	check(rows[TITANS].fromHereMail == 1 and rows[TITANS].toGet == 0, "Titans: 1 here, 1 in this character's mail")
-	eq(P.HowToGet(rows[TITANS])[2][3], "1 mail here", "said so")
+	eq(P.HowToGet(rows[TITANS])[2][3], "1 " .. me .. " mail", "said so")
+	eq(P.HowToGet(rows[TITANS])[2][1], "1 in " .. me .. "'s mailbox (this character)", "in full")
 	ns.char.mail = {}
 
 	-- the tracker

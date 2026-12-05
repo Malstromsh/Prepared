@@ -338,7 +338,7 @@ function MailPrep.Plan()
 	local out, inMail = {}, 0
 	for _, r in ipairs(ns.Presets.Shopping(p, key)) do
 		-- what is already attached is not taken again
-		local fromBags = math.min(math.max(0, (r.fromHere or 0) - ns.Stock.Attached(r.id)), ns.Stock.Bags(r.id))
+		local fromBags = math.min(math.max(0, (r.fromHereBags or 0) - ns.Stock.Attached(r.id)), ns.Stock.Bags(r.id))
 		if fromBags > 0 then out[#out + 1] = { id = r.id, n = fromBags } end
 		inMail = inMail + (r.fromHereMail or 0)
 	end
