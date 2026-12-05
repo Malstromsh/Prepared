@@ -182,7 +182,7 @@ function TrackerUI.Create()
 	-- shopping list
 	f.footer:SetScript("OnClick", function()
 		local p = ns.Presets.Preparing()
-		if p and ns.Auction.Available() then ns.Auction.ShoppingList(p) end
+		if p and ns.Auction.Available() then ns.Auction.ShoppingList(p, ns.Presets.PreparingFor()) end
 	end)
 	f.footer:SetScript("OnEnter", function(self)
 		local p = ns.Presets.Preparing()
@@ -457,7 +457,7 @@ end
 
 -- A line being prepared: where the missing ones come from, short ("16 Chat,
 -- 4 buy"); the tooltip says it in full.
-local HOW_COLORS = { bank = ORANGE, mail = ORANGE, alt = ORANGE, get = RED, ask = "8888ff" }
+local HOW_COLORS = { bank = ORANGE, mail = ORANGE, here = GREEN, alt = ORANGE, get = RED, ask = "8888ff" }
 local function PrepHow(d)
 	local parts = {}
 	for _, h in ipairs(d.how) do parts[#parts + 1] = W.Color(HOW_COLORS[h[2]] or GREY, h[3] or h[1]) end
@@ -652,7 +652,7 @@ end
 -- "only what needs a refresh" or not; no raid buffs.
 function TrackerUI.PrepRows(p)
 	local rows = {}
-	for _, r in ipairs(ns.Presets.Shopping(p)) do
+	for _, r in ipairs(ns.Presets.Shopping(p, ns.Presets.PreparingFor())) do
 		if (r.want or 0) > 0 then
 			rows[#rows + 1] = { prep = true, id = r.id, bags = r.bags, want = r.want, need = r.need,
 				how = ns.Presets.HowToGet(r), state = r.need > 0 and "missing" or "active" }
@@ -669,15 +669,17 @@ function TrackerUI.DrawPreparing(f, p, look)
 	end
 	if not TrackerUI.UpdateShown(p) or not f:IsVisible() then return end
 	local rows = TrackerUI.PrepRows(p)
-	local c = ns.Presets.ShoppingCounts(p)
+	local forKey = ns.Presets.PreparingFor()
+	local c = ns.Presets.ShoppingCounts(p, forKey)
 	local shopText = c.total > 0 and (c.ready == c.total and "All ready" or (c.ready .. "/" .. c.total .. " ready")) or nil
 	-- what is left to get, at Auctionator's last prices ("+": some unknown)
 	if shopText and c.get > 0 and ns.Auction.Available() then
-		local cost, unknown = ns.Auction.Cost(p)
+		local cost, unknown = ns.Auction.Cost(p, forKey)
 		if cost > 0 then shopText = shopText .. ", to buy: " .. ns.Auction.Money(cost) .. (unknown > 0 and "+" or "") end
 	end
 	local all = setmetatable({ onlyDue = false }, { __index = look })
-	local h = Draw(f, p.name, W.Color(GOLD, "preparing"), rows, {}, shopText, all, GetTime(), "prepnone",
+	local forName = forKey and (ns.db.chars[forKey].name or forKey)
+	local h = Draw(f, p.name, W.Color(GOLD, forName and ("preparing for " .. forName) or "preparing"), rows, {}, shopText, all, GetTime(), "prepnone",
 		ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON)
 	if ns.RowClicks then ns.RowClicks.Update() end
 	if h ~= f.lastHeight then

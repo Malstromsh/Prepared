@@ -153,6 +153,7 @@ function ns.InitDB()
 	char.class = select(1, ns.ClassInfo())
 	char.faction = UnitFactionGroup and UnitFactionGroup("player") or char.faction
 	char.name, char.realm = UnitName("player"), GetRealmName()
+	char.classID = select(2, ns.ClassInfo())
 	ns.db, ns.char, ns.settings = db, char, db.settings
 	-- shown or not, per character: the tracker, the rebuff button
 	if char.hidden then char.trackerHidden, char.buttonHidden, char.hidden = true, true, nil end

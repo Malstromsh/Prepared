@@ -127,9 +127,10 @@ function Catalog.ActiveRoles()
 	return Catalog.SpecRoles()
 end
 
-function Catalog.UsableByClass(c)
+-- classID: another character's (its preset prepared by this one).
+function Catalog.UsableByClass(c, classID)
 	if not c.cls then return true end
-	local _, classID = ns.ClassInfo()
+	if not classID then classID = select(2, ns.ClassInfo()) end
 	for _, id in ipairs(c.cls) do if id == classID then return true end end
 	return false
 end

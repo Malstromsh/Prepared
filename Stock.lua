@@ -62,20 +62,36 @@ function Stock.OtherChars()
 	return out
 end
 
+-- What another character has of an item, as last seen: bags, bank, mail.
+function Stock.Of(key, id)
+	local char = ns.db.chars and ns.db.chars[key]
+	local bags, bank, mail = 0, 0, 0
+	if char then
+		for _, i in ipairs(ns.Catalog.Equivalents(id)) do
+			bags = bags + ((char.bags or {})[i] or 0)
+			bank = bank + ((char.bank or {})[i] or 0)
+			mail = mail + ((char.mail or {})[i] or 0)
+		end
+	end
+	return bags, bank, mail
+end
+
 -- What the other characters have of an item: { { name, n, bags, bank, mail } },
--- the most first.
-function Stock.Alts(id)
+-- the most first. exclude: a character key left out (the one prepared for).
+function Stock.Alts(id, exclude)
 	local out = {}
 	local ids = ns.Catalog.Equivalents(id)
 	for _, o in ipairs(Stock.OtherChars()) do
-		local bags, bank, mail = 0, 0, 0
-		for _, i in ipairs(ids) do
-			bags = bags + ((o.char.bags or {})[i] or 0)
-			bank = bank + ((o.char.bank or {})[i] or 0)
-			mail = mail + ((o.char.mail or {})[i] or 0)
+		if o.key ~= exclude then
+			local bags, bank, mail = 0, 0, 0
+			for _, i in ipairs(ids) do
+				bags = bags + ((o.char.bags or {})[i] or 0)
+				bank = bank + ((o.char.bank or {})[i] or 0)
+				mail = mail + ((o.char.mail or {})[i] or 0)
+			end
+			local n = bags + bank + mail
+			if n > 0 then out[#out + 1] = { name = o.name, key = o.key, n = n, bags = bags, bank = bank, mail = mail } end
 		end
-		local n = bags + bank + mail
-		if n > 0 then out[#out + 1] = { name = o.name, key = o.key, n = n, bags = bags, bank = bank, mail = mail } end
 	end
 	table.sort(out, function(a, b) return a.n > b.n end)
 	return out

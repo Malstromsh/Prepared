@@ -257,10 +257,13 @@ end
 
 -- Items of a preset that are not turned off (e.off: kept in the list for
 -- later, ignored everywhere else).
-function Presets.Enabled(p)
+-- classID: another character's (its preset prepared by this one).
+function Presets.Enabled(p, classID)
 	local out = {}
 	for _, e in ipairs(p and p.items or {}) do
-		if not e.off and Presets.ForMyClass(e.id) then out[#out + 1] = e end
+		local c = classID and ns.Catalog.Get(e.id)
+		local usable = classID and (not c or ns.Catalog.UsableByClass(c, classID)) or (not classID and Presets.ForMyClass(e.id))
+		if not e.off and usable then out[#out + 1] = e end
 	end
 	return out
 end
@@ -341,7 +344,11 @@ end
 -------------------------------------------------------------------------------
 -- Shopping list: what is missing in the bags, and what the bank can cover.
 -------------------------------------------------------------------------------
-function Presets.Shopping(p)
+-- forKey: another character of the account ("Name-Realm") this one prepares
+-- for: its bags and counts, its bank and mail first, then what this one has
+-- ("here"), then the others.
+function Presets.Shopping(p, forKey)
+	if forKey and forKey ~= ns.CharKey() then return Presets.ShoppingFor(p, forKey) end
 	local rows, wants, order = {}, {}, {}
 	for _, e in ipairs(Presets.Enabled(p)) do
 		if not wants[e.id] then order[#order + 1] = e.id end
@@ -379,6 +386,44 @@ function Presets.Shopping(p)
 	return rows
 end
 
+function Presets.ShoppingFor(p, forKey)
+	local target = ns.db.chars[forKey] or {}
+	local rows, wants, order = {}, {}, {}
+	for _, e in ipairs(Presets.Enabled(p, target.classID)) do
+		if not wants[e.id] then order[#order + 1] = e.id end
+		wants[e.id] = (wants[e.id] or 0) + (e.want or 0)
+	end
+	for _, id in ipairs(order) do
+		local want = wants[id]
+		local bags, bank, mail = ns.Stock.Of(forKey, id)
+		local need = math.max(0, want - bags)
+		local source = ns.Catalog.Source(id)
+		if source then
+			rows[#rows + 1] = { id = id, want = want, bags = bags, bank = 0, need = need, fromBank = 0, fromMail = 0,
+				fromHere = 0, fromAlts = 0, alts = {}, toGet = 0, ask = need, source = source == "self" and "other" or source }
+		else
+			local fromBank = math.min(need, bank)
+			local left = need - fromBank
+			local fromMail = math.min(left, mail)
+			left = left - fromMail
+			-- this character: its bags and bank
+			local fromHere = math.min(left, ns.Stock.Bags(id) + ns.Stock.Bank(id))
+			left = left - fromHere
+			local alts, fromAlts = {}, 0
+			for _, a in ipairs(left > 0 and ns.Stock.Alts(id, forKey) or {}) do
+				local take = math.min(left - fromAlts, a.n)
+				if take > 0 then
+					alts[#alts + 1] = { name = a.name, n = take, where = a.mail > 0 and "mail" or (a.bags > 0 and "bags" or "bank") }
+					fromAlts = fromAlts + take
+				end
+			end
+			rows[#rows + 1] = { id = id, want = want, bags = bags, bank = bank, need = need, fromBank = fromBank,
+				fromMail = fromMail, fromHere = fromHere, fromAlts = fromAlts, alts = alts, toGet = left - fromAlts, ask = 0 }
+		end
+	end
+	return rows
+end
+
 -- Where a shopping row's missing ones come from: { { text, kind } }, kind
 -- bank / mail / alt / get / ask ("1 from the bank", "3 from Mule (mail)").
 function Presets.HowToGet(r)
@@ -386,24 +431,28 @@ function Presets.HowToGet(r)
 	local out = {}
 	if r.fromBank > 0 then out[#out + 1] = { r.fromBank .. " from the bank", "bank", r.fromBank .. " bank" } end
 	if (r.fromMail or 0) > 0 then out[#out + 1] = { r.fromMail .. " in the mail", "mail", r.fromMail .. " mail" } end
+	if (r.fromHere or 0) > 0 then out[#out + 1] = { r.fromHere .. " here (this character)", "here", r.fromHere .. " here" } end
 	for _, a in ipairs(r.alts or {}) do
 		out[#out + 1] = { a.n .. " from " .. a.name .. (a.where == "bags" and "" or (" (" .. a.where .. ")")), "alt", a.n .. " " .. a.name }
 	end
 	if r.toGet > 0 then out[#out + 1] = { r.toGet .. " to get", "get", r.toGet .. " buy" } end
-	if r.ask > 0 then out[#out + 1] = { r.source == "self" and "to conjure" or "ask a warlock", "ask", r.source == "self" and "conjure" or "warlock" } end
+	if r.ask > 0 then
+		local full = r.source == "self" and "to conjure" or (r.source == "other" and "to conjure (its own)" or "ask a warlock")
+		out[#out + 1] = { full, "ask", r.source == "warlock" and "warlock" or "conjure" }
+	end
 	return out
 end
 
 -- Counts of rows by where their missing ones come from.
-function Presets.ShoppingCounts(p)
+function Presets.ShoppingCounts(p, forKey)
 	local c = { total = 0, ready = 0, bank = 0, mail = 0, alt = 0, get = 0 }
-	for _, r in ipairs(Presets.Shopping(p)) do
+	for _, r in ipairs(Presets.Shopping(p, forKey)) do
 		if (r.want or 0) > 0 then
 			c.total = c.total + 1
 			if r.need == 0 then c.ready = c.ready + 1 end
 			if r.fromBank > 0 then c.bank = c.bank + 1 end
 			if (r.fromMail or 0) > 0 then c.mail = c.mail + 1 end
-			if (r.fromAlts or 0) > 0 then c.alt = c.alt + 1 end
+			if (r.fromAlts or 0) > 0 or (r.fromHere or 0) > 0 then c.alt = c.alt + 1 end
 			if r.toGet > 0 or r.ask > 0 then c.get = c.get + 1 end
 		end
 	end
@@ -412,21 +461,47 @@ end
 
 -- The preset being prepared (the Prepare button): the tracker lists what to
 -- get for it, wherever the character is, until stopped or an instance.
-function Presets.Preparing()
-	local p = ns.char.preparing and Presets.Get(ns.char.preparing)
-	return p and Presets.Visible(p) and p or nil
+-- A preset another character sees (prepared for it from this one).
+function Presets.VisibleFor(p, key)
+	if not p then return false end
+	if key == ns.CharKey() then return Presets.Visible(p) end
+	if p.scope == "all" then return true end
+	if p.scope == "char" then return p.owner == key end
+	local char = ns.db.chars[key]
+	return char ~= nil and p.class == char.class
 end
 
-function Presets.SetPreparing(id)
+function Presets.Preparing()
+	local p = ns.char.preparing and Presets.Get(ns.char.preparing)
+	return p and Presets.VisibleFor(p, Presets.PreparingFor() or ns.CharKey()) and p or nil
+end
+
+-- The character prepared for (another of the account), or nil (this one).
+function Presets.PreparingFor()
+	local key = ns.char.preparingFor
+	return key and key ~= ns.CharKey() and ns.db.chars[key] and key or nil
+end
+
+function Presets.SetPreparing(id, forKey)
 	ns.char.preparing = id
+	ns.char.preparingFor = id and forKey or nil
 	Presets.Changed()
+end
+
+-- The presets another character sees, for "Prepare for".
+function Presets.For(key)
+	local out = {}
+	for _, p in ipairs(ns.db.presets) do
+		if Presets.VisibleFor(p, key) then out[#out + 1] = p end
+	end
+	return out
 end
 
 function Presets.OnLogin()
 	-- entering an instance ends a preparation
 	ns.Context.Listen(function()
 		if ns.char.preparing and ns.Context.instance and ns.Context.instance ~= "world" then
-			ns.char.preparing = nil
+			ns.char.preparing, ns.char.preparingFor = nil, nil
 			ns.Print("preparation over (in an instance).")
 			Presets.Changed()
 		end

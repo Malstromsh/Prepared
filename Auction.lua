@@ -23,9 +23,9 @@ end
 
 -- What is left to get for a preset: its cost (copper) and how many of its
 -- lines have no price known.
-function Auction.Cost(p)
+function Auction.Cost(p, forKey)
 	local total, unknown = 0, 0
-	for _, r in ipairs(ns.Presets.Shopping(p)) do
+	for _, r in ipairs(ns.Presets.Shopping(p, forKey)) do
 		if r.toGet > 0 then
 			local price = Auction.Price(r.id)
 			if price then total = total + price * r.toGet else unknown = unknown + 1 end
@@ -44,13 +44,13 @@ end
 
 -- The preset's lines left to get as the Auctionator shopping list
 -- "Consumables: <preset>" (replaced if there; searched at once at the AH).
-function Auction.ShoppingList(p)
+function Auction.ShoppingList(p, forKey)
 	local api = API()
 	if not (api and api.CreateShoppingList and api.ConvertToSearchString) then
 		return ns.Print("Auctionator is not installed.")
 	end
 	local terms, skipped = {}, 0
-	for _, r in ipairs(ns.Presets.Shopping(p)) do
+	for _, r in ipairs(ns.Presets.Shopping(p, forKey)) do
 		if r.toGet > 0 then
 			local name = GetItemInfo and GetItemInfo(r.id)
 			if name then
@@ -62,6 +62,7 @@ function Auction.ShoppingList(p)
 	end
 	if #terms == 0 then return ns.Print("nothing to buy for %s.", p.name) end
 	local list = ns.DISPLAY_NAME .. ": " .. p.name
+	if forKey then list = list .. " (" .. (ns.db.chars[forKey].name or forKey) .. ")" end
 	local ok, err = pcall(api.CreateShoppingList, CALLER, list, terms)
 	if not ok then return ns.Print("Auctionator refused the list: %s", tostring(err)) end
 	ns.Print("Auctionator shopping list \"%s\": %d item%s%s (its Shopping tab).", list, #terms, #terms == 1 and "" or "s",

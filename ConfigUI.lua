@@ -509,6 +509,40 @@ local function IconMenu(_, root)
 	for _, c in ipairs(ICON_CHOICES) do Choice(c[1], c[2]) end
 end
 
+-- "Prepare for": another character's presets, prepared from this one (a
+-- bank character): its bags and counts, this one's stock as a source.
+function ConfigUI.PrepareForMenu(root)
+	local others = ns.Stock.OtherChars()
+	local sub = root:CreateButton("Prepare for")
+	if #others == 0 then
+		local none = sub:CreateButton(W.Color(GREY, "no other character seen yet"), function() end)
+		if none.SetEnabled then none:SetEnabled(false) end
+		return
+	end
+	for _, o in ipairs(others) do
+		local presets = ns.Presets.For(o.key)
+		local charSub = sub:CreateButton(o.name .. W.Color(GREY, "  (" .. #presets .. ")"))
+		for _, q in ipairs(presets) do
+			local id = q.id
+			charSub:CreateRadio(IconText(ConfigUI.PresetIcon(q), q.name),
+				function() return ns.char.preparing == id and ns.char.preparingFor == o.key end,
+				function()
+					if ns.char.preparing == id and ns.char.preparingFor == o.key then ns.Presets.SetPreparing(nil)
+					else ns.Presets.SetPreparing(id, o.key) end
+					ConfigUI.Refresh()
+				end)
+		end
+		if #presets == 0 then
+			local none = charSub:CreateButton(W.Color(GREY, "no preset"), function() end)
+			if none.SetEnabled then none:SetEnabled(false) end
+		end
+	end
+	if ns.Presets.PreparingFor() then
+		sub:CreateDivider()
+		sub:CreateButton("Stop preparing", function() ns.Presets.SetPreparing(nil); ConfigUI.Refresh() end)
+	end
+end
+
 -- "Shared with": who sees the preset.
 function ConfigUI.ScopeMenu(root, p)
 	local sub = root:CreateButton("Shared with")
@@ -550,6 +584,7 @@ local function PresetsMenu(_, root)
 	if #mine == 0 then root:CreateTitle(W.Color(GREY, "none yet")) end
 	root:CreateButton("New preset...", NewPreset)
 	root:CreateButton("Import...", function() ConfigUI.ImportPreset() end)
+	ConfigUI.PrepareForMenu(root)
 	local p = Selected()
 	if not p then return end
 	root:CreateDivider()
@@ -1345,7 +1380,8 @@ function ConfigUI.Create()
 	f.shopOpen:SetScript("OnClick", function()
 		local id = ConfigUI.selected
 		if not id then return end
-		ns.Presets.SetPreparing(ns.char.preparing ~= id and id or nil)
+		local mine = ns.char.preparing == id and not ns.Presets.PreparingFor()
+		ns.Presets.SetPreparing(not mine and id or nil)
 		ConfigUI.Refresh()
 	end)
 
@@ -1491,13 +1527,14 @@ function ConfigUI.Refresh()
 		f.presetBtn:SetText("Presets - " .. (UnitClass("player") or ""))
 		return
 	end
-	f.shopOpen:SetText(PREPARE_ICON .. (ns.char.preparing == p.id and "Stop preparing" or "Prepare"))
+	local preparingThis = ns.char.preparing == p.id and not ns.Presets.PreparingFor()
+	f.shopOpen:SetText(PREPARE_ICON .. (preparingThis and "Stop preparing" or "Prepare"))
 	f.presetBtn:SetText(p.name)
 	f.presetIcon.icon:SetTexture(ConfigUI.PresetIcon(p))
 	f.mode:SetValue(ns.char.forced == p.id and "forced" or (p.auto and "auto" or "off"))
 	-- state: active (or forced), matching but behind another preset, not here, off
 	local label, color
-	if ns.char.preparing == p.id then
+	if preparingThis then
 		label, color = "Preparing", { 1, 0.82, 0 }
 	elseif p == active then
 		label, color = how == "forced" and "Forced" or "Active", how == "forced" and { 1, 0.6, 0.2 } or { 0.4, 0.87, 0.4 }
