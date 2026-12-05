@@ -396,7 +396,7 @@ function ConfigUI.ImportPreset(text, from)
 end
 
 -- "Feral cat", "Beast Mastery" (the hunters' DPS builds), "Holy - Raid".
--- The talent trees' English names, for the classes not played (/prep sims).
+-- The talent trees' English names (translated through Locales.lua).
 local TREES = {
 	[1] = { "Arms", "Fury", "Protection" }, [2] = { "Holy", "Protection", "Retribution" },
 	[3] = { "Beast Mastery", "Marksmanship", "Survival" }, [4] = { "Assassination", "Combat", "Subtlety" },
@@ -405,15 +405,6 @@ local TREES = {
 	[11] = { "Balance", "Feral", "Restoration" },
 }
 
--- The game's name of one of the player's talent trees (localized), or nil.
-local function GameTreeName(i)
-	if not (i and GetTalentTabInfo) then return nil end
-	local ok, a, b = pcall(GetTalentTabInfo, i)
-	if not ok then return nil end
-	-- name first (classic), or id then name (later clients)
-	if type(a) == "string" and a ~= "" then return a end
-	if type(b) == "string" and b ~= "" then return b end
-end
 
 
 -- "Marksmanship / Survival": each build's name in the client's language.
@@ -423,13 +414,9 @@ local function BuildNames(name)
 	return table.concat(out, " / ")
 end
 
--- A tree's name for a class: the game's for the class played (its
--- language), else the English one translated.
+-- A tree's name for a class, translated (asked of the game, Forever named
+-- the hunters' Beast Mastery "Hunter").
 local function TreeLabel(cls, tree)
-	if cls == select(2, ns.ClassInfo()) then
-		local name = GameTreeName(tree)
-		if name then return name end
-	end
 	return TREES[cls] and TREES[cls][tree] and L[TREES[cls][tree]]
 end
 
