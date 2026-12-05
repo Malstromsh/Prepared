@@ -180,8 +180,16 @@ local function BuildFrame(f)
 	f.footer = CreateFrame("Button", nil, f)
 	f.footer:SetSize(Inner(), 14)
 	f.footer.text = W.Text(f.footer, "GameFontNormalSmall")
-	f.footer.text:SetAllPoints()
+	f.footer.text:SetPoint("LEFT", f.footer, "LEFT", 0, 0)
+	f.footer.text:SetPoint("RIGHT", f.footer, "RIGHT", 0, 0)
 	f.footer.text:SetJustifyH("LEFT")
+	-- preparing, with Auctionator and something to buy: the shopping list
+	-- as a button on the footer's right
+	f.listBtn = W.Button(f.footer, "Auctionator list", 100, 18)
+	if f.listBtn.SetNormalFontObject then f.listBtn:SetNormalFontObject("GameFontNormalSmall") end
+	if f.listBtn.SetHighlightFontObject then f.listBtn:SetHighlightFontObject("GameFontHighlightSmall") end
+	f.listBtn:SetPoint("RIGHT", f.footer, "RIGHT", 0, 0)
+	f.listBtn:Hide()
 end
 
 function TrackerUI.Create()
@@ -209,6 +217,15 @@ function TrackerUI.Create()
 		GameTooltip:Show()
 	end)
 	f.footer:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	f.listBtn:SetScript("OnClick", function() f.footer:GetScript("OnClick")(f.footer) end)
+	f.listBtn:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText("Auctionator shopping list")
+		GameTooltip:AddLine("What is left to buy, with the counts: Auctionator's Shopping tab. One list, "
+			.. "removed when you stop preparing.", 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	f.listBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 
 	-- dragging (floating placement only)
@@ -618,8 +635,12 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon)
 		f.footer.text:SetText(W.Color(ORANGE, shopText))
 		f.footer:ClearAllPoints()
 		f.footer:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, -contentH - 2)
+		local list = TrackerUI.listOffered and true or false
+		f.listBtn:SetShown(list)
+		f.footer.text:SetPoint("RIGHT", list and f.listBtn or f.footer, list and "LEFT" or "RIGHT", list and -6 or 0, 0)
+		f.footer:SetHeight(list and 20 or 14)
 		f.footer:Show()
-		h = h + 16
+		h = h + (list and 22 or 16)
 	else
 		f.footer:Hide()
 	end
@@ -678,6 +699,7 @@ function TrackerUI.Refresh()
 	-- "all buffs up" only with a preset
 	local icon = ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON
 	local empty = (not p and #raid == 0 and (#ns.Presets.Mine() == 0 and "setup" or "nopreset")) or ((#rows == 0 and #raid == 0) and "noitems") or "allup"
+	TrackerUI.listOffered = false
 	local h = Draw(f, title, sub, rows, raid, shopText, look, GetTime(), empty, icon)
 	if ns.RowClicks then ns.RowClicks.Update() end
 	-- the rebuff button docked under the tracker follows its height
@@ -730,6 +752,7 @@ function TrackerUI.DrawPreparing(f, p, look)
 		local cost, unknown = ns.Auction.Cost(p, forKey)
 		if cost > 0 then shopText = shopText .. ", to buy: " .. ns.Auction.Money(cost) .. (unknown > 0 and "+" or "") end
 	end
+	TrackerUI.listOffered = c.get > 0 and ns.Auction.Available()
 	local all = setmetatable({ onlyDue = false }, { __index = look })
 	local forName = forKey and (ns.db.chars[forKey].name or forKey)
 	local h = Draw(f, p.name, W.Color(GOLD, forName and ("preparing for " .. forName) or "preparing"), rows, {}, shopText, all, GetTime(), "prepnone",

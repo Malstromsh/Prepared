@@ -484,6 +484,8 @@ function Presets.PreparingFor()
 end
 
 function Presets.SetPreparing(id, forKey)
+	-- another preparation, or none: its Auctionator list goes
+	if ns.Auction and (id ~= ns.char.preparing or forKey ~= ns.char.preparingFor) then ns.Auction.DropList() end
 	ns.char.preparing = id
 	ns.char.preparingFor = id and forKey or nil
 	Presets.Changed()
@@ -502,9 +504,8 @@ function Presets.OnLogin()
 	-- entering an instance ends a preparation
 	ns.Context.Listen(function()
 		if ns.char.preparing and ns.Context.instance and ns.Context.instance ~= "world" then
-			ns.char.preparing, ns.char.preparingFor = nil, nil
+			Presets.SetPreparing(nil)
 			ns.Print("preparation over (in an instance).")
-			Presets.Changed()
 		end
 	end)
 	Presets.Resolve()

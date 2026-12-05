@@ -67,6 +67,44 @@ function Auction.Search(id)
 	return false
 end
 
+-- The shopping list made for the preparation, removed when it ends (one
+-- list at a time, no leftovers in Auctionator).
+-- Auctionator's list manager (not its public API, which cannot make a
+-- temporary list nor delete one): nil when it is not there as expected.
+local function Lists()
+	local m = Auctionator and Auctionator.Shopping and Auctionator.Shopping.ListManager
+	if m and m.Create and m.GetByName and m.GetIndexForName and m.Delete then return m end
+end
+
+function Auction.DropList()
+	local list = ns.char.auctionList
+	if not list then return end
+	ns.char.auctionList = nil
+	local m = Lists()
+	if m then pcall(function() if m:GetIndexForName(list) then m:Delete(list) end end) end
+end
+
+-- A temporary list (Auctionator does not save it: gone at the next
+-- reload), else through the public API (saved, replaced each time).
+local function MakeList(api, name, terms)
+	local m = Lists()
+	if m and pcall(function()
+		if m:GetIndexForName(name) then m:Delete(name) end
+		m:Create(name, true)
+		m:GetByName(name):AppendItems(terms)
+	end) then
+		-- shown in the Shopping tab as the API's lists are
+		local bus, events = Auctionator.EventBus, Auctionator.Shopping.Events
+		if bus and events and events.ListImportFinished then
+			pcall(function()
+				bus:RegisterSource(MakeList, "ShConsums list"):Fire(MakeList, events.ListImportFinished, name):UnregisterSource(MakeList)
+			end)
+		end
+		return true
+	end
+	return pcall(api.CreateShoppingList, CALLER, name, terms)
+end
+
 function Auction.ShoppingList(p, forKey)
 	local api = API()
 	if not (api and api.CreateShoppingList and api.ConvertToSearchString) then
@@ -89,8 +127,9 @@ function Auction.ShoppingList(p, forKey)
 	end
 	local list = ns.DISPLAY_NAME .. ": " .. p.name
 	if forKey then list = list .. " (" .. (ns.db.chars[forKey].name or forKey) .. ")" end
-	local ok, err = pcall(api.CreateShoppingList, CALLER, list, terms)
+	local ok, err = MakeList(api, list, terms)
 	if not ok then return ns.Print("Auctionator refused the list: %s", tostring(err)) end
-	ns.Print("Auctionator shopping list \"%s\": %d item%s%s (its Shopping tab).", list, #terms, #terms == 1 and "" or "s",
+	ns.char.auctionList = list
+	ns.Print("Auctionator shopping list \"%s\": %d item%s%s (its Shopping tab, removed when you stop preparing).", list, #terms, #terms == 1 and "" or "s",
 		skipped > 0 and (", " .. skipped .. " not loaded yet: try again") or "")
 end

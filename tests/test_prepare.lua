@@ -53,6 +53,16 @@ function RUN()
 		ConvertToSearchString = function(_, term) return '"' .. term.searchString .. '";;;;;;;;;;;;;;' .. term.quantity end,
 		CreateShoppingList = function(_, name, terms) made = { name = name, terms = terms } end,
 	} } }
+	-- its list manager: a temporary list (not saved), deleted on stop
+	local lists = {}
+	Auctionator.Shopping = { ListManager = {
+		GetIndexForName = function(_, name) return lists[name] and 1 or nil end,
+		Delete = function(_, name) lists[name] = nil; if made and made.name == name then made.deleted = true end end,
+		Create = function(_, name, temp) lists[name] = { temp = temp, items = {} } end,
+		GetByName = function(_, name)
+			return { AppendItems = function(_, terms) made = { name = name, terms = terms, temp = lists[name].temp } end }
+		end,
+	} }
 	-- names from C_Item: the global GetItemInfo is gone from newer clients
 	local itemInfo, nameByID = GetItemInfo, C_Item.GetItemNameByID
 	GetItemInfo = nil
@@ -63,6 +73,17 @@ function RUN()
 	eq(ns.Auction.Cost(p), 3 * 18300 + 10 * 500, "cost in copper")
 	t.footer:Click()
 	check(made and made.name == "Consumables: Raid" and #made.terms == 2 and made.terms[1]:find(";3$"), "the shopping list, with the counts")
+	check(made.temp == true, "a temporary list: Auctionator does not keep it")
+	check(t.listBtn:IsShown(), "an Auctionator list button on the footer")
+	made = nil
+	t.listBtn:Click()
+	check(made and made.name == "Consumables: Raid", "the button makes it too")
+	-- stopping removes it (no leftover lists)
+	local id = ns.char.preparing
+	ns.Presets.SetPreparing(nil)
+	check(made.deleted and ns.char.auctionList == nil, "removed when preparing stops")
+	ns.Presets.SetPreparing(id)
+	ns.TrackerUI.Refresh()
 	Auctionator = nil
 	GetItemInfo, C_Item.GetItemNameByID = itemInfo, nameByID
 
