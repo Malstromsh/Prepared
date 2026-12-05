@@ -218,7 +218,18 @@ function Commands.Run(msg)
 	elseif cmd == "auto" then ns.Presets.Force(nil)
 	elseif cmd == "force" then Force(rest)
 	elseif cmd == "perf" then Perf()
-	elseif cmd == "sims" then Sims(rest)
+	elseif cmd == "sims" then
+		local sub, arg = rest:match("^(%S*)%s*(.-)$")
+		if sub == "list" then return Sims(arg) end
+		-- the welcome showing another class's setups (a character without
+		-- a preset): a class picker over them
+		ns.ConfigUI.previewing = not ns.ConfigUI.previewing or nil
+		ns.ConfigUI.previewClass = ns.ConfigUI.previewClass or select(2, ns.ClassInfo())
+		if ns.ConfigUI.previewing then
+			ns.ConfigUI.Show()
+			if #ns.Presets.Mine() > 0 then ns.Print(L["the WoWSims setups show on the welcome page: on a character without a preset."]) end
+		end
+		ns.ConfigUI.Refresh()
 	elseif cmd == "rename" then Rename(rest)
 	elseif cmd == "forget" then Forget(rest)
 	elseif cmd == "check" then

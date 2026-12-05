@@ -621,6 +621,9 @@ ns.AddLocale("frFR", {
 	["Elemental"] = "Élémentaire",
 	["Enhancement"] = "Amélioration",
 	["Default"] = "Par défaut",
+	["Preview of another class: nothing is created."] = "Aperçu d'une autre classe : rien n'est créé.",
+	["Preview of the WoWSims setups: /prep sims again to stop"] = "Aperçu des setups WoWSims : /prep sims pour arrêter",
+	["the WoWSims setups show on the welcome page: on a character without a preset."] = "les setups WoWSims s'affichent sur la page d'accueil : sur un personnage sans preset.",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",

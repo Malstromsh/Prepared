@@ -497,42 +497,23 @@ function ConfigUI.CreateWelcome(f, page)
 	w.text:SetPoint("TOPLEFT", w.title, "BOTTOMLEFT", 0, -8)
 	w.text:SetPoint("RIGHT", w, "RIGHT", 0, 0)
 	w.text:SetJustifyH("LEFT")
-	local sims = ns.Presets.WowSimsForClass()
-	w.start = W.Heading(w, L["Start from WoWSims - %s"]:format(ns.ClassName()))
+	w.start = W.Heading(w, "")
 	w.start:SetPoint("TOPLEFT", w.text, "BOTTOMLEFT", 0, -18)
 	w.start.line:SetPoint("RIGHT", w, "RIGHT", 0, 0)
+	-- /prep sims: another class's setups, to check them (preview only)
+	w.classBtn = W.DropButton(w, 150, function(_, root)
+		for _, cls in ipairs({ 1, 2, 3, 4, 5, 7, 8, 9, 11 }) do
+			root:CreateRadio(ConfigUI.ClassNameOf(cls), function() return ConfigUI.WelcomeClass() == cls end, function()
+				ConfigUI.previewClass = cls
+				ConfigUI.Refresh()
+			end)
+		end
+	end)
+	w.classBtn:SetHeight(18)
+	w.classBtn:SetPoint("BOTTOMRIGHT", w.start.line, "TOPRIGHT", 0, 3)
+	w.classBtn:Hide()
 	w.sims, w.simRows = {}, {}
-	for i, sim in ipairs(sims) do
-		local row = CreateFrame("Frame", nil, w)
-		row:SetHeight(SIM_ROW_H)
-		row:SetPoint("TOPLEFT", w.start, "BOTTOMLEFT", 0, -8 - (i - 1) * SIM_ROW_H)
-		row:SetPoint("RIGHT", w, "RIGHT", 0, 0)
-		row.hl = row:CreateTexture(nil, "BACKGROUND")
-		row.hl:SetAllPoints()
-		row.hl:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.03 or 0)
-		row.name = W.Text(row, "GameFontHighlight", ConfigUI.SimLabel(sim))
-		row.name:SetPoint("LEFT", row, "LEFT", 6, 0)
-		local own = ConfigUI.SimOwnItems(sim, sims)
-		row.count = W.Text(row, "GameFontDisableSmall", L["%d consumables"]:format(#sim.items)
-			.. (#own > 0 and L[", with %s"]:format(table.concat(own, ", ")) or ""))
-		row.count:SetPoint("LEFT", row.name, "RIGHT", 8, 0)
-		row.count:SetJustifyH("LEFT")
-		if row.count.SetWordWrap then row.count:SetWordWrap(false) end
-		local b = W.Button(row, L["Create"], 70, 20)
-		b:SetPoint("RIGHT", row, "RIGHT", -2, 0)
-		row.count:SetPoint("RIGHT", b, "LEFT", -8, 0)
-		b:SetScript("OnClick", function() ConfigUI.StartFromWowSims(sim) end)
-		b:SetScript("OnEnter", function(self)
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			ConfigUI.SimTooltip(GameTooltip, sim, L["A preset with these consumables, to adjust as you like."])
-			GameTooltip:Show()
-		end)
-		b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-		w.sims[i], w.simRows[i] = b, row
-	end
-	if #sims == 0 then w.start:SetText(L["Start"]) end
-	w.other = W.Heading(w, #sims > 0 and L["Or"] or L["Make your first preset"])
-	w.other:SetPoint("TOPLEFT", w.start, "BOTTOMLEFT", 0, -8 - #sims * SIM_ROW_H - 16)
+	w.other = W.Heading(w, "")
 	w.other.line:SetPoint("RIGHT", w, "RIGHT", 0, 0)
 	f.new = W.Button(w, L["Empty preset"], 110, 22)
 	f.new:SetPoint("TOPLEFT", w.other, "BOTTOMLEFT", 0, -10)
@@ -540,13 +521,87 @@ function ConfigUI.CreateWelcome(f, page)
 	w.import = W.Button(w, L["Import..."], 90, 22)
 	w.import:SetPoint("LEFT", f.new, "RIGHT", 6, 0)
 	w.import:SetScript("OnClick", function() ConfigUI.ImportPreset() end)
+	ConfigUI.FillWelcome()
+end
+
+local CLASS_FILES = { [1] = "WARRIOR", [2] = "PALADIN", [3] = "HUNTER", [4] = "ROGUE", [5] = "PRIEST",
+	[7] = "SHAMAN", [8] = "MAGE", [9] = "WARLOCK", [11] = "DRUID" }
+ConfigUI.CLASS_FILES = CLASS_FILES
+function ConfigUI.ClassNameOf(cls)
+	if cls == select(2, ns.ClassInfo()) then return ns.ClassName() end
+	local file = CLASS_FILES[cls]
+	return (LOCALIZED_CLASS_NAMES_MALE and file and LOCALIZED_CLASS_NAMES_MALE[file]) or file or tostring(cls)
+end
+-- The class the welcome shows the setups of: the character's, or another
+-- one previewed (/prep sims).
+function ConfigUI.WelcomeClass()
+	return ConfigUI.previewing and ConfigUI.previewClass or select(2, ns.ClassInfo())
+end
+
+-- The welcome's WoWSims setups, for the class shown. Another class's are a
+-- preview: their Create buttons greyed.
+function ConfigUI.FillWelcome()
+	local f = ConfigUI.frame or {}
+	local w = f.welcome
+	if not w then return end
+	local cls = ConfigUI.WelcomeClass()
+	local preview = cls ~= select(2, ns.ClassInfo())
+	local sims = ns.Presets.WowSimsForClass(cls)
+	w.start:SetText(#sims > 0 and L["Start from WoWSims - %s"]:format(ConfigUI.ClassNameOf(cls)) or L["Start"])
+	w.classBtn:SetShown(ConfigUI.previewing and true or false)
+	w.classBtn:SetText(ConfigUI.ClassNameOf(cls))
+	for i, sim in ipairs(sims) do
+		local row = w.simRows[i]
+		if not row then
+			row = CreateFrame("Frame", nil, w)
+			row:SetHeight(SIM_ROW_H)
+			row:SetPoint("TOPLEFT", w.start, "BOTTOMLEFT", 0, -8 - (i - 1) * SIM_ROW_H)
+			row:SetPoint("RIGHT", w, "RIGHT", 0, 0)
+			row.hl = row:CreateTexture(nil, "BACKGROUND")
+			row.hl:SetAllPoints()
+			row.hl:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.03 or 0)
+			row.name = W.Text(row, "GameFontHighlight")
+			row.name:SetPoint("LEFT", row, "LEFT", 6, 0)
+			row.count = W.Text(row, "GameFontDisableSmall")
+			row.count:SetPoint("LEFT", row.name, "RIGHT", 8, 0)
+			row.count:SetJustifyH("LEFT")
+			if row.count.SetWordWrap then row.count:SetWordWrap(false) end
+			local b = W.Button(row, L["Create"], 70, 20)
+			b:SetPoint("RIGHT", row, "RIGHT", -2, 0)
+			row.count:SetPoint("RIGHT", b, "LEFT", -8, 0)
+			b:SetScript("OnClick", function() if row.sim then ConfigUI.StartFromWowSims(row.sim) end end)
+			b:SetScript("OnEnter", function(self)
+				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+				ConfigUI.SimTooltip(GameTooltip, row.sim, row.preview and L["Preview of another class: nothing is created."]
+					or L["A preset with these consumables, to adjust as you like."])
+				GameTooltip:Show()
+			end)
+			b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+			row.button = b
+			w.simRows[i] = row
+		end
+		row.sim, row.preview = sim, preview
+		row.name:SetText(ConfigUI.SimLabel(sim))
+		local own = ConfigUI.SimOwnItems(sim, sims)
+		local stones = sim.stones and (#sim.stones.mh > 0 or #sim.stones.oh > 0) and 1 or 0
+		row.count:SetText(L["%d consumables"]:format(#sim.items + stones)
+			.. (#own > 0 and L[", with %s"]:format(table.concat(own, ", ")) or ""))
+		row.button:SetEnabled(not preview)
+		row:Show()
+		w.sims[i] = row.button
+	end
+	for i = #sims + 1, #w.simRows do w.simRows[i]:Hide(); w.sims[i] = nil end
+	w.other:SetText(#sims > 0 and L["Or"] or L["Make your first preset"])
+	w.other:ClearAllPoints()
+	w.other:SetPoint("TOPLEFT", w.start, "BOTTOMLEFT", 0, -8 - #sims * SIM_ROW_H - 16)
 end
 
 -- No preset: the header shows the class (its icon, "Presets - Class", a
 -- line under it) and the footer how to come back.
 function ConfigUI.RefreshNoPreset()
 	local f = ConfigUI.frame
-	local _, classFile = UnitClass("player")
+	ConfigUI.FillWelcome()
+	local classFile = CLASS_FILES[ConfigUI.WelcomeClass()]
 	local coords = CLASS_ICON_TCOORDS and classFile and CLASS_ICON_TCOORDS[classFile]
 	if coords then
 		f.classIcon:SetTexture("Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes")
@@ -554,8 +609,9 @@ function ConfigUI.RefreshNoPreset()
 	else
 		f.classIcon:SetTexture(ns.ICON)
 	end
-	f.presetBtn:SetText(L["Presets - %s"]:format(ns.ClassName()))
-	f.noneSub:SetText(L["No preset on this character yet"])
+	f.presetBtn:SetText(L["Presets - %s"]:format(ConfigUI.ClassNameOf(ConfigUI.WelcomeClass())))
+	f.noneSub:SetText(ConfigUI.previewing and L["Preview of the WoWSims setups: /prep sims again to stop"]
+		or L["No preset on this character yet"])
 end
 
 -- "active", "forced", "auto: raid instance", "manual only"

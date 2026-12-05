@@ -42,6 +42,24 @@ function RUN()
 	local mh
 	for _, e in ipairs(p.items) do if e.slot == "mh" then mh = e.id end end
 	eq(mh, SHARP, "imported: the stone for the sword")
-	ns.Commands.Run("sims hunter")
+	ns.Commands.Run("sims list hunter")
 	check(chatContains("HUNTER") and chatContains("MH: "), "/prep sims shows the merged setups and their stones")
+end
+
+-- /prep sims: the welcome shows another class's setups (preview)
+local baseMerge = RUN
+function RUN()
+	baseMerge()
+	local ns = ShConsums
+	for i = #ns.db.presets, 1, -1 do table.remove(ns.db.presets, i) end
+	ns.Presets.Changed()
+	ns.Commands.Run("sims")
+	local f = ShConsumsConfig
+	check(f:IsShown() and f.welcome.classBtn:IsShown(), "preview: the window, a class picker")
+	ns.ConfigUI.previewClass = 1
+	ns.ConfigUI.Refresh()
+	eq(f.welcome.simRows[1].name.text, "Fury / Arms", "the warriors' setups")
+	check(not f.welcome.simRows[1].button:IsEnabled(), "another class: nothing to create")
+	ns.Commands.Run("sims")
+	check(not f.welcome.classBtn:IsShown() and f.welcome.simRows[1].button:IsEnabled(), "off again: this class's setups")
 end
