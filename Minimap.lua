@@ -6,6 +6,7 @@
 -- and what is due. Hidden from the Settings tab (General). The game's addons
 -- button by the minimap has the addon too (AddonCompartmentFunc in the toc).
 local _, ns = ...
+local L = ns.L -- the client's language (Locales.lua)
 
 local Minimap = { name = "Minimap" }
 ns.Minimap = Minimap
@@ -13,16 +14,16 @@ ns.Minimap = Minimap
 -- The active preset's name, or "no preset" (what is due: the tracker's).
 function Minimap.Text()
 	local p = ns.Presets.Active()
-	return p and p.name or "no preset"
+	return p and p.name or L["no preset"]
 end
 
 function Minimap.Tooltip(tooltip)
 	tooltip:AddLine(ns.DISPLAY_NAME)
 	tooltip:AddLine(Minimap.Text(), 1, 1, 1)
 	local hidden = Minimap.AllHidden()
-	if hidden then tooltip:AddLine("Tracker and rebuff button hidden", 1, 0.6, 0.2) end
-	tooltip:AddLine("Click: presets. Right-click: " .. (hidden and "show" or "hide")
-		.. " the tracker and the button.", 0.6, 0.6, 0.6)
+	if hidden then tooltip:AddLine(L["Tracker and rebuff button hidden"], 1, 0.6, 0.2) end
+	tooltip:AddLine(hidden and L["Click: presets. Right-click: show the tracker and the button."]
+		or L["Click: presets. Right-click: hide the tracker and the button."], 0.6, 0.6, 0.6)
 end
 
 -- Click: the window on its Presets tab (closed when already there).
@@ -43,8 +44,8 @@ function Minimap.AllHidden() return ns.TrackerHidden() and ns.ButtonHidden() end
 function Minimap.ToggleTracker()
 	local hide = not Minimap.AllHidden()
 	ns.SetHidden(hide, hide)
-	ns.Print(hide and "tracker and rebuff button hidden (right-click the minimap button or /cons show)"
-		or "tracker and rebuff button shown")
+	ns.Print(hide and L["tracker and rebuff button hidden (right-click the minimap button or /cons show)"]
+		or L["tracker and rebuff button shown"])
 end
 
 -- Shown or hidden from the setting (account-wide, with its place).

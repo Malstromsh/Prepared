@@ -3,6 +3,7 @@
 -- while preparing a preset, and that list as an Auctionator shopping list
 -- (its Shopping tab buys it in one go, with the counts).
 local _, ns = ...
+local L = ns.L -- the client's language (Locales.lua)
 
 local Auction = {}
 ns.Auction = Auction
@@ -61,11 +62,11 @@ end
 function Auction.Search(id)
 	local canMove, why = ns.Catalog.Tradable(id)
 	if canMove == false then
-		return ns.Print("%s is not sold at the auction house (%s).", ns.Catalog.Name(id),
-			why == "conjured" and "conjured" or (why == "quest" and "a quest item" or "binds when picked up"))
+		return ns.Print(L["%s is not sold at the auction house (%s)."], ns.Catalog.Name(id),
+			why == "conjured" and L["conjured"] or (why == "quest" and L["a quest item"] or L["binds when picked up"]))
 	end
 	local name = ns.Catalog.GameName(id)
-	if not name then return ns.Print("the item's name is not loaded yet: try again in a moment.") end
+	if not name then return ns.Print(L["the item's name is not loaded yet: try again in a moment."]) end
 	local api = API()
 	if api and api.MultiSearchAdvanced
 		and pcall(api.MultiSearchAdvanced, CALLER, { { searchString = name, isExact = true, quantity = ToBuy(id) } }) then
@@ -126,7 +127,7 @@ end
 function Auction.ShoppingList(p, forKey)
 	local api = API()
 	if not (api and api.CreateShoppingList and api.ConvertToSearchString) then
-		return ns.Print("Auctionator is not installed.")
+		return ns.Print(L["Auctionator is not installed."])
 	end
 	local terms, skipped = {}, 0
 	for _, r in ipairs(ns.Presets.Shopping(p, forKey)) do
@@ -140,14 +141,14 @@ function Auction.ShoppingList(p, forKey)
 		end
 	end
 	if #terms == 0 then
-		if skipped > 0 then return ns.Print("the items' names are not loaded yet: try again in a moment.") end
-		return ns.Print("nothing to buy for %s.", p.name)
+		if skipped > 0 then return ns.Print(L["the items' names are not loaded yet: try again in a moment."]) end
+		return ns.Print(L["nothing to buy for %s."], p.name)
 	end
 	local list = ns.DISPLAY_NAME .. ": " .. p.name
 	if forKey then list = list .. " (" .. (ns.db.chars[forKey].name or forKey) .. ")" end
 	local ok, err = MakeList(api, list, terms)
-	if not ok then return ns.Print("Auctionator refused the list: %s", tostring(err)) end
+	if not ok then return ns.Print(L["Auctionator refused the list: %s"], tostring(err)) end
 	ns.char.auctionList = list
-	ns.Print("Auctionator shopping list \"%s\": %d item%s%s (its Shopping tab, removed when you stop preparing).", list, #terms, #terms == 1 and "" or "s",
-		skipped > 0 and (", " .. skipped .. " not loaded yet: try again") or "")
+	ns.Print(L["Auctionator shopping list \"%s\": %d item%s%s (its Shopping tab, removed when you stop preparing)."], list, #terms, #terms == 1 and "" or "s",
+		skipped > 0 and L[", %d not loaded yet: try again"]:format(skipped) or "")
 end

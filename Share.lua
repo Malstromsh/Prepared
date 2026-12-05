@@ -8,6 +8,7 @@
 -- game reads a pipe as an escape code), so the line pastes as it is.
 -- An import is always a new preset of this character's class, made by it.
 local _, ns = ...
+local L = ns.L -- the client's language (Locales.lua)
 
 local Share = {}
 ns.Share = Share
@@ -90,7 +91,7 @@ end
 
 function Share.DecodeWowSims(text)
 	local body = JsonObject(text, "consumables")
-	if not body then return nil, "no consumables in this WoWSims export (tick Consumables when exporting)" end
+	if not body then return nil, L["no consumables in this WoWSims export (tick Consumables when exporting)"] end
 	local class = text:match('"class"%s*:%s*"Class(%a+)"')
 	class = class and (SIM_CLASSES[class] or class:upper()) or nil
 	local name = "WoWSims"
@@ -116,7 +117,7 @@ function Share.DecodeWowSims(text)
 			end
 		end
 	end
-	if #data.items == 0 and #data.unknown == 0 then return nil, "this WoWSims export has no consumables set" end
+	if #data.items == 0 and #data.unknown == 0 then return nil, L["this WoWSims export has no consumables set"] end
 	return data
 end
 
@@ -127,17 +128,17 @@ function Share.Decode(text)
 	text = tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", "")
 	if text:sub(1, 1) == "{" then return Share.DecodeWowSims(text) end
 	local f = Split(text, ";")
-	if f[1] ~= PREFIX then return nil, "neither a preset (it starts with " .. PREFIX .. ") nor a WoWSims JSON export" end
-	if #f ~= 7 then return nil, "the text is cut or changed" end
+	if f[1] ~= PREFIX then return nil, L["neither a preset (it starts with %s) nor a WoWSims JSON export"]:format(PREFIX) end
+	if #f ~= 7 then return nil, L["the text is cut or changed"] end
 	local data = { name = Unescape(f[2]), class = f[3] ~= "" and f[3] or nil, icon = f[4] ~= "" and Unescape(f[4]) or nil,
 		auto = f[5] ~= "0", cond = {}, items = {}, unknown = {} }
-	if data.name == "" then data.name = "Imported preset" end
+	if data.name == "" then data.name = L["Imported preset"] end
 	if f[6] ~= "" then
 		for _, part in ipairs(Split(f[6], "/")) do
 			local key, values = part:match("^(%a):(.+)$")
 			local field
 			for _, c in ipairs(CONDS) do if c[1] == key then field = c[2] end end
-			if not field then return nil, "the conditions are not readable" end
+			if not field then return nil, L["the conditions are not readable"] end
 			data.cond[field] = {}
 			for _, v in ipairs(Split(values, "+")) do data.cond[field][tonumber(v) or v] = true end
 		end
@@ -146,7 +147,7 @@ function Share.Decode(text)
 		for _, part in ipairs(Split(f[7], ",")) do
 			local id, want, flags = part:match("^(%d+)%.(%d+)%.?(%a*)$")
 			id, want = tonumber(id), tonumber(want)
-			if not id then return nil, "the consumables are not readable" end
+			if not id then return nil, L["the consumables are not readable"] end
 			if Known(id) then
 				data.items[#data.items + 1] = { id = id, want = want,
 					slot = flags:find("m") and "mh" or (flags:find("o") and "oh" or nil), off = flags:find("x") and true or nil }
@@ -163,7 +164,7 @@ end
 function Share.Import(data)
 	local name = data.name
 	for _, q in ipairs(ns.Presets.Mine()) do
-		if q.name == name then name = name .. " (imported)"; break end
+		if q.name == name then name = name .. L[" (imported)"]; break end
 	end
 	local p = ns.Presets.New(name)
 	p.icon, p.auto, p.cond = data.icon, data.auto, data.cond or {}
@@ -178,14 +179,14 @@ end
 
 -- What the import confirmation says about a line before it is taken.
 function Share.Summary(data)
-	local lines = { string.format("Import \"%s\": %d consumable%s?", data.name, #data.items, #data.items == 1 and "" or "s") }
+	local lines = { L["Import \"%s\": %d consumable(s)?"]:format(data.name, #data.items) }
 	local class = ns.ClassInfo()
 	if data.class and data.class ~= class then
 		local name = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[data.class] or data.class
-		lines[#lines + 1] = "Made for " .. name .. ": what your class cannot use stays aside."
+		lines[#lines + 1] = L["Made for %s: what your class cannot use stays aside."]:format(name)
 	end
 	if #data.unknown > 0 then
-		lines[#lines + 1] = #data.unknown .. " unknown item" .. (#data.unknown == 1 and "" or "s") .. " left out."
+		lines[#lines + 1] = L["%d unknown item(s) left out."]:format(#data.unknown)
 	end
 	return table.concat(lines, "\n")
 end

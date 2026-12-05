@@ -1,0 +1,59 @@
+-- A French client: the translated texts show, and every screen still draws.
+local MONGOOSE = 13452
+
+function SETUP()
+	GetLocale = function() return "frFR" end
+	WOW.items[MONGOOSE] = { name = "Élixir de la mangouste" }
+	WOW.state.bags[MONGOOSE] = 2
+end
+
+local function Texts(frame, out, depth)
+	out = out or {}
+	depth = depth or 0
+	if depth > 12 or type(frame) ~= "table" then return out end
+	for k, v in pairs(frame) do
+		if type(v) == "table" and k ~= "parent" and k ~= "__index" then
+			if type(v.text) == "string" then out[#out + 1] = v.text end
+			if depth < 6 then Texts(v, out, depth + 1) end
+		end
+	end
+	return out
+end
+
+function RUN()
+	login()
+	local ns = ShConsums
+	local L = ns.L
+	eq(L["Presets"], "Presets", "a key without its own text")
+	eq(L["Raid buffs"], "Buffs de raid", "a translated text")
+	eq(L["not in Locales"], "not in Locales", "a missing text shows the key")
+	eq(ns.StatText("Attack power +6, Spirit +3"), "Puissance d'attaque +6, Esprit +3", "stat names translated")
+	eq(ns.StatText("Spell power +105 (vs some types)"), "Puissance des sorts +105 (vs some types)", "the rest of a part kept")
+
+	-- every screen draws without a Lua error
+	local ok, err = pcall(function()
+		ns.Commands.Run("demo")
+		ns.Commands.Run("")
+		local f = ShConsumsConfig
+		f.welcome.sims[1]:Click()
+		local p = ns.Presets.Mine()[1]
+		p.items[#p.items + 1] = { id = MONGOOSE, want = 4 }
+		ns.Presets.Changed()
+		ns.ConfigUI.Refresh()
+		for i = 1, #f.tabs do f.tabs[i]:Click() end
+		f.tabs[1]:Click()
+		ns.Presets.SetPreparing(p.id)
+		ns.TrackerUI.Refresh()
+		ns.Commands.Run("status")
+		ns.Commands.Run("check")
+		ns.Commands.Run("list")
+		ns.Commands.Run("button"); ns.Commands.Run("button")
+		ns.Presets.SetPreparing(nil)
+		ns.Commands.Run("demo off")
+	end)
+	check(ok, "screens draw: " .. tostring(err))
+	check(not chatContains("error in"), "no error caught by SafeCall")
+	check(chatContains("aucun preset") or chatContains("preset :"), "the chat speaks French")
+	local all = table.concat(Texts(ShConsumsConfig), "\n")
+	check(all:find("Buffs de raid", 1, true) ~= nil, "the tabs in French")
+end

@@ -14,6 +14,7 @@
 -- in combat and kept in ShConsumsDB.probe; when it does, they are read in
 -- combat too.
 local _, ns = ...
+local L = ns.L -- the client's language (Locales.lua)
 
 local RaidBuffs = { name = "RaidBuffs", snapshot = {} }
 ns.RaidBuffs = RaidBuffs
@@ -21,19 +22,19 @@ ns.RaidBuffs = RaidBuffs
 -- key -> { label, class providing it, spell ids (every rank, single and
 -- group versions) }
 local FAMILIES = {
-	fort = { label = "Fortitude", class = "PRIEST",
+	fort = { label = L["Fortitude"], class = "PRIEST",
 		ids = { 1243, 1244, 1245, 2791, 10937, 10938, 10939, 10940, 13864, 23947, 23948, 21562, 21564, 450086 } },
-	spirit = { label = "Divine Spirit", class = "PRIEST", ids = { 14752, 14818, 14819, 16875, 27841, 27681 } },
-	ai = { label = "Arcane Intellect", class = "MAGE", ids = { 1459, 1460, 1461, 10156, 10157, 13326, 16876, 364161, 23028 } },
-	mark = { label = "Mark of the Wild", class = "DRUID",
+	spirit = { label = L["Divine Spirit"], class = "PRIEST", ids = { 14752, 14818, 14819, 16875, 27841, 27681 } },
+	ai = { label = L["Arcane Intellect"], class = "MAGE", ids = { 1459, 1460, 1461, 10156, 10157, 13326, 16876, 364161, 23028 } },
+	mark = { label = L["Mark of the Wild"], class = "DRUID",
 		ids = { 1126, 5232, 5234, 5286, 5287, 6756, 8907, 8908, 9884, 9885, 16878, 24752, 364163, 1291335, 1310503, 21849, 21850 } },
-	bshout = { label = "Battle Shout", class = "WARRIOR", party = true,
+	bshout = { label = L["Battle Shout"], class = "WARRIOR", party = true,
 		ids = { 6673, 5242, 6192, 11549, 11550, 11551, 25289, 9128, 24438, 25101, 26043, 26099, 27578 } },
 	-- paladin blessings, each with its Greater version
-	kings = { label = "Blessing of Kings", class = "PALADIN", blessing = true, ids = { 20217, 1213408, 25898 } },
-	might = { label = "Blessing of Might", class = "PALADIN", blessing = true,
+	kings = { label = L["Blessing of Kings"], class = "PALADIN", blessing = true, ids = { 20217, 1213408, 25898 } },
+	might = { label = L["Blessing of Might"], class = "PALADIN", blessing = true,
 		ids = { 19740, 19834, 19835, 19836, 19837, 19838, 25291, 25782, 25916 } },
-	wisdom = { label = "Blessing of Wisdom", class = "PALADIN", blessing = true,
+	wisdom = { label = L["Blessing of Wisdom"], class = "PALADIN", blessing = true,
 		ids = { 19742, 19850, 19852, 19853, 19854, 25290, 25894, 25918 } },
 }
 RaidBuffs.FAMILIES = FAMILIES
@@ -261,7 +262,7 @@ function RaidBuffs.Rows(p)
 	if (roster.classes.WARLOCK or 0) > 0 and ns.ClassInfo() ~= "WARLOCK" and not cfg.off.healthstone then
 		local n = 0
 		for _, id in ipairs(HEALTHSTONE_IDS) do n = n + ns.Stock.Bags(id) end
-		if n == 0 then rows[#rows + 1] = { raid = true, key = "healthstone", label = "Healthstone", state = "healthstone" } end
+		if n == 0 then rows[#rows + 1] = { raid = true, key = "healthstone", label = L["Healthstone"], state = "healthstone" } end
 	end
 	return rows
 end

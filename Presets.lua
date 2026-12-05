@@ -9,6 +9,7 @@
 -- automatic preset of its class (list order = priority) whose condition
 -- matches.
 local _, ns = ...
+local L = ns.L -- the client's language (Locales.lua)
 
 local Presets = { name = "Presets" }
 ns.Presets = Presets
@@ -77,7 +78,7 @@ end
 
 function Presets.New(name, copyFrom)
 	local db = ns.db
-	local p = { id = db.nextId, name = name or "New preset", class = (ns.ClassInfo()), auto = true, cond = {}, items = {},
+	local p = { id = db.nextId, name = name or L["New preset"], class = (ns.ClassInfo()), auto = true, cond = {}, items = {},
 		creator = ns.CharKey() }
 	db.nextId = db.nextId + 1
 	if copyFrom then
@@ -253,7 +254,7 @@ function Presets.Combined()
 		if byItem[e.id] then byItem[e.id].want = byItem[e.id].want + e.want
 		else byItem[e.id] = { id = e.id, want = e.want }; items[#items + 1] = byItem[e.id] end
 	end
-	return { id = 0, name = "All my presets", items = items, cond = {} }
+	return { id = 0, name = L["All my presets"], items = items, cond = {} }
 end
 
 -- Items of a preset that are not turned off (e.off: kept in the list for
@@ -328,8 +329,8 @@ function Presets.Resolve()
 	local changed = active ~= Presets.active
 	Presets.active, Presets.how = active, how
 	if changed and Presets.announce then
-		if active then ns.Print("preset |cffffd100%s|r (%s)", active.name, how)
-		else ns.Print("no preset for here") end
+		if active then ns.Print(L["preset |cffffd100%s|r (%s)"], active.name, how)
+		else ns.Print(L["no preset for here"]) end
 	end
 	return active, how
 end
@@ -440,15 +441,23 @@ function Presets.ShoppingFor(p, forKey)
 end
 
 -- What is left: to buy, or to farm (bound: no shop sells it) or conjure.
-local UNTRADABLE = { bop = "binds when picked up", quest = "a quest item", conjured = "conjured" }
+local UNTRADABLE = {
+	bop = L["%d to farm (binds when picked up: no mail, no auction house)"],
+	quest = L["%d to farm (a quest item: no mail, no auction house)"],
+}
 function Presets.ToGetText(r)
 	local n = r.toGet
 	if r.untradable == "conjured" then
-		return { n .. " to conjure (" .. UNTRADABLE.conjured .. ": no mail, no auction house)", "farm", n .. " conjure" }
+		return { L["%d to conjure (conjured: no mail, no auction house)"]:format(n), "farm", L["%d conjure"]:format(n) }
 	elseif r.untradable then
-		return { n .. " to farm (" .. UNTRADABLE[r.untradable] .. ": no mail, no auction house)", "farm", n .. " farm" }
+		return { (UNTRADABLE[r.untradable] or UNTRADABLE.bop):format(n), "farm", L["%d farm"]:format(n) }
 	end
-	return { n .. " to buy", "get", n .. " buy" }
+	return { L["%d to buy"]:format(n), "get", L["%d buy"]:format(n) }
+end
+
+local function AskText(r)
+	local full = r.source == "self" and L["to conjure"] or (r.source == "other" and L["to conjure (its own)"] or L["ask a warlock"])
+	return { full, "ask", r.source == "warlock" and L["warlock"] or L["conjure"] }
 end
 
 -- Where a shopping row's missing ones come from: { { text, kind } }, kind
@@ -456,42 +465,37 @@ end
 function Presets.HowToGet(r)
 	-- { full text, kind, short text (the tracker's column) }
 	local out = {}
+	local function add(n, kind, short, full, whose)
+		if (n or 0) > 0 then out[#out + 1] = { full:format(n, whose), kind, short:format(n, whose) } end
+	end
 	-- preparing for another character: every place named by whose it is
 	-- ("2 Chat bank", "4 Mule bags"), the two characters being in play
 	if r.forName then
-		local them, me = r.forName, (ns.char.name or UnitName("player") or "this character")
-		local function add(n, whose, place, kind, full)
-			if (n or 0) > 0 then out[#out + 1] = { n .. " " .. full, kind, n .. " " .. whose .. " " .. place } end
-		end
-		add(r.fromBank, them, "bank", "bank", "in " .. them .. "'s bank")
-		add(r.fromMail, them, "mail", "mail", "in " .. them .. "'s mailbox")
-		add(r.fromHereBags, me, "bags", "here", "in " .. me .. "'s bags (this character)")
-		add(r.fromHereBank, me, "bank", "here", "in " .. me .. "'s bank (this character)")
-		add(r.fromHereMail, me, "mail", "here", "in " .. me .. "'s mailbox (this character)")
+		local them, me = r.forName, (ns.char.name or UnitName("player") or L["this character"])
+		add(r.fromBank, "bank", L["%d %s bank"], L["%d in %s's bank"], them)
+		add(r.fromMail, "mail", L["%d %s mail"], L["%d in %s's mailbox"], them)
+		add(r.fromHereBags, "here", L["%d %s bags"], L["%d in %s's bags (this character)"], me)
+		add(r.fromHereBank, "here", L["%d %s bank"], L["%d in %s's bank (this character)"], me)
+		add(r.fromHereMail, "here", L["%d %s mail"], L["%d in %s's mailbox (this character)"], me)
 		for _, a in ipairs(r.alts or {}) do
-			add(a.n, a.name, a.where, "alt", "in " .. a.name .. "'s " .. (a.where == "mail" and "mailbox" or a.where))
+			if a.where == "mail" then add(a.n, "alt", L["%d %s mail"], L["%d in %s's mailbox"], a.name)
+			elseif a.where == "bank" then add(a.n, "alt", L["%d %s bank"], L["%d in %s's bank"], a.name)
+			else add(a.n, "alt", L["%d %s bags"], L["%d in %s's bags"], a.name) end
 		end
 		if r.toGet > 0 then out[#out + 1] = Presets.ToGetText(r) end
-		if r.ask > 0 then
-			local full = r.source == "self" and "to conjure" or (r.source == "other" and "to conjure (its own)" or "ask a warlock")
-			out[#out + 1] = { full, "ask", r.source == "warlock" and "warlock" or "conjure" }
-		end
+		if r.ask > 0 then out[#out + 1] = AskText(r) end
 		return out
 	end
-	if r.fromBank > 0 then out[#out + 1] = { r.fromBank .. " from the bank", "bank", r.fromBank .. " bank" } end
-	if (r.fromMail or 0) > 0 then out[#out + 1] = { r.fromMail .. " in the mail", "mail", r.fromMail .. " mail" } end
-	if (r.fromHere or 0) > 0 then out[#out + 1] = { r.fromHere .. " here (this character)", "here", r.fromHere .. " here" } end
-	if (r.fromHereMail or 0) > 0 then
-		out[#out + 1] = { r.fromHereMail .. " in this character's mail", "here", r.fromHereMail .. " mail here" }
-	end
+	add(r.fromBank, "bank", L["%d bank"], L["%d from the bank"])
+	add(r.fromMail, "mail", L["%d mail"], L["%d in the mail"])
+	add(r.fromHere, "here", L["%d here"], L["%d here (this character)"])
+	add(r.fromHereMail, "here", L["%d mail here"], L["%d in this character's mail"])
 	for _, a in ipairs(r.alts or {}) do
-		out[#out + 1] = { a.n .. " from " .. a.name .. (a.where == "bags" and "" or (" (" .. a.where .. ")")), "alt", a.n .. " " .. a.name }
+		local full = a.where == "bags" and L["%d from %s"] or (a.where == "bank" and L["%d from %s (bank)"] or L["%d from %s (mail)"])
+		add(a.n, "alt", "%d %s", full, a.name)
 	end
 	if r.toGet > 0 then out[#out + 1] = Presets.ToGetText(r) end
-	if r.ask > 0 then
-		local full = r.source == "self" and "to conjure" or (r.source == "other" and "to conjure (its own)" or "ask a warlock")
-		out[#out + 1] = { full, "ask", r.source == "warlock" and "warlock" or "conjure" }
-	end
+	if r.ask > 0 then out[#out + 1] = AskText(r) end
 	return out
 end
 
@@ -557,7 +561,7 @@ function Presets.OnLogin()
 	ns.Context.Listen(function()
 		if ns.char.preparing and ns.Context.instance and ns.Context.instance ~= "world" then
 			Presets.SetPreparing(nil)
-			ns.Print("preparation over (in an instance).")
+			ns.Print(L["preparation over (in an instance)."])
 		end
 	end)
 	Presets.Resolve()

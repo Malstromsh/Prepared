@@ -4,6 +4,7 @@
 -- Body: the consumables to keep up with the count to keep in the bags.
 -- Footer: shopping. Second tab: raid buffs (RaidUI.lua). Third: settings.
 local _, ns = ...
+local L = ns.L -- the client's language (Locales.lua)
 local W = ns.Widgets
 
 local ConfigUI = { name = "ConfigUI", itemRows = {} }
@@ -37,31 +38,31 @@ local function CondMenu(field, entries, title)
 		root:CreateTitle(title)
 		local here = ns.Context.Get()[field]
 		for _, e in ipairs(entries) do
-			root:CreateCheckbox(e.label .. (e.key == here and W.Color(GREY, "  (here)") or ""),
+			root:CreateCheckbox(e.label .. (e.key == here and W.Color(GREY, L["  (here)"]) or ""),
 				function() return p.cond[field] and p.cond[field][e.key] or false end,
 				function() W.ToggleSet(p.cond, field, e.key); ns.Presets.Changed() end)
 		end
 		root:CreateDivider()
-		root:CreateButton("Any (clear)", function() p.cond[field] = nil; ns.Presets.Changed() end)
+		root:CreateButton(L["Any (clear)"], function() p.cond[field] = nil; ns.Presets.Changed() end)
 	end
 end
 
 local function SizeEntries()
 	local out = {}
-	for _, n in ipairs(ns.Context.SIZES) do out[#out + 1] = { key = n, label = n .. " players" } end
+	for _, n in ipairs(ns.Context.SIZES) do out[#out + 1] = { key = n, label = L["%d players"]:format(n) } end
 	return out
 end
 
-local PLACE_KINDS = { { "dungeon", "Dungeons" }, { "raid", "Raids" }, { "pvp", "Battlegrounds" }, { "zone", "Zones" } }
+local PLACE_KINDS = { { "dungeon", L["Dungeons"] }, { "raid", L["Raids"] }, { "pvp", L["Battlegrounds"] }, { "zone", L["Zones"] } }
 
 local function PlacesMenu(_, root)
 	local p = Selected()
 	if not p then return end
 	local function toggle(key) return function() W.ToggleSet(p.cond, "places", key); ns.Presets.Changed() end end
 	local function isSet(key) return function() return p.cond.places and p.cond.places[key] or false end end
-	root:CreateTitle("Active in any of these places")
+	root:CreateTitle(L["Active in any of these places"])
 	local here = ns.Context.primary
-	if here then root:CreateCheckbox("Here: " .. ns.Context.PlaceName(here), isSet(here), toggle(here)) end
+	if here then root:CreateCheckbox(L["Here: %s"]:format(ns.Context.PlaceName(here)), isSet(here), toggle(here)) end
 	for key in pairs(p.cond.places or {}) do
 		if key ~= here then root:CreateCheckbox(ns.Context.PlaceName(key), isSet(key), toggle(key)) end
 	end
@@ -77,7 +78,7 @@ local function PlacesMenu(_, root)
 		end
 	end
 	root:CreateDivider()
-	root:CreateButton("Anywhere (clear)", function() p.cond.places = nil; ns.Presets.Changed() end)
+	root:CreateButton(L["Anywhere (clear)"], function() p.cond.places = nil; ns.Presets.Changed() end)
 end
 
 -- Every activation setting in one menu: automatic, then one submenu per
@@ -86,25 +87,25 @@ local function ActivationMenu(owner, root)
 	local p = Selected()
 	if not p then return end
 	-- where the character is, and whether this preset matches it
-	root:CreateTitle("Here: " .. ns.Context.DescribeHere())
+	root:CreateTitle(L["Here: %s"]:format(ns.Context.DescribeHere()))
 	local matches = ns.Context.Matches(p.cond)
-	root:CreateTitle(matches and W.Color("66dd66", "This preset's conditions match here")
-		or W.Color(GREY, "This preset's conditions do not match here"))
+	root:CreateTitle(matches and W.Color("66dd66", L["This preset's conditions match here"])
+		or W.Color(GREY, L["This preset's conditions do not match here"]))
 	root:CreateDivider()
-	root:CreateCheckbox("Activate automatically", function() return p.auto end,
+	root:CreateCheckbox(L["Activate automatically"], function() return p.auto end,
 		function() p.auto = not p.auto; ns.Presets.Changed() end)
 	root:CreateDivider()
-	root:CreateTitle("Where (every condition must match)")
-	local group = root:CreateButton("Group")
-	CondMenu("group", ns.Context.GROUPS, "Group")(owner, group)
-	local instance = root:CreateButton("Instance type")
-	CondMenu("instance", ns.Context.INSTANCE_KINDS, "Instance type")(owner, instance)
-	local size = root:CreateButton("Raid size")
-	CondMenu("size", SizeEntries(), "Raid size")(owner, size)
-	local places = root:CreateButton("Places")
+	root:CreateTitle(L["Where (every condition must match)"])
+	local group = root:CreateButton(L["Group"])
+	CondMenu("group", ns.Context.GROUPS, L["Group"])(owner, group)
+	local instance = root:CreateButton(L["Instance type"])
+	CondMenu("instance", ns.Context.INSTANCE_KINDS, L["Instance type"])(owner, instance)
+	local size = root:CreateButton(L["Raid size"])
+	CondMenu("size", SizeEntries(), L["Raid size"])(owner, size)
+	local places = root:CreateButton(L["Places"])
 	PlacesMenu(owner, places)
 	root:CreateDivider()
-	root:CreateButton("Anywhere (clear every condition)", function() p.cond = {}; ns.Presets.Changed() end)
+	root:CreateButton(L["Anywhere (clear every condition)"], function() p.cond = {}; ns.Presets.Changed() end)
 end
 
 local function RolesText()
@@ -133,21 +134,21 @@ function ConfigUI.GainText(ids, id, raid)
 		with[#with + 1] = id
 		local r = ns.Stacking.Evaluate(with, raid)[id]
 		if r and r.blockedBy and r.blockedBy ~= id then
-			return W.Color("e08040", "not applied: " .. ns.Stacking.ShortName(r.blockedBy) .. " first")
+			return W.Color("e08040", L["not applied: %s first"]:format(ns.Stacking.ShortName(r.blockedBy)))
 		end
-		return c.s and W.Color(GREY, Short(c.s)) or ""
+		return c.s and W.Color(GREY, Short(ns.StatText(c.s))) or ""
 	end
 	local gain, cover = ns.Stacking.Gain(ids, id, raid)
 	if #gain == 0 then
-		return W.Color("e08040", "adds nothing" .. (cover and (" (" .. ns.Stacking.ShortName(cover) .. ")") or ""))
+		return W.Color("e08040", L["adds nothing"] .. (cover and (" (" .. ns.Stacking.ShortName(cover) .. ")") or ""))
 	end
 	local got, texts, covered = {}, {}, {}
 	for _, g in ipairs(gain) do got[g.label] = true; texts[#texts + 1] = ns.Stacking.PartText(g) end
 	for _, part in ipairs(ns.Stacking.Parts(c)) do
-		if not got[part.label] then covered[#covered + 1] = part.label end
+		if not got[part.label] then covered[#covered + 1] = L[part.label] end
 	end
 	local text = W.Color("a8d8a8", Short(table.concat(texts, ", ")))
-	if #covered > 0 then text = text .. W.Color("e08040", ", " .. table.concat(covered, ", ") .. " covered") end
+	if #covered > 0 then text = text .. W.Color("e08040", ", " .. L["%s covered"]:format(table.concat(covered, ", "))) end
 	return text
 end
 
@@ -158,22 +159,22 @@ end
 function ConfigUI.ReplaceText(p, index, newId, raid)
 	local e, c = p.items[index], ns.Catalog.Get(newId)
 	if not (e and c) then return "" end
-	if e.off then return c.s and W.Color(GREY, Short(c.s)) or "" end
+	if e.off then return c.s and W.Color(GREY, Short(ns.StatText(c.s))) or "" end
 	local before = ns.Stacking.PresetIds(p)
 	local delta, res = ns.Stacking.Delta(before, ns.Stacking.SwapIds(p, index, newId), raid, newId)
 	local texts = {}
 	for _, d in ipairs(delta) do
 		texts[#texts + 1] = W.Color(d.amount > 0 and "a8d8a8" or "e06060", ns.Stacking.PartText(d))
 	end
-	local text = #texts > 0 and table.concat(texts, W.Color("a8d8a8", ", ")) or W.Color(GREY, "no change")
+	local text = #texts > 0 and table.concat(texts, W.Color("a8d8a8", ", ")) or W.Color(GREY, L["no change"])
 	local r = res[newId]
 	local why
 	if r and r.blockedBy then
-		why = ns.Stacking.ShortName(r.blockedBy) .. " first"
+		why = L["%s first"]:format(ns.Stacking.ShortName(r.blockedBy))
 	elseif c.g then
 		for _, id in ipairs(before) do
 			local o = ns.Catalog.Get(id)
-			if id ~= e.id and o and o.g == c.g then why = ns.Stacking.ShortName(id) .. " left out"; break end
+			if id ~= e.id and o and o.g == c.g then why = L["%s left out"]:format(ns.Stacking.ShortName(id)); break end
 		end
 	end
 	if why then text = text .. W.Color("e08040", " (" .. why .. ")") end
@@ -195,14 +196,15 @@ local function PickerEntry(menu, p, c, raid)
 		cb:SetTooltip(function(tooltip)
 			if tooltip.SetItemByID then tooltip:SetItemByID(c.id) end
 			if c.gn then
-				local what = (c.k == "scroll" and "scroll") or (c.k == "elixir" and "elixir") or "consumable"
-				tooltip:AddLine("Does not stack with another " .. c.gn .. " " .. what, 1, 0.6, 0.2, true)
+				local what = (c.k == "scroll" and L["Does not stack with another %s scroll"])
+					or (c.k == "elixir" and L["Does not stack with another %s elixir"]) or L["Does not stack with another %s consumable"]
+				tooltip:AddLine(what:format(L[c.gn]), 1, 0.6, 0.2, true)
 			end
 			if c.k == "food" and ns.Catalog.Stacks(c.id) then
-				tooltip:AddLine("Stacks with a Well Fed food", 0.4, 0.87, 0.4, true)
+				tooltip:AddLine(L["Stacks with a Well Fed food"], 0.4, 0.87, 0.4, true)
 			end
 			if #ns.Catalog.Equivalents(c.id) > 1 then
-				tooltip:AddLine("Any Improved Healthstone rank counts", 0.6, 0.8, 1, true)
+				tooltip:AddLine(L["Any Improved Healthstone rank counts"], 0.6, 0.8, 1, true)
 			end
 		end)
 	end
@@ -251,13 +253,13 @@ PickerMenu = function(owner, root)
 	local p = Selected()
 	if not p then return end
 	local showAll, allLevels = ns.char.showAll, ns.char.allLevels
-	root:CreateTitle(showAll and "All consumables" or ("For: " .. RolesText()))
+	root:CreateTitle(showAll and L["All consumables"] or L["For: %s"]:format(RolesText()))
 	-- the filters change the lists: rebuild the menu
-	root:CreateCheckbox("Show all consumables", function() return ns.char.showAll or false end, function()
+	root:CreateCheckbox(L["Show all consumables"], function() return ns.char.showAll or false end, function()
 		ns.char.showAll = not ns.char.showAll or nil
 		return W.ReopenMenu(owner, PickerMenu)
 	end)
-	local lower = root:CreateCheckbox("Show lower ranks", function() return ns.char.allLevels or false end, function()
+	local lower = root:CreateCheckbox(L["Show lower ranks"], function() return ns.char.allLevels or false end, function()
 		ns.char.allLevels = not ns.char.allLevels or nil
 		return W.ReopenMenu(owner, PickerMenu)
 	end)
@@ -266,8 +268,8 @@ PickerMenu = function(owner, root)
 		if lower.SetEnabled then lower:SetEnabled(false) end
 		if lower.SetTooltip then
 			lower:SetTooltip(function(tooltip)
-				tooltip:SetText("Show lower ranks")
-				tooltip:AddLine("Included in Show all consumables.", 1, 1, 1, true)
+				tooltip:SetText(L["Show lower ranks"])
+				tooltip:AddLine(L["Included in Show all consumables."], 1, 1, 1, true)
 			end)
 		end
 	end
@@ -283,7 +285,7 @@ PickerMenu = function(owner, root)
 				-- one list, a header line per stat
 				for i, section in ipairs(sections) do
 					if i > 1 then sub:CreateDivider() end
-					sub:CreateTitle(section.label)
+					sub:CreateTitle(L[section.label])
 					for _, c in ipairs(section.items) do PickerEntry(sub, p, c, raid) end
 				end
 			else
@@ -308,15 +310,15 @@ function ConfigUI.WowSimsInto(root, p)
 	local sims = ns.Presets.WowSimsForClass()
 	if #sims == 0 then return end
 	root:CreateDivider()
-	local sub = root:CreateButton("From WoWSims")
-	sub:CreateTitle("Add what WoWSims sets up for")
+	local sub = root:CreateButton(L["From WoWSims"])
+	sub:CreateTitle(L["Add what WoWSims sets up for"])
 	for _, sim in ipairs(sims) do
-		local b = sub:CreateButton(string.format("%s (%d items)", ConfigUI.SimLabel(sim), #sim.items), function()
+		local b = sub:CreateButton(L["%s (%d items)"]:format(ConfigUI.SimLabel(sim), #sim.items), function()
 			local n = ns.Presets.ImportWowSims(p, sim)
-			ns.Print("%d consumables added from WoWSims %s", n, ConfigUI.SimLabel(sim))
+			ns.Print(L["%d consumables added from WoWSims %s"], n, ConfigUI.SimLabel(sim))
 		end)
 		if b and b.SetTooltip then
-			b:SetTooltip(function(tooltip) ConfigUI.SimTooltip(tooltip, sim, "Items already in the preset are kept as they are.") end)
+			b:SetTooltip(function(tooltip) ConfigUI.SimTooltip(tooltip, sim, L["Items already in the preset are kept as they are."]) end)
 		end
 	end
 end
@@ -335,14 +337,14 @@ local function DeletePreset(p)
 	end
 	if StaticPopup_Show and StaticPopupDialogs then
 		StaticPopupDialogs.SHCONSUMS_DELETE_PRESET = StaticPopupDialogs.SHCONSUMS_DELETE_PRESET or {
-			text = "Delete the preset %s?", button1 = YES or "Yes", button2 = NO or "No",
+			text = L["Delete the preset %s?"], button1 = YES or L["Yes"], button2 = NO or L["No"],
 			OnAccept = function(_, data) if data then data() end end,
 			timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 		}
 		-- shared: gone for the other characters too
 		local name = p.name
-		if p.scope == "all" then name = name .. " (all your characters)"
-		elseif p.scope == nil and #ns.Presets.Mine() > 0 then name = name .. " (all your " .. (UnitClass("player") or "") .. "s)" end
+		if p.scope == "all" then name = name .. L[" (all your characters)"]
+		elseif p.scope == nil and #ns.Presets.Mine() > 0 then name = name .. L[" (all your %ss)"]:format(UnitClass("player") or "") end
 		StaticPopup_Show("SHCONSUMS_DELETE_PRESET", name, nil, doDelete)
 	else
 		doDelete()
@@ -353,13 +355,13 @@ end
 local PREPARE_ICON = "|TInterface\\GossipFrame\\VendorGossipIcon:14:14:0:0|t "
 
 local function NewPreset()
-	W.Prompt("Name of the new preset", "New preset", function(name) Select(ns.Presets.New(name).id) end)
+	W.Prompt(L["Name of the new preset"], L["New preset"], function(name) Select(ns.Presets.New(name).id) end)
 end
 
 -- A preset as a line of text to copy, and a pasted line as a new preset
 -- (Share.lua), with what it holds said first.
 function ConfigUI.ExportPreset(p)
-	W.CopyBox("Preset \"" .. p.name .. "\" as text, to paste with Import in the presets menu:", ns.Share.Encode(p))
+	W.CopyBox(L["Preset \"%s\" as text, to paste with Import in the presets menu:"]:format(p.name), ns.Share.Encode(p))
 end
 
 -- from: who sent it (a chat link). What it holds is shown first
@@ -367,7 +369,7 @@ end
 function ConfigUI.ImportPreset(text, from)
 	local function take(value)
 		local data, why = ns.Share.Decode(value)
-		if not data then return ns.Print("cannot import this preset: %s.", why) end
+		if not data then return ns.Print(L["cannot import this preset: %s."], why) end
 		ConfigUI.ShowImport(data, from)
 	end
 	if text then return take(text) end
@@ -386,8 +388,7 @@ function ConfigUI.StartFromWowSims(sim)
 	local p = ns.Presets.New(ConfigUI.SimLabel(sim))
 	local n = ns.Presets.ImportWowSims(p, sim)
 	Select(p.id)
-	ns.Print("preset %s made with the %d consumables WoWSims sets up. It is active everywhere until you "
-		.. "choose where (the dropdown under its name): raids, dungeons...", p.name, n)
+	ns.Print(L["preset %s made with the %d consumables WoWSims sets up. It is active everywhere until you choose where (the dropdown under its name): raids, dungeons..."], p.name, n)
 end
 
 -- The welcome (no preset for this character yet): what a preset is, then
@@ -422,16 +423,15 @@ function ConfigUI.CreateWelcome(f, page)
 	w:SetPoint("TOPLEFT", page, "TOPLEFT", 18, -(22 + HEADER_H + 8) - 10)
 	w:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -18, 4 + FOOTER_H + 6)
 	f.welcome, f.none = w, w
-	w.title = W.Text(w, "GameFontNormalLarge", "Welcome to " .. ns.DISPLAY_NAME)
+	w.title = W.Text(w, "GameFontNormalLarge", L["Welcome to %s"]:format(ns.DISPLAY_NAME))
 	w.title:SetPoint("TOPLEFT", w, "TOPLEFT", 0, 0)
 	w.text = W.Text(w, "GameFontHighlight",
-		"No more forgotten elixirs. Make a preset for each activity (raids, dungeons, farming): "
-		.. "the tracker shows what is missing, and the rebuff button puts it back up in one click.")
+		L["No more forgotten elixirs. Make a preset for each activity (raids, dungeons, farming): the tracker shows what is missing, and the rebuff button puts it back up in one click."])
 	w.text:SetPoint("TOPLEFT", w.title, "BOTTOMLEFT", 0, -8)
 	w.text:SetPoint("RIGHT", w, "RIGHT", 0, 0)
 	w.text:SetJustifyH("LEFT")
 	local sims = ns.Presets.WowSimsForClass()
-	w.start = W.Heading(w, "Start from WoWSims - " .. (UnitClass("player") or ""))
+	w.start = W.Heading(w, L["Start from WoWSims - %s"]:format(UnitClass("player") or ""))
 	w.start:SetPoint("TOPLEFT", w.text, "BOTTOMLEFT", 0, -18)
 	w.start.line:SetPoint("RIGHT", w, "RIGHT", 0, 0)
 	w.sims, w.simRows = {}, {}
@@ -446,31 +446,31 @@ function ConfigUI.CreateWelcome(f, page)
 		row.name = W.Text(row, "GameFontHighlight", ConfigUI.SimLabel(sim))
 		row.name:SetPoint("LEFT", row, "LEFT", 6, 0)
 		local own = ConfigUI.SimOwnItems(sim, sims)
-		row.count = W.Text(row, "GameFontDisableSmall", #sim.items .. " consumables"
-			.. (#own > 0 and (", with " .. table.concat(own, ", ")) or ""))
+		row.count = W.Text(row, "GameFontDisableSmall", L["%d consumables"]:format(#sim.items)
+			.. (#own > 0 and L[", with %s"]:format(table.concat(own, ", ")) or ""))
 		row.count:SetPoint("LEFT", row.name, "RIGHT", 8, 0)
 		row.count:SetJustifyH("LEFT")
 		if row.count.SetWordWrap then row.count:SetWordWrap(false) end
-		local b = W.Button(row, "Create", 70, 20)
+		local b = W.Button(row, L["Create"], 70, 20)
 		b:SetPoint("RIGHT", row, "RIGHT", -2, 0)
 		row.count:SetPoint("RIGHT", b, "LEFT", -8, 0)
 		b:SetScript("OnClick", function() ConfigUI.StartFromWowSims(sim) end)
 		b:SetScript("OnEnter", function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			ConfigUI.SimTooltip(GameTooltip, sim, "A preset with these consumables, to adjust as you like.")
+			ConfigUI.SimTooltip(GameTooltip, sim, L["A preset with these consumables, to adjust as you like."])
 			GameTooltip:Show()
 		end)
 		b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 		w.sims[i], w.simRows[i] = b, row
 	end
-	if #sims == 0 then w.start:SetText("Start") end
-	w.other = W.Heading(w, #sims > 0 and "Or" or "Make your first preset")
+	if #sims == 0 then w.start:SetText(L["Start"]) end
+	w.other = W.Heading(w, #sims > 0 and L["Or"] or L["Make your first preset"])
 	w.other:SetPoint("TOPLEFT", w.start, "BOTTOMLEFT", 0, -8 - #sims * SIM_ROW_H - 16)
 	w.other.line:SetPoint("RIGHT", w, "RIGHT", 0, 0)
-	f.new = W.Button(w, "Empty preset", 110, 22)
+	f.new = W.Button(w, L["Empty preset"], 110, 22)
 	f.new:SetPoint("TOPLEFT", w.other, "BOTTOMLEFT", 0, -10)
 	f.new:SetScript("OnClick", NewPreset)
-	w.import = W.Button(w, "Import...", 90, 22)
+	w.import = W.Button(w, L["Import..."], 90, 22)
 	w.import:SetPoint("LEFT", f.new, "RIGHT", 6, 0)
 	w.import:SetScript("OnClick", function() ConfigUI.ImportPreset() end)
 end
@@ -487,14 +487,14 @@ function ConfigUI.RefreshNoPreset()
 	else
 		f.classIcon:SetTexture(ns.ICON)
 	end
-	f.presetBtn:SetText("Presets - " .. (UnitClass("player") or ""))
-	f.noneSub:SetText("No preset on this character yet")
+	f.presetBtn:SetText(L["Presets - %s"]:format(UnitClass("player") or ""))
+	f.noneSub:SetText(L["No preset on this character yet"])
 end
 
 -- "active", "forced", "auto: raid instance", "manual only"
 local function PresetState(q, active, how)
-	if q == active then return how == "forced" and W.Color(ORANGE, "forced") or W.Color(GREEN, "active") end
-	if not q.auto then return W.Color(GREY, "manual only") end
+	if q == active then return how == "forced" and W.Color(ORANGE, L["forced"]) or W.Color(GREEN, L["active"]) end
+	if not q.auto then return W.Color(GREY, L["manual only"]) end
 	return W.Color(GREY, ns.Context.DescribeCond(q.cond))
 end
 
@@ -518,7 +518,7 @@ function ConfigUI.SetMode(key)
 	if ns.char.forced == p.id then ns.Presets.Force(nil) else ns.Presets.Changed() end
 end
 
-local function IconText(icon, text) return "|T" .. icon .. ICON_CROP .. text end
+local function IconText(icon, text) return "|T" .. icon .. ICON_CROP .. L[text] end
 
 -- Icons to choose from: the preset's consumables, then a few themes.
 local ICON_CHOICES = {
@@ -546,10 +546,10 @@ local function IconMenu(_, root)
 			function() p.icon = icon; ns.Presets.Changed() end)
 	end
 	local first = p.items[1]
-	root:CreateRadio(IconText(first and ns.Catalog.Icon(first.id) or ns.ICON, "Automatic (its first consumable)"),
+	root:CreateRadio(IconText(first and ns.Catalog.Icon(first.id) or ns.ICON, L["Automatic (its first consumable)"]),
 		function() return p.icon == nil end, function() p.icon = nil; ns.Presets.Changed() end)
 	if #p.items > 0 then
-		root:CreateTitle("Its consumables")
+		root:CreateTitle(L["Its consumables"])
 		local seen = {}
 		for _, e in ipairs(p.items) do
 			local icon = ns.Catalog.Icon(e.id)
@@ -559,7 +559,7 @@ local function IconMenu(_, root)
 			end
 		end
 	end
-	root:CreateTitle("Themes")
+	root:CreateTitle(L["Themes"])
 	for _, c in ipairs(ICON_CHOICES) do Choice(c[1], c[2]) end
 end
 
@@ -586,11 +586,11 @@ end
 -- "ready", "2 to fetch" (bank, mail, here, alts), "3 to get"
 function ConfigUI.ReadyText(q, key)
 	local c = ns.Presets.ShoppingCounts(q, key)
-	if c.total == 0 then return W.Color(GREY, "nothing set") end
-	if c.get > 0 then return W.Color(RED, c.get .. " to get") end
-	if c.farm > 0 then return W.Color("8888ff", c.farm .. " to farm") end
-	if c.ready < c.total then return W.Color(ORANGE, (c.total - c.ready) .. " to fetch") end
-	return W.Color(GREEN, "ready")
+	if c.total == 0 then return W.Color(GREY, L["nothing set"]) end
+	if c.get > 0 then return W.Color(RED, L["%d to get"]:format(c.get)) end
+	if c.farm > 0 then return W.Color("8888ff", L["%d to farm"]:format(c.farm)) end
+	if c.ready < c.total then return W.Color(ORANGE, L["%d to fetch"]:format(c.total - c.ready)) end
+	return W.Color(GREEN, L["ready"])
 end
 
 function ConfigUI.PreparingIt(id, key) return ns.char.preparing == id and ns.char.preparingFor == key end
@@ -605,10 +605,10 @@ end
 -- header's button), else in a "Prepare for" submenu.
 function ConfigUI.PrepareForMenu(root, direct)
 	local others = ConfigUI.OthersPresets()
-	local sub = direct and root or root:CreateButton("Prepare for")
+	local sub = direct and root or root:CreateButton(L["Prepare for"])
 	if sub.SetScrollMode then sub:SetScrollMode(480) end
 	if #others == 0 then
-		local none = sub:CreateButton(W.Color(GREY, "no other character's preset seen yet"), function() end)
+		local none = sub:CreateButton(W.Color(GREY, L["no other character's preset seen yet"]), function() end)
 		if none.SetEnabled then none:SetEnabled(false) end
 		return
 	end
@@ -624,17 +624,17 @@ function ConfigUI.PrepareForMenu(root, direct)
 	end
 	if ns.Presets.PreparingFor() then
 		sub:CreateDivider()
-		sub:CreateButton("Stop preparing", function() ns.Presets.SetPreparing(nil); ConfigUI.Refresh() end)
+		sub:CreateButton(L["Stop preparing"], function() ns.Presets.SetPreparing(nil); ConfigUI.Refresh() end)
 	end
 end
 
 -- "Shared with": who sees the preset.
 function ConfigUI.ScopeMenu(root, p)
-	local sub = root:CreateButton("Shared with")
+	local sub = root:CreateButton(L["Shared with"])
 	local className = UnitClass("player") or "class"
-	local me = UnitName("player") or "this character"
+	local me = UnitName("player") or L["this character"]
 	local mine = ns.Presets.CanShare(p)
-	for _, e in ipairs({ { "char", "Only " .. me }, { "class", "All " .. className .. "s" }, { "all", "All characters" } }) do
+	for _, e in ipairs({ { "char", L["Only %s"]:format(me) }, { "class", L["All %ss"]:format(className) }, { "all", L["All characters"] } }) do
 		local key = e[1]
 		local radio = sub:CreateRadio(e[2], function() return (p.scope or "class") == key end,
 			function() ns.Presets.SetScope(p, key) end)
@@ -642,13 +642,13 @@ function ConfigUI.ScopeMenu(root, p)
 	end
 	if sub.SetTooltip then
 		sub:SetTooltip(function(tooltip)
-			tooltip:SetText("Shared with")
+			tooltip:SetText(L["Shared with"])
 			if mine then
-				tooltip:AddLine("Which of your characters see this preset.", 1, 1, 1, true)
+				tooltip:AddLine(L["Which of your characters see this preset."], 1, 1, 1, true)
 			else
 				-- another character's: only its maker shares it differently
-				tooltip:AddLine("Made by " .. ns.Presets.CreatorName(p) .. ": only " .. ns.Presets.CreatorName(p)
-					.. " changes who sees it. Duplicate it for a copy of your own.", 1, 1, 1, true)
+				tooltip:AddLine(L["Made by %s: only %s changes who sees it. Duplicate it for a copy of your own."]
+					:format(ns.Presets.CreatorName(p), ns.Presets.CreatorName(p)), 1, 1, 1, true)
 			end
 		end)
 	end
@@ -657,56 +657,56 @@ end
 -- New preset: empty, from a WoWSims setup of the class (like the
 -- welcome), or imported
 function ConfigUI.NewPresetMenu(root)
-	local sub = root:CreateButton("New preset")
-	sub:CreateButton("Empty preset...", NewPreset)
+	local sub = root:CreateButton(L["New preset"])
+	sub:CreateButton(L["Empty preset..."], NewPreset)
 	local sims = ns.Presets.WowSimsForClass()
 	if #sims > 0 then
 		sub:CreateDivider()
-		sub:CreateTitle("From WoWSims - " .. (UnitClass("player") or ""))
+		sub:CreateTitle(L["From WoWSims - %s"]:format(UnitClass("player") or ""))
 		for _, sim in ipairs(sims) do
 			local b = sub:CreateButton(ConfigUI.SimLabel(sim), function() ConfigUI.StartFromWowSims(sim) end)
 			if b and b.SetTooltip then
-				b:SetTooltip(function(tooltip) ConfigUI.SimTooltip(tooltip, sim, "A new preset with these consumables.") end)
+				b:SetTooltip(function(tooltip) ConfigUI.SimTooltip(tooltip, sim, L["A new preset with these consumables."]) end)
 			end
 		end
 	end
 	sub:CreateDivider()
-	sub:CreateButton("Import...", function() ConfigUI.ImportPreset() end)
+	sub:CreateButton(L["Import..."], function() ConfigUI.ImportPreset() end)
 end
 
 local function PresetsMenu(_, root)
 	local mine = ns.Presets.Mine()
 	local active, how = ns.Presets.Active()
-	root:CreateTitle("Presets - " .. (UnitClass("player") or ""))
+	root:CreateTitle(L["Presets - %s"]:format(UnitClass("player") or ""))
 	for _, q in ipairs(mine) do
 		local id = q.id
-		local by = q.creator and not ns.Presets.CanShare(q) and (", by " .. ns.Presets.CreatorName(q)) or ""
-		local shared = q.scope == "char" and W.Color(GREY, "  - this character")
-			or (q.scope == "all" and W.Color(GREY, "  - all characters" .. by)) or ""
+		local by = q.creator and not ns.Presets.CanShare(q) and L[", by %s"]:format(ns.Presets.CreatorName(q)) or ""
+		local shared = q.scope == "char" and W.Color(GREY, L["  - this character"])
+			or (q.scope == "all" and W.Color(GREY, L["  - all characters"] .. by)) or ""
 		root:CreateRadio(IconText(ConfigUI.PresetIcon(q), q.name) .. "   " .. PresetState(q, active, how) .. shared,
 			function() return ConfigUI.selected == id end, function() Select(id) end)
 	end
-	if #mine == 0 then root:CreateTitle(W.Color(GREY, "none yet")) end
+	if #mine == 0 then root:CreateTitle(W.Color(GREY, L["none yet"])) end
 	ConfigUI.NewPresetMenu(root)
 	ConfigUI.PrepareForMenu(root)
 	local p = Selected()
 	if not p then return end
 	root:CreateDivider()
 	root:CreateTitle(p.name)
-	root:CreateButton("Rename...", function()
-		W.Prompt("Rename the preset", p.name, function(name) p.name = name; ns.Presets.Changed() end)
+	root:CreateButton(L["Rename..."], function()
+		W.Prompt(L["Rename the preset"], p.name, function(name) p.name = name; ns.Presets.Changed() end)
 	end)
-	root:CreateButton("Duplicate", function() Select(ns.Presets.New(p.name .. " (copy)", p).id) end)
+	root:CreateButton(L["Duplicate"], function() Select(ns.Presets.New(p.name .. L[" (copy)"], p).id) end)
 	ConfigUI.ScopeMenu(root, p)
-	root:CreateButton("Export...", function() ConfigUI.ExportPreset(p) end)
+	root:CreateButton(L["Export..."], function() ConfigUI.ExportPreset(p) end)
 	if #mine > 1 then
 		-- the order is the priority between automatic presets
-		local up = root:CreateButton("Move up (checked first)", function() ns.Presets.Move(p.id, -1) end)
-		local down = root:CreateButton("Move down", function() ns.Presets.Move(p.id, 1) end)
+		local up = root:CreateButton(L["Move up (checked first)"], function() ns.Presets.Move(p.id, -1) end)
+		local down = root:CreateButton(L["Move down"], function() ns.Presets.Move(p.id, 1) end)
 		if mine[1] == p and up.SetEnabled then up:SetEnabled(false) end
 		if mine[#mine] == p and down.SetEnabled then down:SetEnabled(false) end
 	end
-	root:CreateButton(W.Color(RED, "Delete..."), function() DeletePreset(p) end)
+	root:CreateButton(W.Color(RED, L["Delete..."]), function() DeletePreset(p) end)
 end
 
 -------------------------------------------------------------------------------
@@ -764,10 +764,10 @@ function ConfigUI.StackingInfo(c, e, r, beats, conflicts, raid)
 	local S = ns.Stacking
 	if not (r and #r.parts > 0) then
 		-- no stats to weigh: the old line, and its clashes (flask, food, hand)
-		local info = c.s or ns.Catalog.KIND_LABEL[c.k] or ""
+		local info = ns.StatText(c.s) or ns.Catalog.KIND_LABEL[c.k] or ""
 		if conflicts and not e.off then
-			info = W.Color(ORANGE, "does not stack with " .. table.concat(conflicts, ", "))
-			lines[#lines + 1] = { "Does not stack with " .. table.concat(conflicts, ", "), 1, 0.6, 0.2 }
+			info = W.Color(ORANGE, L["does not stack with %s"]:format(table.concat(conflicts, ", ")))
+			lines[#lines + 1] = { L["Does not stack with %s"]:format(table.concat(conflicts, ", ")), 1, 0.6, 0.2 }
 		end
 		return info, lines
 	end
@@ -776,9 +776,9 @@ function ConfigUI.StackingInfo(c, e, r, beats, conflicts, raid)
 		if part.by and not r.blockedBy then
 			texts[#texts + 1] = W.Color(DARK, S.PartText(part) .. " (" .. S.ShortName(part.by) .. ")")
 			if type(part.by) == "string" then
-				lines[#lines + 1] = { S.PartText(part) .. ": replaced by " .. S.ShortName(part.by), 1, 0.6, 0.2 }
+				lines[#lines + 1] = { L["%s: replaced by %s"]:format(S.PartText(part), S.ShortName(part.by)), 1, 0.6, 0.2 }
 			else
-				lines[#lines + 1] = { S.PartText(part) .. ": " .. ns.Catalog.Name(part.by) .. " gives as much or more", 1, 0.6, 0.2 }
+				lines[#lines + 1] = { L["%s: %s gives as much or more"]:format(S.PartText(part), ns.Catalog.Name(part.by)), 1, 0.6, 0.2 }
 			end
 		else
 			texts[#texts + 1] = W.Color(r.blockedBy and DARK or LIGHT, S.PartText(part))
@@ -788,15 +788,15 @@ function ConfigUI.StackingInfo(c, e, r, beats, conflicts, raid)
 	if e.off then return info, lines end
 	if r.blockedBy then
 		local name = S.ShortName(r.blockedBy)
-		info = W.Color(ORANGE, "not applied: " .. name .. " first") .. "  " .. info
-		lines[#lines + 1] = { "Not applied: " .. ns.Catalog.Name(r.blockedBy) .. " comes first (same group)", 1, 0.6, 0.2 }
+		info = W.Color(ORANGE, L["not applied: %s first"]:format(name)) .. "  " .. info
+		lines[#lines + 1] = { L["Not applied: %s comes first (same group)"]:format(ns.Catalog.Name(r.blockedBy)), 1, 0.6, 0.2 }
 	elseif beats then
-		info = info .. "  " .. W.Color(ORANGE, "(" .. table.concat(beats, ", ") .. " left out)")
-		lines[#lines + 1] = { table.concat(beats, ", ") .. " left out (same group)", 1, 0.6, 0.2 }
+		info = info .. "  " .. W.Color(ORANGE, L["(%s left out)"]:format(table.concat(beats, ", ")))
+		lines[#lines + 1] = { L["%s left out (same group)"]:format(table.concat(beats, ", ")), 1, 0.6, 0.2 }
 	elseif conflicts then
 		-- a clash outside the groups (two flasks, two Well Fed foods, one hand)
-		lines[#lines + 1] = { "Does not stack with " .. table.concat(conflicts, ", "), 1, 0.6, 0.2 }
-		info = W.Color(ORANGE, "does not stack with " .. table.concat(conflicts, ", "))
+		lines[#lines + 1] = { L["Does not stack with %s"]:format(table.concat(conflicts, ", ")), 1, 0.6, 0.2 }
+		info = W.Color(ORANGE, L["does not stack with %s"]:format(table.concat(conflicts, ", ")))
 	end
 	return info, lines
 end
@@ -809,7 +809,7 @@ function ConfigUI.StatsTooltip(owner)
 	local raid = ns.Stacking.GroupRaid()
 	local _, totals = ns.Stacking.Evaluate(ns.Stacking.PresetIds(p), raid)
 	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-	GameTooltip:SetText("What the preset gives")
+	GameTooltip:SetText(L["What the preset gives"])
 	local labels = {}
 	for label in pairs(totals) do labels[#labels + 1] = label end
 	table.sort(labels, function(a, b)
@@ -820,9 +820,9 @@ function ConfigUI.StatsTooltip(owner)
 	local pctLabels = { Crit = true, Hit = true, ["Spell hit"] = true, ["Spell crit"] = true, Dodge = true, Parry = true,
 		Block = true, Haste = true, ["Spell haste"] = true, ["Attack speed"] = true, ["Cast speed"] = true }
 	for _, label in ipairs(labels) do
-		GameTooltip:AddDoubleLine(label, string.format("%+g%s", totals[label], pctLabels[label] and "%" or ""), 1, 1, 1, 0.6, 1, 0.6)
+		GameTooltip:AddDoubleLine(L[label], string.format("%+g%s", totals[label], pctLabels[label] and "%" or ""), 1, 1, 1, 0.6, 1, 0.6)
 	end
-	if #labels == 0 then GameTooltip:AddLine("No stats from its consumables.", 0.7, 0.7, 0.7) end
+	if #labels == 0 then GameTooltip:AddLine(L["No stats from its consumables."], 0.7, 0.7, 0.7) end
 	GameTooltip:Show()
 end
 
@@ -841,11 +841,10 @@ local function WantTooltip(self)
 	local row = self.row or self:GetParent()
 	local stack = row.id and ns.Presets.StackSize(row.id)
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-	GameTooltip:SetText("Keep in bags")
-	GameTooltip:AddLine("How many to have on you. The checklist and the shopping line count what is missing "
-		.. "(from the bank, to buy or craft).", 1, 1, 1, true)
-	if stack then GameTooltip:AddLine("Stack: " .. stack, 0.7, 0.7, 0.7) end
-	GameTooltip:AddLine("- / +: a stack less or more. Shift: one by one.", 0.6, 0.6, 0.6, true)
+	GameTooltip:SetText(L["Keep in bags"])
+	GameTooltip:AddLine(L["How many to have on you. The checklist and the shopping line count what is missing (from the bank, to buy or craft)."], 1, 1, 1, true)
+	if stack then GameTooltip:AddLine(L["Stack: %s"]:format(stack), 0.7, 0.7, 0.7) end
+	GameTooltip:AddLine(L["- / +: a stack less or more. Shift: one by one."], 0.6, 0.6, 0.6, true)
 	GameTooltip:Show()
 end
 
@@ -889,31 +888,30 @@ local function ItemMenu(owner, root)
 	if not e then return end
 	local c = ns.Catalog.Get(e.id)
 	root:CreateTitle(ns.Catalog.Name(e.id))
-	local enabled = root:CreateCheckbox("Enabled", function() return not e.off end, function()
+	local enabled = root:CreateCheckbox(L["Enabled"], function() return not e.off end, function()
 		e.off = not e.off or nil
 		ns.Presets.Changed()
 	end)
 	if enabled and enabled.SetTooltip then
 		enabled:SetTooltip(function(tooltip)
-			tooltip:SetText("Enabled")
-			tooltip:AddLine("Tracked, counted in the shopping and used by the rebuff button. "
-				.. "Disabled: kept in the list, ignored.", 1, 1, 1, true)
+			tooltip:SetText(L["Enabled"])
+			tooltip:AddLine(L["Tracked, counted in the shopping and used by the rebuff button. Disabled: kept in the list, ignored."], 1, 1, 1, true)
 		end)
 	end
 	if c and ns.Catalog.WEAPON_KINDS[c.k] then
-		root:CreateRadio("Main hand", function() return e.slot ~= "oh" end, function() e.slot = "mh"; ns.Presets.Changed() end)
-		root:CreateRadio("Off hand", function() return e.slot == "oh" end, function() e.slot = "oh"; ns.Presets.Changed() end)
+		root:CreateRadio(L["Main hand"], function() return e.slot ~= "oh" end, function() e.slot = "mh"; ns.Presets.Changed() end)
+		root:CreateRadio(L["Off hand"], function() return e.slot == "oh" end, function() e.slot = "oh"; ns.Presets.Changed() end)
 	end
 	local stack = ns.Presets.StackSize(e.id)
 	if stack and stack > 1 then
-		local keep = root:CreateButton("Keep in bags")
+		local keep = root:CreateButton(L["Keep in bags"])
 		for n = 1, 4 do
 			local count = n * stack
-			keep:CreateRadio(n .. (n == 1 and " stack (" or " stacks (") .. count .. ")",
+			keep:CreateRadio((n == 1 and L["%d stack (%d)"] or L["%d stacks (%d)"]):format(n, count),
 				function() return (e.want or 0) == count end,
 				function() e.want, e.stackPending = count, nil; ns.Presets.Changed() end)
 		end
-		keep:CreateRadio("None (track only)", function() return (e.want or 0) == 0 end,
+		keep:CreateRadio(L["None (track only)"], function() return (e.want or 0) == 0 end,
 			function() e.want, e.stackPending = 0, nil; ns.Presets.Changed() end)
 	end
 	-- alternatives: its other ranks, the others of its sections
@@ -922,7 +920,7 @@ local function ItemMenu(owner, root)
 	local alts = ns.Catalog.Alternatives(e.id, inPreset, 3, ns.char.showAll)
 	local raid = ns.Stacking.GroupRaid()
 	if #alts > 0 then
-		local replace = root:CreateButton("Replace with")
+		local replace = root:CreateButton(L["Replace with"])
 		for i, sec in ipairs(alts) do
 			if i > 1 then replace:CreateDivider() end
 			replace:CreateTitle(sec.label)
@@ -940,19 +938,19 @@ local function ItemMenu(owner, root)
 	end
 	root:CreateDivider()
 	local n = #p.items
-	local top = root:CreateButton("Move to the top", function() ns.Presets.MoveItem(p, index, 1) end)
-	local bottom = root:CreateButton("Move to the bottom", function() ns.Presets.MoveItem(p, index, n) end)
+	local top = root:CreateButton(L["Move to the top"], function() ns.Presets.MoveItem(p, index, 1) end)
+	local bottom = root:CreateButton(L["Move to the bottom"], function() ns.Presets.MoveItem(p, index, n) end)
 	if index == 1 and top.SetEnabled then top:SetEnabled(false) end
 	if index == n and bottom.SetEnabled then bottom:SetEnabled(false) end
-	root:CreateButton("Wowhead link", function()
-		W.CopyBox(ns.Catalog.Name(e.id) .. " on Wowhead", "https://www.wowhead.com/forever/item=" .. e.id)
+	root:CreateButton(L["Wowhead link"], function()
+		W.CopyBox(L["%s on Wowhead"]:format(ns.Catalog.Name(e.id)), "https://www.wowhead.com/forever/item=" .. e.id)
 	end)
-	root:CreateButton("Link in chat", function()
+	root:CreateButton(L["Link in chat"], function()
 		local link = ConfigUI.ItemLink(e.id)
 		if link and ChatEdit_InsertLink and not ChatEdit_InsertLink(link) and ChatFrame_OpenChat then ChatFrame_OpenChat(link) end
 	end)
 	root:CreateDivider()
-	root:CreateButton(W.Color(RED, "Remove"), function() ns.Presets.RemoveItem(p, index) end)
+	root:CreateButton(W.Color(RED, L["Remove"]), function() ns.Presets.RemoveItem(p, index) end)
 end
 
 function ConfigUI.ItemLink(id)
@@ -1030,7 +1028,7 @@ local function CreateItemRow(parent, i)
 		if d and not ConfigUI.itemDrag then
 			local lines = {}
 			for _, l in ipairs(self:GetParent().stackLines or {}) do lines[#lines + 1] = l end
-			lines[#lines + 1] = { "Right-click: options. Drag: reorder.", 0.6, 0.6, 0.6 }
+			lines[#lines + 1] = { L["Right-click: options. Drag: reorder."], 0.6, 0.6, 0.6 }
 			W.ItemTooltip(self, d, lines)
 		end
 	end)
@@ -1149,7 +1147,7 @@ function ConfigUI.UpdateDropZone()
 	if want and zone.id ~= id then
 		zone.id = id
 		local name = ns.Catalog.GameName(id)
-		zone.text:SetText("Drop to add " .. (name or "this item"))
+		zone.text:SetText(L["Drop to add %s"]:format(name or L["this item"]))
 	end
 	if want and not zone:IsShown() then zone:Show() elseif not want and zone:IsShown() then zone:Hide(); zone.id = nil end
 end
@@ -1158,7 +1156,7 @@ local function AddTyped()
 	local f = ConfigUI.frame
 	if DropCursorItem() then return end
 	local id = ParseItem(f.itemBox:GetText())
-	if not id then return ns.Print("type an item ID, or drag an item from your bags onto the window") end
+	if not id then return ns.Print(L["type an item ID, or drag an item from your bags onto the window"]) end
 	AddItemId(id)
 	f.itemBox:SetText("")
 	f.itemBox:ClearFocus()
@@ -1247,7 +1245,7 @@ function ConfigUI.Create()
 	f.settingsPage = ConfigUI.CreateSettingsPage(f)
 	f.pages = { f.presetsPage, f.raidPage, f.settingsPage }
 	f.tabs = {}
-	for i, label in ipairs({ "Presets", "Raid buffs", "Settings" }) do
+	for i, label in ipairs({ L["Presets"], L["Raid buffs"], L["Settings"] }) do
 		local ok, tab = pcall(CreateFrame, "Button", "ShConsumsConfigTab" .. i, f, "PanelTabButtonTemplate")
 		if not ok then tab = CreateFrame("Button", "ShConsumsConfigTab" .. i, f, "UIPanelButtonTemplate"); tab:SetSize(100, 24) end
 		tab:SetText(label)
@@ -1279,8 +1277,8 @@ function ConfigUI.Create()
 	f.presetIcon:SetScript("OnClick", function(self) W.OpenMenu(self, IconMenu) end)
 	f.presetIcon:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
-		GameTooltip:SetText("Preset icon")
-		GameTooltip:AddLine("Click to choose it. Shown here, in the presets menu and on the tracker.", 1, 1, 1, true)
+		GameTooltip:SetText(L["Preset icon"])
+		GameTooltip:AddLine(L["Click to choose it. Shown here, in the presets menu and on the tracker."], 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	f.presetIcon:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1291,12 +1289,12 @@ function ConfigUI.Create()
 
 	-- how it activates: one control for the automatic flag and the forcing
 	f.mode = W.Segmented(page, {
-		{ key = "auto", label = "Auto", color = { 0.4, 0.87, 0.4 },
-			tooltip = { "Auto", "Activates by itself where its conditions match." } },
-		{ key = "off", label = "Off", color = { 1, 1, 1 },
-			tooltip = { "Off", "Never activates by itself (Forced still works)." } },
-		{ key = "forced", label = "Forced", color = { 1, 0.6, 0.2 },
-			tooltip = { "Forced", "Used everywhere, whatever the conditions, until you pick Auto or Off." } },
+		{ key = "auto", label = L["Auto"], color = { 0.4, 0.87, 0.4 },
+			tooltip = { L["Auto"], L["Activates by itself where its conditions match."] } },
+		{ key = "off", label = L["Off"], color = { 1, 1, 1 },
+			tooltip = { L["Off"], L["Never activates by itself (Forced still works)."] } },
+		{ key = "forced", label = L["Forced"], color = { 1, 0.6, 0.2 },
+			tooltip = { L["Forced"], L["Used everywhere, whatever the conditions, until you pick Auto or Off."] } },
 	}, 174, 22, function(key) ConfigUI.SetMode(key) end)
 	f.mode:SetPoint("TOPRIGHT", f.header, "TOPRIGHT", -10, -7)
 
@@ -1321,8 +1319,8 @@ function ConfigUI.Create()
 	f.linkBtn:SetScript("OnEnter", function(self)
 		ns.Link.RememberFocus() -- the chat box being typed in, before the click takes its focus
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText("Link in chat")
-		GameTooltip:AddLine("Those with the addon click it to import the preset, while you are online.", 1, 1, 1, true)
+		GameTooltip:SetText(L["Link in chat"])
+		GameTooltip:AddLine(L["Those with the addon click it to import the preset, while you are online."], 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	f.linkBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1334,8 +1332,8 @@ function ConfigUI.Create()
 	f.hTitle = f.presetBtn.label
 	f.presetBtn:HookScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
-		GameTooltip:SetText("Presets")
-		GameTooltip:AddLine("Switch preset, new, rename, duplicate, order, delete.", 1, 1, 1, true)
+		GameTooltip:SetText(L["Presets"])
+		GameTooltip:AddLine(L["Switch preset, new, rename, duplicate, order, delete."], 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	f.presetBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1353,24 +1351,22 @@ function ConfigUI.Create()
 	f.activation:SetPoint("RIGHT", f.statePill, "LEFT", -8, 0)
 	f.activation:HookScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
-		GameTooltip:SetText("Activation")
-		GameTooltip:AddLine("Where it activates by itself, with Auto: group, instance, raid size, places. "
-			.. "The first preset in the list that matches wins.", 1, 1, 1, true)
+		GameTooltip:SetText(L["Activation"])
+		GameTooltip:AddLine(L["Where it activates by itself, with Auto: group, instance, raid size, places. The first preset in the list that matches wins."], 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	f.activation:HookScript("OnLeave", function() GameTooltip:Hide() end)
 	-- no preset while other characters have some: their presets, from
 	-- the header in two clicks
-	f.prepFor = W.Button(page, PREPARE_ICON .. "Prepare for", 124, 22)
+	f.prepFor = W.Button(page, PREPARE_ICON .. L["Prepare for"], 124, 22)
 	f.prepFor:SetPoint("TOPRIGHT", f.header, "TOPRIGHT", -10, -7)
 	f.prepFor:SetScript("OnClick", function(self)
 		W.OpenMenu(self, function(_, root) ConfigUI.PrepareForMenu(root, true) end)
 	end)
 	f.prepFor:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
-		GameTooltip:SetText("Prepare for another character")
-		GameTooltip:AddLine("One of their presets: the tracker lists what they need and where to find it, "
-			.. "this character's bags included.", 1, 1, 1, true)
+		GameTooltip:SetText(L["Prepare for another character"])
+		GameTooltip:AddLine(L["One of their presets: the tracker lists what they need and where to find it, this character's bags included."], 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	f.prepFor:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1383,7 +1379,7 @@ function ConfigUI.Create()
 
 	-- body: the consumables in a panel, the title a little inside its edge
 	local x, labelX, controlX = 12, 18, 124
-	f.itemsTitle = W.Text(page, "GameFontNormal", "Consumables")
+	f.itemsTitle = W.Text(page, "GameFontNormal", L["Consumables"])
 	f.itemsTitle:SetPoint("TOPLEFT", page, "TOPLEFT", labelX, BODY_TOP - 4)
 	-- the preset's effective stats (WoWSims' stacking rules)
 	local okInfo, info = pcall(CreateFrame, "Button", nil, page, "UIPanelInfoButton")
@@ -1396,7 +1392,7 @@ function ConfigUI.Create()
 	info:SetPoint("LEFT", f.itemsTitle, "RIGHT", 3, 0)
 	info:SetScript("OnEnter", function(self) ConfigUI.StatsTooltip(self) end)
 	info:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	f.add = W.Button(page, "Add consumable", 120)
+	f.add = W.Button(page, L["Add consumable"], 120)
 	f.add:SetPoint("LEFT", f.itemsTitle, "LEFT", controlX - labelX, 0) -- clear of the info button
 	f.add:SetScript("OnClick", function(self) W.OpenMenu(self, PickerMenu) end)
 	f.itemBox = ns.Skin.Track("editbox", CreateFrame("EditBox", nil, page, "InputBoxTemplate"))
@@ -1408,13 +1404,13 @@ function ConfigUI.Create()
 	f.itemBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 	f.itemBox:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText("Other item")
-		GameTooltip:AddLine("Item ID then Enter, or drag an item from your bags onto the window.", 1, 1, 1, true)
+		GameTooltip:SetText(L["Other item"])
+		GameTooltip:AddLine(L["Item ID then Enter, or drag an item from your bags onto the window."], 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	f.itemBox:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	-- "Item ID" inside while empty
-	f.itemHint = W.Text(f.itemBox, "GameFontDisableSmall", "Item ID")
+	f.itemHint = W.Text(f.itemBox, "GameFontDisableSmall", L["Item ID"])
 	f.itemHint:SetPoint("LEFT", f.itemBox, "LEFT", 2, 0)
 	local function hint(self) f.itemHint:SetShown(self:GetText() == "" and not self:HasFocus()) end
 	f.itemBox:SetScript("OnTextChanged", hint)
@@ -1422,7 +1418,7 @@ function ConfigUI.Create()
 	f.itemBox:SetScript("OnEditFocusLost", hint)
 	f.itemBox:SetScript("OnReceiveDrag", DropCursorItem)
 	f.itemBox:SetScript("OnMouseDown", DropCursorItem)
-	f.itemAdd = W.Button(page, "Add", 44)
+	f.itemAdd = W.Button(page, L["Add"], 44)
 	f.itemBox:SetPoint("RIGHT", f.itemAdd, "LEFT", -4, 0)
 	f.itemAdd:SetScript("OnClick", AddTyped)
 
@@ -1452,7 +1448,7 @@ function ConfigUI.Create()
 	f.drop:SetFrameLevel(math.max(0, (tonumber(f.scroll:GetFrameLevel()) or 1) - 1))
 	f.drop:SetScript("OnReceiveDrag", DropCursorItem)
 	f.drop:SetScript("OnClick", DropCursorItem)
-	f.empty = W.Text(f.content, "GameFontDisable", "No consumable yet: Add consumable, or drop an item here.")
+	f.empty = W.Text(f.content, "GameFontDisable", L["No consumable yet: Add consumable, or drop an item here."])
 	f.empty:SetPoint("TOPLEFT", 4, -6)
 
 	-- an item on the cursor: the whole consumables area becomes a drop zone,
@@ -1480,23 +1476,22 @@ function ConfigUI.Create()
 	-- footer: the selected preset's shopping
 	f.footer = CreateFooter(page)
 	-- footer: the shopping (where the character is: in the activation menu)
-	f.shopTitle = W.Text(f.footer, "GameFontNormal", "Shopping")
+	f.shopTitle = W.Text(f.footer, "GameFontNormal", L["Shopping"])
 	f.shopTitle:SetPoint("LEFT", f.footer, "LEFT", 10, 0)
 	f.shop = W.Text(f.footer, "GameFontHighlightSmall")
 	f.shop:SetPoint("LEFT", f.shopTitle, "RIGHT", 8, 0)
 	f.bankSeen = W.Text(f.footer, "GameFontDisableSmall")
 	f.bankSeen:SetPoint("LEFT", f.shop, "RIGHT", 8, 0)
-	f.footHint = W.Text(f.footer, "GameFontDisableSmall", "Open this window any time with /cons, or the gear on the tracker.")
+	f.footHint = W.Text(f.footer, "GameFontDisableSmall", L["Open this window any time with /cons, or the gear on the tracker."])
 	f.footHint:SetPoint("LEFT", f.footer, "LEFT", 10, 0)
 	-- Prepare: the tracker lists what to get for this preset (a bag beside
 	-- the word)
-	f.shopOpen = W.Button(f.footer, PREPARE_ICON .. "Prepare", 132, 22)
+	f.shopOpen = W.Button(f.footer, PREPARE_ICON .. L["Prepare"], 132, 22)
 	f.shopOpen:SetPoint("RIGHT", f.footer, "RIGHT", -24, 0) -- clear of the resize grip
 	f.shopOpen:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText("Prepare")
-		GameTooltip:AddLine("The tracker lists this preset's consumables with what is missing and where to "
-			.. "find it: bank, mail, your other characters, or to get. Until you stop or enter an instance.", 1, 1, 1, true)
+		GameTooltip:SetText(L["Prepare"])
+		GameTooltip:AddLine(L["The tracker lists this preset's consumables with what is missing and where to find it: bank, mail, your other characters, or to get. Until you stop or enter an instance."], 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	f.shopOpen:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1563,8 +1558,8 @@ function ConfigUI.CreateResizeGrip(f)
 	end)
 	grip:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText("Drag to resize")
-		GameTooltip:AddLine("Right-click: default height", 1, 1, 1)
+		GameTooltip:SetText(L["Drag to resize"])
+		GameTooltip:AddLine(L["Right-click: default height"], 1, 1, 1)
 		GameTooltip:Show()
 	end)
 	grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1610,20 +1605,20 @@ end
 -- "12/20 ready, 3 in bank, 5 to get"
 local function ShoppingText(p)
 	local c = ns.Presets.ShoppingCounts(p)
-	if c.total == 0 then return W.Color(GREY, "set how many to keep in bags") end
-	local parts = { W.Color(c.ready == c.total and GREEN or "ffffff", c.ready .. "/" .. c.total .. " ready") }
-	if c.bank > 0 then parts[#parts + 1] = W.Color(ORANGE, c.bank .. " in bank") end
-	if c.mail > 0 then parts[#parts + 1] = W.Color(ORANGE, c.mail .. " in mail") end
-	if c.alt > 0 then parts[#parts + 1] = W.Color(ORANGE, c.alt .. " on alts") end
-	if c.get > 0 then parts[#parts + 1] = W.Color(RED, c.get .. " to get") end
-	if c.farm > 0 then parts[#parts + 1] = W.Color("8888ff", c.farm .. " to farm") end
+	if c.total == 0 then return W.Color(GREY, L["set how many to keep in bags"]) end
+	local parts = { W.Color(c.ready == c.total and GREEN or "ffffff", L["%d/%d ready"]:format(c.ready, c.total)) }
+	if c.bank > 0 then parts[#parts + 1] = W.Color(ORANGE, L["%d in bank"]:format(c.bank)) end
+	if c.mail > 0 then parts[#parts + 1] = W.Color(ORANGE, L["%d in mail"]:format(c.mail)) end
+	if c.alt > 0 then parts[#parts + 1] = W.Color(ORANGE, L["%d on alts"]:format(c.alt)) end
+	if c.get > 0 then parts[#parts + 1] = W.Color(RED, L["%d to get"]:format(c.get)) end
+	if c.farm > 0 then parts[#parts + 1] = W.Color("8888ff", L["%d to farm"]:format(c.farm)) end
 	return table.concat(parts, ", ")
 end
 
 -- "Raid group · Raid instance", "Anywhere", "Manual only"
 local function ActivationText(p)
 	local text = ns.Context.DescribeCond(p.cond)
-	if text == "anywhere" then return "Anywhere" end
+	if ns.Context.IsAny(p.cond) then return L["Anywhere"] end
 	return (text:gsub(", ", " · "))
 end
 
@@ -1649,22 +1644,22 @@ function ConfigUI.Refresh()
 	f.prepFor:SetShown(not hasPreset and #ConfigUI.OthersPresets() > 0)
 	if not p then return ConfigUI.RefreshNoPreset() end
 	local preparingThis = ns.char.preparing == p.id and not ns.Presets.PreparingFor()
-	f.shopOpen:SetText(PREPARE_ICON .. (preparingThis and "Stop preparing" or "Prepare"))
+	f.shopOpen:SetText(PREPARE_ICON .. (preparingThis and L["Stop preparing"] or L["Prepare"]))
 	f.presetBtn:SetText(p.name)
 	f.presetIcon.icon:SetTexture(ConfigUI.PresetIcon(p))
 	f.mode:SetValue(ns.char.forced == p.id and "forced" or (p.auto and "auto" or "off"))
 	-- state: active (or forced), matching but behind another preset, not here, off
 	local label, color
 	if preparingThis then
-		label, color = "Preparing", { 1, 0.82, 0 }
+		label, color = L["Preparing"], { 1, 0.82, 0 }
 	elseif p == active then
-		label, color = how == "forced" and "Forced" or "Active", how == "forced" and { 1, 0.6, 0.2 } or { 0.4, 0.87, 0.4 }
+		label, color = how == "forced" and L["Forced"] or L["Active"], how == "forced" and { 1, 0.6, 0.2 } or { 0.4, 0.87, 0.4 }
 	elseif not p.auto then
-		label, color = "Off", { 0.6, 0.6, 0.6 }
+		label, color = L["Off"], { 0.6, 0.6, 0.6 }
 	elseif ns.Context.Matches(p.cond) then
-		label, color = "Behind another preset", { 0.85, 0.85, 0.5 }
+		label, color = L["Behind another preset"], { 0.85, 0.85, 0.5 }
 	else
-		label, color = "Not here", { 0.6, 0.6, 0.6 }
+		label, color = L["Not here"], { 0.6, 0.6, 0.6 }
 	end
 	f.statePill.text:SetText(label)
 	f.statePill.text:SetTextColor(color[1], color[2], color[3])
@@ -1697,10 +1692,10 @@ function ConfigUI.Refresh()
 		row.stackLines = lines
 		-- weapon stones and oils: the hand, set from the right-click menu
 		if c and ns.Catalog.WEAPON_KINDS[c.k] then
-			info = W.Color(GOLD, e.slot == "oh" and "Off hand" or "Main hand") .. "  " .. info
+			info = W.Color(GOLD, e.slot == "oh" and L["Off hand"] or L["Main hand"]) .. "  " .. info
 		end
-		if e.off then info = W.Color(GREY, "disabled (right-click to enable)")
-		elseif not ns.Presets.ForMyClass(e.id) then info = W.Color(GREY, "not for your class: left out here") end
+		if e.off then info = W.Color(GREY, L["disabled (right-click to enable)"])
+		elseif not ns.Presets.ForMyClass(e.id) then info = W.Color(GREY, L["not for your class: left out here"]) end
 		row.info:SetText(info)
 		if not row.want:HasFocus() then row.want:SetText(tostring(e.want or 0)) end
 		row:Show()
@@ -1710,20 +1705,20 @@ function ConfigUI.Refresh()
 	f.empty:SetShown(#p.items == 0)
 
 	f.shop:SetText(ShoppingText(p))
-	f.bankSeen:SetText(ns.char.bankSeen and "" or W.Color(ORANGE, "open your bank once to count it"))
+	f.bankSeen:SetText(ns.char.bankSeen and "" or W.Color(ORANGE, L["open your bank once to count it"]))
 end
 
 -------------------------------------------------------------------------------
 -- Options page (second tab): three sections in panels
 -------------------------------------------------------------------------------
 local function RolesMenu(owner, root)
-	root:CreateRadio("My talents (" .. (function()
+	root:CreateRadio(L["My talents (%s)"]:format((function()
 		local names = {}
 		for _, r in ipairs(ns.Catalog.ROLES) do if ns.Catalog.SpecRoles()[r.key] then names[#names + 1] = r.label end end
 		return table.concat(names, ", ")
-	end)() .. ")", function() return ns.char.roles == nil end, function() ns.char.roles = nil; ConfigUI.RefreshSettings() end)
+	end)()), function() return ns.char.roles == nil end, function() ns.char.roles = nil; ConfigUI.RefreshSettings() end)
 	root:CreateDivider()
-	root:CreateTitle("Or these roles")
+	root:CreateTitle(L["Or these roles"])
 	for _, r in ipairs(ns.Catalog.ROLES) do
 		root:CreateCheckbox(r.label, function() return ns.char.roles ~= nil and ns.char.roles[r.key] or false end, function()
 			-- from "My talents": a choice by hand starts with the role clicked
@@ -1738,7 +1733,7 @@ end
 
 local function PlacementMenu(_, root)
 	local s = ns.settings
-	for _, e in ipairs({ { "sheet", "Beside the character sheet" }, { "float", "Floating (drag it to move it)" } }) do
+	for _, e in ipairs({ { "sheet", L["Beside the character sheet"] }, { "float", L["Floating (drag it to move it)"] } }) do
 		root:CreateRadio(e[2], function() return s.placement == e[1] end, function()
 			s.placement = e[1]; ns.TrackerUI.Place(); ns.TrackerUI.Refresh(); ConfigUI.RefreshSettings()
 		end)
@@ -1747,25 +1742,25 @@ end
 
 -- Share of a buff's duration under which it is due again.
 local SHARES = {
-	{ 20, "1/20 of its duration (3 min of 1 h)" },
-	{ 12, "1/12 of its duration (5 min of 1 h)" },
-	{ 6, "1/6 of its duration (10 min of 1 h)" },
-	{ 4, "1/4 of its duration (15 min of 1 h)" },
+	{ 20, L["1/20 of its duration (3 min of 1 h)"] },
+	{ 12, L["1/12 of its duration (5 min of 1 h)"] },
+	{ 6, L["1/6 of its duration (10 min of 1 h)"] },
+	{ 4, L["1/4 of its duration (15 min of 1 h)"] },
 }
-local SHARE_LABEL = { [20] = "1/20 of its duration", [12] = "1/12 of its duration", [6] = "1/6 of its duration",
-	[4] = "1/4 of its duration" }
+local SHARE_LABEL = { [20] = L["1/20 of its duration"], [12] = L["1/12 of its duration"], [6] = L["1/6 of its duration"],
+	[4] = L["1/4 of its duration"] }
 
-local MINIMUMS = { { 0, "no minimum" }, { 60, "1 min" }, { 120, "2 min" }, { 180, "3 min" }, { 300, "5 min" } }
+local MINIMUMS = { { 0, L["no minimum"] }, { 60, L["1 min"] }, { 120, L["2 min"] }, { 180, L["3 min"] }, { 300, L["5 min"] } }
 
 local function WarnMenu(_, root)
-	root:CreateTitle("Due again (orange, rebuff button) under")
+	root:CreateTitle(L["Due again (orange, rebuff button) under"])
 	for _, m in ipairs(SHARES) do
 		root:CreateRadio(m[2], function() return (ns.settings.refreshShare or 12) == m[1] end, function()
 			ns.settings.refreshShare = m[1]; ns.TrackerUI.Refresh(); ns.Rebuff.Refresh(); ConfigUI.RefreshSettings()
 		end)
 	end
 	root:CreateDivider()
-	root:CreateTitle("and at least")
+	root:CreateTitle(L["and at least"])
 	for _, m in ipairs(MINIMUMS) do
 		root:CreateRadio(m[2], function() return (ns.settings.refreshMin or 120) == m[1] end, function()
 			ns.settings.refreshMin = m[1]; ns.TrackerUI.Refresh(); ns.Rebuff.Refresh(); ConfigUI.RefreshSettings()
@@ -1796,9 +1791,9 @@ local function ChoiceMenu(field, choices)
 end
 
 local LOOK_CHOICES = {
-	side = { { "right", "Right of the character sheet" }, { "left", "Left of the character sheet" } },
-	rebuffAnchor = { { "below", "Below the tracker" }, { "above", "Above the tracker" },
-		{ "left", "Left of the tracker" }, { "right", "Right of the tracker" } },
+	side = { { "right", L["Right of the character sheet"] }, { "left", L["Left of the character sheet"] } },
+	rebuffAnchor = { { "below", L["Below the tracker"] }, { "above", L["Above the tracker"] },
+		{ "left", L["Left of the tracker"] }, { "right", L["Right of the tracker"] } },
 }
 
 local function ChoiceText(field)
@@ -1855,13 +1850,13 @@ function ConfigUI.ResetSection(which, all)
 end
 local function ResetMenu(which, name, lookText, allText)
 	return function(_, root)
-		root:CreateTitle("Reset the " .. name)
-		root:CreateButton("Look and position", function()
-			W.Confirm("Back to the default look and position of the " .. name .. "?\n" .. lookText,
+		root:CreateTitle(L["Reset the %s"]:format(name))
+		root:CreateButton(L["Look and position"], function()
+			W.Confirm(L["Back to the default look and position of the %s?"]:format(name) .. "\n" .. lookText,
 				function() ConfigUI.ResetSection(which, false) end)
 		end)
-		root:CreateButton("Everything in this section", function()
-			W.Confirm("Back to the defaults for everything in " .. name .. "?\n" .. allText,
+		root:CreateButton(L["Everything in this section"], function()
+			W.Confirm(L["Back to the defaults for everything in %s?"]:format(name) .. "\n" .. allText,
 				function() ConfigUI.ResetSection(which, true) end)
 		end)
 	end
@@ -1902,7 +1897,7 @@ local function Section(content, title, y, width)
 	s.panel:SetWidth(width)
 	-- a small "Reset" at the right of the heading: its menu (what to reset)
 	function s:Reset(menu)
-		local b = W.Button(content, "Reset", 64, 18)
+		local b = W.Button(content, L["Reset"], 64, 18)
 		b:SetPoint("BOTTOMRIGHT", self.panel, "TOPRIGHT", 0, 6)
 		b:SetScript("OnClick", function(btn) W.OpenMenu(btn, menu) end)
 		self.reset = b
@@ -1971,15 +1966,14 @@ local function SaveKeys()
 end
 
 function ConfigUI.BindKey(command, key)
-	if ns.InCombat() then ns.Print("key bindings cannot change in combat"); return false end
+	if ns.InCombat() then ns.Print(L["key bindings cannot change in combat"]); return false end
 	-- the command's keys go; the new key leaves its previous action
 	local previous = key and GetBindingAction and GetBindingAction(key)
 	for _, old in ipairs({ GetBindingKey(command) }) do SetBinding(old) end
 	if key then
 		SetBinding(key, command)
 		if previous and previous ~= "" and previous ~= command then
-			ns.Print(KeyText(key) .. " was bound to " .. ((GetBindingName and GetBindingName(previous)) or previous)
-				.. ", now to the rebuff button")
+			ns.Print(L["%s was bound to %s, now to the rebuff button"], KeyText(key), (GetBindingName and GetBindingName(previous)) or previous)
 		end
 	end
 	SaveKeys()
@@ -2005,9 +1999,9 @@ local function KeyBinder(parent, command, width)
 			return Stop(self)
 		end
 		if button == "RightButton" then return Bind(self, nil) end
-		if ns.InCombat() then return ns.Print("key bindings cannot change in combat") end
+		if ns.InCombat() then return ns.Print(L["key bindings cannot change in combat"]) end
 		self.capturing = true
-		self:SetText(W.Color("ffd100", "Press a key..."))
+		self:SetText(W.Color("ffd100", L["Press a key..."]))
 		self:EnableKeyboard(true)
 		if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(false) end
 		self:SetScript("OnKeyDown", function(_, key)
@@ -2029,16 +2023,16 @@ local function KeyBinder(parent, command, width)
 	b:SetScript("OnHide", function(self) if self.capturing then Stop(self) end end)
 	b:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText("Rebuff key")
-		GameTooltip:AddLine("Click, then press a key (with Shift, Ctrl or Alt if you like) or a side mouse button.", 1, 1, 1, true)
-		GameTooltip:AddLine("Escape: cancel. Right-click: unbind.", 0.7, 0.7, 0.7, true)
+		GameTooltip:SetText(L["Rebuff key"])
+		GameTooltip:AddLine(L["Click, then press a key (with Shift, Ctrl or Alt if you like) or a side mouse button."], 1, 1, 1, true)
+		GameTooltip:AddLine(L["Escape: cancel. Right-click: unbind."], 0.7, 0.7, 0.7, true)
 		GameTooltip:Show()
 	end)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	function b:Refresh()
 		if self.capturing then return end
 		local key = GetBindingKey and GetBindingKey(command)
-		self:SetText(key and KeyText(key) or W.Color(GREY, "Not bound"))
+		self:SetText(key and KeyText(key) or W.Color(GREY, L["Not bound"]))
 	end
 	return b
 end
@@ -2050,9 +2044,9 @@ function ConfigUI.CreateSettingsPage(f)
 	local o = {}
 	ConfigUI.options, ConfigUI.look = o, o -- one page (the names kept for older code)
 
-	o.title = W.Text(page, "GameFontNormalLarge", "Settings")
+	o.title = W.Text(page, "GameFontNormalLarge", L["Settings"])
 	o.title:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -28)
-	o.sub = W.Text(page, "GameFontHighlightSmall", "General, tracker and rebuff button")
+	o.sub = W.Text(page, "GameFontHighlightSmall", L["General, tracker and rebuff button"])
 	o.sub:SetPoint("TOPLEFT", o.title, "BOTTOMLEFT", 0, -3)
 
 	local scroll = ns.Skin.Track("scroll", CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate"))
@@ -2071,66 +2065,65 @@ function ConfigUI.CreateSettingsPage(f)
 
 	-- general: the style (classic, or EllesmereUI's look for its users) and
 	-- what the item picker offers
-	local s = Section(content, "General", y, sw)
+	local s = Section(content, L["General"], y, sw)
 	o.style = W.DropButton(s.panel, DROP_W, function(_, root)
-		root:CreateRadio("Classic", function() return not ns.Skin.Wanted() end, function()
+		root:CreateRadio(L["Classic"], function() return not ns.Skin.Wanted() end, function()
 			o.needReload = ns.Skin.SetStyle("classic") or nil
 			ConfigUI.RefreshSettings()
 		end)
-		local eui = root:CreateRadio("EllesmereUI", function() return ns.Skin.Wanted() end, function()
+		local eui = root:CreateRadio(L["EllesmereUI"], function() return ns.Skin.Wanted() end, function()
 			o.needReload = nil
 			ns.Skin.SetStyle("ellesmere")
 			ConfigUI.RefreshSettings()
 		end)
 		if ns.Skin.Unavailable() and eui and eui.SetEnabled then eui:SetEnabled(false) end
 	end)
-	s:Row("Look", o.style)
-	o.reload = W.Button(s.panel, "Reload UI", 100, 22)
+	s:Row(L["Look"], o.style)
+	o.reload = W.Button(s.panel, L["Reload UI"], 100, 22)
 	o.reload:SetPoint("LEFT", o.style, "RIGHT", 6, 0)
 	o.reload:SetScript("OnClick", function() ReloadUI() end)
 	o.styleHint = s:Add(W.Text(s.panel, "GameFontDisableSmall"), 30)
 	o.styleHint:SetWidth(sw - 24) -- no preview in this section: the full width
 	o.styleHint:SetJustifyH("LEFT")
-	o.minimap = s:Check(W.Check(s.panel, "Show the minimap button", function(checked)
+	o.minimap = s:Check(W.Check(s.panel, L["Show the minimap button"], function(checked)
 		ns.Minimap.SetShown(checked)
 	end))
-	s:Sep("Item picker")
+	s:Sep(L["Item picker"])
 	o.roles = W.DropButton(s.panel, DROP_W, RolesMenu)
-	s:Row("Offers for", o.roles)
-	o.showAll = s:Check(W.Check(s.panel, "Show all consumables (every class, role, rank and level)", function(checked)
+	s:Row(L["Offers for"], o.roles)
+	o.showAll = s:Check(W.Check(s.panel, L["Show all consumables (every class, role, rank and level)"], function(checked)
 		ns.char.showAll = checked or nil
 		ConfigUI.RefreshSettings()
 	end))
-	o.lower = s:Check(W.Check(s.panel, "Show lower ranks", function(checked)
+	o.lower = s:Check(W.Check(s.panel, L["Show lower ranks"], function(checked)
 		ns.char.allLevels = checked or nil
 		ConfigUI.RefreshSettings()
 	end))
-	o.generalHelp = s:Help("Look: the classic look, or EllesmereUI's for its users.",
-		"Item picker: the list behind Add consumable in the Presets tab. It offers what suits your roles "
-		.. "(from your talents, or chosen here) and the best ranks for your level; Show all lifts every filter.",
-		"Minimap button: also in minimap button collectors and info bars (Titan Panel...).")
+	o.generalHelp = s:Help(L["Look: the classic look, or EllesmereUI's for its users."],
+		L["Item picker: the list behind Add consumable in the Presets tab. It offers what suits your roles (from your talents, or chosen here) and the best ranks for your level; Show all lifts every filter."],
+		L["Minimap button: also in minimap button collectors and info bars (Titan Panel...)."])
 	y = s:Done()
 
 	-- tracker: where, when, and how it looks
-	s = Section(content, "Tracker", y, sw)
+	s = Section(content, L["Tracker"], y, sw)
 	-- shown or not (the minimap button's right-click does both)
-	o.trackerShown = s:Check(W.Check(s.panel, "Show the tracker on this character", function(checked)
+	o.trackerShown = s:Check(W.Check(s.panel, L["Show the tracker on this character"], function(checked)
 		ns.SetHidden(not checked, nil)
 	end))
-	o.hideNoPreset = s:Check(W.Check(s.panel, "Hide the tracker and the rebuff button when no preset is active", function(checked)
+	o.hideNoPreset = s:Check(W.Check(s.panel, L["Hide the tracker and the rebuff button when no preset is active"], function(checked)
 		ns.settings.hideNoPreset = checked or nil
 		ns.TrackerUI.Refresh()
 		ns.Rebuff.Refresh()
 		ConfigUI.RefreshSettings()
 	end))
 	-- where: docked (its side) or floating (growth, lock, combat)
-	s:Sep("Position")
+	s:Sep(L["Position"])
 	o.placement = W.DropButton(s.panel, DROP_W, PlacementMenu)
-	s:Row("Placement", o.placement)
+	s:Row(L["Placement"], o.placement)
 	o.side = W.DropButton(s.panel, DROP_W, ChoiceMenu("side", LOOK_CHOICES.side))
-	s:Row("Docked on the", o.side)
+	s:Row(L["Docked on the"], o.side)
 	o.grow = W.DropButton(s.panel, DROP_W, function(_, root)
-		for _, c in ipairs({ { "down", "Downward (the top stays)" }, { "up", "Upward (the bottom stays)" } }) do
+		for _, c in ipairs({ { "down", L["Downward (the top stays)"] }, { "up", L["Upward (the bottom stays)"] } }) do
 			root:CreateRadio(c[2], function() return ns.Look().grow == c[1] end, function()
 				ns.Look().grow = c[1]
 				ns.TrackerUI.SavePosition() -- same place on screen, held by the other edge
@@ -2138,81 +2131,76 @@ function ConfigUI.CreateSettingsPage(f)
 			end)
 		end
 	end)
-	s:Row("Floating tracker grows", o.grow)
-	o.lock = s:Check(W.Check(s.panel, "Lock the floating tracker", function(checked)
+	s:Row(L["Floating tracker grows"], o.grow)
+	o.lock = s:Check(W.Check(s.panel, L["Lock the floating tracker"], function(checked)
 		ns.settings.trackerLocked = checked
 		ConfigUI.RefreshSettings()
 	end))
-	o.hideInCombat = s:Check(Look(s.panel, "Hide the floating tracker in combat", "hideInCombat"))
+	o.hideInCombat = s:Check(Look(s.panel, L["Hide the floating tracker in combat"], "hideInCombat"))
 	-- what it lists
-	s:Sep("Content")
-	o.onlyDue = s:Check(Look(s.panel, "Show only what needs a refresh (hides when all is up)", "onlyDue"))
+	s:Sep(L["Content"])
+	o.onlyDue = s:Check(Look(s.panel, L["Show only what needs a refresh (hides when all is up)"], "onlyDue"))
 	o.warn = W.DropButton(s.panel, DROP_W, WarnMenu)
-	s:Row("Refresh a buff under", o.warn)
-	o.showTitle = s:Check(Look(s.panel, "Show the title (preset name, settings button)", "showTitle"))
-	o.shopCapital = s:Check(Look(s.panel, "Show the shopping line in capital cities only", "shopCapitalOnly"))
+	s:Row(L["Refresh a buff under"], o.warn)
+	o.showTitle = s:Check(Look(s.panel, L["Show the title (preset name, settings button)"], "showTitle"))
+	o.shopCapital = s:Check(Look(s.panel, L["Show the shopping line in capital cities only"], "shopCapitalOnly"))
 	-- how it looks
-	s:Sep("Look")
-	o.compact = s:Check(Look(s.panel, "Use the compact layout (icons and times only)", "compact"))
+	s:Sep(L["Look"])
+	o.compact = s:Check(Look(s.panel, L["Use the compact layout (icons and times only)"], "compact"))
 	o.scale = LookSlider(s.panel, "scale", 0.5, 2, 0.05, function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
-	s:Row("Scale", o.scale)
+	s:Row(L["Scale"], o.scale)
 	o.width = LookSlider(s.panel, "width", 150, 360, 2, function(v) return string.format("%d px", math.floor(v + 0.5)) end)
-	s:Row("Width", o.width)
+	s:Row(L["Width"], o.width)
 	o.bg = W.Swatch(s.panel, function() return ns.Look().bg end, function(c) ns.Look().bg = c; ns.TrackerUI.ApplyLook() end)
-	s:Row("Background", o.bg)
+	s:Row(L["Background"], o.bg)
 	o.border = W.Swatch(s.panel, function() return ns.Look().border end, function(c) ns.Look().border = c; ns.TrackerUI.ApplyLook() end)
-	o.borderShown = Look(s.panel, "shown", "borderShown")
+	o.borderShown = Look(s.panel, L["shown"], "borderShown")
 	o.borderShown:SetPoint("LEFT", o.border, "RIGHT", 10, 0)
-	s:Row("Border", o.border)
-	o.trackerReset = s:Reset(ResetMenu("tracker", "tracker",
-		"Colors, border, scale, width, docked side, growth, title, compact layout, floating position.",
-		"Its look and position, and placement, lock, refresh threshold, only what needs a refresh, hiding "
-		.. "in combat or without a preset, shopping line. The raid buffs keep their tab's choices."))
-	o.trackerHelp = s:Help("The active preset's consumables with their time left, and the raid buffs in a group.",
-		"Beside the character sheet (shown with it) or floating anywhere. A missing consumable stays greyed "
-		.. "with the count in your bags; click a line to use it out of combat.",
-		"A buff turns orange when it needs a refresh (Refresh a buff under).")
+	s:Row(L["Border"], o.border)
+	o.trackerReset = s:Reset(ResetMenu("tracker", L["tracker"],
+		L["Colors, border, scale, width, docked side, growth, title, compact layout, floating position."],
+		L["Its look and position, and placement, lock, refresh threshold, only what needs a refresh, hiding in combat or without a preset, shopping line. The raid buffs keep their tab's choices."]))
+	o.trackerHelp = s:Help(L["The active preset's consumables with their time left, and the raid buffs in a group."],
+		L["Beside the character sheet (shown with it) or floating anywhere. A missing consumable stays greyed with the count in your bags; click a line to use it out of combat."],
+		L["A buff turns orange when it needs a refresh (Refresh a buff under)."])
 	y = s:Done()
 
 	-- rebuff button
-	s = Section(content, "Rebuff button", y, sw)
-	o.rebuff = s:Check(W.Check(s.panel, "Show the rebuff button on this character", function(checked)
+	s = Section(content, L["Rebuff button"], y, sw)
+	o.rebuff = s:Check(W.Check(s.panel, L["Show the rebuff button on this character"], function(checked)
 		ns.SetHidden(nil, not checked)
 	end))
 	o.bindKey = KeyBinder(s.panel, REBUFF_COMMAND, DROP_W)
-	s:Row("Key", o.bindKey)
-	o.rebuffConfirm = s:Check(W.Check(s.panel, "Outside instances, ask before the first use", function(checked)
+	s:Row(L["Key"], o.bindKey)
+	o.rebuffConfirm = s:Check(W.Check(s.panel, L["Outside instances, ask before the first use"], function(checked)
 		ns.settings.rebuffConfirmWorld = checked
 	end))
-	s:Sep("Position")
+	s:Sep(L["Position"])
 	o.rebuffPlace = W.DropButton(s.panel, DROP_W, function(_, root)
-		for _, e in ipairs({ { "free", "Free (drag its header)" }, { "tracker", "With the tracker (shown with it)" } }) do
+		for _, e in ipairs({ { "free", L["Free (drag its header)"] }, { "tracker", L["With the tracker (shown with it)"] } }) do
 			root:CreateRadio(e[2], function() return ns.settings.rebuffPlacement == e[1] end, function()
 				ns.settings.rebuffPlacement = e[1]; ns.Rebuff.Place(); ns.Rebuff.Refresh(); ConfigUI.RefreshSettings()
 			end)
 		end
 	end)
-	s:Row("Placement", o.rebuffPlace)
+	s:Row(L["Placement"], o.rebuffPlace)
 	o.anchor = W.DropButton(s.panel, DROP_W, ChoiceMenu("rebuffAnchor", LOOK_CHOICES.rebuffAnchor))
-	s:Row("Side of the tracker", o.anchor)
-	o.rebuffLock = s:Check(W.Check(s.panel, "Lock it", function(checked) ns.settings.rebuffLocked = checked end))
-	o.rebuffResetPos = W.Button(s.panel, "Reset position", 120, 22)
+	s:Row(L["Side of the tracker"], o.anchor)
+	o.rebuffLock = s:Check(W.Check(s.panel, L["Lock it"], function(checked) ns.settings.rebuffLocked = checked end))
+	o.rebuffResetPos = W.Button(s.panel, L["Reset position"], 120, 22)
 	o.rebuffResetPos:SetPoint("LEFT", o.rebuffLock, "LEFT", CONTROL_X - 8, 0)
 	o.rebuffResetPos:SetScript("OnClick", function() ns.Rebuff.ResetPosition() end)
-	s:Sep("Look")
+	s:Sep(L["Look"])
 	o.size = LookSlider(s.panel, "rebuffSize", 24, 80, 2, function(v) return string.format("%d px", math.floor(v + 0.5)) end)
-	s:Row("Size", o.size)
-	o.header = s:Check(Look(s.panel, "Show the header (drag, close); without it, right-drag moves it", "rebuffHeader"))
-	o.preview = s:Check(Look(s.panel, "Show the next one (small icon)", "rebuffPreview"))
-	o.rebuffReset = s:Reset(ResetMenu("rebuff", "rebuff button",
-		"Size, side of the tracker, header, next one icon, free position.",
-		"Its look and position, and enabled, asking outside instances, placement and lock. The key stays bound."))
-	o.rebuffHelp = s:Help("One button, or its key, for all the rebuffs: each press uses the next consumable due "
-		.. "in the active preset, out of combat.",
-		"Order: first the instant buffs that would cancel a meal (scrolls, rums, chili...), then weapon stones "
-		.. "and oils (standing), then the food, then elixirs and flasks while eating.",
-		"Shown only when something is due. The cooldown on the icon tells when a press works again; when the "
-		.. "game asks to replace a weapon enchant, the next press confirms it.")
+	s:Row(L["Size"], o.size)
+	o.header = s:Check(Look(s.panel, L["Show the header (drag, close); without it, right-drag moves it"], "rebuffHeader"))
+	o.preview = s:Check(Look(s.panel, L["Show the next one (small icon)"], "rebuffPreview"))
+	o.rebuffReset = s:Reset(ResetMenu("rebuff", L["rebuff button"],
+		L["Size, side of the tracker, header, next one icon, free position."],
+		L["Its look and position, and enabled, asking outside instances, placement and lock. The key stays bound."]))
+	o.rebuffHelp = s:Help(L["One button, or its key, for all the rebuffs: each press uses the next consumable due in the active preset, out of combat."],
+		L["Order: first the instant buffs that would cancel a meal (scrolls, rums, chili...), then weapon stones and oils (standing), then the food, then elixirs and flasks while eating."],
+		L["Shown only when something is due. The cooldown on the icon tells when a press works again; when the game asks to replace a weapon enchant, the next press confirms it."])
 	y = s:Done()
 
 	content:SetHeight(y - 6) -- no empty space under the last section
@@ -2246,7 +2234,7 @@ function ConfigUI.CreateDrawer(f, page, o)
 		h:SetPoint("TOPLEFT", anchor, rel, x, y)
 		return h
 	end
-	o.trackerCaption = W.Heading(d, "Tracker")
+	o.trackerCaption = W.Heading(d, L["Tracker"])
 	o.trackerCaption:SetPoint("TOPLEFT", d, "TOPLEFT", 12, -12)
 	o.trackerCaption.line:SetWidth(room)
 	o.trackerScale = W.Text(d, "GameFontDisableSmall")
@@ -2254,7 +2242,7 @@ function ConfigUI.CreateDrawer(f, page, o)
 	o.trackerPreview = ns.TrackerUI.CreatePreview(d)
 	o.trackerPreview:SetPoint("TOPLEFT", Holder(o.trackerCaption, "BOTTOMLEFT", 0, -10), "TOPLEFT", 0, 0)
 	o.trackerRoom = room
-	o.rebuffCaption = W.Heading(d, "Rebuff button")
+	o.rebuffCaption = W.Heading(d, L["Rebuff button"])
 	o.rebuffCaption:SetPoint("TOPLEFT", o.trackerPreview, "BOTTOMLEFT", 0, -18)
 	o.rebuffCaption.line:SetWidth(room)
 	o.rebuffPreview = ns.Rebuff.CreatePreview(d)
@@ -2271,26 +2259,26 @@ function ConfigUI.RefreshSettings()
 	local names = {}
 	local roles = ns.Catalog.ActiveRoles()
 	for _, r in ipairs(ns.Catalog.ROLES) do if roles[r.key] then names[#names + 1] = r.label end end
-	o.roles:SetText(ns.char.roles == nil and "My talents" or (#names > 0 and table.concat(names, ", ") or "nothing"))
+	o.roles:SetText(ns.char.roles == nil and L["My talents"] or (#names > 0 and table.concat(names, ", ") or L["nothing"]))
 	o.showAll:SetChecked(ns.char.showAll)
 	o.minimap:SetChecked(not (ns.settings.minimap and ns.settings.minimap.hide))
 	o.lower:SetChecked(ns.char.allLevels)
 	o.lower:SetEnabled(not ns.char.showAll) -- "Show all" includes the lower ranks
 	-- tracker
 	o.trackerShown:SetChecked(not ns.TrackerHidden())
-	o.placement:SetText(s.placement == "float" and "Floating" or "Beside the character sheet")
+	o.placement:SetText(s.placement == "float" and L["Floating"] or L["Beside the character sheet"])
 	o.side:SetText(ChoiceText("side"))
 	o.side:SetEnabled(s.placement == "sheet")
 	o.lock:SetChecked(s.trackerLocked)
 	o.lock:SetEnabled(s.placement == "float")
 	o.hideInCombat:SetChecked(look.hideInCombat)
 	o.hideInCombat:SetEnabled(s.placement == "float")
-	o.grow:SetText(look.grow == "up" and "Upward (the bottom stays)" or "Downward (the top stays)")
+	o.grow:SetText(look.grow == "up" and L["Upward (the bottom stays)"] or L["Downward (the top stays)"])
 	o.grow:SetEnabled(s.placement == "float")
 	o.hideNoPreset:SetChecked(s.hideNoPreset)
 	local minimum = s.refreshMin or 120
 	o.warn:SetText((SHARE_LABEL[s.refreshShare or 12] or ("1/" .. (s.refreshShare or 12)))
-		.. (minimum > 0 and (", min " .. math.floor(minimum / 60) .. " min") or ""))
+		.. (minimum > 0 and L[", min %d min"]:format(math.floor(minimum / 60)) or ""))
 	o.bg:Refresh()
 	o.border:Refresh()
 	o.borderShown:SetChecked(look.borderShown)
@@ -2308,7 +2296,7 @@ function ConfigUI.RefreshSettings()
 	-- rebuff button
 	local tracker = s.rebuffPlacement == "tracker"
 	o.rebuff:SetChecked(not ns.ButtonHidden())
-	o.rebuffPlace:SetText(tracker and "With the tracker" or "Free")
+	o.rebuffPlace:SetText(tracker and L["With the tracker"] or L["Free"])
 	o.anchor:SetText(ChoiceText("rebuffAnchor"))
 	o.anchor:SetEnabled(tracker)
 	o.rebuffConfirm:SetChecked(s.rebuffConfirmWorld ~= false)
@@ -2321,21 +2309,20 @@ function ConfigUI.RefreshSettings()
 	o.bindKey:Refresh()
 	-- style
 	local why = ns.Skin.Unavailable()
-	o.style:SetText(ns.Skin.Wanted() and "EllesmereUI" or "Classic")
+	o.style:SetText(ns.Skin.Wanted() and "EllesmereUI" or L["Classic"])
 	o.style:SetEnabled(why == nil or ns.Skin.Wanted())
 	o.reload:SetShown(o.needReload and true or false)
 	-- the button shares the dropdown's room (beside it, it went past the
 	-- panel, under the scroll bar)
 	o.style:SetWidth(o.needReload and DROP_W - 106 or DROP_W)
 	if o.needReload then
-		o.styleHint:SetText("Back to the classic look after a reload (EllesmereUI's painting cannot be undone in place).")
+		o.styleHint:SetText(L["Back to the classic look after a reload (EllesmereUI's painting cannot be undone in place)."])
 	elseif why then
-		o.styleHint:SetText(why .. (ns.Skin.Wanted() and ": the classic look is used meanwhile." or "."))
+		o.styleHint:SetText(why .. (ns.Skin.Wanted() and L[": the classic look is used meanwhile."] or "."))
 	elseif ns.Skin.Wanted() then
-		o.styleHint:SetText("Windows, tracker and rebuff button follow your EllesmereUI theme, live color changes "
-			.. "included. The tracker's background and border come from it.")
+		o.styleHint:SetText(L["Windows, tracker and rebuff button follow your EllesmereUI theme, live color changes included. The tracker's background and border come from it."])
 	else
-		o.styleHint:SetText("EllesmereUI is installed: its look can dress this addon's windows, tracker and rebuff button.")
+		o.styleHint:SetText(L["EllesmereUI is installed: its look can dress this addon's windows, tracker and rebuff button."])
 	end
 	ConfigUI.RefreshPreviews()
 end
@@ -2364,7 +2351,7 @@ function ConfigUI.RefreshPreviews()
 	-- tracker and rebuff button
 	local scale = ns.TrackerUI.DrawPreview(o.trackerPreview, o.trackerRoom)
 	local real = ns.Look().scale or 1
-	o.trackerScale:SetText(scale < real - 0.01 and string.format("(shown at %d%%)", math.floor(scale * 100 + 0.5)) or "")
+	o.trackerScale:SetText(scale < real - 0.01 and L["(shown at %d%%)"]:format(math.floor(scale * 100 + 0.5)) or "")
 	local rebuffH = ns.Rebuff.DrawPreview(o.rebuffPreview, o.rebuffRoom) or 0
 	local trackerH = (tonumber(o.trackerPreview:GetHeight()) or 0) * scale
 	ConfigUI.FitDrawer(o.drawer, 12 + HEADING_H + 10 + trackerH + 18 + HEADING_H + 10 + rebuffH + 16)

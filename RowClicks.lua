@@ -5,6 +5,7 @@
 -- combat. So the clickable buttons live in a separate frame laid over the
 -- tracker's lines (placed, not anchored), hidden in combat by the game.
 local _, ns = ...
+local L = ns.L -- the client's language (Locales.lua)
 
 local RowClicks = { name = "RowClicks", buttons = {} }
 ns.RowClicks = RowClicks
@@ -50,7 +51,7 @@ local function CreateButton(i)
 		if onEnter then onEnter(row) end
 		local d = row and row.data
 		if d and not d.raid and not d.prep and d.bags > 0 then
-			GameTooltip:AddLine("Click: use it", 0.4, 0.87, 0.4)
+			GameTooltip:AddLine(L["Click: use it"], 0.4, 0.87, 0.4)
 			GameTooltip:Show()
 		end
 	end)

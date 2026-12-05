@@ -4,6 +4,7 @@
 -- give them, the blessings by priority, and where each stands now (on you,
 -- missing, nobody to give it).
 local _, ns = ...
+local L = ns.L -- the client's language (Locales.lua)
 local W = ns.Widgets
 local ConfigUI = ns.ConfigUI
 
@@ -33,27 +34,27 @@ end
 
 local function Minutes(left)
 	if not left then return "" end
-	if left >= 60 then return string.format(", %d min", math.floor(left / 60)) end
-	return string.format(", %d s", math.floor(left))
+	if left >= 60 then return L[", %d min"]:format(math.floor(left / 60)) end
+	return L[", %d s"]:format(math.floor(left))
 end
 
 -- Where a buff stands for the character now, as a short colored text.
 function ConfigUI.RaidStatus(key, expected)
 	local s = ns.RaidBuffs.Status(key)
 	if key == "healthstone" then
-		if s.stones > 0 then return W.Color(GREEN, "In your bags") end -- unique item
-		if not s.group then return W.Color(GREY, "Not in a group") end
-		if s.count == 0 then return W.Color(GREY, "No warlock in the group") end
-		return expected and W.Color(RED, "Missing") or W.Color(GREY, "Not tracked")
+		if s.stones > 0 then return W.Color(GREEN, L["In your bags"]) end -- unique item
+		if not s.group then return W.Color(GREY, L["Not in a group"]) end
+		if s.count == 0 then return W.Color(GREY, L["No warlock in the group"]) end
+		return expected and W.Color(RED, L["Missing"]) or W.Color(GREY, L["Not tracked"])
 	end
-	if s.rec then return W.Color(GREEN, "On you" .. Minutes(s.left)) end
-	if not s.group then return W.Color(GREY, "Not in a group") end
+	if s.rec then return W.Color(GREEN, L["On you"] .. Minutes(s.left)) end
+	if not s.group then return W.Color(GREY, L["Not in a group"]) end
 	local fam = ns.RaidBuffs.FAMILIES[key]
 	if s.count == 0 then
-		return W.Color(GREY, "No " .. ClassName(fam.class):lower() .. (fam.party and " in your party" or " in the group"))
+		return W.Color(GREY, (fam.party and L["No %s in your party"] or L["No %s in the group"]):format(ClassName(fam.class):lower()))
 	end
-	if expected == "later" then return W.Color(GREY, "Needs more paladins") end
-	return expected and W.Color(RED, "Missing") or W.Color(GREY, "Not tracked")
+	if expected == "later" then return W.Color(GREY, L["Needs more paladins"]) end
+	return expected and W.Color(RED, L["Missing"]) or W.Color(GREY, L["Not tracked"])
 end
 
 local function Icon(parent, size)
@@ -74,10 +75,10 @@ end
 -- A section's "Reset" (at its heading's right, as on the Settings tab):
 -- asks first, saying what goes back to its default.
 local function ResetButton(content, s, what, reset)
-	local b = W.Button(content, "Reset", 64, 18)
+	local b = W.Button(content, L["Reset"], 64, 18)
 	b:SetPoint("BOTTOMRIGHT", s.panel, "TOPRIGHT", 0, 6)
 	b:SetScript("OnClick", function()
-		W.Confirm("Back to the defaults?\n" .. what, function()
+		W.Confirm(L["Back to the defaults?"] .. "\n" .. what, function()
 			reset()
 			ns.Presets.Changed()
 			ns.TrackerUI.Refresh()
@@ -108,9 +109,9 @@ function ConfigUI.CreateRaidPage(f)
 	local o = {}
 	ConfigUI.raidOptions = o
 
-	o.title = W.Text(page, "GameFontNormalLarge", "Raid buffs")
+	o.title = W.Text(page, "GameFontNormalLarge", L["Raid buffs"])
 	o.title:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -28)
-	o.sub = W.Text(page, "GameFontHighlightSmall", "What your group can give you, checked by the tracker")
+	o.sub = W.Text(page, "GameFontHighlightSmall", L["What your group can give you, checked by the tracker"])
 	o.sub:SetPoint("TOPLEFT", o.title, "BOTTOMLEFT", 0, -3)
 
 	local scroll = ns.Skin.Track("scroll", CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate"))
@@ -127,25 +128,25 @@ function ConfigUI.CreateRaidPage(f)
 	local y = 4
 
 	-- the tracker
-	local s = ConfigUI.Section(content, "Tracker", y, sw)
-	o.show = s:Check(W.Check(s.panel, "Show the raid buffs in the tracker", function(checked)
+	local s = ConfigUI.Section(content, L["Tracker"], y, sw)
+	o.show = s:Check(W.Check(s.panel, L["Show the raid buffs in the tracker"], function(checked)
 		ns.Look().showRaid = checked
 		ns.TrackerUI.Refresh()
 		ConfigUI.RefreshRaid()
 	end))
-	o.noPreset = s:Check(W.Check(s.panel, "Also when no preset is active", function(checked)
+	o.noPreset = s:Check(W.Check(s.panel, L["Also when no preset is active"], function(checked)
 		ns.settings.raidNoPreset = checked or nil
 		ns.TrackerUI.Refresh()
 	end), 20)
-	s:Help("The tracker lists the buffs below in a group, under the consumables.",
-		"Only what the group can give: Fortitude with a priest in the group, Battle Shout with a warrior in your party.",
-		"Without an active preset, the tracker shows only the raid buffs (Also when no preset is active).")
-	o.trackerReset = ResetButton(content, s, "Raid buffs shown in the tracker, not without an active preset.",
+	s:Help(L["The tracker lists the buffs below in a group, under the consumables."],
+		L["Only what the group can give: Fortitude with a priest in the group, Battle Shout with a warrior in your party."],
+		L["Without an active preset, the tracker shows only the raid buffs (Also when no preset is active)."])
+	o.trackerReset = ResetButton(content, s, L["Raid buffs shown in the tracker, not without an active preset."],
 		function() ConfigUI.ResetRaid("tracker") end)
 	y = s:Done()
 
 	-- the buffs
-	s = ConfigUI.Section(content, "Expected buffs", y, sw)
+	s = ConfigUI.Section(content, L["Expected buffs"], y, sw)
 	o.buffs = {}
 	for _, key in ipairs(BUFF_KEYS) do
 		local row = {}
@@ -161,22 +162,21 @@ function ConfigUI.CreateRaidPage(f)
 		local fam = ns.RaidBuffs.FAMILIES[key]
 		row.check.label:ClearAllPoints()
 		row.check.label:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
-		row.check.label:SetText((key == "healthstone" and "Healthstone" or ns.RaidBuffs.Label(key))
+		row.check.label:SetText((key == "healthstone" and L["Healthstone"] or ns.RaidBuffs.Label(key))
 			.. "  " .. ClassColored(key == "healthstone" and "WARLOCK" or fam.class))
 		row.check:SetHitRectInsets(0, -240, 0, 0)
 		row.status = W.Text(s.panel, "GameFontHighlightSmall")
 		row.status:SetPoint("RIGHT", row.check, "LEFT", sw - 20, 0)
 		o.buffs[key] = row
 	end
-	s:Help("Expected when someone in the group can give it; untick a buff you do not want asked for.",
-		"A healthstone is expected in your bags when a warlock is in the group; untick it if you do not use them.")
-	o.buffsReset = ResetButton(content, s, "Every buff expected, but the healthstone and those your class "
-		.. "has no use for (Intellect and Spirit without mana, Battle Shout for casters and healers).",
+	s:Help(L["Expected when someone in the group can give it; untick a buff you do not want asked for."],
+		L["A healthstone is expected in your bags when a warlock is in the group; untick it if you do not use them."])
+	o.buffsReset = ResetButton(content, s, L["Every buff expected, but the healthstone and those your class has no use for (Intellect and Spirit without mana, Battle Shout for casters and healers)."],
 		function() ConfigUI.ResetRaid("buffs") end)
 	y = s:Done()
 
 	-- the blessings
-	s = ConfigUI.Section(content, "Blessings by priority", y, sw)
+	s = ConfigUI.Section(content, L["Blessings by priority"], y, sw)
 	o.paladins = W.Text(s.panel, "GameFontDisableSmall")
 	o.paladins:SetPoint("TOPLEFT", s.panel, "TOPLEFT", 12, -s.y - 2)
 	s.y = s.y + 18
@@ -223,7 +223,7 @@ function ConfigUI.CreateRaidPage(f)
 			if ConfigUI.blessingDrag or not self.listed then return end
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 			GameTooltip:SetText(self.name:GetText() or "")
-			GameTooltip:AddLine("Drag: reorder.", 0.6, 0.6, 0.6)
+			GameTooltip:AddLine(L["Drag: reorder."], 0.6, 0.6, 0.6)
 			GameTooltip:Show()
 		end)
 		row:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -271,9 +271,9 @@ function ConfigUI.CreateRaidPage(f)
 			o.dropLine:Hide()
 		end
 	end)
-	s:Help("One blessing per paladin: with two paladins in the group, the first two of the list are expected. Drag a line to reorder.",
-		"The others show only when on you. A blessing missing from the list shows as not wanted when a paladin could give the right one.")
-	o.blessingsReset = ResetButton(content, s, "Kings, then Might, then Wisdom; Wisdom before Might for casters and healers.",
+	s:Help(L["One blessing per paladin: with two paladins in the group, the first two of the list are expected. Drag a line to reorder."],
+		L["The others show only when on you. A blessing missing from the list shows as not wanted when a paladin could give the right one."])
+	o.blessingsReset = ResetButton(content, s, L["Kings, then Might, then Wisdom; Wisdom before Might for casters and healers."],
 		function() ConfigUI.ResetRaid("blessings") end)
 	y = s:Done()
 	content:SetHeight(y - 6)
@@ -293,10 +293,10 @@ function ConfigUI.CreateRaidPage(f)
 	end
 	ns.Skin.Track("frame", d)
 	o.previewRoom = ConfigUI.DRAWER_W - 24
-	o.previewCaption = W.Heading(d, "Tracker")
+	o.previewCaption = W.Heading(d, L["Tracker"])
 	o.previewCaption:SetPoint("TOPLEFT", d, "TOPLEFT", 12, -12)
 	o.previewCaption.line:SetWidth(o.previewRoom)
-	o.previewNote = W.Text(d, "GameFontDisableSmall", "in a raid with two paladins")
+	o.previewNote = W.Text(d, "GameFontDisableSmall", L["in a raid with two paladins"])
 	o.previewNote:SetPoint("LEFT", o.previewCaption, "RIGHT", 8, 0)
 	-- an unscaled holder: the anchor offsets of a scaled frame are scaled too
 	local holder = CreateFrame("Frame", nil, d)
@@ -304,7 +304,7 @@ function ConfigUI.CreateRaidPage(f)
 	holder:SetPoint("TOPLEFT", o.previewCaption, "BOTTOMLEFT", 0, -10)
 	o.preview = ns.TrackerUI.CreatePreview(d)
 	o.preview:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
-	o.hiddenNote = W.Text(d, "GameFontDisableSmall", "The tracker does not show the raid buffs.")
+	o.hiddenNote = W.Text(d, "GameFontDisableSmall", L["The tracker does not show the raid buffs."])
 	o.hiddenNote:SetPoint("TOPLEFT", o.preview, "BOTTOMLEFT", 0, -10)
 	o.hiddenNote:SetWidth(o.previewRoom)
 	o.hiddenNote:SetJustifyH("LEFT")
@@ -313,7 +313,7 @@ function ConfigUI.CreateRaidPage(f)
 	o.layoutNote = W.Text(d, "GameFontDisableSmall")
 	o.layoutNote:SetWidth(o.previewRoom)
 	o.layoutNote:SetJustifyH("LEFT")
-	o.layoutLink = W.Button(d, "Tracker settings", 130, 22)
+	o.layoutLink = W.Button(d, L["Tracker settings"], 130, 22)
 	o.layoutLink:SetPoint("TOPLEFT", o.layoutNote, "BOTTOMLEFT", 0, -6)
 	o.layoutLink:SetScript("OnClick", function() ConfigUI.SelectPage(ConfigUI.PAGE_SETTINGS) end)
 
@@ -351,10 +351,10 @@ function ConfigUI.RefreshRaid()
 	end
 	local roster = ns.RaidBuffs.Roster()
 	local paladins = roster and roster.classes.PALADIN or 0
-	o.paladins:SetText(not roster and "Not in a group"
-		or (paladins == 0 and "No paladin in the group"
-			or (paladins == 1 and "1 paladin in the group: the first blessing is expected"
-				or (paladins .. " paladins in the group: the first " .. math.min(paladins, #cfg.blessings) .. " are expected"))))
+	o.paladins:SetText(not roster and L["Not in a group"]
+		or (paladins == 0 and L["No paladin in the group"]
+			or (paladins == 1 and L["1 paladin in the group: the first blessing is expected"]
+				or L["%d paladins in the group: the first %d are expected"]:format(paladins, math.min(paladins, #cfg.blessings)))))
 	local n = #cfg.blessings
 	-- the listed ones by priority, then the others in grey
 	local keys, listed = {}, {}
@@ -372,7 +372,7 @@ function ConfigUI.RefreshRaid()
 			row.add:SetShown(not row.listed)
 			row:SetAlpha(row.listed and 1 or 0.45)
 			local expected = (i <= paladins) or (paladins > 0 and "later") or true
-			row.status:SetText(row.listed and ConfigUI.RaidStatus(key, expected) or W.Color(GREY, "not wanted"))
+			row.status:SetText(row.listed and ConfigUI.RaidStatus(key, expected) or W.Color(GREY, L["not wanted"]))
 		end
 	end
 	ConfigUI.DrawRaidPreview()
@@ -395,7 +395,7 @@ function ConfigUI.RaidPreviewRows()
 	for i, key in ipairs(cfg.blessings) do
 		if i == 1 then add(key, { "active", 600, 900 }) elseif i == 2 then add(key, { "missing" }) end
 	end
-	if not cfg.off.healthstone then add("healthstone", { "healthstone" }, "Healthstone") end
+	if not cfg.off.healthstone then add("healthstone", { "healthstone" }, L["Healthstone"]) end
 	return out
 end
 
@@ -412,10 +412,10 @@ function ConfigUI.DrawRaidPreview()
 	o.layoutNote:ClearAllPoints()
 	o.layoutNote:SetPoint("TOPLEFT", look.showRaid and o.preview or o.hiddenNote, "BOTTOMLEFT", 0, -12)
 	local parts = {}
-	if look.compact then parts[#parts + 1] = "compact" end
-	if look.onlyDue then parts[#parts + 1] = "only what needs a refresh" end
-	o.layoutNote:SetText("Layout of the tracker (consumables and raid buffs alike): "
-		.. (#parts > 0 and table.concat(parts, ", ") or "full lines, everything listed") .. ".")
+	if look.compact then parts[#parts + 1] = L["compact"] end
+	if look.onlyDue then parts[#parts + 1] = L["only what needs a refresh"] end
+	o.layoutNote:SetText(L["Layout of the tracker (consumables and raid buffs alike): %s."]
+		:format(#parts > 0 and table.concat(parts, ", ") or L["full lines, everything listed"]))
 	-- taller than the window when the preview needs it
 	local scale = o.preview.GetScale and tonumber(o.preview:GetScale()) or 1
 	local need = 12 + 14 + 10 + (tonumber(o.preview:GetHeight()) or 0) * scale

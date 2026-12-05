@@ -9,6 +9,7 @@
 --   the sender, still online, answers with its exported line (Share.lua)
 --   in parts; the clicker gets the import confirmation.
 local _, ns = ...
+local L = ns.L -- the client's language (Locales.lua)
 
 local Link = { name = "Link" }
 ns.Link = Link
@@ -101,12 +102,12 @@ Link.pending = {} -- sender -> { name, parts = {}, n }
 function Link.Request(sender, name)
 	Link.pending[sender] = { name = name, parts = {} }
 	Send("?" .. name, sender)
-	ns.Print("asking %s for the preset %s...", Ambiguate and Ambiguate(sender, "short") or sender, name)
+	ns.Print(L["asking %s for the preset %s..."], Ambiguate and Ambiguate(sender, "short") or sender, name)
 	C_Timer.After(10, function()
 		local p = Link.pending[sender]
 		if p and p.name == name then
 			Link.pending[sender] = nil
-			ns.Print("no answer from %s: offline, or without the addon.", sender)
+			ns.Print(L["no answer from %s: offline, or without the addon."], sender)
 		end
 	end)
 end
@@ -140,7 +141,7 @@ function Link.OnMessage(_, prefix, text, _, sender)
 	elseif kind == "-" then
 		if Link.pending[sender] then
 			Link.pending[sender] = nil
-			ns.Print("%s no longer has the preset %s.", sender, rest)
+			ns.Print(L["%s no longer has the preset %s."], sender, rest)
 		end
 	end
 end

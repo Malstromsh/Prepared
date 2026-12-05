@@ -16,6 +16,7 @@
 --      scrolls (one Well Fed food at a time and the flasks are handled by
 --      Presets.Conflicts).
 local _, ns = ...
+local L = ns.L -- the client's language (Locales.lua)
 
 local Stacking = { name = "Stacking" }
 ns.Stacking = Stacking
@@ -130,6 +131,7 @@ function Stacking.ShortName(id)
 	end
 	local name = ns.Catalog.Name(id) or tostring(id)
 	name = name:gsub("^Elixir of the ", ""):gsub("^Elixir of ", "")
+		:gsub("^Élixir de la ", ""):gsub("^Élixir de l'", ""):gsub("^Élixir d'", ""):gsub("^Élixir de ", "")
 	return name
 end
 
@@ -188,5 +190,5 @@ end
 
 -- "Agility +25" (and "Crit +2%").
 function Stacking.PartText(part)
-	return string.format("%s %+g%s", part.label, part.amount, part.pct and "%" or "")
+	return string.format("%s %+g%s", ns.L[part.label], part.amount, part.pct and "%" or "")
 end

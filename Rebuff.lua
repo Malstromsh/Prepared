@@ -20,6 +20,7 @@
 -- handler and out of combat when there is nothing to do. It can follow the
 -- tracker instead of standing free.
 local _, ns = ...
+local L = ns.L -- the client's language (Locales.lua)
 local W = ns.Widgets
 
 local Rebuff = { name = "Rebuff", eatingPending = 0 }
@@ -30,8 +31,8 @@ local SLOT_ID = { mh = 16, oh = 17 }
 local DUE = { missing = true, low = true, other = true }
 
 local PHASE_INSTANT, PHASE_WEAPON, PHASE_FOOD, PHASE_DRINK = 1, 2, 3, 4
-Rebuff.PHASE_TEXT = { "instant buff, before eating", "weapon (stand still)", "food (sit and eat)",
-	"elixir or flask (fine while eating)" }
+Rebuff.PHASE_TEXT = { L["instant buff, before eating"], L["weapon (stand still)"], L["food (sit and eat)"],
+	L["elixir or flask (fine while eating)"] }
 
 local function Phase(row)
 	local c = row.c
@@ -206,11 +207,10 @@ local function Ask(action)
 	Hold()
 	if StaticPopup_Show and StaticPopupDialogs then
 		StaticPopupDialogs.SHCONSUMS_REBUFF_WORLD = StaticPopupDialogs.SHCONSUMS_REBUFF_WORLD or {
-			text = "You are not in an instance.\nStop, then press the rebuff button again to use %s.\n"
-				.. "No wait: the next press uses it at once.",
+			text = L["You are not in an instance.\nStop, then press the rebuff button again to use %s.\nNo wait: the next press uses it at once."],
 			-- a click, not a key held down: the wait lifted (the button
 			-- cannot drink it itself, only the rebuff button can); shown still
-			button1 = "No wait",
+			button1 = L["No wait"],
 			button2 = CANCEL or "Cancel",
 			OnAccept = function() Rebuff.SkipWait() return true end,
 			OnCancel = function() Rebuff.StopAsking() end,
@@ -218,7 +218,7 @@ local function Ask(action)
 		}
 		StaticPopup_Show("SHCONSUMS_REBUFF_WORLD", name)
 	else
-		ns.Print("not in an instance: stop, then press again to use %s.", name)
+		ns.Print(L["not in an instance: stop, then press again to use %s."], name)
 	end
 	Expire()
 end
@@ -308,7 +308,7 @@ function Rebuff.Create()
 		h:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
 		h:SetBackdropColor(0, 0, 0, 0.6)
 	end
-	h.text = W.Text(h, "GameFontNormalSmall", "Buffs")
+	h.text = W.Text(h, "GameFontNormalSmall", L["Buffs"])
 	h.text:SetPoint("LEFT", 3, 0)
 	if h.text.SetFont then
 		local font, _, flags = h.text:GetFont()
@@ -321,7 +321,7 @@ function Rebuff.Create()
 	h.close:SetHighlightTexture("Interface\\Buttons\\UI-StopButton", "ADD")
 	h.close:SetScript("OnClick", function()
 		ns.SetHidden(nil, true)
-		ns.Print("rebuff button hidden on this character: /cons button or the Settings tab brings it back")
+		ns.Print(L["rebuff button hidden on this character: /cons button or the Settings tab brings it back"])
 	end)
 	h:EnableMouse(true)
 	h:RegisterForDrag("LeftButton")
@@ -337,14 +337,14 @@ function Rebuff.Create()
 	h:SetScript("OnEnter", function(self)
 		-- beside the button, like the other tooltips: what it is, how to move it
 		GameTooltip:SetOwner(f, "ANCHOR_RIGHT")
-		GameTooltip:SetText("Rebuff button")
-		GameTooltip:AddLine("Click it, or press its key, to use the next consumable due.", 1, 1, 1, true)
+		GameTooltip:SetText(L["Rebuff button"])
+		GameTooltip:AddLine(L["Click it, or press its key, to use the next consumable due."], 1, 1, 1, true)
 		if ns.settings.rebuffPlacement == "tracker" then
-			GameTooltip:AddLine("Placed with the tracker (Settings tab).", 0.7, 0.7, 0.7, true)
+			GameTooltip:AddLine(L["Placed with the tracker (Settings tab)."], 0.7, 0.7, 0.7, true)
 		elseif not ns.settings.rebuffLocked then
-			GameTooltip:AddLine("Drag this bar to move it.", 0.7, 0.7, 0.7, true)
+			GameTooltip:AddLine(L["Drag this bar to move it."], 0.7, 0.7, 0.7, true)
 		end
-		GameTooltip:AddLine("X: turn it off.", 0.7, 0.7, 0.7, true)
+		GameTooltip:AddLine(L["X: turn it off."], 0.7, 0.7, 0.7, true)
 		GameTooltip:Show()
 	end)
 	h:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -394,20 +394,20 @@ function Rebuff.Create()
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		local action, why = Rebuff.Next()
 		if action and action.kind == "confirm" then
-			GameTooltip:SetText("Confirm the weapon enchant")
-			GameTooltip:AddLine("Click to accept the replacement.", 1, 1, 1, true)
+			GameTooltip:SetText(L["Confirm the weapon enchant"])
+			GameTooltip:AddLine(L["Click to accept the replacement."], 1, 1, 1, true)
 		elseif action then
-			GameTooltip:SetText("Next: " .. ns.Catalog.Name(action.id))
+			GameTooltip:SetText(L["Next: %s"]:format(ns.Catalog.Name(action.id)))
 			GameTooltip:AddLine(Rebuff.PHASE_TEXT[action.phase], 0.7, 0.7, 0.7)
 			local start, duration = ItemCooldown(action.id)
 			if start > 0 and duration > 1.5 then
-				GameTooltip:AddLine(string.format("Cooldown: %ds", math.ceil(start + duration - GetTime())), 1, 0.6, 0.2)
+				GameTooltip:AddLine(string.format(L["Cooldown: %ds"], math.ceil(start + duration - GetTime())), 1, 0.6, 0.2)
 			end
 		elseif why == "eating" then
-			GameTooltip:SetText("Eating")
-			GameTooltip:AddLine("The rest would cancel the meal: after it.", 1, 1, 1, true)
+			GameTooltip:SetText(L["Eating"])
+			GameTooltip:AddLine(L["The rest would cancel the meal: after it."], 1, 1, 1, true)
 		end
-		GameTooltip:AddLine("Click or key binding: use the next consumable.", 0.6, 0.6, 0.6, true)
+		GameTooltip:AddLine(L["Click or key binding: use the next consumable."], 0.6, 0.6, 0.6, true)
 		GameTooltip:Show()
 	end)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -457,7 +457,7 @@ function Rebuff.CreatePreview(parent)
 		pv.tracker:SetBackdropColor(0, 0, 0, 0.5)
 		pv.tracker:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.8)
 	end
-	pv.tracker.text = W.Text(pv.tracker, "GameFontDisableSmall", "Tracker")
+	pv.tracker.text = W.Text(pv.tracker, "GameFontDisableSmall", L["Tracker"])
 	pv.tracker.text:SetPoint("CENTER")
 
 	local f = CreateFrame("Frame", nil, pv)
@@ -471,7 +471,7 @@ function Rebuff.CreatePreview(parent)
 		h:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
 		h:SetBackdropColor(0, 0, 0, 0.6)
 	end
-	h.text = W.Text(h, "GameFontNormalSmall", "Buffs")
+	h.text = W.Text(h, "GameFontNormalSmall", L["Buffs"])
 	h.text:SetPoint("LEFT", 3, 0)
 	if h.text.SetFont then
 		local font, _, flags = h.text:GetFont()
@@ -629,20 +629,20 @@ function Rebuff.Refresh()
 		b.icon:SetTexture(ns.Catalog.Icon(id or 0))
 		if b.icon.SetDesaturated then b.icon:SetDesaturated(false) end
 		b.count:SetText(action.row and action.row.bags or "")
-		local label = action.kind == "confirm" and W.Color("ff9933", "confirm")
-			or (Rebuff.Waiting() and W.Color("999999", "wait")) or (Rebuff.Asking() and W.Color("ff9933", "again?")) or ""
+		local label = action.kind == "confirm" and W.Color("ff9933", L["confirm"])
+			or (Rebuff.Waiting() and W.Color("999999", L["wait"])) or (Rebuff.Asking() and W.Color("ff9933", L["again?"])) or ""
 		b.label:SetText(label)
 	elseif why == "eating" then
 		b.icon:SetTexture(WAIT_ICON)
 		if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
 		b.count:SetText("")
-		b.label:SetText(W.Color("999999", "eating"))
+		b.label:SetText(W.Color("999999", L["eating"]))
 	else
 		-- nothing to press, shown for the Settings tab: a placeholder
 		b.icon:SetTexture(PLACEHOLDER_ICON)
 		if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
 		b.count:SetText("")
-		b.label:SetText(W.Color("999999", why == "preparing" and "preparing" or "nothing due"))
+		b.label:SetText(W.Color("999999", why == "preparing" and L["preparing"] or L["nothing due"]))
 	end
 	local afterId = ns.Look().rebuffPreview and Rebuff.AfterNext(action)
 	local f = Rebuff.frame
@@ -660,7 +660,7 @@ end
 
 function Rebuff.OnLogin()
 	_G.BINDING_HEADER_SHCONSUMS = ns.DISPLAY_NAME
-	_G["BINDING_NAME_CLICK ShConsumsRebuffButton:LeftButton"] = "Use the next consumable"
+	_G["BINDING_NAME_CLICK ShConsumsRebuffButton:LeftButton"] = L["Use the next consumable"]
 	Rebuff.Create()
 	Rebuff.Refresh()
 	local refresh = ns.Debounce(0.2, Rebuff.Refresh, "rebuff button")

@@ -3,6 +3,7 @@
 -- A missing one stays in the list, greyed, with the count in the bags.
 -- Placement: beside the character sheet (shown with it) or floating.
 local _, ns = ...
+local L = ns.L -- the client's language (Locales.lua)
 local W = ns.Widgets
 
 local TrackerUI = { name = "TrackerUI", rows = {} }
@@ -50,7 +51,7 @@ local function CreateRow(parent, i)
 			if self.empty == "setup" or self.empty == "nopreset" then
 				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 				GameTooltip:SetText(ns.DISPLAY_NAME)
-				GameTooltip:AddLine("Click: choose the consumables to keep up (/cons).", 1, 1, 1, true)
+				GameTooltip:AddLine(L["Click: choose the consumables to keep up (/cons)."], 1, 1, 1, true)
 				GameTooltip:Show()
 			end
 			return
@@ -59,18 +60,18 @@ local function CreateRow(parent, i)
 		-- a line being prepared: the item, the counts (where from is on the line)
 		if self.data.prep then
 			local d = self.data
-			local lines = { { string.format("In bags: %d (keep %d)", d.bags, d.want), 0.7, 0.7, 0.7 } }
+			local lines = { { string.format(L["In bags: %d (keep %d)"], d.bags, d.want), 0.7, 0.7, 0.7 } }
 			for _, h in ipairs(d.how) do lines[#lines + 1] = { h[1], 1, 0.6, 0.2 } end
-			if ns.Auction.IsOpen() then lines[#lines + 1] = { "Click: search it at the auction house", 0.4, 0.87, 0.4 } end
+			if ns.Auction.IsOpen() then lines[#lines + 1] = { L["Click: search it at the auction house"], 0.4, 0.87, 0.4 } end
 			return W.ItemTooltip(self, d.id, lines)
 		end
 		local d, lines = self.data, {}
-		if d.via then lines[#lines + 1] = { "Covered by " .. ns.Catalog.Name(d.via) .. " (they do not stack)", 0.4, 0.87, 0.4 } end
-		if d.coveredBy then lines[#lines + 1] = { "Covered by " .. d.coveredBy .. ", stronger: the scroll cannot go on", 0.4, 0.87, 0.4 } end
-		if d.state == "missing" then lines[#lines + 1] = { "Not active", 1, 0.25, 0.25 } end
-		if d.state == "other" then lines[#lines + 1] = { "Another enchant is on this weapon", 1, 0.6, 0.2 } end
-		if d.entry.slot then lines[#lines + 1] = { d.entry.slot == "oh" and "Off hand" or "Main hand", 0.7, 0.7, 0.7 } end
-		lines[#lines + 1] = { string.format("In bags: %d (keep %d), in bank: %d", d.bags, d.entry.want or 0, ns.Stock.Bank(d.id)), 0.7, 0.7, 0.7 }
+		if d.via then lines[#lines + 1] = { L["Covered by %s (they do not stack)"]:format(ns.Catalog.Name(d.via)), 0.4, 0.87, 0.4 } end
+		if d.coveredBy then lines[#lines + 1] = { L["Covered by %s, stronger: the scroll cannot go on"]:format(d.coveredBy), 0.4, 0.87, 0.4 } end
+		if d.state == "missing" then lines[#lines + 1] = { L["Not active"], 1, 0.25, 0.25 } end
+		if d.state == "other" then lines[#lines + 1] = { L["Another enchant is on this weapon"], 1, 0.6, 0.2 } end
+		if d.entry.slot then lines[#lines + 1] = { d.entry.slot == "oh" and L["Off hand"] or L["Main hand"], 0.7, 0.7, 0.7 } end
+		lines[#lines + 1] = { string.format(L["In bags: %d (keep %d), in bank: %d"], d.bags, d.entry.want or 0, ns.Stock.Bank(d.id)), 0.7, 0.7, 0.7 }
 		W.ItemTooltip(self, d.via or d.id, lines)
 	end)
 	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -89,12 +90,12 @@ local function CreateRow(parent, i)
 end
 
 -- Section headers in the list (hidden in compact mode, a gap instead).
-local HEADERS = { consheader = "Consumables", header = "Raid buffs" }
+local HEADERS = { consheader = L["Consumables"], header = L["Raid buffs"] }
 
 local RAID_TEXT = {
-	missing = "Not on you", surplus = "Not expected: fewer paladins than blessings listed",
-	notwanted = "Not in this preset's blessings",
-	healthstone = "None in your bags: ask a warlock",
+	missing = L["Not on you"], surplus = L["Not expected: fewer paladins than blessings listed"],
+	notwanted = L["Not in this preset's blessings"],
+	healthstone = L["None in your bags: ask a warlock"],
 }
 
 function TrackerUI.RaidTooltip(owner, d)
@@ -103,7 +104,10 @@ function TrackerUI.RaidTooltip(owner, d)
 	local text = RAID_TEXT[d.state]
 	if text then GameTooltip:AddLine(text, 1, 1, 1, true) end
 	local fam = ns.RaidBuffs.FAMILIES[d.key]
-	if fam then GameTooltip:AddLine("From a " .. fam.class:lower() .. (fam.party and " of your party" or ""), 0.6, 0.6, 0.6) end
+	if fam then
+		local class = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[fam.class] or fam.class:lower()
+		GameTooltip:AddLine((fam.party and L["From a %s of your party"] or L["From a %s"]):format(class), 0.6, 0.6, 0.6)
+	end
 	GameTooltip:Show()
 end
 
@@ -114,10 +118,10 @@ local function SpellIcon(id)
 end
 
 local function RaidRight(d, now)
-	if d.state == "missing" then return W.Color(GREY, "missing") end
+	if d.state == "missing" then return W.Color(GREY, L["missing"]) end
 	if d.state == "surplus" then return W.Color(GREY, "-") end
-	if d.state == "notwanted" then return W.Color(ORANGE, "not wanted") end
-	if d.state == "healthstone" then return W.Color(GREY, "ask") end
+	if d.state == "notwanted" then return W.Color(ORANGE, L["not wanted"]) end
+	if d.state == "healthstone" then return W.Color(GREY, L["ask"]) end
 	local left = ns.Tracker.FormatLeft(d.expires, now)
 	if left == "" then left = d.expires == 0 and "on" or "?" end
 	return W.Color(d.state == "low" and ORANGE or "ffffff", left)
@@ -157,7 +161,7 @@ local function BuildFrame(f)
 	f.gear:SetPoint("TOPRIGHT", -PAD + 2, -PAD + 2)
 	f.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
 	f.gear:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(ns.DISPLAY_NAME .. " presets"); GameTooltip:Show()
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(L["%s presets"]:format(ns.DISPLAY_NAME)); GameTooltip:Show()
 	end)
 	f.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	-- preparing: a cross beside the gear stops it
@@ -171,7 +175,7 @@ local function BuildFrame(f)
 		if ns.ConfigUI.frame and ns.ConfigUI.frame:IsShown() then ns.ConfigUI.Refresh() end
 	end)
 	f.stopPrep:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Stop preparing"); GameTooltip:Show()
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(L["Stop preparing"]); GameTooltip:Show()
 	end)
 	f.stopPrep:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.stopPrep:Hide()
@@ -185,7 +189,7 @@ local function BuildFrame(f)
 	f.footer.text:SetJustifyH("LEFT")
 	-- preparing, with Auctionator and something to buy: the shopping list
 	-- as a button on the footer's right
-	f.listBtn = W.Button(f.footer, "Auctionator list", 100, 18)
+	f.listBtn = W.Button(f.footer, L["Auctionator list"], 100, 18)
 	if f.listBtn.SetNormalFontObject then f.listBtn:SetNormalFontObject("GameFontNormalSmall") end
 	if f.listBtn.SetHighlightFontObject then f.listBtn:SetHighlightFontObject("GameFontHighlightSmall") end
 	f.listBtn:SetPoint("RIGHT", f.footer, "RIGHT", 0, 0)
@@ -217,9 +221,8 @@ function TrackerUI.Create()
 	end)
 	f.listBtn:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText("Auctionator shopping list")
-		GameTooltip:AddLine("What is left to buy, with the counts: Auctionator's Shopping tab. One list, "
-			.. "removed when you stop preparing.", 1, 1, 1, true)
+		GameTooltip:SetText(L["Auctionator shopping list"])
+		GameTooltip:AddLine(L["What is left to buy, with the counts: Auctionator's Shopping tab. One list, removed when you stop preparing."], 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	f.listBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -560,7 +563,7 @@ local function RowRight(d, now)
 		return W.Color(d.bags < want and RED or GREY, want > 0 and (d.bags .. "/" .. want) or ("x" .. d.bags))
 	end
 	if d.state == "missing" then return W.Color(d.bags > 0 and GREY or RED, "x" .. d.bags) end
-	if d.state == "other" then return W.Color(ORANGE, "other") end
+	if d.state == "other" then return W.Color(ORANGE, L["other"]) end
 	local left = ns.Tracker.FormatLeft(d.expires, now)
 	if left == "" then left = d.expires == 0 and "on" or "?" end
 	return W.Color(d.state == "low" and ORANGE or "ffffff", left)
@@ -572,11 +575,11 @@ end
 -- An empty tracker still says why: no preset, no consumable in it, or (only
 -- what needs a refresh) all buffs up.
 local EMPTY = {
-	setup = { "No preset yet: click to set one up", GOLD, "Interface\\Icons\\INV_Potion_62" },
-	nopreset = { "No preset for here", GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
-	noitems = { "No consumable in this preset", GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
-	allup = { "All buffs up", GREEN, "Interface\\RaidFrame\\ReadyCheck-Ready" },
-	prepnone = { "Nothing to keep: set the counts in the preset", GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
+	setup = { L["No preset yet: click to set one up"], GOLD, "Interface\\Icons\\INV_Potion_62" },
+	nopreset = { L["No preset for here"], GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
+	noitems = { L["No consumable in this preset"], GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
+	allup = { L["All buffs up"], GREEN, "Interface\\RaidFrame\\ReadyCheck-Ready" },
+	prepnone = { L["Nothing to keep: set the counts in the preset"], GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
 }
 
 local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon)
@@ -630,7 +633,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon)
 			local right = RaidRight(d, now)
 			if look.compact then
 				right = (d.state == "notwanted" and W.Color(ORANGE, "!")) or ((d.state == "missing" or d.state == "surplus") and "")
-					or (d.state == "healthstone" and W.Color(GREY, "ask")) or right
+					or (d.state == "healthstone" and W.Color(GREY, L["ask"])) or right
 			end
 			row.right:SetText(right)
 			row.rightText = right
@@ -778,7 +781,7 @@ function TrackerUI.Refresh()
 	if p then
 		title = p.name
 		-- the conditions are in the editor; only "forced" is worth a line
-		sub = how == "forced" and W.Color(ORANGE, "forced") or ""
+		sub = how == "forced" and W.Color(ORANGE, L["forced"]) or ""
 	else
 		title, sub = ns.DISPLAY_NAME, "" -- the line below says there is no preset
 	end
@@ -786,12 +789,12 @@ function TrackerUI.Refresh()
 	local shopText
 	if c.bank + c.mail + c.alt + c.get + c.farm > 0 and ShopShown(look) then
 		local parts = {}
-		if c.bank > 0 then parts[#parts + 1] = c.bank .. " in bank" end
-		if c.mail > 0 then parts[#parts + 1] = c.mail .. " in mail" end
-		if c.alt > 0 then parts[#parts + 1] = c.alt .. " on alts" end
-		if c.get > 0 then parts[#parts + 1] = c.get .. " to get" end
-		if c.farm > 0 then parts[#parts + 1] = c.farm .. " to farm" end
-		shopText = "Shopping: " .. table.concat(parts, ", ")
+		if c.bank > 0 then parts[#parts + 1] = L["%d in bank"]:format(c.bank) end
+		if c.mail > 0 then parts[#parts + 1] = L["%d in mail"]:format(c.mail) end
+		if c.alt > 0 then parts[#parts + 1] = L["%d on alts"]:format(c.alt) end
+		if c.get > 0 then parts[#parts + 1] = L["%d to get"]:format(c.get) end
+		if c.farm > 0 then parts[#parts + 1] = L["%d to farm"]:format(c.farm) end
+		shopText = L["Shopping: %s"]:format(table.concat(parts, ", "))
 	end
 	-- "all buffs up" only with a preset
 	local icon = ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON
@@ -843,11 +846,11 @@ function TrackerUI.DrawPreparing(f, p, look)
 	end
 	local forKey = ns.Presets.PreparingFor()
 	local c = ns.Presets.ShoppingCounts(p, forKey)
-	local shopText = c.total > 0 and (c.ready == c.total and "All ready" or (c.ready .. "/" .. c.total .. " ready")) or nil
+	local shopText = c.total > 0 and (c.ready == c.total and L["All ready"] or L["%d/%d ready"]:format(c.ready, c.total)) or nil
 	-- what is left to get, at Auctionator's last prices ("+": some unknown)
 	if shopText and c.get > 0 and ns.Auction.Available() then
 		local cost, unknown = ns.Auction.Cost(p, forKey)
-		if cost > 0 then shopText = shopText .. ", to buy: " .. ns.Auction.Money(cost) .. (unknown > 0 and "+" or "") end
+		if cost > 0 then shopText = shopText .. L[", to buy: %s"]:format(ns.Auction.Money(cost) .. (unknown > 0 and "+" or "")) end
 	end
 	-- the footer's button: the mail to the other character at the mailbox,
 	-- else the Auctionator list
@@ -857,7 +860,7 @@ function TrackerUI.DrawPreparing(f, p, look)
 		if plan and (#plan > 0 or inMail > 0) then
 			TrackerUI.footerButton = "mail"
 			local name = ns.db.chars[forKey] and ns.db.chars[forKey].name or forKey
-			f.mailBtn:SetText("Fill mail to " .. name)
+			f.mailBtn:SetText(L["Fill mail to %s"]:format(name))
 			local textW = f.mailBtn.GetTextWidth and tonumber(f.mailBtn:GetTextWidth()) or 90
 			f.mailBtn:SetWidth(textW + 24)
 		end
@@ -865,7 +868,7 @@ function TrackerUI.DrawPreparing(f, p, look)
 	if not TrackerUI.footerButton and c.get > 0 and ns.Auction.Available() then TrackerUI.footerButton = "list" end
 	local all = setmetatable({ onlyDue = false }, { __index = look })
 	local forName = forKey and (ns.db.chars[forKey].name or forKey)
-	local h = Draw(f, p.name, W.Color(GOLD, forName and ("preparing for " .. forName) or "preparing"), rows, {}, shopText, all, GetTime(), "prepnone",
+	local h = Draw(f, p.name, W.Color(GOLD, forName and L["preparing for %s"]:format(forName) or L["preparing"]), rows, {}, shopText, all, GetTime(), "prepnone",
 		ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON)
 	if ns.RowClicks then ns.RowClicks.Update() end
 	if h ~= f.lastHeight then
@@ -902,12 +905,13 @@ function TrackerUI.DrawPreview(f, room, opts)
 		{ id = 21151, state = "missing", bags = 0, entry = { want = 5 } },
 	}
 	local raid = look.showRaid and ((opts and opts.raid) or {
-		{ raid = true, key = "fort", label = "Fortitude", state = "active", expires = now + 1500, duration = 1800 },
-		{ raid = true, key = "kings", label = "Blessing of Kings", state = "missing" },
+		{ raid = true, key = "fort", label = L["Fortitude"], state = "active", expires = now + 1500, duration = 1800 },
+		{ raid = true, key = "kings", label = L["Blessing of Kings"], state = "missing" },
 	}) or {}
 	if opts and opts.rows then rows = opts.rows end
-	Draw(f, "Raid night", "", rows, raid,
-		ShopShown(look) and "Shopping: 1 in bank, 1 to get" or nil, look, now, "allup", ns.ICON)
+	Draw(f, L["Raid night"], "", rows, raid,
+		ShopShown(look) and L["Shopping: %s"]:format(L["%d in bank"]:format(1) .. ", " .. L["%d to get"]:format(1)) or nil,
+		look, now, "allup", ns.ICON)
 	return scale
 end
 

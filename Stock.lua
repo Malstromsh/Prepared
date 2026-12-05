@@ -6,6 +6,7 @@
 -- remembered for the others. Mail sent to one of them counts in its mailbox
 -- until it opens it.
 local _, ns = ...
+local L = ns.L -- the client's language (Locales.lua)
 
 local Stock = { name = "Stock" }
 ns.Stock = Stock
@@ -185,11 +186,11 @@ local function Compare(label, kept, live, out, ids)
 		if a ~= b then
 			wrong = wrong + 1
 			if wrong <= 5 then
-				out.bad[#out.bad + 1] = string.format("%s, %s: kept %d, the game %d", label, ns.Catalog.Name(id), a, b)
+				out.bad[#out.bad + 1] = string.format(L["%s, %s: kept %d, the game %d"], label, ns.Catalog.Name(id), a, b)
 			end
 		end
 	end
-	if wrong > 5 then out.bad[#out.bad + 1] = string.format("%s: %d more differences", label, wrong - 5) end
+	if wrong > 5 then out.bad[#out.bad + 1] = string.format(L["%s: %d more differences"], label, wrong - 5) end
 	return wrong == 0
 end
 
@@ -211,11 +212,11 @@ function Stock.Check()
 	end
 	if slots then
 		local ids = Union(slots, counted)
-		local same = Compare("bags (slots / game)", slots, counted, out, ids)
-		if same then out.ok[#out.ok + 1] = "bags read right (containers " .. table.concat(BagIds(), ",") .. ")" end
+		local same = Compare(L["bags (slots / game)"], slots, counted, out, ids)
+		if same then out.ok[#out.ok + 1] = L["bags read right (containers %s)"]:format(table.concat(BagIds(), ",")) end
 	end
-	if not Compare("bags kept", ns.char.bags or {}, counted, out, Union(ns.char.bags or {}, counted)) then
-		out.bad[#out.bad + 1] = "  (the bags are read again a second after a change: check again)"
+	if not Compare(L["bags kept"], ns.char.bags or {}, counted, out, Union(ns.char.bags or {}, counted)) then
+		out.bad[#out.bad + 1] = L["  (the bags are read again a second after a change: check again)"]
 	end
 	-- the bank, open
 	if Stock.bankOpen then
@@ -226,20 +227,20 @@ function Stock.Check()
 		end
 		local bank = ReadSlots(BankIds())
 		local good = true
-		if bank then good = Compare("bank (slots / game)", bank, live, out, Union(bank, live)) end
-		good = Compare("bank kept", ns.char.bank or {}, live, out, Union(ns.char.bank or {}, live)) and good
-		if good then out.ok[#out.ok + 1] = "bank read right (containers " .. table.concat(BankIds(), ",") .. ")" end
+		if bank then good = Compare(L["bank (slots / game)"], bank, live, out, Union(bank, live)) end
+		good = Compare(L["bank kept"], ns.char.bank or {}, live, out, Union(ns.char.bank or {}, live)) and good
+		if good then out.ok[#out.ok + 1] = L["bank read right (containers %s)"]:format(table.concat(BankIds(), ",")) end
 	else
-		out.ok[#out.ok + 1] = "bank: open it to check it too"
+		out.ok[#out.ok + 1] = L["bank: open it to check it too"]
 	end
 	-- the mailbox, open
 	if MailFrame and MailFrame:IsShown() then
 		local live = Stock.ReadMail() or {}
-		if Compare("mail kept", ns.char.mail or {}, live, out, Union(ns.char.mail or {}, live)) then
-			out.ok[#out.ok + 1] = "mailbox read right"
+		if Compare(L["mail kept"], ns.char.mail or {}, live, out, Union(ns.char.mail or {}, live)) then
+			out.ok[#out.ok + 1] = L["mailbox read right"]
 		end
 	else
-		out.ok[#out.ok + 1] = "mailbox: open it to check it too"
+		out.ok[#out.ok + 1] = L["mailbox: open it to check it too"]
 	end
 	-- the characters: their full names (mail needs them on Forever)
 	local noFull = {}
@@ -248,9 +249,9 @@ function Stock.Check()
 		if not c.demo and needFull and not c.fullName then noFull[#noFull + 1] = c.name or key end
 	end
 	if #noFull > 0 then
-		out.bad[#out.bad + 1] = "full name unknown (log on them once): " .. table.concat(noFull, ", ")
+		out.bad[#out.bad + 1] = L["full name unknown (log on them once): %s"]:format(table.concat(noFull, ", "))
 	else
-		out.ok[#out.ok + 1] = "characters' names known"
+		out.ok[#out.ok + 1] = L["characters' names known"]
 	end
 	-- the presets' items the game has not loaded yet (tradable or not)
 	local unknown = 0
@@ -259,7 +260,7 @@ function Stock.Check()
 			if ns.Catalog.Tradable(e.id) == nil then unknown = unknown + 1 end
 		end
 	end
-	if unknown > 0 then out.ok[#out.ok + 1] = unknown .. " preset items not loaded yet (asked for)" end
+	if unknown > 0 then out.ok[#out.ok + 1] = L["%d preset items not loaded yet (asked for)"]:format(unknown) end
 	return out
 end
 
@@ -356,7 +357,7 @@ local function BankReminder()
 	for _, row in ipairs(ns.Presets.Shopping(p)) do
 		if row.fromBank > 0 then parts[#parts + 1] = string.format("%dx %s", row.fromBank, ns.Catalog.Name(row.id)) end
 	end
-	if #parts > 0 then ns.Print("take from the bank for %s: %s", p.name, table.concat(parts, ", ")) end
+	if #parts > 0 then ns.Print(L["take from the bank for %s: %s"], p.name, table.concat(parts, ", ")) end
 end
 
 -- Bought at the auction house: in this character's mailbox from then,
@@ -613,7 +614,7 @@ local SPLIT_WAIT, SPLIT_POLL = 3, 0.1
 local function AttachPart(step, done)
 	local bag, slot = EmptySlot()
 	if not bag then
-		ns.Print("no free bag slot to split %s: attach %d by hand.", ns.Catalog.Name(step.id or 0), step.n)
+		ns.Print(L["no free bag slot to split %s: attach %d by hand."], ns.Catalog.Name(step.id or 0), step.n)
 		return done()
 	end
 	ClearCursor()
@@ -629,7 +630,7 @@ local function AttachPart(step, done)
 		end
 		waited = waited + SPLIT_POLL
 		if waited >= SPLIT_WAIT then
-			ns.Print("the split of %s did not land: attach it by hand.", ns.Catalog.Name(step.id or 0))
+			ns.Print(L["the split of %s did not land: attach it by hand."], ns.Catalog.Name(step.id or 0))
 			return done()
 		end
 		C_Timer.After(SPLIT_POLL, Landed)
@@ -642,16 +643,16 @@ function MailPrep.Fill()
 	if not plan then return end
 	local name = ns.db.chars[key] and ns.db.chars[key].name or key
 	local recipient = Stock.FullName(key)
-	if Attached() then return ns.Print("the mail already holds items: send it or take them out first.") end
+	if Attached() then return ns.Print(L["the mail already holds items: send it or take them out first."]) end
 	if #plan == 0 then
-		if inMail > 0 then return ns.Print("%d still in this character's mailbox: take them, then fill the mail.", inMail) end
-		return ns.Print("nothing in the bags to send to %s.", name)
+		if inMail > 0 then return ns.Print(L["%d still in this character's mailbox: take them, then fill the mail."], inMail) end
+		return ns.Print(L["nothing in the bags to send to %s."], name)
 	end
 	if MailFrameTab2 and MailFrameTab2.Click then MailFrameTab2:Click() end
 	-- the full name: a first name alone is refused ("please use a full
 	-- character name"); unknown until that character logs on once
 	if not (ns.db.chars[key] and ns.db.chars[key].fullName) and GetRealmName and GetRealmName() == "" then
-		return ns.Print("%s's full name is not known yet: log on %s once with the addon.", name, name)
+		return ns.Print(L["%s's full name is not known yet: log on %s once with the addon."], name, name)
 	end
 	if SendMailNameEditBox then SendMailNameEditBox:SetText(recipient) end
 	if SendMailSubjectEditBox then SendMailSubjectEditBox:SetText(ns.DISPLAY_NAME .. ": " .. p.name) end
@@ -662,7 +663,7 @@ function MailPrep.Fill()
 		local step = steps[i]
 		if not step or not (MailFrame and MailFrame:IsShown()) then
 			if inMail > 0 then
-				ns.Print("%d more in this character's mailbox: take them for another mail.", inMail)
+				ns.Print(L["%d more in this character's mailbox: take them for another mail."], inMail)
 			end
 			return
 		end
@@ -680,14 +681,13 @@ end
 function MailPrep.Tooltip(owner)
 	local plan, inMail, p = MailPrep.Plan()
 	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-	GameTooltip:SetText("Fill the mail")
-	GameTooltip:AddLine("To the character you prepare " .. (p and p.name or "") .. " for: its name, a subject, "
-		.. "and what your bags hold of what it needs. You check, then click Send.", 1, 1, 1, true)
+	GameTooltip:SetText(L["Fill the mail"])
+	GameTooltip:AddLine(L["To the character you prepare %s for: its name, a subject, and what your bags hold of what it needs. You check, then click Send."]:format(p and p.name or ""), 1, 1, 1, true)
 	for _, item in ipairs(plan or {}) do
 		GameTooltip:AddLine(item.n .. " " .. ns.Catalog.Name(item.id), 0.8, 0.8, 0.8)
 	end
 	if (inMail or 0) > 0 then
-		GameTooltip:AddLine(inMail .. " in your mailbox: take them first.", 1, 0.6, 0.2, true)
+		GameTooltip:AddLine(L["%d in your mailbox: take them first."]:format(inMail), 1, 0.6, 0.2, true)
 	end
 	GameTooltip:Show()
 end

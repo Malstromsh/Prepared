@@ -4,6 +4,7 @@
 -- (and in some restricted places), so the auras are read out of combat only:
 -- in combat the last reading counts down.
 local _, ns = ...
+local L = ns.L -- the client's language (Locales.lua)
 
 local Tracker = { name = "Tracker", snapshot = { at = 0, auras = {}, weapons = { mh = {}, oh = {} } } }
 ns.Tracker = Tracker
@@ -75,7 +76,7 @@ end
 local function SpellName(id)
 	local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)
 	if not name and GetSpellInfo then name = GetSpellInfo(id) end
-	return ns.Public(name) or "a stronger buff"
+	return ns.Public(name) or L["a stronger buff"]
 end
 
 -- Scrolls the game refused because a stronger buff is on ("A more powerful
@@ -282,7 +283,7 @@ function Tracker.Row(e, now)
 			if cover and fam and (fam.amounts[cover.spellID] or math.huge) >= ScrollAmount(c) then
 				rec, row.coveredBy = cover, SpellName(cover.spellID)
 			elseif (Tracker.blocked[e.id] or 0) > now then
-				rec, row.coveredBy = { expires = Tracker.blocked[e.id], duration = 600 }, "a stronger buff"
+				rec, row.coveredBy = { expires = Tracker.blocked[e.id], duration = 600 }, L["a stronger buff"]
 			end
 		end
 	else

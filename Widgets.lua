@@ -1,6 +1,7 @@
 -- ShConsums - Widgets
 -- Small UI helpers shared by the tracker and the configuration window.
 local _, ns = ...
+local L = ns.L -- the client's language (Locales.lua)
 
 local W = {}
 ns.Widgets = W
@@ -75,7 +76,7 @@ end
 -- force: open even if this button's menu was just closed (a reopen).
 function W.OpenMenu(owner, generator, force)
 	if not (MenuUtil and MenuUtil.CreateContextMenu) then
-		return ns.Print("menus are not available on this client")
+		return ns.Print(L["menus are not available on this client"])
 	end
 	if force then
 		CloseOpenMenu()
@@ -245,7 +246,7 @@ function W.CopyBox(text, value)
 		EditBoxOnEnterPressed = function(self) self:GetParent():Hide() end,
 		EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
 	}
-	StaticPopupDialogs.SHCONSUMS_COPY.text = text .. "\n" .. "Ctrl+C to copy (closes by itself)"
+	StaticPopupDialogs.SHCONSUMS_COPY.text = text .. "\n" .. L["Ctrl+C to copy (closes by itself)"]
 	StaticPopup_Show("SHCONSUMS_COPY", nil, nil, { value = value })
 end
 

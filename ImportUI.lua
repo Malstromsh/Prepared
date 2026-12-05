@@ -4,6 +4,7 @@
 -- disabled, not for this class), the unknown items left out; Import makes
 -- it a new preset (Share.Import), Cancel or Escape leaves it.
 local _, ns = ...
+local L = ns.L -- the client's language (Locales.lua)
 local W = ns.Widgets
 local ConfigUI = ns.ConfigUI
 
@@ -58,7 +59,7 @@ function ConfigUI.CreateImportWindow()
 	f:Hide()
 	ns.Skin.Track("frame", f)
 
-	f.title = W.Text(f, "GameFontNormal", "Import a preset")
+	f.title = W.Text(f, "GameFontNormal", L["Import a preset"])
 	f.title:SetPoint("TOPLEFT", 12, -10)
 	f.close = ns.Skin.Track("close", CreateFrame("Button", nil, f, "UIPanelCloseButton"))
 	f.close:SetSize(22, 22)
@@ -81,7 +82,7 @@ function ConfigUI.CreateImportWindow()
 	f.warn:SetJustifyH("LEFT")
 
 	-- its activation
-	f.actHead = W.Heading(f, "Activation")
+	f.actHead = W.Heading(f, L["Activation"])
 	f.actHead.line:SetWidth(WIDTH - 28)
 	f.activation = W.Text(f, "GameFontHighlight")
 	f.activation:SetPoint("TOPLEFT", f.actHead, "BOTTOMLEFT", 2, -10)
@@ -89,7 +90,7 @@ function ConfigUI.CreateImportWindow()
 	f.activation:SetJustifyH("LEFT")
 
 	-- its consumables
-	f.itemsHead = W.Heading(f, "Consumables")
+	f.itemsHead = W.Heading(f, L["Consumables"])
 	f.itemsHead:SetPoint("TOPLEFT", f.activation, "BOTTOMLEFT", -2, -16)
 	f.itemsHead.line:SetWidth(WIDTH - 28)
 	f.scroll = ns.Skin.Track("scroll", CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate"))
@@ -104,7 +105,7 @@ function ConfigUI.CreateImportWindow()
 	f.unknown = W.Text(f, "GameFontDisableSmall")
 	f.unknown:SetPoint("TOPLEFT", f.scroll, "BOTTOMLEFT", 2, -6)
 
-	f.import = W.Button(f, "Import", 120, 24)
+	f.import = W.Button(f, L["Import"], 120, 24)
 	f.import:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -4, 12)
 	f.cancel = W.Button(f, CANCEL or "Cancel", 120, 24)
 	f.cancel:SetPoint("BOTTOMLEFT", f, "BOTTOM", 4, 12)
@@ -120,29 +121,29 @@ function ConfigUI.ShowImport(data, from)
 	f.icon:SetTexture(data.icon or (data.items[1] and ns.Catalog.Icon(data.items[1].id)) or ns.ICON)
 	f.name:SetText(data.name)
 	local parts = {}
-	if from then parts[#parts + 1] = "from " .. (Ambiguate and Ambiguate(from, "short") or from) end
-	if data.class then parts[#parts + 1] = "for " .. ClassColored(data.class) end
+	if from then parts[#parts + 1] = L["from %s"]:format(Ambiguate and Ambiguate(from, "short") or from) end
+	if data.class then parts[#parts + 1] = L["for %s"]:format(ClassColored(data.class)) end
 	f.from:SetText(table.concat(parts, ", "))
 	local other = data.class and data.class ~= (ns.ClassInfo())
-	f.warn:SetText(other and W.Color(ORANGE, "Made for another class: what yours cannot use stays in the list, left out of the tracker.") or "")
+	f.warn:SetText(other and W.Color(ORANGE, L["Made for another class: what yours cannot use stays in the list, left out of the tracker."]) or "")
 	f.actHead:ClearAllPoints()
 	f.actHead:SetPoint("TOPLEFT", other and f.warn or f.icon, "BOTTOMLEFT", 0, other and -12 or -14)
 
 	local cond = ns.Context.DescribeCond(data.cond)
-	f.activation:SetText((data.auto and "Automatic, " or W.Color(GREY, "Not automatic (forced by hand), ")) .. cond
-		.. (data.fromWowSims and W.Color(GREY, " (to set after the import)") or ""))
+	f.activation:SetText((data.auto and L["Automatic, "] or W.Color(GREY, L["Not automatic (forced by hand), "])) .. cond
+		.. (data.fromWowSims and W.Color(GREY, L[" (to set after the import)"]) or ""))
 
-	f.itemsHead:SetText("Consumables (" .. #data.items .. ")")
+	f.itemsHead:SetText(L["Consumables (%d)"]:format(#data.items))
 	for i, e in ipairs(data.items) do
 		local row = f.rows[i] or CreateRow(f.content, i)
 		f.rows[i] = row
 		row.icon:SetTexture(ns.Catalog.Icon(e.id))
 		row.name:SetText(ns.Catalog.Name(e.id))
-		row.count:SetText(e.want and e.want > 0 and ("x" .. e.want) or (e.want == nil and W.Color(GREY, "a stack") or ""))
+		row.count:SetText(e.want and e.want > 0 and ("x" .. e.want) or (e.want == nil and W.Color(GREY, L["a stack"]) or ""))
 		local notes = {}
-		if e.slot == "mh" then notes[#notes + 1] = "main hand" elseif e.slot == "oh" then notes[#notes + 1] = "off hand" end
-		if e.off then notes[#notes + 1] = "disabled" end
-		if not ns.Presets.ForMyClass(e.id) then notes[#notes + 1] = W.Color(ORANGE, "not for your class") end
+		if e.slot == "mh" then notes[#notes + 1] = L["main hand"] elseif e.slot == "oh" then notes[#notes + 1] = L["off hand"] end
+		if e.off then notes[#notes + 1] = L["disabled"] end
+		if not ns.Presets.ForMyClass(e.id) then notes[#notes + 1] = W.Color(ORANGE, L["not for your class"]) end
 		row.note:SetText(table.concat(notes, ", "))
 		row:SetAlpha(e.off and 0.5 or 1)
 		row:Show()
@@ -152,7 +153,7 @@ function ConfigUI.ShowImport(data, from)
 	f.content:SetHeight(math.max(1, #data.items) * ROW)
 	f.scroll:SetHeight(shown * ROW)
 	local n = #data.unknown
-	f.unknown:SetText(n > 0 and (n .. " unknown item" .. (n == 1 and "" or "s") .. " left out") or "")
+	f.unknown:SetText(n > 0 and L["%d unknown item(s) left out"]:format(n) or "")
 
 	f.import:SetScript("OnClick", function()
 		f:Hide()
@@ -161,7 +162,7 @@ function ConfigUI.ShowImport(data, from)
 		ConfigUI.SelectPage(1)
 		ConfigUI.selected = p.id
 		ConfigUI.Refresh()
-		ns.Print("preset %s imported: %d consumables.", p.name, #p.items)
+		ns.Print(L["preset %s imported: %d consumables."], p.name, #p.items)
 	end)
 	-- the window's height: everything above the list, the list, the buttons
 	local top = 34 + 36 + (other and 30 or 0) + 14 + 18 + 22 + 16 + 18 + 8
@@ -195,13 +196,13 @@ function ConfigUI.CreatePasteWindow()
 	table.insert(UISpecialFrames, "ShConsumsPaste")
 	f:Hide()
 	ns.Skin.Track("frame", f)
-	f.title = W.Text(f, "GameFontNormal", "Import a preset")
+	f.title = W.Text(f, "GameFontNormal", L["Import a preset"])
 	f.title:SetPoint("TOPLEFT", 12, -10)
 	f.close = ns.Skin.Track("close", CreateFrame("Button", nil, f, "UIPanelCloseButton"))
 	f.close:SetSize(22, 22)
 	f.close:SetPoint("TOPRIGHT", -2, -2)
 	f.hint = W.Text(f, "GameFontHighlightSmall",
-		"Paste a preset shared from " .. ns.DISPLAY_NAME .. " (SHC1...), or a WoWSims export: Export, JSON, with Consumables.")
+		L["Paste a preset shared from %s (SHC1...), or a WoWSims export: Export, JSON, with Consumables."]:format(ns.DISPLAY_NAME))
 	f.hint:SetPoint("TOPLEFT", 12, -30)
 	f.hint:SetPoint("RIGHT", f, "RIGHT", -12, 0)
 	f.hint:SetJustifyH("LEFT")
@@ -229,7 +230,7 @@ function ConfigUI.CreatePasteWindow()
 	f.scroll:SetScript("OnMouseDown", focus)
 	f:SetScript("OnMouseDown", focus)
 	f.scroll:SetScript("OnSizeChanged", function(self, _, h) f.box:SetHeight(math.max(h or 0, 20)) end)
-	f.ok = W.Button(f, "Next", 120, 24)
+	f.ok = W.Button(f, L["Next"], 120, 24)
 	f.ok:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -4, 12)
 	f.cancel = W.Button(f, CANCEL or "Cancel", 120, 24)
 	f.cancel:SetPoint("BOTTOMLEFT", f, "BOTTOM", 4, 12)

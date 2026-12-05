@@ -8,33 +8,34 @@
 -- /cons button     turn the rebuff button on or off; /cons reset puts it back in place
 -- /cons hide|show  hide or show the tracker and the rebuff button (this character)
 local _, ns = ...
+local L = ns.L -- the client's language (Locales.lua)
 
 local Commands = { name = "Commands" }
 ns.Commands = Commands
 
 local function List()
 	local p = ns.Presets.Active()
-	if not p then return ns.Print("no active preset") end
-	ns.Print("shopping list for %s:", p.name)
+	if not p then return ns.Print(L["no active preset"]) end
+	ns.Print(L["shopping list for %s:"], p.name)
 	local any = false
 	for _, r in ipairs(ns.Presets.Shopping(p)) do
 		if r.need > 0 then
 			any = true
 			local how = {}
 			for _, h in ipairs(ns.Presets.HowToGet(r)) do how[#how + 1] = h[1] end
-			ns.Print("  %s: %d/%d in bags%s", ns.Catalog.Name(r.id), r.bags, r.want, #how > 0 and (", " .. table.concat(how, ", ")) or "")
+			ns.Print(L["  %s: %d/%d in bags%s"], ns.Catalog.Name(r.id), r.bags, r.want, #how > 0 and (", " .. table.concat(how, ", ")) or "")
 		end
 	end
-	if not any then ns.Print("  nothing missing") end
+	if not any then ns.Print(L["  nothing missing"]) end
 end
 
 local function Force(name)
 	name = (name or ""):lower()
-	if name == "" then return ns.Print("usage: /cons force <preset name>") end
+	if name == "" then return ns.Print(L["usage: /cons force <preset name>"]) end
 	for _, p in ipairs(ns.Presets.Mine()) do
 		if p.name:lower():sub(1, #name) == name then return ns.Presets.Force(p.id) end
 	end
-	ns.Print("no preset named '%s'", name)
+	ns.Print(L["no preset named '%s'"], name)
 end
 
 -- /cons perf: what the addon costs in the game. The game's own measure
@@ -43,37 +44,37 @@ local function Perf()
 	local P, M = C_AddOnProfiler, Enum and Enum.AddOnProfilerMetric
 	if P and P.GetAddOnMetric and M then
 		local function ms(metric) return tonumber(P.GetAddOnMetric("ShConsums", metric)) or 0 end
-		ns.Print("the game's measure: %.3f ms per frame lately, %.3f this session, peak %.2f ms",
+		ns.Print(L["the game's measure: %.3f ms per frame lately, %.3f this session, peak %.2f ms"],
 			ms(M.RecentAverageTime), ms(M.SessionAverageTime), ms(M.PeakTime))
 		if P.GetOverallMetric then
 			local all = tonumber(P.GetOverallMetric(M.RecentAverageTime)) or 0
-			if all > 0 then ns.Print("all addons together: %.3f ms per frame lately (this one: %d%%)", all,
+			if all > 0 then ns.Print(L["all addons together: %.3f ms per frame lately (this one: %d%%)"], all,
 				math.floor(ms(M.RecentAverageTime) / all * 100 + 0.5)) end
 		end
 	else
-		ns.Print("this client has no addon profiler: the pieces timed here only")
+		ns.Print(L["this client has no addon profiler: the pieces timed here only"])
 	end
 	-- the slow moments noted this session (Core: SafeCall)
 	if #ns.spikes == 0 then
-		ns.Print("no slow moment (over 3 ms) noted since the last reload")
+		ns.Print(L["no slow moment (over 3 ms) noted since the last reload"])
 	else
-		ns.Print("slow moments since the last reload (over 3 ms):")
+		ns.Print(L["slow moments since the last reload (over 3 ms):"])
 		for _, s in ipairs(ns.spikes) do
-			ns.Print("  %s %s: %.1f ms%s", s.at, s.label, s.ms, s.combat and " (in combat)" or "")
+			ns.Print(L["  %s %s: %.1f ms%s"], s.at, s.label, s.ms, s.combat and L[" (in combat)"] or "")
 		end
 	end
 	if not debugprofilestop then return end
 	-- each piece in a frame of its own, a few times at most: timed all in
 	-- one frame they made a spike of their own (some 50 ms)
 	local pieces = {
-		{ "tracker, each second (timers)", ns.TrackerUI.Tick, 20 },
-		{ "tracker, full redraw (on an event)", ns.TrackerUI.Refresh, 1 },
-		{ "buffs read (an aura change)", function() ns.Tracker.Snapshot() end, 1, true },
-		{ "rebuff button", ns.Rebuff.Refresh, 1, true },
-		{ "bags read (after a bag change)", ns.Stock.ScanBags, 1, true },
-		{ "a chat line", function() ns.Stock.OnWonText("[Trade] WTS") end, 20 },
+		{ L["tracker, each second (timers)"], ns.TrackerUI.Tick, 20 },
+		{ L["tracker, full redraw (on an event)"], ns.TrackerUI.Refresh, 1 },
+		{ L["buffs read (an aura change)"], function() ns.Tracker.Snapshot() end, 1, true },
+		{ L["rebuff button"], ns.Rebuff.Refresh, 1, true },
+		{ L["bags read (after a bag change)"], ns.Stock.ScanBags, 1, true },
+		{ L["a chat line"], function() ns.Stock.OnWonText("[Trade] WTS") end, 20 },
 	}
-	ns.Print("each piece, once (ms), one per frame:")
+	ns.Print(L["each piece, once (ms), one per frame:"])
 	local i = 0
 	local function Next()
 		i = i + 1
@@ -82,7 +83,7 @@ local function Perf()
 		if not (piece[4] and ns.InCombat()) then
 			local start = debugprofilestop()
 			for _ = 1, piece[3] do piece[2]() end
-			ns.Print("  %s: %.3f ms", piece[1], (debugprofilestop() - start) / piece[3])
+			ns.Print(L["  %s: %.3f ms"], piece[1], (debugprofilestop() - start) / piece[3])
 		end
 		C_Timer.After(0.1, Next)
 	end
@@ -131,7 +132,7 @@ local function Demo()
 		end
 	end
 	ns.Presets.Changed()
-	ns.Print("5 made-up characters with their presets: open the presets menu > Prepare for. /cons demo off removes them.")
+	ns.Print(L["5 made-up characters with their presets: open the presets menu > Prepare for. /cons demo off removes them."])
 end
 
 function Commands.Run(msg)
@@ -140,38 +141,38 @@ function Commands.Run(msg)
 	if cmd == "" or cmd == "config" then ns.ConfigUI.Toggle()
 	elseif cmd == "prep" or cmd == "prepare" then
 		-- the preset shown in the window, else the active one; again: stop
-		if ns.char.preparing then ns.Presets.SetPreparing(nil); return ns.Print("preparation stopped.") end
+		if ns.char.preparing then ns.Presets.SetPreparing(nil); return ns.Print(L["preparation stopped."]) end
 		local p = (ns.ConfigUI.selected and ns.Presets.Get(ns.ConfigUI.selected)) or ns.Presets.Active()
-		if not p then return ns.Print("no preset to prepare: choose one in the window (/cons).") end
+		if not p then return ns.Print(L["no preset to prepare: choose one in the window (/cons)."]) end
 		ns.Presets.SetPreparing(p.id)
-		ns.Print("preparing %s: the tracker lists what to get.", p.name)
+		ns.Print(L["preparing %s: the tracker lists what to get."], p.name)
 	elseif cmd == "list" then List()
 	elseif cmd == "probe" then
 		local probe = ns.db.probe
-		if not probe then ns.Print("in-combat aura reading not probed yet: get a raid buff, then enter combat")
-		else ns.Print("in-combat aura reading: %s (spell %s)", probe.combat, tostring(probe.spellID)) end
+		if not probe then ns.Print(L["in-combat aura reading not probed yet: get a raid buff, then enter combat"])
+		else ns.Print(L["in-combat aura reading: %s (spell %s)"], probe.combat, tostring(probe.spellID)) end
 	elseif cmd == "button" then
 		ns.SetHidden(nil, not ns.ButtonHidden())
-		ns.Print("rebuff button %s", ns.ButtonHidden() and "hidden on this character" or "shown (when something is due)")
+		ns.Print(L["rebuff button %s"], ns.ButtonHidden() and L["hidden on this character"] or L["shown (when something is due)"])
 	elseif cmd == "hide" or cmd == "show" then
 		if (cmd == "hide") ~= ns.Minimap.AllHidden() then ns.Minimap.ToggleTracker() end
-	elseif cmd == "reset" then ns.Rebuff.ResetPosition(); ns.Print("rebuff button back to its place")
+	elseif cmd == "reset" then ns.Rebuff.ResetPosition(); ns.Print(L["rebuff button back to its place"])
 	elseif cmd == "auto" then ns.Presets.Force(nil)
 	elseif cmd == "force" then Force(rest)
 	elseif cmd == "perf" then Perf()
 	elseif cmd == "check" then
 		local r = ns.Stock.Check()
-		ns.Print(#r.bad == 0 and "check: all good" or ("check: %d difference%s"):format(#r.bad, #r.bad > 1 and "s" or ""))
-		for _, line in ipairs(r.bad) do ns.Print("  |cffff6060%s|r", line) end
-		for _, line in ipairs(r.ok) do ns.Print("  |cff80c080%s|r", line) end
+		ns.Print(#r.bad == 0 and L["check: all good"] or L["check: %d difference(s)"]:format(#r.bad))
+		for _, line in ipairs(r.bad) do ns.Print(L["  |cffff6060%s|r"], line) end
+		for _, line in ipairs(r.ok) do ns.Print(L["  |cff80c080%s|r"], line) end
 	elseif cmd == "demo" then
-		if rest == "off" then Commands.DemoOff(); ns.Presets.Changed(); ns.Print("made-up characters removed")
+		if rest == "off" then Commands.DemoOff(); ns.Presets.Changed(); ns.Print(L["made-up characters removed"])
 		else Demo() end
 	elseif cmd == "status" then
 		local p, how = ns.Presets.Active()
-		ns.Print("preset: %s (%s); here: %s", p and p.name or "none", how or "-", ns.Context.Describe())
+		ns.Print(L["preset: %s (%s); here: %s"], p and p.name or L["none"], how and L[how] or "-", ns.Context.Describe())
 	else
-		ns.Print("/cons, /cons prep, /cons list, /cons hide, /cons show, /cons button, /cons reset, /cons auto, /cons force <name>, /cons status, /cons check, /cons perf")
+		ns.Print(L["/cons, /cons prep, /cons list, /cons hide, /cons show, /cons button, /cons reset, /cons auto, /cons force <name>, /cons status, /cons check, /cons perf"])
 	end
 end
 
@@ -185,11 +186,11 @@ local function RegisterOptions()
 	title:SetText(ns.DISPLAY_NAME)
 	local text = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	text:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
-	text:SetText("Consumable presets per activity, buff timers and shopping list. Command: /cons")
+	text:SetText(L["Consumable presets per activity, buff timers and shopping list. Command: /cons"])
 	local open = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
 	open:SetSize(200, 26)
 	open:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -12)
-	open:SetText("Open the preset editor")
+	open:SetText(L["Open the preset editor"])
 	open:SetScript("OnClick", function()
 		if SettingsPanel and HideUIPanel then HideUIPanel(SettingsPanel) end
 		ns.ConfigUI.Show()
@@ -208,8 +209,7 @@ function Commands.OnLogin()
 	-- a new install: one line in the chat, once
 	if ns.newInstall then
 		C_Timer.After(6, function()
-			ns.Print("type |cffffd100/cons|r to choose the consumables to keep up. The tracker is in the "
-				.. "middle of your screen: drag it where you like.")
+			ns.Print(L["type |cffffd100/cons|r to choose the consumables to keep up. The tracker is in the middle of your screen: drag it where you like."])
 		end)
 	end
 end

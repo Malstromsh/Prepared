@@ -7,6 +7,7 @@
 --              for the zone and its parent zones
 -- Every change bumps Context.version and calls the listeners.
 local _, ns = ...
+local L = ns.L -- the client's language (Locales.lua)
 
 local Context = { name = "Context", version = 0, group = "solo", instance = "world", places = {} }
 ns.Context = Context
@@ -16,22 +17,22 @@ local INSTANCE_TYPES = { none = "world", party = "dungeon", raid = "raid", pvp =
 -- instanceID (8th return of GetInstanceInfo) -> { enUS name, kind }.
 -- The catalog also learns every instance and zone visited (db.placeNames).
 Context.INSTANCES = {
-	[389] = { "Ragefire Chasm", "dungeon" }, [43] = { "Wailing Caverns", "dungeon" }, [36] = { "The Deadmines", "dungeon" },
-	[33] = { "Shadowfang Keep", "dungeon" }, [48] = { "Blackfathom Deeps", "dungeon" }, [34] = { "The Stockade", "dungeon" },
-	[90] = { "Gnomeregan", "dungeon" }, [47] = { "Razorfen Kraul", "dungeon" }, [189] = { "Scarlet Monastery", "dungeon" },
-	[129] = { "Razorfen Downs", "dungeon" }, [70] = { "Uldaman", "dungeon" }, [209] = { "Zul'Farrak", "dungeon" },
-	[349] = { "Maraudon", "dungeon" }, [109] = { "The Temple of Atal'Hakkar", "dungeon" }, [230] = { "Blackrock Depths", "dungeon" },
-	[229] = { "Blackrock Spire", "dungeon" }, [429] = { "Dire Maul", "dungeon" }, [329] = { "Stratholme", "dungeon" },
-	[289] = { "Scholomance", "dungeon" },
-	[409] = { "Molten Core", "raid" }, [249] = { "Onyxia's Lair", "raid" }, [309] = { "Zul'Gurub", "raid" },
-	[469] = { "Blackwing Lair", "raid" }, [509] = { "Ruins of Ahn'Qiraj", "raid" }, [531] = { "Temple of Ahn'Qiraj", "raid" },
-	[533] = { "Naxxramas", "raid" },
-	[489] = { "Warsong Gulch", "pvp" }, [529] = { "Arathi Basin", "pvp" }, [30] = { "Alterac Valley", "pvp" },
+	[389] = { L["Ragefire Chasm"], "dungeon" }, [43] = { L["Wailing Caverns"], "dungeon" }, [36] = { L["The Deadmines"], "dungeon" },
+	[33] = { L["Shadowfang Keep"], "dungeon" }, [48] = { L["Blackfathom Deeps"], "dungeon" }, [34] = { L["The Stockade"], "dungeon" },
+	[90] = { L["Gnomeregan"], "dungeon" }, [47] = { L["Razorfen Kraul"], "dungeon" }, [189] = { L["Scarlet Monastery"], "dungeon" },
+	[129] = { L["Razorfen Downs"], "dungeon" }, [70] = { L["Uldaman"], "dungeon" }, [209] = { L["Zul'Farrak"], "dungeon" },
+	[349] = { L["Maraudon"], "dungeon" }, [109] = { L["The Temple of Atal'Hakkar"], "dungeon" }, [230] = { L["Blackrock Depths"], "dungeon" },
+	[229] = { L["Blackrock Spire"], "dungeon" }, [429] = { L["Dire Maul"], "dungeon" }, [329] = { L["Stratholme"], "dungeon" },
+	[289] = { L["Scholomance"], "dungeon" },
+	[409] = { L["Molten Core"], "raid" }, [249] = { L["Onyxia's Lair"], "raid" }, [309] = { L["Zul'Gurub"], "raid" },
+	[469] = { L["Blackwing Lair"], "raid" }, [509] = { L["Ruins of Ahn'Qiraj"], "raid" }, [531] = { L["Temple of Ahn'Qiraj"], "raid" },
+	[533] = { L["Naxxramas"], "raid" },
+	[489] = { L["Warsong Gulch"], "pvp" }, [529] = { L["Arathi Basin"], "pvp" }, [30] = { L["Alterac Valley"], "pvp" },
 }
 
-Context.GROUPS = { { key = "solo", label = "Solo" }, { key = "party", label = "Party" }, { key = "raid", label = "Raid group" } }
-Context.INSTANCE_KINDS = { { key = "world", label = "Open world" }, { key = "dungeon", label = "Dungeon" },
-	{ key = "raid", label = "Raid instance" }, { key = "pvp", label = "Battleground" }, { key = "arena", label = "Arena" } }
+Context.GROUPS = { { key = "solo", label = L["Solo"] }, { key = "party", label = L["Party"] }, { key = "raid", label = L["Raid group"] } }
+Context.INSTANCE_KINDS = { { key = "world", label = L["Open world"] }, { key = "dungeon", label = L["Dungeon"] },
+	{ key = "raid", label = L["Raid instance"] }, { key = "pvp", label = L["Battleground"] }, { key = "arena", label = L["Arena"] } }
 Context.SIZES = { 5, 10, 20, 25, 40 }
 
 local listeners = {}
@@ -131,7 +132,7 @@ function Context.DescribeHere()
 		return key
 	end
 	local parts = { label(Context.GROUPS, Context.group), label(Context.INSTANCE_KINDS, Context.instance) }
-	if Context.size then parts[#parts + 1] = Context.size .. " players" end
+	if Context.size then parts[#parts + 1] = L["%d players"]:format(Context.size) end
 	if Context.primary then parts[#parts + 1] = Context.PlaceName(Context.primary) end
 	return table.concat(parts, ", ")
 end
@@ -171,7 +172,7 @@ end
 
 -- Short text of a condition, for the preset list and the tracker title.
 function Context.DescribeCond(cond)
-	if Context.IsAny(cond) then return "anywhere" end
+	if Context.IsAny(cond) then return L["anywhere"] end
 	local parts = {}
 	local function labels(set, list)
 		local out = {}
@@ -183,7 +184,7 @@ function Context.DescribeCond(cond)
 	if not IsEmpty(cond.size) then
 		local sizes = {}
 		for _, n in ipairs(Context.SIZES) do if cond.size[n] then sizes[#sizes + 1] = tostring(n) end end
-		parts[#parts + 1] = table.concat(sizes, "/") .. " players"
+		parts[#parts + 1] = L["%s players"]:format(table.concat(sizes, "/"))
 	end
 	if not IsEmpty(cond.places) then
 		local names = {}

@@ -10,6 +10,7 @@
 -- chosen, and to frames made later at their creation. EllesmereUI's art
 -- removal cannot be undone in place: going back to classic takes a reload.
 local _, ns = ...
+local L = ns.L -- the client's language (Locales.lua)
 local W = ns.Widgets
 
 local Skin = { name = "Skin", tracked = {} }
@@ -117,9 +118,9 @@ end
 
 -- Why the EllesmereUI look is not available, or nil.
 function Skin.Unavailable()
-	if not Skin.Installed() then return "EllesmereUI is not installed" end
+	if not Skin.Installed() then return L["EllesmereUI is not installed"] end
 	if Skin.loggedIn and not Skin.Handle() then
-		return "Turned off in EllesmereUI's options (Window Skins > Third-Party Addons)"
+		return L["Turned off in EllesmereUI's options (Window Skins > Third-Party Addons)"]
 	end
 end
 

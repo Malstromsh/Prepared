@@ -12,6 +12,26 @@ local ADDON, ns = ...
 _G.ShConsums = ns -- debug access: /dump ShConsums.Presets.Active()
 
 ns.ADDON = ADDON or "ShConsums"
+
+-- The texts shown, in the client's language: L["English text"] gives its
+-- translation, or the English text itself (the key) when there is none.
+-- Locales.lua fills it for the languages it has. Only what is shown: what
+-- the addon compares to the game's own texts stays as the game has it.
+ns.L = setmetatable({}, { __index = function(_, key) return key end })
+function ns.AddLocale(locale, texts)
+	if not (GetLocale and GetLocale() == locale) then return end
+	for key, text in pairs(texts) do rawset(ns.L, key, text) end
+end
+-- A catalog stat text ("Attack power +6, Spirit +3") in the client's
+-- language: each part's stat name translated, the numbers kept.
+function ns.StatText(text)
+	if not text or text == "" then return text end
+	return (text:gsub("[^,]+", function(part)
+		local lead, label, rest = part:match("^(%s*)(.-)(%s+[%+%-]%d.*)$")
+		if label then return lead .. ns.L[label] .. rest end
+		return part
+	end))
+end
 -- Name shown in the game (windows, chat, options, key bindings); the addon
 -- list keeps the folder's name.
 ns.DISPLAY_NAME = "Consumables"

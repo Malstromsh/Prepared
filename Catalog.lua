@@ -2,25 +2,26 @@
 -- The consumables the item picker offers: the generated data (Data.lua) plus
 -- the items added by hand, filtered by the character's class and roles.
 local _, ns = ...
+local L = ns.L -- the client's language (Locales.lua)
 
 local Catalog = { name = "Catalog" }
 ns.Catalog = Catalog
 
 -- Picker order and labels of the kinds.
 Catalog.KINDS = {
-	{ key = "flask", label = "Flasks" },
-	{ key = "elixir", label = "Elixirs" },
-	{ key = "food", label = "Food" },
-	{ key = "weapon", label = "Weapon stones & oils" },
-	{ key = "imbue", label = "Poisons & weapon imbues" },
-	{ key = "scroll", label = "Scrolls" },
-	{ key = "potion", label = "Potions" },
-	{ key = "conjured", label = "Healthstones & conjured" },
-	{ key = "explosive", label = "Explosives" },
-	{ key = "other", label = "Other" },
-	{ key = "device", label = "Devices" },
-	{ key = "herb", label = "Herbs" },
-	{ key = "bandage", label = "Bandages" },
+	{ key = "flask", label = L["Flasks"] },
+	{ key = "elixir", label = L["Elixirs"] },
+	{ key = "food", label = L["Food"] },
+	{ key = "weapon", label = L["Weapon stones & oils"] },
+	{ key = "imbue", label = L["Poisons & weapon imbues"] },
+	{ key = "scroll", label = L["Scrolls"] },
+	{ key = "potion", label = L["Potions"] },
+	{ key = "conjured", label = L["Healthstones & conjured"] },
+	{ key = "explosive", label = L["Explosives"] },
+	{ key = "other", label = L["Other"] },
+	{ key = "device", label = L["Devices"] },
+	{ key = "herb", label = L["Herbs"] },
+	{ key = "bandage", label = L["Bandages"] },
 }
 Catalog.KIND_LABEL = {}
 for _, k in ipairs(Catalog.KINDS) do Catalog.KIND_LABEL[k.key] = k.label end
@@ -29,10 +30,10 @@ for _, k in ipairs(Catalog.KINDS) do Catalog.KIND_LABEL[k.key] = k.label end
 Catalog.WEAPON_KINDS = { weapon = true, imbue = true }
 
 Catalog.ROLES = {
-	{ key = "P", label = "Physical damage" },
-	{ key = "T", label = "Tank" },
-	{ key = "C", label = "Caster damage" },
-	{ key = "H", label = "Healer" },
+	{ key = "P", label = L["Physical damage"] },
+	{ key = "T", label = L["Tank"] },
+	{ key = "C", label = L["Caster damage"] },
+	{ key = "H", label = L["Healer"] },
 }
 
 -- Roles of each talent tree, in tree order.
