@@ -8,7 +8,18 @@ ns.Widgets = W
 
 function W.Button(parent, text, width, height)
 	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-	b:SetSize(width or 80, height or 22)
+	-- never narrower than its text (a longer translation): the width given
+	-- is a minimum
+	local setText, setWidth = b.SetText, b.SetWidth
+	local function Fit(self)
+		local fs = self.GetFontString and self:GetFontString()
+		local w = fs and tonumber(fs:GetStringWidth())
+		setWidth(self, math.max(self.minWidth, w and (w + 20) or 0))
+	end
+	function b:SetText(t) setText(self, t); Fit(self) end
+	function b:SetWidth(w) self.minWidth = w; Fit(self) end
+	b.minWidth = width or 80
+	b:SetSize(b.minWidth, height or 22)
 	b:SetText(text)
 	return b
 end

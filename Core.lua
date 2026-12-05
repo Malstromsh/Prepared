@@ -22,6 +22,12 @@ function ns.AddLocale(locale, texts)
 	if not (GetLocale and GetLocale() == locale) then return end
 	for key, text in pairs(texts) do rawset(ns.L, key, text) end
 end
+-- The player's class name, as for a group of characters: the masculine form
+-- where the language has two ("Druides", not "Druidesses").
+function ns.ClassName()
+	local name, file = UnitClass("player")
+	return (LOCALIZED_CLASS_NAMES_MALE and file and LOCALIZED_CLASS_NAMES_MALE[file]) or name or ""
+end
 -- A catalog stat text ("Attack power +6, Spirit +3") in the client's
 -- language: each part's stat name translated, the numbers kept.
 function ns.StatText(text)

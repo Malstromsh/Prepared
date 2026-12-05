@@ -57,3 +57,21 @@ function RUN()
 	local all = table.concat(Texts(ShConsumsConfig), "\n")
 	check(all:find("Buffs de raid", 1, true) ~= nil, "the tabs in French")
 end
+
+-- the French review (2026-12-05): class names, the right button, the widths
+local base = RUN
+function RUN()
+	base()
+	local ns = ShConsums
+	LOCALIZED_CLASS_NAMES_MALE = LOCALIZED_CLASS_NAMES_MALE or {}
+	local saved = LOCALIZED_CLASS_NAMES_MALE.DRUID
+	LOCALIZED_CLASS_NAMES_MALE.DRUID = "Druide"
+	local unitClass = UnitClass
+	UnitClass = function() return "Druidesse", "DRUID" end
+	eq(ns.ClassName(), "Druide", "a class as a group: the masculine form")
+	UnitClass, LOCALIZED_CLASS_NAMES_MALE.DRUID = unitClass, saved
+	local b = ShConsums.Widgets.Button(UIParent, "Ajouter un consommable", 60, 22)
+	check(b:GetWidth() >= #"Ajouter un consommable" * 6, "a button fits its text")
+	b:SetText("OK")
+	eq(b:GetWidth(), 60, "and keeps its own width for a short one")
+end

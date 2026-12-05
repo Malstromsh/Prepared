@@ -259,9 +259,10 @@ local function PreClick(self, button, down)
 	end
 end
 
-DoPreClick = function(self, _, down)
+DoPreClick = function(self, button, down)
 	if ns.InCombat() then return end
-	if not ActingClick(down) then
+	-- the right button drags it (no header): it never uses nor asks
+	if not ActingClick(down) or (button and button ~= "LeftButton") then
 		self.action = nil
 		self:SetAttribute("type1", nil)
 		return
@@ -356,7 +357,7 @@ function Rebuff.Create()
 		GameTooltip:SetText(L["Rebuff button"])
 		GameTooltip:AddLine(L["Click it, or press its key, to use the next consumable due."], 1, 1, 1, true)
 		if ns.settings.rebuffPlacement == "tracker" then
-			GameTooltip:AddLine(L["Placed with the tracker (Settings tab)."], 0.7, 0.7, 0.7, true)
+			GameTooltip:AddLine(L["Docked to the tracker (Settings tab)."], 0.7, 0.7, 0.7, true)
 		elseif not ns.settings.rebuffLocked then
 			GameTooltip:AddLine(L["Drag this bar to move it."], 0.7, 0.7, 0.7, true)
 		end

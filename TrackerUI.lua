@@ -909,8 +909,10 @@ function TrackerUI.DrawPreview(f, room, opts)
 		{ raid = true, key = "kings", label = L["Blessing of Kings"], state = "missing" },
 	}) or {}
 	if opts and opts.rows then rows = opts.rows end
+	-- the shopping line as outside a capital city: there it shows only with
+	-- its option, so the preview tells what the option changes
 	Draw(f, L["Raid night"], "", rows, raid,
-		ShopShown(look) and L["Shopping: %s"]:format(L["%d in bank"]:format(1) .. ", " .. L["%d to get"]:format(1)) or nil,
+		not look.shopCapitalOnly and L["Shopping: %s"]:format(L["%d in bank"]:format(1) .. ", " .. L["%d to get"]:format(1)) or nil,
 		look, now, "allup", ns.ICON)
 	return scale
 end

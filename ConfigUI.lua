@@ -344,7 +344,7 @@ local function DeletePreset(p)
 		-- shared: gone for the other characters too
 		local name = p.name
 		if p.scope == "all" then name = name .. L[" (all your characters)"]
-		elseif p.scope == nil and #ns.Presets.Mine() > 0 then name = name .. L[" (all your %ss)"]:format(UnitClass("player") or "") end
+		elseif p.scope == nil and #ns.Presets.Mine() > 0 then name = name .. L[" (all your %ss)"]:format(ns.ClassName()) end
 		StaticPopup_Show("SHCONSUMS_DELETE_PRESET", name, nil, doDelete)
 	else
 		doDelete()
@@ -431,7 +431,7 @@ function ConfigUI.CreateWelcome(f, page)
 	w.text:SetPoint("RIGHT", w, "RIGHT", 0, 0)
 	w.text:SetJustifyH("LEFT")
 	local sims = ns.Presets.WowSimsForClass()
-	w.start = W.Heading(w, L["Start from WoWSims - %s"]:format(UnitClass("player") or ""))
+	w.start = W.Heading(w, L["Start from WoWSims - %s"]:format(ns.ClassName()))
 	w.start:SetPoint("TOPLEFT", w.text, "BOTTOMLEFT", 0, -18)
 	w.start.line:SetPoint("RIGHT", w, "RIGHT", 0, 0)
 	w.sims, w.simRows = {}, {}
@@ -487,7 +487,7 @@ function ConfigUI.RefreshNoPreset()
 	else
 		f.classIcon:SetTexture(ns.ICON)
 	end
-	f.presetBtn:SetText(L["Presets - %s"]:format(UnitClass("player") or ""))
+	f.presetBtn:SetText(L["Presets - %s"]:format(ns.ClassName()))
 	f.noneSub:SetText(L["No preset on this character yet"])
 end
 
@@ -631,7 +631,7 @@ end
 -- "Shared with": who sees the preset.
 function ConfigUI.ScopeMenu(root, p)
 	local sub = root:CreateButton(L["Shared with"])
-	local className = UnitClass("player") or "class"
+	local className = ns.ClassName()
 	local me = UnitName("player") or L["this character"]
 	local mine = ns.Presets.CanShare(p)
 	for _, e in ipairs({ { "char", L["Only %s"]:format(me) }, { "class", L["All %ss"]:format(className) }, { "all", L["All characters"] } }) do
@@ -662,7 +662,7 @@ function ConfigUI.NewPresetMenu(root)
 	local sims = ns.Presets.WowSimsForClass()
 	if #sims > 0 then
 		sub:CreateDivider()
-		sub:CreateTitle(L["From WoWSims - %s"]:format(UnitClass("player") or ""))
+		sub:CreateTitle(L["From WoWSims - %s"]:format(ns.ClassName()))
 		for _, sim in ipairs(sims) do
 			local b = sub:CreateButton(ConfigUI.SimLabel(sim), function() ConfigUI.StartFromWowSims(sim) end)
 			if b and b.SetTooltip then
@@ -677,7 +677,7 @@ end
 local function PresetsMenu(_, root)
 	local mine = ns.Presets.Mine()
 	local active, how = ns.Presets.Active()
-	root:CreateTitle(L["Presets - %s"]:format(UnitClass("player") or ""))
+	root:CreateTitle(L["Presets - %s"]:format(ns.ClassName()))
 	for _, q in ipairs(mine) do
 		local id = q.id
 		local by = q.creator and not ns.Presets.CanShare(q) and L[", by %s"]:format(ns.Presets.CreatorName(q)) or ""
@@ -1733,7 +1733,7 @@ end
 
 local function PlacementMenu(_, root)
 	local s = ns.settings
-	for _, e in ipairs({ { "sheet", L["Beside the character sheet"] }, { "float", L["Floating (drag it to move it)"] } }) do
+	for _, e in ipairs({ { "sheet", L["Docked to the character sheet"] }, { "float", L["Floating (drag it to move it)"] } }) do
 		root:CreateRadio(e[2], function() return s.placement == e[1] end, function()
 			s.placement = e[1]; ns.TrackerUI.Place(); ns.TrackerUI.Refresh(); ConfigUI.RefreshSettings()
 		end)
@@ -2123,7 +2123,7 @@ function ConfigUI.CreateSettingsPage(f)
 	o.side = W.DropButton(s.panel, DROP_W, ChoiceMenu("side", LOOK_CHOICES.side))
 	s:Row(L["Docked on the"], o.side)
 	o.grow = W.DropButton(s.panel, DROP_W, function(_, root)
-		for _, c in ipairs({ { "down", L["Downward (the top stays)"] }, { "up", L["Upward (the bottom stays)"] } }) do
+		for _, c in ipairs({ { "down", L["Downward"] }, { "up", L["Upward"] } }) do
 			root:CreateRadio(c[2], function() return ns.Look().grow == c[1] end, function()
 				ns.Look().grow = c[1]
 				ns.TrackerUI.SavePosition() -- same place on screen, held by the other edge
@@ -2143,7 +2143,12 @@ function ConfigUI.CreateSettingsPage(f)
 	o.warn = W.DropButton(s.panel, DROP_W, WarnMenu)
 	s:Row(L["Refresh a buff under"], o.warn)
 	o.showTitle = s:Check(Look(s.panel, L["Show the title (preset name, settings button)"], "showTitle"))
-	o.shopCapital = s:Check(Look(s.panel, L["Show the shopping line in capital cities only"], "shopCapitalOnly"))
+	-- the setting stays "in capital cities only" (on by default); the box
+	-- says what ticking it adds, the line outside them
+	o.shopCapital = s:Check(W.Check(s.panel, L["Show the shopping line outside capital cities too"], function(checked)
+		ns.Look().shopCapitalOnly = not checked
+		LookChanged()
+	end))
 	-- how it looks
 	s:Sep(L["Look"])
 	o.compact = s:Check(Look(s.panel, L["Use the compact layout (icons and times only)"], "compact"))
@@ -2152,16 +2157,16 @@ function ConfigUI.CreateSettingsPage(f)
 	o.width = LookSlider(s.panel, "width", 150, 360, 2, function(v) return string.format("%d px", math.floor(v + 0.5)) end)
 	s:Row(L["Width"], o.width)
 	o.bg = W.Swatch(s.panel, function() return ns.Look().bg end, function(c) ns.Look().bg = c; ns.TrackerUI.ApplyLook() end)
-	s:Row(L["Background"], o.bg)
+	s:Row(L["Background color"], o.bg)
 	o.border = W.Swatch(s.panel, function() return ns.Look().border end, function(c) ns.Look().border = c; ns.TrackerUI.ApplyLook() end)
 	o.borderShown = Look(s.panel, L["shown"], "borderShown")
 	o.borderShown:SetPoint("LEFT", o.border, "RIGHT", 10, 0)
-	s:Row(L["Border"], o.border)
+	s:Row(L["Border color"], o.border)
 	o.trackerReset = s:Reset(ResetMenu("tracker", L["tracker"],
 		L["Colors, border, scale, width, docked side, growth, title, compact layout, floating position."],
 		L["Its look and position, and placement, lock, refresh threshold, only what needs a refresh, hiding in combat or without a preset, shopping line. The raid buffs keep their tab's choices."]))
 	o.trackerHelp = s:Help(L["The active preset's consumables with their time left, and the raid buffs in a group."],
-		L["Beside the character sheet (shown with it) or floating anywhere. A missing consumable stays greyed with the count in your bags; click a line to use it out of combat."],
+		L["Docked to the character sheet (shown with it) or floating anywhere. A missing consumable stays greyed with the count in your bags; click a line to use it out of combat."],
 		L["A buff turns orange when it needs a refresh (Refresh a buff under)."])
 	y = s:Done()
 
@@ -2172,12 +2177,12 @@ function ConfigUI.CreateSettingsPage(f)
 	end))
 	o.bindKey = KeyBinder(s.panel, REBUFF_COMMAND, DROP_W)
 	s:Row(L["Key"], o.bindKey)
-	o.rebuffConfirm = s:Check(W.Check(s.panel, L["Outside instances, ask before the first use"], function(checked)
+	o.rebuffConfirm = s:Check(W.Check(s.panel, L["Outside instances, ask before the first use (misclick protection)"], function(checked)
 		ns.settings.rebuffConfirmWorld = checked
 	end))
 	s:Sep(L["Position"])
 	o.rebuffPlace = W.DropButton(s.panel, DROP_W, function(_, root)
-		for _, e in ipairs({ { "free", L["Free (drag its header)"] }, { "tracker", L["With the tracker (shown with it)"] } }) do
+		for _, e in ipairs({ { "free", L["Floating (drag its header)"] }, { "tracker", L["Docked to the tracker (shown with it)"] } }) do
 			root:CreateRadio(e[2], function() return ns.settings.rebuffPlacement == e[1] end, function()
 				ns.settings.rebuffPlacement = e[1]; ns.Rebuff.Place(); ns.Rebuff.Refresh(); ConfigUI.RefreshSettings()
 			end)
@@ -2186,7 +2191,7 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Row(L["Placement"], o.rebuffPlace)
 	o.anchor = W.DropButton(s.panel, DROP_W, ChoiceMenu("rebuffAnchor", LOOK_CHOICES.rebuffAnchor))
 	s:Row(L["Side of the tracker"], o.anchor)
-	o.rebuffLock = s:Check(W.Check(s.panel, L["Lock it"], function(checked) ns.settings.rebuffLocked = checked end))
+	o.rebuffLock = s:Check(W.Check(s.panel, L["Lock the position"], function(checked) ns.settings.rebuffLocked = checked end))
 	o.rebuffResetPos = W.Button(s.panel, L["Reset position"], 120, 22)
 	o.rebuffResetPos:SetPoint("LEFT", o.rebuffLock, "LEFT", CONTROL_X - 8, 0)
 	o.rebuffResetPos:SetScript("OnClick", function() ns.Rebuff.ResetPosition() end)
@@ -2194,9 +2199,9 @@ function ConfigUI.CreateSettingsPage(f)
 	o.size = LookSlider(s.panel, "rebuffSize", 24, 80, 2, function(v) return string.format("%d px", math.floor(v + 0.5)) end)
 	s:Row(L["Size"], o.size)
 	o.header = s:Check(Look(s.panel, L["Show the header (drag, close); without it, right-drag moves it"], "rebuffHeader"))
-	o.preview = s:Check(Look(s.panel, L["Show the next one (small icon)"], "rebuffPreview"))
+	o.preview = s:Check(Look(s.panel, L["Show the consumable after it too (small icon)"], "rebuffPreview"))
 	o.rebuffReset = s:Reset(ResetMenu("rebuff", L["rebuff button"],
-		L["Size, side of the tracker, header, next one icon, free position."],
+		L["Size, side of the tracker, header, icon of the one after, floating position."],
 		L["Its look and position, and enabled, asking outside instances, placement and lock. The key stays bound."]))
 	o.rebuffHelp = s:Help(L["One button, or its key, for all the rebuffs: each press uses the next consumable due in the active preset, out of combat."],
 		L["Order: first the instant buffs that would cancel a meal (scrolls, rums, chili...), then weapon stones and oils (standing), then the food, then elixirs and flasks while eating."],
@@ -2266,14 +2271,14 @@ function ConfigUI.RefreshSettings()
 	o.lower:SetEnabled(not ns.char.showAll) -- "Show all" includes the lower ranks
 	-- tracker
 	o.trackerShown:SetChecked(not ns.TrackerHidden())
-	o.placement:SetText(s.placement == "float" and L["Floating"] or L["Beside the character sheet"])
+	o.placement:SetText(s.placement == "float" and L["Floating"] or L["Docked to the character sheet"])
 	o.side:SetText(ChoiceText("side"))
 	o.side:SetEnabled(s.placement == "sheet")
 	o.lock:SetChecked(s.trackerLocked)
 	o.lock:SetEnabled(s.placement == "float")
 	o.hideInCombat:SetChecked(look.hideInCombat)
 	o.hideInCombat:SetEnabled(s.placement == "float")
-	o.grow:SetText(look.grow == "up" and L["Upward (the bottom stays)"] or L["Downward (the top stays)"])
+	o.grow:SetText(look.grow == "up" and L["Upward"] or L["Downward"])
 	o.grow:SetEnabled(s.placement == "float")
 	o.hideNoPreset:SetChecked(s.hideNoPreset)
 	local minimum = s.refreshMin or 120
@@ -2292,11 +2297,11 @@ function ConfigUI.RefreshSettings()
 	o.showTitle:SetChecked(look.showTitle)
 	o.onlyDue:SetChecked(look.onlyDue)
 	o.compact:SetChecked(look.compact)
-	o.shopCapital:SetChecked(look.shopCapitalOnly)
+	o.shopCapital:SetChecked(not look.shopCapitalOnly)
 	-- rebuff button
 	local tracker = s.rebuffPlacement == "tracker"
 	o.rebuff:SetChecked(not ns.ButtonHidden())
-	o.rebuffPlace:SetText(tracker and L["With the tracker"] or L["Free"])
+	o.rebuffPlace:SetText(tracker and L["Docked to the tracker"] or L["Floating"])
 	o.anchor:SetText(ChoiceText("rebuffAnchor"))
 	o.anchor:SetEnabled(tracker)
 	o.rebuffConfirm:SetChecked(s.rebuffConfirmWorld ~= false)

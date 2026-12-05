@@ -134,13 +134,13 @@ function ConfigUI.CreateRaidPage(f)
 		ns.TrackerUI.Refresh()
 		ConfigUI.RefreshRaid()
 	end))
-	o.noPreset = s:Check(W.Check(s.panel, L["Also when no preset is active"], function(checked)
+	o.noPreset = s:Check(W.Check(s.panel, L["Even without an active preset"], function(checked)
 		ns.settings.raidNoPreset = checked or nil
 		ns.TrackerUI.Refresh()
 	end), 20)
 	s:Help(L["The tracker lists the buffs below in a group, under the consumables."],
 		L["Only what the group can give: Fortitude with a priest in the group, Battle Shout with a warrior in your party."],
-		L["Without an active preset, the tracker shows only the raid buffs (Also when no preset is active)."])
+		L["Without an active preset, the tracker shows only the raid buffs (Even without an active preset)."])
 	o.trackerReset = ResetButton(content, s, L["Raid buffs shown in the tracker, not without an active preset."],
 		function() ConfigUI.ResetRaid("tracker") end)
 	y = s:Done()
