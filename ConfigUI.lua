@@ -1234,7 +1234,7 @@ function ConfigUI.Create()
 	-- the window's size, for tired eyes: in the title bar, left of the close
 	-- button, within narrow bounds (the window must still fit the screen)
 	f:SetScale(ns.settings.configScale or 1)
-	f.sizeSlider = W.Slider(f, 140, 0.8, 1.3, 0.05, function() return ns.settings.configScale or 1 end, function(v)
+	f.sizeSlider = W.Slider(f, 180, 0.8, 1.3, 0.05, function() return ns.settings.configScale or 1 end, function(v)
 		if math.abs(v - 1) < 0.001 then ns.settings.configScale = nil else ns.settings.configScale = v end
 		f:SetScale(v)
 	end, function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
