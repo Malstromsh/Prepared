@@ -204,6 +204,8 @@ function ns.InitDB()
 	if db.settings.rebuffPlacement == "sheet" then db.settings.rebuffPlacement = "tracker" end -- 0.4 name
 	db.chars = db.chars or {}
 	local key = ns.CharKey()
+	-- a first login under this name (a rename takes over the old record)
+	ns.charIsNew = db.chars[key] == nil
 	db.chars[key] = db.chars[key] or {}
 	local char = db.chars[key]
 	char.bank = char.bank or {}
@@ -247,15 +249,20 @@ local FRESH = { name = true, fullName = true, realm = true, guid = true, bags = 
 
 -- The character known as oldKey is the one played, renamed: its presets
 -- (kept for itself, made by it), its settings and the bank and mailbox last
--- seen (they stay with the character) move to the new name.
+-- seen (they stay with the character) move to the new name. Back to a name
+-- it had before (Chat, Sha, Chat again): the record of that name already
+-- holds its settings, the other one only fills what it lacks.
 function ns.TakeOverChar(oldKey)
 	local db, key = ns.db, ns.CharKey()
 	local old = db.chars[oldKey]
 	if not old or oldKey == key then return false end
 	local char = ns.char
 	local kept = { bank = char.bank, bankSeen = char.bankSeen, mail = char.mail, mailSeen = char.mailSeen }
+	local fill = not ns.charIsNew
 	for k, v in pairs(old) do
-		if not FRESH[k] then char[k] = v end
+		if not FRESH[k] and not (fill and char[k] ~= nil and not (type(char[k]) == "table" and next(char[k]) == nil)) then
+			char[k] = v
+		end
 	end
 	-- the bank and the mailbox: the latest reading
 	if (kept.bankSeen or 0) > (old.bankSeen or 0) then char.bank, char.bankSeen = kept.bank, kept.bankSeen end

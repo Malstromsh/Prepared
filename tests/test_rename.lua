@@ -23,12 +23,23 @@ function RUN()
 	check((ns.char.bags or {})[13452] ~= 9, "the bags are this character's own reading")
 	eq(ns.db.chars["Brioche-Bite"].preparingFor, me, "another character preparing for it: for the new name")
 
+	-- back to a name it had (Chat, Sha, Chat again): this record keeps its settings
+	ns.charIsNew = false
+	ns.db.chars["Sha-Bite"] = { name = "Sha", realm = "Bite", class = ns.char.class, raid = { off = { bshout = true } },
+		trackerHidden = true }
+	ns.Commands.Run("rename Sha")
+	check(ns.db.chars["Sha-Bite"] == nil and ns.char.raid.off.healthstone and not ns.char.raid.off.bshout,
+		"an existing record keeps its settings")
+	eq(ns.char.trackerHidden, true, "and gets what it lacked")
+	ns.char.trackerHidden = nil
+
 	-- another class: not a rename
 	ns.db.chars["Mage-Bite"] = { name = "Mage", realm = "Bite", class = "MAGE" }
 	ns.Commands.Run("rename Mage")
 	check(ns.db.chars["Mage-Bite"] ~= nil and chatContains("another character"), "another class is refused")
 
-	-- renamed after the id was kept: seen at login
+	-- renamed after the id was kept: seen at login (a first login under the new name)
+	ns.charIsNew = true
 	ns.db.chars["Older-Bite"] = { name = "Older", realm = "Bite", class = ns.char.class, guid = ns.char.guid, forced = 9 }
 	local taken = ns.CheckRenamed()
 	check(#taken == 1 and taken[1] == "Older" and ns.char.forced == 9, "a rename seen by the game's id")
