@@ -10,17 +10,10 @@ local _, ns = ...
 local Minimap = { name = "Minimap" }
 ns.Minimap = Minimap
 
-local DUE = { missing = true, low = true, other = true }
-
--- "Raid: 2 due", "Raid: all up", "no preset".
+-- The active preset's name, or "no preset" (what is due: the tracker's).
 function Minimap.Text()
 	local p = ns.Presets.Active()
-	if not p then return "no preset" end
-	local due = 0
-	for _, row in ipairs(ns.Tracker.Rows(p)) do
-		if DUE[row.state] then due = due + 1 end
-	end
-	return p.name .. ": " .. (due > 0 and (due .. " due") or "all up")
+	return p and p.name or "no preset"
 end
 
 function Minimap.Tooltip(tooltip)
