@@ -13,12 +13,13 @@ function RUN()
 	-- warriors: Fury and Arms one setup; protection apart
 	local war = ns.Presets.WowSimsForClass(1)
 	eq(#war, 2, "warriors: 2 setups")
-	eq(labels(1), "Fury / Arms | Protection", "warriors' names")
+	eq(labels(1), "Arms / Fury | Protection", "warriors' names (by their trees, in order)")
 	check(war[1].stones and #war[1].stones.mh == 2 and #war[1].stones.oh == 1, "its stones: two for the main hand, one for the off hand")
 	-- hunters: BM apart (its mana oil), the others one
-	eq(labels(3), "Beast Mastery | Survival melee / Marksmanship / Survival / Survival weave", "hunters' names")
+	eq(labels(4), "DPS", "a class's only setup: its role (every rogue)")
+	eq(labels(3), "Beast Mastery | Marksmanship / Survival", "hunters' names: their trees, not every build")
 	-- warlocks: by their stone
-	eq(labels(9), "Affliction / SM/Ruin | Demonology fire / Destruction", "warlocks' names")
+	eq(labels(9), "Affliction / SM/Ruin | Demonology / Destruction", "warlocks' names")
 
 	-- the stones for the weapons in hand
 	local weapons = {}
@@ -58,8 +59,8 @@ function RUN()
 	check(f:IsShown() and f.welcome.classBtn:IsShown(), "preview: the window, a class picker")
 	ns.ConfigUI.previewClass = 1
 	ns.ConfigUI.Refresh()
-	eq(f.welcome.simRows[1].name.text, "Fury / Arms", "the warriors' setups")
-	check(not f.welcome.simRows[1].button:IsEnabled(), "another class: nothing to create")
+	eq(f.welcome.simRows[1].name.text, "Arms / Fury", "the warriors' setups")
+	check(f.welcome.simRows[1].button:IsEnabled(), "another class: can be made too, to look at it")
 	ns.Commands.Run("sims")
 	check(not f.welcome.classBtn:IsShown() and f.welcome.simRows[1].button:IsEnabled(), "off again: this class's setups")
 end

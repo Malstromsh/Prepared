@@ -415,15 +415,6 @@ local function GameTreeName(i)
 	if type(b) == "string" and b ~= "" then return b end
 end
 
--- A tree's name: the game's for the class played, else the English one.
-local function TreeName(sim)
-	if not sim.tree then return nil end
-	if sim.cls == select(2, ns.ClassInfo()) then
-		local name = GameTreeName(sim.tree)
-		if name then return name end
-	end
-	return TREES[sim.cls] and TREES[sim.cls][sim.tree] and L[TREES[sim.cls][sim.tree]]
-end
 
 -- "Marksmanship / Survival": each build's name in the client's language.
 local function BuildNames(name)
@@ -432,21 +423,60 @@ local function BuildNames(name)
 	return table.concat(out, " / ")
 end
 
--- A WoWSims setup's name: its spec, its build; the "Default" setup of a sim
--- shared by several specs (DPS, Healer) by the talent tree it is built for
--- (the warriors' DPS sim: Fury); a merged setup by all of its own.
+-- A tree's name for a class: the game's for the class played (its
+-- language), else the English one translated.
+local function TreeLabel(cls, tree)
+	if cls == select(2, ns.ClassInfo()) then
+		local name = GameTreeName(tree)
+		if name then return name end
+	end
+	return TREES[cls] and TREES[cls][tree] and L[TREES[cls][tree]]
+end
+
+-- The talent trees a setup is for, by its builds' names ("Survival melee":
+-- Survival), in the trees' order; the names that are no tree kept as they
+-- are ("SM/Ruin").
+local function SimTrees(sims)
+	local trees, others, seen = {}, {}, {}
+	for _, sim in ipairs(sims) do
+		local parts = {}
+		if sim.name == "Default" and sim.tree then parts[1] = TREES[sim.cls] and TREES[sim.cls][sim.tree]
+		else for part in ((sim.name or "") .. " / "):gmatch("(.-) / ") do parts[#parts + 1] = part end end
+		for _, part in ipairs(parts) do
+			local tree
+			for i, t in ipairs(TREES[sim.cls] or {}) do
+				if part == t or part:sub(1, #t + 1) == t .. " " then tree = i end
+			end
+			if tree and not seen[tree] then seen[tree] = true; trees[#trees + 1] = tree
+			elseif not tree and part ~= "Default" and not seen[part] then seen[part] = true; others[#others + 1] = part end
+		end
+	end
+	table.sort(trees)
+	return trees, others
+end
+
+-- A WoWSims setup's name: its spec, its build; the setups of a sim shared
+-- by several specs (DPS, Healer) by the talent trees they are for (the
+-- warriors' DPS sim: Fury / Arms; the hunters': Marksmanship / Survival);
+-- a class's only one by its role (one setup for every rogue: DPS).
 function ConfigUI.SimLabel(sim)
+	local shared = sim.spec == "DPS" or sim.spec == "Healer"
+	if shared then
+		local alone = #ns.Presets.WowSimsForClass(sim.cls) == 1
+		if alone then return L[sim.spec] end
+		local trees, others = SimTrees(sim.members or { sim })
+		local names = {}
+		for _, t in ipairs(trees) do names[#names + 1] = TreeLabel(sim.cls, t) end
+		for _, o in ipairs(others) do names[#names + 1] = L[o] end
+		if #names > 0 then return table.concat(names, " / ") end
+		return L[sim.spec]
+	end
 	if sim.members then
 		local labels = {}
 		for _, m in ipairs(sim.members) do labels[#labels + 1] = ConfigUI.SimLabel(m) end
 		return table.concat(labels, " / ")
 	end
-	local shared = sim.spec == "DPS" or sim.spec == "Healer"
-	if sim.name == "Default" then
-		if shared then return TreeName(sim) or (sim.spec == "DPS" and L["Default"] or L[sim.spec]) end
-		return L[sim.spec]
-	end
-	if shared then return BuildNames(sim.name) end
+	if sim.name == "Default" then return L[sim.spec] end
 	return L[sim.spec] .. " - " .. BuildNames(sim.name)
 end
 
@@ -572,8 +602,7 @@ function ConfigUI.FillWelcome()
 			b:SetScript("OnClick", function() if row.sim then ConfigUI.StartFromWowSims(row.sim) end end)
 			b:SetScript("OnEnter", function(self)
 				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-				ConfigUI.SimTooltip(GameTooltip, row.sim, row.preview and L["Preview of another class: nothing is created."]
-					or L["A preset with these consumables, to adjust as you like."])
+				ConfigUI.SimTooltip(GameTooltip, row.sim, L["A preset with these consumables, to adjust as you like."])
 				GameTooltip:Show()
 			end)
 			b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -586,7 +615,7 @@ function ConfigUI.FillWelcome()
 		local stones = sim.stones and (#sim.stones.mh > 0 or #sim.stones.oh > 0) and 1 or 0
 		row.count:SetText(L["%d consumables"]:format(#sim.items + stones)
 			.. (#own > 0 and L[", with %s"]:format(table.concat(own, ", ")) or ""))
-		row.button:SetEnabled(not preview)
+		row.button:SetEnabled(true) -- another class's too: made on this character, to look at it
 		row:Show()
 		w.sims[i] = row.button
 	end
