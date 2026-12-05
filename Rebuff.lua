@@ -106,9 +106,11 @@ end
 
 -- Next action: { kind = "use", row = row, macro = ... }, { kind = "confirm",
 -- macro = ... } or nil when nothing is due; second value: why nothing
--- ("combat", "no preset", "done", "missing in bags", "eating").
+-- ("combat", "preparing", "no preset", "done", "missing in bags", "eating").
 function Rebuff.Next()
 	if ns.InCombat() then return nil, "combat" end
+	-- shopping: nothing is drunk by mistake (the 40g flask before the raid)
+	if ns.Presets.Preparing() then return nil, "preparing" end
 	local popup = Rebuff.ReplacePopup()
 	if popup then
 		return { kind = "confirm", macro = "/click StaticPopup" .. popup .. "Button1", id = Rebuff.lastId }
@@ -523,7 +525,7 @@ function Rebuff.Refresh()
 		b.icon:SetTexture(PLACEHOLDER_ICON)
 		if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
 		b.count:SetText("")
-		b.label:SetText(W.Color("999999", "nothing due"))
+		b.label:SetText(W.Color("999999", why == "preparing" and "preparing" or "nothing due"))
 	end
 	local afterId = ns.Look().rebuffPreview and Rebuff.AfterNext(action)
 	local f = Rebuff.frame

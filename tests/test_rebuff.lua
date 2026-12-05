@@ -24,6 +24,14 @@ function RUN()
 	check(frame:GetAttribute("_onstate-combat"):find("Hide"), "secure snippet hides it")
 	WOW.Advance(1)
 	check(frame:IsShown(), "shown: something is due")
+	-- preparing (shopping): nothing to drink by mistake
+	ns.Presets.SetPreparing(p.id)
+	WOW.Advance(1)
+	local _, why0 = nextId()
+	check(not frame:IsShown() and why0 == "preparing", "preparing: hidden, nothing to use")
+	ns.Presets.SetPreparing(nil)
+	WOW.Advance(1)
+	check(frame:IsShown(), "back once preparing stops")
 
 	-- 1. the instant buffs that would cancel a meal: rum, scroll
 	local id, why, a = nextId()
