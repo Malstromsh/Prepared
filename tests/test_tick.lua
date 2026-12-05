@@ -1,0 +1,44 @@
+-- The tracker's second-by-second work: the timers' texts only, a full
+-- redraw when a buff turns low or ends, or on an event.
+local MONGOOSE = 13452
+
+function SETUP() WOW.state.bags[MONGOOSE] = 5 end
+
+function RUN()
+	login()
+	local ns = ShConsums
+	local p = ns.Presets.New("Raid")
+	ns.Presets.AddItem(p, MONGOOSE).want = 5
+	ns.settings.placement = "float"; ns.TrackerUI.Place()
+	-- the elixir on, an hour left
+	local aura = ns.Catalog.Get(MONGOOSE).b
+	WOW.state.auras[aura] = { expirationTime = WOW.now + 3600, duration = 3600 }
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	ns.TrackerUI.Refresh()
+	local full = 0
+	local rows = ns.Tracker.Rows
+	ns.Tracker.Rows = function(...) full = full + 1 return rows(...) end
+	local t = ShConsumsTracker
+	local row
+	for _, r in ipairs(t.rows) do if r.data and r.data.id == MONGOOSE then row = r end end
+	check(row and row.timed == "item", "the elixir's line has a timer")
+	local before = row.right.text
+	for _ = 1, 5 do WOW.now = WOW.now + 1; t.scripts.OnUpdate(t, 1) end
+	eq(full, 0, "5 seconds: no full redraw")
+	check(row.right.text ~= before, "the timer moved: " .. tostring(before) .. " -> " .. tostring(row.right.text))
+	-- an event: a full redraw
+	ns.Tracker.Changed()
+	check(full >= 1, "an event redraws")
+	-- the moment it turns low (1h / 12 = 5 min left): a full redraw
+	full = 0
+	WOW.now = WOW.now + 3600 - 299
+	t.scripts.OnUpdate(t, 1)
+	check(full == 1 and row.data.state == "low", "turned low: redrawn (" .. tostring(row.data and row.data.state) .. ")")
+	ns.Tracker.Rows = rows
+
+	-- /cons perf: the pieces timed, no error (no profiler in the mock)
+	debugprofilestop = function() return os.clock() * 1000 end
+	ns.Commands.Run("perf")
+	check(chatContains("each piece") and chatContains("tracker, each second"), "perf report")
+	debugprofilestop = nil
+end

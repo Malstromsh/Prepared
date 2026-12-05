@@ -576,10 +576,10 @@ end
 
 -- Shown out of combat when enabled, when there is something to press (or
 -- a meal to wait for) and, docked, while the character sheet is open.
-function Rebuff.UpdateVisibility()
+function Rebuff.UpdateVisibility(action, why)
 	local f = Rebuff.frame
 	if not f or ns.InCombat() then return end
-	local action, why = Rebuff.Next()
+	if action == nil and why == nil then action, why = Rebuff.Next() end
 	-- with the Settings tab open: shown anyway (a placeholder), to see it
 	local show = not ns.ButtonHidden() and (action ~= nil or why == "eating" or ns.ConfigUI.SettingsOpen())
 	-- with the tracker: shown with it; the tracker hidden on purpose, where
@@ -598,8 +598,9 @@ end
 function Rebuff.Refresh()
 	local b = Rebuff.button
 	if not b or ns.InCombat() then return end
-	Rebuff.UpdateVisibility()
+	-- worked out once for both
 	local action, why = Rebuff.Next()
+	Rebuff.UpdateVisibility(action, why)
 	local id
 	if action then
 		id = action.id or Rebuff.lastId

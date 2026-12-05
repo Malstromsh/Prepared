@@ -37,6 +37,41 @@ local function Force(name)
 	ns.Print("no preset named '%s'", name)
 end
 
+-- /cons perf: what the addon costs in the game. The game's own measure
+-- (C_AddOnProfiler, when the client has it), then each piece timed here.
+local function Perf()
+	local P, M = C_AddOnProfiler, Enum and Enum.AddOnProfilerMetric
+	if P and P.GetAddOnMetric and M then
+		local function ms(metric) return tonumber(P.GetAddOnMetric("ShConsums", metric)) or 0 end
+		ns.Print("the game's measure: %.3f ms per frame lately, %.3f this session, peak %.2f ms",
+			ms(M.RecentAverageTime), ms(M.SessionAverageTime), ms(M.PeakTime))
+		if P.GetOverallMetric then
+			local all = tonumber(P.GetOverallMetric(M.RecentAverageTime)) or 0
+			if all > 0 then ns.Print("all addons together: %.3f ms per frame lately (this one: %d%%)", all,
+				math.floor(ms(M.RecentAverageTime) / all * 100 + 0.5)) end
+		end
+	else
+		ns.Print("this client has no addon profiler: the pieces timed here only")
+	end
+	if not debugprofilestop then return end
+	local function time(label, fn, n)
+		n = n or 20
+		local start = debugprofilestop()
+		for _ = 1, n do fn() end
+		ns.Print("  %s: %.3f ms", label, (debugprofilestop() - start) / n)
+	end
+	ns.Print("each piece, once (ms):")
+	time("tracker, each second (timers)", ns.TrackerUI.Tick, 100)
+	time("tracker, full redraw (on an event)", ns.TrackerUI.Refresh)
+	if not ns.InCombat() then
+		time("buffs read (an aura change)", function() ns.Tracker.Snapshot() end)
+		time("rebuff button", ns.Rebuff.Refresh)
+		time("bags read (after a bag change)", ns.Stock.ScanBags, 5)
+	end
+	time("a chat line", function() ns.Stock.OnWonText("[Trade] WTS") end, 200)
+	ns.TrackerUI.Refresh()
+end
+
 function Commands.Run(msg)
 	local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
 	cmd = (cmd or ""):lower()
@@ -61,11 +96,12 @@ function Commands.Run(msg)
 	elseif cmd == "reset" then ns.Rebuff.ResetPosition(); ns.Print("rebuff button back to its place")
 	elseif cmd == "auto" then ns.Presets.Force(nil)
 	elseif cmd == "force" then Force(rest)
+	elseif cmd == "perf" then Perf()
 	elseif cmd == "status" then
 		local p, how = ns.Presets.Active()
 		ns.Print("preset: %s (%s); here: %s", p and p.name or "none", how or "-", ns.Context.Describe())
 	else
-		ns.Print("/cons, /cons prep, /cons list, /cons hide, /cons show, /cons button, /cons reset, /cons auto, /cons force <name>, /cons status")
+		ns.Print("/cons, /cons prep, /cons list, /cons hide, /cons show, /cons button, /cons reset, /cons auto, /cons force <name>, /cons status, /cons perf")
 	end
 end
 

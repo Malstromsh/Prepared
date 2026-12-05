@@ -111,14 +111,18 @@ end
 
 -- Items worth remembering in the bank: every consumable the data knows and
 -- every item of a preset.
+-- Built once, again when the presets change (not at every scan).
+local tracked
 local function TrackedIds()
-	local ids = {}
-	for id in pairs(ns.Catalog.byId) do ids[id] = true end
+	if tracked then return tracked end
+	tracked = {}
+	for id in pairs(ns.Catalog.byId) do tracked[id] = true end
 	for _, p in ipairs(ns.db.presets) do
-		for _, e in ipairs(p.items) do ids[e.id] = true end
+		for _, e in ipairs(p.items) do tracked[e.id] = true end
 	end
-	return ids
+	return tracked
 end
+function Stock.ForgetTracked() tracked = nil end
 
 function Stock.ScanBank()
 	if not Stock.bankOpen then return end
@@ -133,7 +137,10 @@ function Stock.ScanBank()
 end
 
 -- The bags, for the other characters to see.
+-- Not in combat (a potion drunk, loot): once out of it.
 function Stock.ScanBags()
+	if ns.InCombat() then Stock.bagsPending = true return end
+	Stock.bagsPending = nil
 	local bags = {}
 	for id in pairs(TrackedIds()) do
 		local n = Count(id, false)
@@ -314,11 +321,15 @@ function Stock.OnLogin()
 	end)
 	ns.On("PLAYERBANKSLOTS_CHANGED", scan)
 	local scanBags = ns.Debounce(1, Stock.ScanBags)
+	-- the counts change in bursts (looting, a stack split): one redraw
+	local changed = ns.Debounce(0.2, Stock.Changed)
 	ns.On("BAG_UPDATE_DELAYED", function()
 		if Stock.bankOpen then scan() end
 		scanBags()
-		Stock.Changed()
+		changed()
 	end)
+	ns.On("PLAYER_REGEN_ENABLED", function() if Stock.bagsPending then scanBags() end end)
+	ns.Presets.Listen(Stock.ForgetTracked)
 	C_Timer.After(3, Stock.ScanBags)
 	local scanMail = ns.Debounce(0.3, Stock.ScanMail)
 	ns.On("MAIL_SHOW", scanMail)

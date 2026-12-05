@@ -261,7 +261,7 @@ function TrackerUI.Create()
 		elapsed = elapsed + (dt or 0)
 		if elapsed < 1 then return end
 		elapsed = 0
-		TrackerUI.Refresh()
+		TrackerUI.Tick()
 	end)
 	-- hidden because all is up, its own timer stops: this one brings it back
 	-- when a buff starts fading
@@ -271,7 +271,7 @@ function TrackerUI.Create()
 		since = since + (dt or 0)
 		if since < 2 then return end
 		since = 0
-		TrackerUI.Refresh()
+		TrackerUI.Tick()
 	end)
 	TrackerUI.Place()
 	return f
@@ -606,7 +606,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon)
 		row.prepCols = type(d) == "table" and d.prep or false
 		if row.prepCols then row.sub:SetText(PrepHow(d)) end
 		if type(d) == "string" then
-			row.data = nil
+			row.data, row.timed = nil, nil
 			row.empty = EMPTY[d] and d or nil
 			row.icon:SetTexture(nil)
 			if row.icon.SetDesaturated then row.icon:SetDesaturated(false) end
@@ -614,6 +614,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon)
 			local e = EMPTY[d]
 			row.name:SetText(e and W.Color(e[2], e[1]) or W.Color(GOLD, HEADERS[d] or d))
 			row.right:SetText("")
+			row.rightText = ""
 			-- compact: no names, an icon tells it
 			if e and look.compact then row.icon:SetTexture(e[3]) end
 		elseif d.raid then
@@ -625,12 +626,14 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon)
 			row.icon:SetAlpha(d.state == "surplus" and 0.35 or (dim and 0.6 or 1))
 			local color = (d.state == "notwanted" and ORANGE) or (dim and GREY) or nil
 			row.name:SetText(color and W.Color(color, d.label) or d.label)
+			row.timed = (d.state == "active" or d.state == "low") and d.expires and d.expires > 0 and "raid" or nil
 			local right = RaidRight(d, now)
 			if look.compact then
 				right = (d.state == "notwanted" and W.Color(ORANGE, "!")) or ((d.state == "missing" or d.state == "surplus") and "")
 					or (d.state == "healthstone" and W.Color(GREY, "ask")) or right
 			end
 			row.right:SetText(right)
+			row.rightText = right
 		else
 			row.data = d
 			local shownId = d.via or d.id
@@ -641,9 +644,11 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon)
 			local name = ns.Catalog.Name(shownId)
 			if d.coveredBy then name = d.coveredBy end
 			row.name:SetText(dim and W.Color(GREY, name) or ((d.via or d.coveredBy) and W.Color(GREEN, name) or name))
+			row.timed = not d.prep and d.expires and d.expires > 0 and d.state ~= "other" and "item" or nil
 			local right = RowRight(d, now)
 			if look.compact and d.state == "other" then right = W.Color(ORANGE, "!") end
 			row.right:SetText(right)
+			row.rightText = right
 		end
 		-- compact: the swipe of a buff with a known end and duration
 		local d2 = type(d) == "table" and d or nil
@@ -689,6 +694,46 @@ end
 
 local function ShopShown(look) return not look.shopCapitalOnly or TrackerUI.InCapital() end
 
+-- What the tracker shows changes with events (auras, bags, presets: a
+-- full redraw then) and with time. Time only moves the timers, until a buff
+-- turns "low" or ends: the moment of the first such change is kept, and
+-- each second until then only the timers' texts are written (Tick). Every
+-- addon shares the game's one thread: the second-by-second work is kept
+-- to that.
+local FULL_EVERY = 15 -- a full redraw at least this often, to be safe
+function TrackerUI.NextChange(rows, raid)
+	local now, next = GetTime(), math.huge
+	local function consider(d)
+		if not (d.expires and d.expires > now) then return end
+		next = math.min(next, d.expires)
+		local lowAt = d.expires - ns.Tracker.RefreshAt({ duration = d.duration })
+		if lowAt > now then next = math.min(next, lowAt) end
+	end
+	for _, d in ipairs(rows) do consider(d) end
+	for _, d in ipairs(raid) do consider(d) end
+	TrackerUI.nextChange = math.min(next, now + FULL_EVERY)
+end
+
+function TrackerUI.Tick()
+	local f = TrackerUI.frame
+	if not f then return end
+	-- preparing: nothing moves with time (the counts change by events)
+	if ns.Presets.Preparing() then return end
+	local now = GetTime()
+	if not TrackerUI.nextChange or now >= TrackerUI.nextChange then return TrackerUI.Refresh() end
+	-- hidden (all buffs up, a closed sheet...): nothing to write until then
+	if not f:IsVisible() then return end
+	for _, row in ipairs(f.rows) do
+		if row.timed and row.data and row:IsShown() then
+			local text = row.timed == "raid" and RaidRight(row.data, now) or RowRight(row.data, now)
+			if text ~= row.rightText then
+				row.rightText = text
+				row.right:SetText(text)
+			end
+		end
+	end
+end
+
 function TrackerUI.Refresh()
 	local f = TrackerUI.frame
 	if not f then return end
@@ -708,6 +753,7 @@ function TrackerUI.Refresh()
 	end
 	local rows = ns.Tracker.Rows(p)
 	local raid = look.showRaid and ns.RaidBuffs and ns.RaidBuffs.Rows(p) or {}
+	TrackerUI.NextChange(rows, raid)
 	-- "only what needs a refresh" and nothing needs it: hidden (shown with
 	-- an "All buffs up" line while the Settings tab is open)
 	local due = false

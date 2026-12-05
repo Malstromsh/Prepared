@@ -159,13 +159,23 @@ local function ReadFamily(fam)
 end
 
 -- Reads every family; in combat only when the probe found it readable.
+-- Returns whether a raid buff came, went or was renewed (an aura event
+-- that touched none, a proc in combat, redraws nothing).
+local function Same(a, b)
+	if not a or not b then return a == b end
+	return a.spellID == b.spellID and math.floor((a.expires or 0) + 0.5) == math.floor((b.expires or 0) + 0.5)
+end
 function RaidBuffs.Snapshot()
-	if not (C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID) then return end
-	if ns.InCombat() and not (ns.db.probe and ns.db.probe.combat == "readable") then return end
-	local snap = {}
-	for key, fam in pairs(FAMILIES) do snap[key] = ReadFamily(fam) end
+	if not (C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID) then return false end
+	if ns.InCombat() and not (ns.db.probe and ns.db.probe.combat == "readable") then return false end
+	local snap, old, changed = {}, RaidBuffs.snapshot or {}, false
+	for key, fam in pairs(FAMILIES) do
+		snap[key] = ReadFamily(fam)
+		if not Same(snap[key], old[key]) then changed = true end
+	end
 	RaidBuffs.snapshot = snap
 	RaidBuffs.at = GetTime()
+	return changed
 end
 
 -- In combat, once per fight: can the player's own auras be read? Asks for a
@@ -276,6 +286,11 @@ function RaidBuffs.Status(key)
 end
 
 function RaidBuffs.OnLogin()
+	-- an aura event: redrawn only when a raid buff changed
+	local onAura = ns.Debounce(0.2, function()
+		if RaidBuffs.Snapshot() then ns.Tracker.Changed() end
+	end)
+	-- the group or the place changed (who gives which blessing): redrawn
 	local snapshot = ns.Debounce(0.2, function()
 		RaidBuffs.Snapshot()
 		ns.Tracker.Changed()
@@ -283,7 +298,7 @@ function RaidBuffs.OnLogin()
 	ns.On("UNIT_AURA", function(_, unit)
 		if unit ~= "player" then return end
 		if ns.InCombat() then RaidBuffs.Probe() end
-		snapshot()
+		onAura()
 	end)
 	ns.On("PLAYER_REGEN_ENABLED", function() RaidBuffs.probedThisFight = false; snapshot() end)
 	ns.On("PLAYER_REGEN_DISABLED", function() RaidBuffs.probedThisFight = false end)
