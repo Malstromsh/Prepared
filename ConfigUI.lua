@@ -1147,7 +1147,7 @@ function ConfigUI.UpdateDropZone()
 	local want = kind == "item" and tonumber(id) ~= nil and Selected() ~= nil
 	if want and zone.id ~= id then
 		zone.id = id
-		local name = GetItemInfo and GetItemInfo(id)
+		local name = ns.Catalog.GameName(id)
 		zone.text:SetText("Drop to add " .. (name or "this item"))
 	end
 	if want and not zone:IsShown() then zone:Show() elseif not want and zone:IsShown() then zone:Hide(); zone.id = nil end

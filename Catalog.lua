@@ -75,11 +75,21 @@ function Catalog.Get(id) return byId[id] end
 -------------------------------------------------------------------------------
 -- Item names and icons (client cache; the English name until it is loaded)
 -------------------------------------------------------------------------------
-function Catalog.Name(id)
+-- The item's name as the game knows it (its language), or nil while the
+-- client has not loaded it (asked for). The global GetItemInfo is gone
+-- from newer clients: C_Item first.
+function Catalog.GameName(id)
 	local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
+	if not name and C_Item and C_Item.GetItemInfo then name = C_Item.GetItemInfo(id) end
 	if not name and GetItemInfo then name = GetItemInfo(id) end
 	if name then return name end
 	if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+	return nil
+end
+
+function Catalog.Name(id)
+	local name = Catalog.GameName(id)
+	if name then return name end
 	local c = byId[id]
 	return c and c.n or ("item:" .. id)
 end

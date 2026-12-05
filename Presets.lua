@@ -162,6 +162,7 @@ function Presets.StackSize(id)
 		local ok, v = pcall(C_Item.GetItemMaxStackSizeByID, id)
 		if ok then n = v end
 	end
+	if not n and C_Item and C_Item.GetItemInfo then n = select(8, C_Item.GetItemInfo(id)) end
 	if not n and GetItemInfo then n = select(8, GetItemInfo(id)) end
 	n = tonumber(ns.Public(n))
 	if n and n > 0 then return n end

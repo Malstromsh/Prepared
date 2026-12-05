@@ -53,8 +53,10 @@ function RUN()
 		ConvertToSearchString = function(_, term) return '"' .. term.searchString .. '";;;;;;;;;;;;;;' .. term.quantity end,
 		CreateShoppingList = function(_, name, terms) made = { name = name, terms = terms } end,
 	} } }
-	local itemInfo = GetItemInfo
-	GetItemInfo = function(id) return "Item " .. id end
+	-- names from C_Item: the global GetItemInfo is gone from newer clients
+	local itemInfo, nameByID = GetItemInfo, C_Item.GetItemNameByID
+	GetItemInfo = nil
+	C_Item.GetItemNameByID = function(id) return "Item " .. id end
 	ns.TrackerUI.Refresh()
 	-- to buy: Mongoose 3 x 1g83, Stew 10 x 5s = 5g 99s
 	check(t.footer.text.text:find("to buy: 5g 99s") or t.footer.text.text:find("to buy"), "the cost: " .. tostring(t.footer.text.text))
@@ -62,7 +64,7 @@ function RUN()
 	t.footer:Click()
 	check(made and made.name == "Consumables: Raid" and #made.terms == 2 and made.terms[1]:find(";3$"), "the shopping list, with the counts")
 	Auctionator = nil
-	GetItemInfo = itemInfo
+	GetItemInfo, C_Item.GetItemNameByID = itemInfo, nameByID
 
 	-- shift-click on a line: its link, not used
 	local linked
@@ -82,6 +84,25 @@ function RUN()
 	IsModifiedClick = nil
 	ns.ConfigUI.ModifiedItemClick = modified
 	check(linked ~= nil, "shift-click: the link")
+
+	-- the auction house open: a plain click searches the item (Auctionator)
+	local searched
+	Auctionator = { API = { v1 = { MultiSearchExact = function(_, terms) searched = terms end } } }
+	C_Item.GetItemNameByID = function(id) return "Item " .. id end
+	WOW.Fire("AUCTION_HOUSE_SHOW")
+	for i, r in ipairs(ns.TrackerUI.rows) do
+		if r:IsShown() and r.data then
+			local b = CreateFrame("Button")
+			b.index = i
+			ns.RowClicks.PreClick(b, "LeftButton", true)
+			check(searched == nil and b:GetAttribute("type1") == nil, "mouse down: nothing yet")
+			ns.RowClicks.PreClick(b, "LeftButton", false)
+			eq(searched and searched[1], "Item " .. r.data.id, "searched at the auction house")
+			break
+		end
+	end
+	WOW.Fire("AUCTION_HOUSE_CLOSED")
+	Auctionator, C_Item.GetItemNameByID = nil, nameByID
 
 	-- entering an instance ends it
 	WOW.state.instance = { name = "Molten Core", type = "raid", max = 40, id = 409 }

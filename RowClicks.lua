@@ -22,6 +22,12 @@ local function PreClick(self, _, down)
 		if not down then ns.ConfigUI.ModifiedItemClick(d.id) end
 		return
 	end
+	-- preparing at the auction house: a click searches the item there
+	if d and d.prep and ns.Auction.IsOpen() then
+		self:SetAttribute("type1", nil)
+		if not down then ns.Auction.Search(d.id) end
+		return
+	end
 	local usable = d and not d.raid and not d.prep and d.bags > 0
 	self:SetAttribute("type1", usable and "macro" or nil)
 	self:SetAttribute("macrotext1", usable and ns.Rebuff.Macro(d) or nil)

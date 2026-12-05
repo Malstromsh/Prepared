@@ -44,6 +44,29 @@ end
 
 -- The preset's lines left to get as the Auctionator shopping list
 -- "Consumables: <preset>" (replaced if there; searched at once at the AH).
+-- The auction house's window is open (TrackerUI follows its events).
+function Auction.IsOpen() return ns.TrackerUI ~= nil and ns.TrackerUI.auctionOpen == true end
+
+-- Searches an item at the open auction house: Auctionator's Shopping tab,
+-- else the game's own search.
+function Auction.Search(id)
+	local name = ns.Catalog.GameName(id)
+	if not name then return ns.Print("the item's name is not loaded yet: try again in a moment.") end
+	local api = API()
+	if api and api.MultiSearchExact and pcall(api.MultiSearchExact, CALLER, { name }) then return true end
+	local modern = AuctionHouseFrame and AuctionHouseFrame.SearchBar
+	if modern and modern.SetSearchText and modern.StartSearch then
+		modern:SetSearchText(name)
+		return pcall(modern.StartSearch, modern)
+	end
+	if BrowseName and AuctionFrameBrowse_Search then
+		if AuctionFrameTab1 and AuctionFrameTab_OnClick then pcall(AuctionFrameTab_OnClick, AuctionFrameTab1) end
+		BrowseName:SetText(name)
+		return pcall(AuctionFrameBrowse_Search)
+	end
+	return false
+end
+
 function Auction.ShoppingList(p, forKey)
 	local api = API()
 	if not (api and api.CreateShoppingList and api.ConvertToSearchString) then
@@ -52,7 +75,7 @@ function Auction.ShoppingList(p, forKey)
 	local terms, skipped = {}, 0
 	for _, r in ipairs(ns.Presets.Shopping(p, forKey)) do
 		if r.toGet > 0 then
-			local name = GetItemInfo and GetItemInfo(r.id)
+			local name = ns.Catalog.GameName(r.id)
 			if name then
 				terms[#terms + 1] = api.ConvertToSearchString(CALLER, { searchString = name, isExact = true, quantity = r.toGet })
 			else
@@ -60,7 +83,10 @@ function Auction.ShoppingList(p, forKey)
 			end
 		end
 	end
-	if #terms == 0 then return ns.Print("nothing to buy for %s.", p.name) end
+	if #terms == 0 then
+		if skipped > 0 then return ns.Print("the items' names are not loaded yet: try again in a moment.") end
+		return ns.Print("nothing to buy for %s.", p.name)
+	end
 	local list = ns.DISPLAY_NAME .. ": " .. p.name
 	if forKey then list = list .. " (" .. (ns.db.chars[forKey].name or forKey) .. ")" end
 	local ok, err = pcall(api.CreateShoppingList, CALLER, list, terms)
