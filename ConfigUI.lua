@@ -1838,6 +1838,8 @@ function ConfigUI.ResetSection(which, all)
 	local look, settings = ns.Look(), ns.settings
 	for _, k in ipairs(r.look) do look[k] = DefaultOf(ns.LOOK_DEFAULTS[k]) end
 	settings[r.pos] = nil
+	-- the tracker's places beside the auction house and the mailbox too
+	if which == "tracker" then settings.dockOffsets = nil end
 	if all then
 		for _, k in ipairs(r.options.look or {}) do look[k] = DefaultOf(ns.LOOK_DEFAULTS[k]) end
 		for _, k in ipairs(r.options.settings or {}) do settings[k] = DefaultOf(ns.DEFAULT_SETTINGS[k]) end

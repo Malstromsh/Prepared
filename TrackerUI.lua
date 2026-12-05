@@ -233,7 +233,9 @@ function TrackerUI.Create()
 	f:EnableMouse(true)
 	f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", function(self)
-		if ns.settings.placement == "float" and not ns.settings.trackerLocked and not TrackerUI.docked then
+		-- floating, or beside the auction house or the mailbox (its place
+		-- there is kept, relative to that window)
+		if (ns.settings.placement == "float" or TrackerUI.docked) and not ns.settings.trackerLocked then
 			self:StartMoving()
 			self.dragging = true
 			-- the line buttons would stay behind: hidden until the drop
@@ -243,7 +245,7 @@ function TrackerUI.Create()
 	f:SetScript("OnDragStop", function(self)
 		self:StopMovingOrSizing()
 		self.dragging = false
-		TrackerUI.SavePosition()
+		if TrackerUI.docked then TrackerUI.SaveDockOffset() else TrackerUI.SavePosition() end
 		if ns.RowClicks then ns.RowClicks.Update() end
 		if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
 	end)
@@ -336,6 +338,28 @@ function TrackerUI.Dock()
 end
 TrackerUI.AuctionDock = TrackerUI.Dock
 
+-- "auction" or "mail": the place kept beside each kind of window.
+function TrackerUI.DockKind(dock)
+	if dock and (dock == AuctionFrame or dock == AuctionHouseFrame) then return "auction" end
+	return "mail"
+end
+
+-- Dragged while beside a window: its place from that window's top right
+-- corner, in its own units (as its anchor offsets are).
+function TrackerUI.SaveDockOffset()
+	local f, dock = TrackerUI.frame, TrackerUI.docked
+	if not (f and dock) then return end
+	local left, top = f:GetLeft(), f:GetTop()
+	local right, dockTop = dock:GetRight(), dock:GetTop()
+	if not (left and top and right and dockTop) then return end
+	local mine, theirs = f:GetEffectiveScale() or 1, dock:GetEffectiveScale() or 1
+	local x = (left * mine - right * theirs) / mine
+	local y = (top * mine - dockTop * theirs) / mine
+	ns.settings.dockOffsets = ns.settings.dockOffsets or {}
+	ns.settings.dockOffsets[TrackerUI.DockKind(dock)] = { math.floor(x + 0.5), math.floor(y + 0.5) }
+	TrackerUI.Place()
+end
+
 function TrackerUI.Place()
 	local f = TrackerUI.frame
 	if not f then return end
@@ -345,7 +369,9 @@ function TrackerUI.Place()
 	if dock then
 		f:SetParent(UIParent)
 		f:SetFrameStrata(dock:GetFrameStrata() or "MEDIUM")
-		f:SetPoint("TOPLEFT", dock, "TOPRIGHT", 4, 0)
+		-- where it was dragged last beside this kind of window, else on its right
+		local off = (ns.settings.dockOffsets or {})[TrackerUI.DockKind(dock)]
+		f:SetPoint("TOPLEFT", dock, "TOPRIGHT", off and off[1] or 4, off and off[2] or 0)
 		TrackerUI.UpdateShown()
 	elseif ns.settings.placement == "sheet" and CharacterFrame then
 		f:SetParent(CharacterFrame)

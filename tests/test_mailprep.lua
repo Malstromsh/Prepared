@@ -59,6 +59,21 @@ function RUN()
 	ns.TrackerUI.Refresh()
 	check(t.point[1] == "TOPLEFT" and t.point[2] == MailFrame, "the tracker beside the mailbox")
 	check(b:IsShown() and b.text:find("Fill mail to Jaina"), "the footer button: " .. tostring(b.text))
+	-- dragged elsewhere beside the mailbox (another addon's panel there):
+	-- kept, relative to it, the next time
+	function MailFrame:GetRight() return 400 end
+	function MailFrame:GetTop() return 700 end
+	function MailFrame:GetEffectiveScale() return 1 end
+	function t:GetLeft() return 420 end
+	function t:GetTop() return 500 end
+	function t:GetEffectiveScale() return 1 end
+	t.scripts.OnDragStart(t)
+	t.scripts.OnDragStop(t)
+	local off = ns.settings.dockOffsets and ns.settings.dockOffsets.mail
+	check(off and off[1] == 20 and off[2] == -200, "the place beside the mailbox kept")
+	check(t.point[2] == MailFrame and t.point[4] == 20 and t.point[5] == -200, "anchored there")
+	check(ns.settings.trackerPos == nil or ns.settings.trackerPos[3] ~= 420, "its own place untouched")
+
 	-- a mail being read opens on the right: beside that one
 	OpenMailFrame = CreateFrame("Frame", "OpenMailFrame")
 	OpenMailFrame:Show()
