@@ -124,7 +124,8 @@ end
 function ns.PlayerName()
 	local name = UnitName("player")
 	local first = UnitFullName and UnitFullName("player")
-	if type(name) == "string" and type(first) == "string" and first ~= "" and name:find(" ", 1, true)
+	-- whatever separates them (a space, a non-breaking one...)
+	if type(name) == "string" and type(first) == "string" and first ~= "" and #name > #first
 		and name:sub(1, #first) == first then
 		return first
 	end

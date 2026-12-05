@@ -256,7 +256,10 @@ end
 -- name at first, the full one once in the world. Kept per character.
 function Stock.LearnFullName()
 	local full = UnitName("player")
-	if type(full) == "string" and full:find(" ", 1, true) then ns.char.fullName = full end
+	local first = ns.PlayerName()
+	if type(full) == "string" and type(first) == "string" and #full > #first and full:sub(1, #first) == first then
+		ns.char.fullName = full
+	end
 end
 
 function Stock.FullName(key)
