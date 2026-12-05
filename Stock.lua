@@ -143,18 +143,34 @@ local function ReadSlots(containers)
 	return out
 end
 
+-- The containers, numbered as the client does (as Syndicator, Baganator's
+-- library, reads them): Forever has a reagent bag (5: crafting reagents go
+-- there) and a bank in tabs (CharacterBankTab_N); classic clients a bank
+-- (-1) and bank bags after the bags.
 local function BagIds()
 	local ids = {}
 	for bag = 0, (NUM_BAG_SLOTS or 4) do ids[#ids + 1] = bag end
+	local reagent = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
+	if reagent then ids[#ids + 1] = reagent end
 	return ids
 end
 
 local function BankIds()
-	local ids = { BANK_CONTAINER or -1 }
+	local index = Enum and Enum.BagIndex
+	if index and index.CharacterBankTab_1 then
+		local ids = {}
+		for i = 1, 9 do
+			local tab = index["CharacterBankTab_" .. i]
+			if tab then ids[#ids + 1] = tab end
+		end
+		return ids
+	end
+	local ids = { (index and index.Bank) or BANK_CONTAINER or -1 }
 	local first = (NUM_BAG_SLOTS or 4) + 1
 	for bag = first, first + (NUM_BANKBAGSLOTS or 6) - 1 do ids[#ids + 1] = bag end
 	return ids
 end
+Stock.BagIds, Stock.BankIds = BagIds, BankIds
 
 function Stock.ScanBank()
 	if not Stock.bankOpen then return end

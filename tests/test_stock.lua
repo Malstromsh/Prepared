@@ -28,6 +28,12 @@ function RUN()
 	eq(ns.char.bank[TITANS], 4, "the bank read by slot")
 	ns.Stock.bankOpen = false
 	ns.char.bank = savedBank
+	-- Forever: a reagent bag (5) among the bags, the bank in tabs
+	Enum = { BagIndex = { ReagentBag = 5, CharacterBankTab_1 = 6, CharacterBankTab_2 = 7 } }
+	eq(table.concat(ns.Stock.BagIds(), ","), "0,1,2,3,4,5", "Forever: the reagent bag with the bags")
+	eq(table.concat(ns.Stock.BankIds(), ","), "6,7", "Forever: the bank's tabs only (not the reagent bag)")
+	Enum = nil
+	eq(table.concat(ns.Stock.BankIds(), ","), "-1,5,6,7,8,9,10", "classic: the bank and its bags")
 	C.GetContainerNumSlots, C.GetContainerItemID, C.GetContainerItemInfo = nil, nil, nil
 	ns.Stock.ScanBags()
 	eq(ns.char.bags[MONGOOSE], 5, "without the slot API: as before")
