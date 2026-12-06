@@ -372,7 +372,6 @@ end
 
 -- the merchant bag of the gossip menus: drawn on transparency, no pointer
 local PREPARE_ICON = "|TInterface\\GossipFrame\\VendorGossipIcon:14:14:0:0|t "
-local SKULL_ICON = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:15:15:0:0|t"
 
 local function NewPreset()
 	W.Prompt(L["Name of the new preset"], L["New preset"], function(name) Select(ConfigUI.NewPreset(name).id) end)
@@ -1914,8 +1913,9 @@ function ConfigUI.CostText(p)
 	end
 	local more = #cost.unknown > 0 and "+" or ""
 	local function m(copper) return ns.Auction.ShortMoney(copper, 15) end
-	-- a full buff, a death (the skull), an hour
-	return ("%s · %s %s · %s /h"):format(m(cost.buff) .. more, SKULL_ICON, m(cost.death) .. more, m(cost.hour) .. more)
+	-- named parts, wide apart: "Buff 33 79   Death 3 49   Hour 20 6"
+	local function part(label, copper) return W.Color(GOLD, label) .. " " .. m(copper) .. more end
+	return table.concat({ part(L["Buff"], cost.buff), part(L["Death"], cost.death), part(L["Hour"], cost.hour) }, "     ")
 end
 
 function ConfigUI.CostTooltip(owner)

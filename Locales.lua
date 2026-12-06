@@ -645,6 +645,9 @@ ns.AddLocale("frFR", {
 	["Press again to use %s."] = "Appuie de nouveau pour utiliser %s.",
 	["in this preset"] = "déjà dans le preset",
 	["%s already given (%s)"] = "%s déjà donné (%s)",
+	["Buff"] = "Buff",
+	["Death"] = "Mort",
+	["Hour"] = "Heure",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",
