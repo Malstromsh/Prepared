@@ -627,7 +627,6 @@ ns.AddLocale("frFR", {
 	["flask, last (after the meal)"] = "flacon, en dernier (après le repas)",
 	["The flask after the meal (else with the elixirs, while eating)"] = "Le flacon après le repas (sinon avec les élixirs, pendant le repas)",
 	["Order: first the instant buffs that would cancel a meal (scrolls, rums, chili...), with an elixir between two scrolls, then weapon stones and oils (standing), then the food, then the elixirs while eating, and the flask last."] = "Ordre : d'abord les buffs instantanés qui annuleraient un repas (parchemins, rhums, chili...), avec un élixir entre deux parchemins, puis pierres et huiles d'arme (debout), puis la nourriture, puis les élixirs pendant le repas, et le flacon en dernier.",
-	["%s/buff · %s/death · %s/h"] = "%s/buff · %s/mort · %s/h",
 	["What this preset costs"] = "Ce que coûte ce preset",
 	["A full buff: one of each. A death: what it takes away (the flask and what is on the weapon stay). An hour: each buff as often as it runs out."] = "Un buff complet : un de chaque. Une mort : ce qu'elle retire (le flacon et ce qui est sur l'arme restent). Une heure : chaque buff aussi souvent qu'il expire.",
 	["Full buff"] = "Buff complet",
@@ -641,6 +640,8 @@ ns.AddLocale("frFR", {
 	["prices unknown"] = "prix inconnus",
 	["Cost"] = "Coût",
 	["nothing to buy"] = "rien à acheter",
+	["%d alts"] = "%d rerolls",
+	["Ready in your bags, then where the rest is: bank, mail, your other characters, or to get."] = "Prêts dans tes sacs, puis où est le reste : banque, courrier, tes autres persos, ou à obtenir.",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",

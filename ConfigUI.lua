@@ -372,6 +372,8 @@ end
 
 -- the merchant bag of the gossip menus: drawn on transparency, no pointer
 local PREPARE_ICON = "|TInterface\\GossipFrame\\VendorGossipIcon:14:14:0:0|t "
+local SHOP_ICON = "Interface\\Minimap\\Tracking\\Auctioneer"
+local SKULL_ICON = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:12:12:0:0|t"
 
 local function NewPreset()
 	W.Prompt(L["Name of the new preset"], L["New preset"], function(name) Select(ConfigUI.NewPreset(name).id) end)
@@ -1752,8 +1754,21 @@ function ConfigUI.Create()
 	-- footer: the selected preset's shopping
 	f.footer = CreateFooter(page)
 	-- footer: the shopping (where the character is: in the activation menu)
-	f.shopTitle = W.Text(f.footer, "GameFontNormal", L["Shopping"])
+	-- the auctioneer's coins for a title (the line is short of room)
+	f.shopTitle = CreateFrame("Frame", nil, f.footer)
+	f.shopTitle:SetSize(18, 18)
 	f.shopTitle:SetPoint("LEFT", f.footer, "LEFT", 10, 0)
+	f.shopTitle.icon = f.shopTitle:CreateTexture(nil, "ARTWORK")
+	f.shopTitle.icon:SetAllPoints()
+	f.shopTitle.icon:SetTexture(SHOP_ICON)
+	f.shopTitle:EnableMouse(true)
+	f.shopTitle:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText(L["Shopping"])
+		GameTooltip:AddLine(L["Ready in your bags, then where the rest is: bank, mail, your other characters, or to get."], 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	f.shopTitle:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.shop = W.Text(f.footer, "GameFontHighlightSmall")
 	f.shop:SetPoint("LEFT", f.shopTitle, "RIGHT", 8, 0)
 	f.bankSeen = W.Text(f.footer, "GameFontDisableSmall")
@@ -1897,13 +1912,14 @@ end
 local function ShoppingText(p)
 	local c = ns.Presets.ShoppingCounts(p)
 	if c.total == 0 then return W.Color(GREY, L["set how many to keep in bags"]) end
-	local parts = { W.Color(c.ready == c.total and GREEN or "ffffff", L["%d/%d ready"]:format(c.ready, c.total)) }
-	if c.bank > 0 then parts[#parts + 1] = W.Color(ORANGE, L["%d in bank"]:format(c.bank)) end
-	if c.mail > 0 then parts[#parts + 1] = W.Color(ORANGE, L["%d in mail"]:format(c.mail)) end
-	if c.alt > 0 then parts[#parts + 1] = W.Color(ORANGE, L["%d on alts"]:format(c.alt)) end
+	-- short: the colours tell what is what (the icon's tooltip too)
+	local parts = { W.Color(c.ready == c.total and GREEN or "ffffff", ("%d/%d"):format(c.ready, c.total)) }
+	if c.bank > 0 then parts[#parts + 1] = W.Color(ORANGE, L["%d bank"]:format(c.bank)) end
+	if c.mail > 0 then parts[#parts + 1] = W.Color(ORANGE, L["%d mail"]:format(c.mail)) end
+	if c.alt > 0 then parts[#parts + 1] = W.Color(ORANGE, L["%d alts"]:format(c.alt)) end
 	if c.get > 0 then parts[#parts + 1] = W.Color(RED, L["%d to get"]:format(c.get)) end
 	if c.farm > 0 then parts[#parts + 1] = W.Color("8888ff", L["%d to farm"]:format(c.farm)) end
-	return table.concat(parts, ", ")
+	return table.concat(parts, " · ")
 end
 
 -- What the preset costs, at a glance: "12g/buff · 8g/death · 6g/h"
@@ -1915,7 +1931,8 @@ function ConfigUI.CostText(p)
 	end
 	local more = #cost.unknown > 0 and "+" or ""
 	local m = ns.Auction.ShortMoney
-	return L["%s/buff · %s/death · %s/h"]:format(m(cost.buff) .. more, m(cost.death) .. more, m(cost.hour) .. more)
+	-- a full buff, a death (the skull), an hour
+	return ("%s · %s %s · %s/h"):format(m(cost.buff) .. more, SKULL_ICON, m(cost.death) .. more, m(cost.hour) .. more)
 end
 
 function ConfigUI.CostTooltip(owner)

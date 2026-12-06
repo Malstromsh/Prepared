@@ -29,7 +29,7 @@ function RUN()
 	-- an hour: flask 10g / 2h, elixir 1g / 1h, food 50s / 15 min, scroll 30s / 30 min, stone 20s / 30 min
 	eq(math.floor(cost.hour + 0.5), 50000 + 10000 + 20000 + 6000 + 4000, "an hour: 9g")
 	local text = ns.ConfigUI.CostText(p)
-	check(text:find("/buff") and text:find("/death") and text:find("/h"), "text: " .. text)
+	check(text:find("RaidTargetingIcon_8") and text:find("/h"), "text: " .. text)
 	check(not text:find("%+"), "every price known: no +")
 
 	-- the buff's real length when it is up (a 30-minute elixir)
