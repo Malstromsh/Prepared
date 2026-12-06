@@ -643,6 +643,7 @@ ns.AddLocale("frFR", {
 	["So that a click in town does not waste a flask. Settings: Rebuff button, to turn it off."] = "Pour qu'un clic en ville ne gâche pas un flacon. Réglages : Bouton de rebuff, pour le désactiver.",
 	["Wait a moment, then press again to use %s."] = "Attends un instant, puis appuie de nouveau pour utiliser %s.",
 	["Press again to use %s."] = "Appuie de nouveau pour utiliser %s.",
+	["in this preset"] = "déjà dans le preset",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",

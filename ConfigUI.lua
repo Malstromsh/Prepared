@@ -1132,7 +1132,10 @@ local function ItemMenu(owner, root)
 	-- alternatives: its other ranks, the others of its sections
 	local inPreset = {}
 	for _, o in ipairs(p.items) do inPreset[o.id] = true end
-	local alts = ns.Catalog.Alternatives(e.id, inPreset, 3, ns.char.showAll)
+	-- every one of its sections, not the closest three; those already in
+	-- the preset shown greyed (a disabled Greater Agility still names the
+	-- Mongoose)
+	local alts = ns.Catalog.Alternatives(e.id, nil, 12, ns.char.showAll)
 	local raid = ns.Stacking.GroupRaid()
 	if #alts > 0 then
 		local replace = root:CreateButton(L["Replace with"])
@@ -1142,9 +1145,10 @@ local function ItemMenu(owner, root)
 			for _, alt in ipairs(sec.items) do
 				local altId = alt.id
 				-- what changes with it in this one's place
-				local gain = ConfigUI.ReplaceText(p, index, altId, raid)
+				local gain = inPreset[altId] and W.Color(GREY, L["in this preset"]) or ConfigUI.ReplaceText(p, index, altId, raid)
 				local b = replace:CreateButton("|T" .. ns.Catalog.Icon(altId) .. ICON_CROP .. ns.Catalog.Name(altId)
 					.. (gain ~= "" and ("  " .. gain) or ""), function() ConfigUI.ReplaceItem(p, index, altId) end)
+				if inPreset[altId] and b and b.SetEnabled then b:SetEnabled(false) end
 				if b and b.SetTooltip then
 					b:SetTooltip(function(tooltip) if tooltip.SetItemByID then tooltip:SetItemByID(altId) end end)
 				end

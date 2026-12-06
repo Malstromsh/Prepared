@@ -89,6 +89,12 @@ function RUN()
 	local wf, juju = ns.Catalog.Alternatives(12820, {}, 3), false
 	for _, sec in ipairs(wf) do for _, o in ipairs(sec.items) do if o.id == 12460 then juju = true end end end
 	check(juju, "Winterfall Firewater: Juju Might offered")
+	-- every one of the section, not the closest three: Greater Agility names the Mongoose
+	local mongoose = false
+	for _, sec in ipairs(ns.Catalog.Alternatives(9187, nil, 12)) do
+		for _, o in ipairs(sec.items) do if o.id == 13452 then mongoose = true end end
+	end
+	check(mongoose, "Greater Agility: the Mongoose offered")
 	ns.char.roles = nil
 
 	-- explosives needing Engineering: only for engineers (Ez-Thro for all)

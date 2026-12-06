@@ -34,6 +34,11 @@ function RUN()
 	local text = ns.ConfigUI.CostText(p)
 	check(text:find("RaidTargetingIcon_8") and text:find("/h"), "text: " .. text)
 	check(not text:find("%+"), "every price known: no +")
+	-- rounded without hiding what matters
+	local short = ns.Auction.ShortMoney(16000)
+	check(short:find("^1|T") and short:find("60|T"), "1g 60s stays 1g 60s: " .. short)
+	check(not ns.Auction.ShortMoney(16049):find("Copper"), "no copper")
+	check(not ns.Auction.ShortMoney(1234567):find("Silver"), "whole gold from 100 gold")
 
 	-- the buff's real length when it is up (a 30-minute elixir)
 	WOW.state.auras[ns.Catalog.Get(MONGOOSE).b] = { expirationTime = WOW.now + 1800, duration = 1800 }

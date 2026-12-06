@@ -244,10 +244,11 @@ function Auction.PresetCost(p)
 	return out
 end
 
--- Rounded for a glance: whole gold from 1 gold, else silver.
+-- Rounded for a glance, without hiding what matters: whole gold from 100
+-- gold, else gold and silver (1g 60s stays 1g 60s, not 2g); no copper.
 function Auction.ShortMoney(copper, size)
 	copper = copper or 0
-	if copper >= 10000 then copper = math.floor(copper / 10000 + 0.5) * 10000
+	if copper >= 1000000 then copper = math.floor(copper / 10000 + 0.5) * 10000
 	else copper = math.max(math.floor(copper / 100 + 0.5), copper > 0 and 1 or 0) * 100 end
 	return Auction.Money(copper, size)
 end
