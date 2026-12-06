@@ -136,6 +136,14 @@ end
 -- { classes = { CLASS = count }, party = { CLASS = count } (the player's
 -- party, for Battle Shout), size } or nil when solo; solo with the setting
 -- (Raid buffs tab), the player alone, solo = true: its own class's buffs.
+-- Members offline or dead give nothing: not counted (the player always is).
+local function Present(unit, online, dead)
+	if UnitIsUnit and UnitIsUnit(unit, "player") then return true end
+	if online == nil and UnitIsConnected then online = UnitIsConnected(unit) end
+	if dead == nil and UnitIsDeadOrGhost then dead = UnitIsDeadOrGhost(unit) end
+	return ns.Public(online) ~= false and not ns.Public(dead)
+end
+RaidBuffs.Present = Present
 function RaidBuffs.Roster()
 	local classes, party = {}, {}
 	local function add(set, class) if class then set[class] = (set[class] or 0) + 1 end end
@@ -144,17 +152,18 @@ function RaidBuffs.Roster()
 		local n = GetNumGroupMembers and GetNumGroupMembers() or 0
 		local rows = {}
 		for i = 1, n do
-			local _, _, subgroup, _, _, class = GetRaidRosterInfo(i)
+			local _, _, subgroup, _, _, class, _, online, dead = GetRaidRosterInfo(i)
 			class = ns.Public(class)
-			rows[i] = { subgroup = ns.Public(subgroup), class = class }
-			add(classes, class)
+			local here = Present("raid" .. i, online, dead)
+			rows[i] = { subgroup = ns.Public(subgroup), class = class, here = here }
+			if here then add(classes, class) end
 			if UnitIsUnit and UnitIsUnit("raid" .. i, "player") then mine = ns.Public(subgroup) end
 		end
-		for _, r in ipairs(rows) do if mine and r.subgroup == mine then add(party, r.class) end end
+		for _, r in ipairs(rows) do if mine and r.here and r.subgroup == mine then add(party, r.class) end end
 		return { classes = classes, party = party, size = n }
 	elseif IsInGroup and IsInGroup() then
 		for _, unit in ipairs({ "player", "party1", "party2", "party3", "party4" }) do
-			if UnitExists(unit) then
+			if UnitExists(unit) and Present(unit) then
 				local _, class = UnitClass(unit)
 				add(classes, ns.Public(class))
 			end
@@ -344,6 +353,11 @@ function RaidBuffs.OnLogin()
 	ns.On("PLAYER_REGEN_ENABLED", function() RaidBuffs.probedThisFight = false; snapshot() end)
 	ns.On("PLAYER_REGEN_DISABLED", function() RaidBuffs.probedThisFight = false end)
 	ns.On("GROUP_ROSTER_UPDATE", snapshot)
+	-- a member logged off or back, died or came back: who gives what changed
+	ns.On("UNIT_CONNECTION", snapshot)
+	ns.On("UNIT_FLAGS", function(_, unit)
+		if unit and unit ~= "player" and (unit:find("^party") or unit:find("^raid")) then snapshot() end
+	end)
 	ns.On("SPELLS_CHANGED", function() known = {} end)
 	ns.On("PLAYER_ENTERING_WORLD", snapshot)
 	RaidBuffs.Snapshot()

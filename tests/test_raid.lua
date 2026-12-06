@@ -6,7 +6,7 @@ local roster = {}
 function SETUP()
 	-- raid roster: { class, subgroup }; the player is raid1
 	GetNumGroupMembers = function() return #roster end
-	GetRaidRosterInfo = function(i) local r = roster[i]; if r then return "P" .. i, 0, r[2], 60, r[1], r[1] end end
+	GetRaidRosterInfo = function(i) local r = roster[i]; if r then return "P" .. i, 0, r[2], 60, r[1], r[1], "", r[3] ~= "offline", r[3] == "dead" end end
 	UnitIsUnit = function(a, b) return a == "raid1" and b == "player" end
 	WOW.state.bags[MONGOOSE] = 2
 end
@@ -78,8 +78,21 @@ function RUN()
 	check(np.fort and np.kings and np.might, "no preset, setting on: the group's buffs and blessings")
 	ns.settings.raidNoPreset = nil
 
-	-- no paladin in the group: a blessing on the player is a bonus, no line
+	-- the priest offline, a warrior in my party but dead: neither expected
 	local saved = roster
+	roster = { { "DRUID", 1 }, { "PRIEST", 1, "offline" }, { "WARRIOR", 1, "dead" } }
+	WOW.state.auras[10938] = nil
+	WOW.Fire("GROUP_ROSTER_UPDATE"); WOW.Advance(1)
+	r = rowsByKey(p)
+	check(not r.fort, "the priest offline: no Fortitude line")
+	check(not r.bshout, "the warrior dead: no Battle Shout line")
+	roster = { { "DRUID", 1 }, { "PRIEST", 1 }, { "WARRIOR", 1 } }
+	WOW.Fire("UNIT_CONNECTION", "raid2"); WOW.Advance(1)
+	r = rowsByKey(p)
+	check(r.fort and r.bshout, "back online and alive: expected again")
+	WOW.state.auras[10938] = { expirationTime = WOW.now + 1800, duration = 1800 }
+
+	-- no paladin in the group: a blessing on the player is a bonus, no line
 	roster = { { "DRUID", 1 }, { "PRIEST", 1 } }
 	WOW.Fire("GROUP_ROSTER_UPDATE"); WOW.Advance(1)
 	r = rowsByKey(p)
