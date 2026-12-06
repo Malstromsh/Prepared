@@ -176,8 +176,32 @@ function ns.PlayerName()
 	return name
 end
 
+-- A character's key: "Name-Realm" (Forever: the first name, no realm).
+-- Two characters may share a first name there (Solly Shaman, Solly
+-- Paladin): the one met second gets its own key, the name, "#" and the end
+-- of the game's id of it ("Solly#3A9F21-"), else they would share a record.
 function ns.CharKey()
+	if ns.keyOverride then return ns.keyOverride end
 	return (ns.PlayerName() or "?") .. "-" .. (GetRealmName() or "?")
+end
+
+-- this character's own key when its plain one belongs to another character
+-- (another id kept there), else nil
+local function OwnKey(db, guid)
+	if type(guid) ~= "string" or guid == "" then return nil end
+	local first, realm = ns.PlayerName() or "?", GetRealmName() or "?"
+	local plain = db.chars[first .. "-" .. realm]
+	if not plain or not plain.guid or plain.guid == guid then return nil end
+	return first .. "#" .. guid:gsub("[^%w]", ""):sub(-6) .. "-" .. realm
+end
+
+-- what is read at each login into the record (the rest is kept)
+local function Fill(char)
+	char.bank = char.bank or {}
+	char.class = select(1, ns.ClassInfo())
+	char.faction = UnitFactionGroup and UnitFactionGroup("player") or char.faction
+	char.name, char.realm = ns.PlayerName(), GetRealmName()
+	char.classID = select(2, ns.ClassInfo())
 end
 
 function ns.ClassInfo()
@@ -205,16 +229,16 @@ function ns.InitDB()
 	Defaults(db.settings.look, ns.LOOK_DEFAULTS)
 	if db.settings.rebuffPlacement == "sheet" then db.settings.rebuffPlacement = "tracker" end -- 0.4 name
 	db.chars = db.chars or {}
+	ns.keyOverride = OwnKey(db, UnitGUID and UnitGUID("player"))
 	local key = ns.CharKey()
 	-- a first login under this name (a rename takes over the old record)
 	ns.charIsNew = db.chars[key] == nil
 	db.chars[key] = db.chars[key] or {}
 	local char = db.chars[key]
-	char.bank = char.bank or {}
-	char.class = select(1, ns.ClassInfo())
-	char.faction = UnitFactionGroup and UnitFactionGroup("player") or char.faction
-	char.name, char.realm = ns.PlayerName(), GetRealmName()
-	char.classID = select(2, ns.ClassInfo())
+	-- kept, should the record turn out to be another character's (its id
+	-- unknown yet here: ns.CheckRenamed)
+	ns.before = { class = char.class, faction = char.faction, name = char.name, realm = char.realm, classID = char.classID }
+	Fill(char)
 	ns.db, ns.char, ns.settings = db, char, db.settings
 	-- /cons demo's made-up characters and presets: never past a reload
 	for k, c in pairs(db.chars) do if c.demo then db.chars[k] = nil end end
@@ -312,6 +336,19 @@ end
 function ns.CheckRenamed()
 	local guid = UnitGUID and UnitGUID("player")
 	if type(guid) ~= "string" or guid == "" then return {} end
+	-- the record of this name holds another character's id: two characters
+	-- with the same first name. That one's record back as it was, this one
+	-- its own.
+	if not ns.keyOverride and ns.char.guid and ns.char.guid ~= guid then
+		local other = ns.char
+		for k, v in pairs(ns.before or {}) do other[k] = v end
+		ns.keyOverride = OwnKey(ns.db, guid)
+		local key = ns.CharKey()
+		ns.charIsNew = ns.db.chars[key] == nil
+		ns.db.chars[key] = ns.db.chars[key] or {}
+		ns.char = ns.db.chars[key]
+		Fill(ns.char)
+	end
 	local taken = {}
 	for key, c in pairs(ns.db.chars) do
 		if key ~= ns.CharKey() and c.guid == guid then

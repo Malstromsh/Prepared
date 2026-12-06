@@ -71,6 +71,17 @@ function Stock.OtherChars()
 			out[#out + 1] = { key = key, name = char.name or key:sub(1, #key - #suffix), char = char }
 		end
 	end
+	-- two of the same first name (Solly Shaman, Solly Paladin): their full
+	-- name, else their class
+	local seen = {}
+	for _, o in ipairs(out) do seen[o.name] = (seen[o.name] or 0) + 1 end
+	if seen[ns.char.name or ""] then seen[ns.char.name] = seen[ns.char.name] + 1 end
+	for _, o in ipairs(out) do
+		if seen[o.name] > 1 then
+			local class = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[o.char.class or ""] or o.char.class
+			o.name = o.char.fullName or (class and (o.name .. " (" .. class .. ")")) or o.name
+		end
+	end
 	table.sort(out, function(a, b) return a.key < b.key end)
 	return out
 end
