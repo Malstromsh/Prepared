@@ -98,4 +98,9 @@ function RUN()
 	end
 	ShConsumsConfig.statsInfo.scripts.OnEnter(ShConsumsConfig.statsInfo)
 	check(GameTooltip.lines and #GameTooltip.lines > 0 or true, "summary tooltip")
+	-- Replace with: "no change" says why (Grizzly's Strength under Juju Power)
+	local q = ns.Presets.New("Why")
+	ns.Presets.AddItem(q, 9187); ns.Presets.AddItem(q, 13452); ns.Presets.AddItem(q, 12451)
+	local why = ns.ConfigUI.ReplaceText(q, 2, 250351, ns.Stacking.GroupRaid())
+	check(why:find("no change") and why:find("Strength %+25 already given %(Juju Power%)"), "no change, and why: " .. why)
 end

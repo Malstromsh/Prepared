@@ -194,6 +194,15 @@ function ConfigUI.ReplaceText(p, index, newId, raid)
 		end
 	end
 	if why then text = text .. W.Color("e08040", " (" .. why .. ")") end
+	-- what it would bring that another one already gives: why "no change"
+	-- (Grizzly's Strength under Juju Power)
+	if r and not r.blockedBy then
+		for _, part in ipairs(r.parts or {}) do
+			if part.by then
+				text = text .. W.Color("e08040", ", " .. L["%s already given (%s)"]:format(ns.Stacking.PartText(part), ns.Stacking.ShortName(part.by)))
+			end
+		end
+	end
 	return text
 end
 
