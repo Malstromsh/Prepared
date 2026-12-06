@@ -1481,6 +1481,13 @@ function ConfigUI.Create()
 	end)
 	f.sizeSlider.slider:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	table.insert(UISpecialFrames, "ShConsumsConfig")
+	-- the close button hides the window itself: the game's way (its panel
+	-- manager) is refused to an addon in combat, and the window stayed open
+	-- (BugSack does the same)
+	if f.CloseButton then
+		if f.CloseButton.UnregisterAllEvents then f.CloseButton:UnregisterAllEvents() end
+		f.CloseButton:SetScript("OnClick", function() f:Hide() end)
+	end
 	f:Hide()
 	-- the classic look's border and title bar are frames drawn high: the
 	-- slider above them (and above the skin's, which may change them)
