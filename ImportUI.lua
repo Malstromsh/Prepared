@@ -139,7 +139,10 @@ function ConfigUI.ShowImport(data, from)
 		f.rows[i] = row
 		row.icon:SetTexture(ns.Catalog.Icon(e.id))
 		row.name:SetText(ns.Catalog.Name(e.id))
-		row.count:SetText(e.want and e.want > 0 and ("x" .. e.want) or (e.want == nil and W.Color(GREY, L["a stack"]) or ""))
+		local c = ns.Catalog.Get(e.id)
+		local fixed = e.want == nil and c and ns.Presets.FIXED_WANT[c.k]
+		row.count:SetText(e.want and e.want > 0 and ("x" .. e.want) or (fixed and ("x" .. fixed))
+			or (e.want == nil and W.Color(GREY, L["a stack"]) or ""))
 		local notes = {}
 		if e.slot == "mh" then notes[#notes + 1] = L["main hand"] elseif e.slot == "oh" then notes[#notes + 1] = L["off hand"] end
 		if e.off then notes[#notes + 1] = L["disabled"] end

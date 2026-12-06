@@ -14,6 +14,9 @@ function RUN()
 	ns.Presets.Changed()
 	WOW.Advance(1)
 	check(ns.Catalog.Get(STONE) and ns.Auction.COST_KINDS[ns.Catalog.Get(STONE).k], "the stone is a weapon buff")
+	-- a flask added: two (4 hours, a raid night), not a stack
+	eq(p.items[1].want, 2, "two flasks by default")
+	check(not p.items[1].stackPending, "a set count: no stack to wait for")
 
 	-- no price known
 	local cost = ns.Auction.PresetCost(p)

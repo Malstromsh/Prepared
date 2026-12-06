@@ -171,15 +171,22 @@ function Presets.StackSize(id)
 	return nil
 end
 
--- A new item carries one stack. Until the client knows the stack size, a
--- count by kind stands in and stackPending asks for the stack once loaded
--- (Presets.OnItemInfo); editing the count clears it.
+-- Kinds carried by a set count rather than a stack: two flasks, 4 hours,
+-- a raid night (a stack would make the shopping cost far more for nothing).
+Presets.FIXED_WANT = { flask = 2 }
+
+-- A new item carries one stack (a set count for some kinds). Until the
+-- client knows the stack size, a count by kind stands in and stackPending
+-- asks for the stack once loaded (Presets.OnItemInfo); editing the count
+-- clears it.
 function Presets.SetDefaultWant(e)
+	local c = ns.Catalog.Get(e.id)
+	local fixed = c and Presets.FIXED_WANT[c.k]
+	if fixed then e.want, e.stackPending = fixed, nil; return end
 	local stack = Presets.StackSize(e.id)
 	if stack then
 		e.want, e.stackPending = stack, nil
 	else
-		local c = ns.Catalog.Get(e.id)
 		e.want, e.stackPending = Presets.DEFAULT_WANT[c and c.k or "other"] or 1, true
 	end
 end
