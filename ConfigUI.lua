@@ -1900,7 +1900,7 @@ function ConfigUI.CostText(p)
 	local more = #cost.unknown > 0 and "+" or ""
 	local function m(copper) return ns.Auction.ShortMoney(copper, 15) end
 	-- a full buff, a death (the skull), an hour
-	return ("%s · %s %s · %s/h"):format(m(cost.buff) .. more, SKULL_ICON, m(cost.death) .. more, m(cost.hour) .. more)
+	return ("%s · %s %s · %s /h"):format(m(cost.buff) .. more, SKULL_ICON, m(cost.death) .. more, m(cost.hour) .. more)
 end
 
 function ConfigUI.CostTooltip(owner)
