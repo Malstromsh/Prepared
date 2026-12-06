@@ -73,6 +73,43 @@ end
 
 function Catalog.Get(id) return byId[id] end
 
+-- The consumables whose name holds the text typed (its English name, or
+-- its name in the client's language once the game has it), the ones that
+-- start with it first, then by level: at most max. Each keystroke: a pass
+-- over a few hundred names, no request to the game (no item loading).
+function Catalog.Search(text, max)
+	text = type(text) == "string" and text:lower():gsub("^%s+", ""):gsub("%s+$", "") or ""
+	if #text < 2 then return {} end
+	local first, rest = {}, {}
+	local nameByID = C_Item and C_Item.GetItemNameByID
+	for _, c in ipairs(ns.CONSUMABLES or {}) do
+		if not Catalog.IsHealthstone(c.id) and (Catalog.Equivalents(c.id)[1] == c.id) then
+			local en = c.n:lower()
+			local local_ = nameByID and nameByID(c.id)
+			local_ = type(local_) == "string" and local_:lower() or nil
+			if en:sub(1, #text) == text or (local_ and local_:sub(1, #text) == text) then
+				first[#first + 1] = c
+			elseif en:find(text, 1, true) or (local_ and local_:find(text, 1, true)) then
+				rest[#rest + 1] = c
+			end
+		end
+	end
+	local function byLevel(a, b)
+		if (a.lvl or 0) ~= (b.lvl or 0) then return (a.lvl or 0) > (b.lvl or 0) end
+		return a.n < b.n
+	end
+	table.sort(first, byLevel)
+	table.sort(rest, byLevel)
+	local out = {}
+	for _, list in ipairs({ first, rest }) do
+		for _, c in ipairs(list) do
+			if #out >= (max or 10) then return out end
+			out[#out + 1] = c
+		end
+	end
+	return out
+end
+
 -------------------------------------------------------------------------------
 -- Item names and icons (client cache; the English name until it is loaded)
 -------------------------------------------------------------------------------

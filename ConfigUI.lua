@@ -1439,14 +1439,115 @@ function ConfigUI.UpdateDropZone()
 	if want and not zone:IsShown() then zone:Show() elseif not want and zone:IsShown() then zone:Hide(); zone.id = nil end
 end
 
-local function AddTyped()
+-- The search under the box: a line per consumable found as one types
+-- (icon, name, what it would add), the ones already in the preset greyed.
+local SEARCH_ROWS, SEARCH_ROW_H, SEARCH_W = 10, 22, 320
+
+local function HideSearch()
+	local s = ConfigUI.frame and ConfigUI.frame.search
+	if s then s:Hide() end
+end
+
+local function SearchPick(id)
 	local f = ConfigUI.frame
-	if DropCursorItem() then return end
-	local id = ParseItem(f.itemBox:GetText())
-	if not id then return ns.Print(L["type an item ID, or drag an item from your bags onto the window"]) end
 	AddItemId(id)
 	f.itemBox:SetText("")
 	f.itemBox:ClearFocus()
+	HideSearch()
+end
+
+local function SearchFrame(f)
+	if f.search then return f.search end
+	local s = CreateFrame("Frame", nil, f, "BackdropTemplate")
+	f.search = s
+	s:SetFrameStrata("DIALOG")
+	s:SetWidth(SEARCH_W)
+	s:SetPoint("TOPRIGHT", f.itemAdd, "BOTTOMRIGHT", 0, -2)
+	if s.SetBackdrop then
+		s:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+			edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+		s:SetBackdropColor(0.05, 0.05, 0.05, 0.95)
+		s:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
+	end
+	s.rows = {}
+	for i = 1, SEARCH_ROWS do
+		local row = CreateFrame("Button", nil, s)
+		row:SetHeight(SEARCH_ROW_H)
+		row:SetPoint("TOPLEFT", s, "TOPLEFT", 5, -5 - (i - 1) * SEARCH_ROW_H)
+		row:SetPoint("RIGHT", s, "RIGHT", -5, 0)
+		row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+		row.icon = row:CreateTexture(nil, "ARTWORK")
+		row.icon:SetSize(18, 18)
+		row.icon:SetPoint("LEFT", 2, 0)
+		row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		row.text = W.Text(row, "GameFontHighlight", "")
+		row.text:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+		row.text:SetPoint("RIGHT", row, "RIGHT", -2, 0)
+		row.text:SetJustifyH("LEFT")
+		if row.text.SetWordWrap then row.text:SetWordWrap(false) end
+		row:SetScript("OnClick", function(self) if self.id and not self.inPreset then SearchPick(self.id) end end)
+		row:SetScript("OnEnter", function(self)
+			if not self.id then return end
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.id) end
+			GameTooltip:Show()
+		end)
+		row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		s.rows[i] = row
+	end
+	s:Hide()
+	return s
+end
+
+-- What is typed: a number is an item ID (Enter adds it); words search.
+function ConfigUI.UpdateSearch()
+	local f = ConfigUI.frame
+	local p = Selected()
+	local text = f.itemBox:GetText() or ""
+	if not p or tonumber(text) or not f.itemBox:HasFocus() then return HideSearch() end
+	local found = ns.Catalog.Search(text, SEARCH_ROWS)
+	f.searchFound = found
+	if #found == 0 then return HideSearch() end
+	local s = SearchFrame(f)
+	local ids, raid = ns.Stacking.PresetIds(p), ns.Stacking.GroupRaid()
+	for i, row in ipairs(s.rows) do
+		local c = found[i]
+		if c then
+			local inPreset = InPreset(p, c.id) ~= nil
+			local extra = inPreset and W.Color(GREY, L["in this preset"]) or ConfigUI.GainText(ids, c.id, raid)
+			row.id, row.inPreset = c.id, inPreset
+			row.icon:SetTexture(ns.Catalog.Icon(c.id))
+			row.icon:SetDesaturated(inPreset)
+			local name = ns.Catalog.Name(c.id)
+			row.text:SetText((inPreset and W.Color(GREY, name) or name) .. (extra ~= "" and ("  " .. extra) or ""))
+			row:Show()
+		else
+			row.id = nil
+			row:Hide()
+		end
+	end
+	s:SetHeight(10 + math.min(#found, SEARCH_ROWS) * SEARCH_ROW_H)
+	s:Show()
+end
+
+local function AddTyped()
+	local f = ConfigUI.frame
+	if DropCursorItem() then return end
+	local text = f.itemBox:GetText() or ""
+	local id = ParseItem(text)
+	-- words: the first one found not already in the preset
+	if not tonumber(text) and not text:find("item:", 1, true) then
+		local p = Selected()
+		for _, c in ipairs(f.searchFound or {}) do
+			if p and not InPreset(p, c.id) then return SearchPick(c.id) end
+		end
+		if #(f.searchFound or {}) > 0 then return end
+	end
+	if not id then return ns.Print(L["type a name or an item ID, or drag an item from your bags onto the window"]) end
+	AddItemId(id)
+	f.itemBox:SetText("")
+	f.itemBox:ClearFocus()
+	HideSearch()
 end
 
 -- Header band under the title bar, with a line under it: the window's
@@ -1753,26 +1854,31 @@ function ConfigUI.Create()
 	f.add:SetPoint("LEFT", f.itemsTitle, "LEFT", controlX - labelX, 0) -- clear of the info button
 	f.add:SetScript("OnClick", function(self) W.OpenMenu(self, PickerMenu) end)
 	f.itemBox = ns.Skin.Track("editbox", CreateFrame("EditBox", nil, page, "InputBoxTemplate"))
-	f.itemBox:SetSize(84, 20)
+	f.itemBox:SetSize(150, 20)
 	-- on the right of the line, Add against the list's right edge (set
 	-- once the list exists)
 	f.itemBox:SetAutoFocus(false)
 	f.itemBox:SetScript("OnEnterPressed", AddTyped)
-	f.itemBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+	f.itemBox:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus(); HideSearch() end)
 	f.itemBox:SetScript("OnEnter", function(self)
+		if f.search and f.search:IsShown() then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(L["Other item"])
-		GameTooltip:AddLine(L["Item ID then Enter, or drag an item from your bags onto the window."], 1, 1, 1, true)
+		GameTooltip:SetText(L["Search"])
+		GameTooltip:AddLine(L["A few letters of its name: the list shows what matches, a click adds it (Enter: the first one). Or an item ID, or drag an item from your bags onto the window."], 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	f.itemBox:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	-- "Item ID" inside while empty
-	f.itemHint = W.Text(f.itemBox, "GameFontDisableSmall", L["Item ID"])
+	f.itemHint = W.Text(f.itemBox, "GameFontDisableSmall", L["Search or item ID"])
 	f.itemHint:SetPoint("LEFT", f.itemBox, "LEFT", 2, 0)
 	local function hint(self) f.itemHint:SetShown(self:GetText() == "" and not self:HasFocus()) end
-	f.itemBox:SetScript("OnTextChanged", hint)
-	f.itemBox:SetScript("OnEditFocusGained", hint)
-	f.itemBox:SetScript("OnEditFocusLost", hint)
+	f.itemBox:SetScript("OnTextChanged", function(self) hint(self); ConfigUI.UpdateSearch() end)
+	f.itemBox:SetScript("OnEditFocusGained", function(self) hint(self); ConfigUI.UpdateSearch() end)
+	-- the list a moment longer: a click on it takes the focus first
+	f.itemBox:SetScript("OnEditFocusLost", function(self)
+		hint(self)
+		C_Timer.After(0.2, function() if not self:HasFocus() then HideSearch() end end)
+	end)
 	f.itemBox:SetScript("OnReceiveDrag", DropCursorItem)
 	f.itemBox:SetScript("OnMouseDown", DropCursorItem)
 	f.itemAdd = W.Button(page, L["Add"], 44)
