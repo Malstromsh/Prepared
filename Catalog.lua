@@ -529,7 +529,12 @@ function Catalog.Alternatives(id, exclude, per, showAll)
 				local inSection = true
 				if Catalog.Sections(c) then
 					inSection = false
-					for _, l in ipairs(Catalog.Sections(o) or {}) do if l == label then inSection = true break end end
+					-- by name, whatever the case: WoWSims' group "Attack Power" (Winterfall
+					-- Firewater) and the stat "Attack power" (Juju Might) are one section,
+					-- as in the picker
+					for _, l in ipairs(Catalog.Sections(o) or {}) do
+						if l:lower() == label:lower() then inSection = true break end
+					end
 				end
 				if inSection then pool[#pool + 1] = o end
 			end

@@ -85,6 +85,10 @@ function RUN()
 	check(agi["Elixir of Greater Agility"], "an agility alternative: Greater Agility")
 	local gfp = ns.Catalog.Alternatives(13457, {}, 3) -- Greater Fire Protection
 	eq(gfp[1].items[1].n, "Fire Protection Potion", "protection potion: its other rank first")
+	-- Winterfall Firewater (group "Attack Power") and Juju Might (stat "Attack power"): one section
+	local wf, juju = ns.Catalog.Alternatives(12820, {}, 3), false
+	for _, sec in ipairs(wf) do for _, o in ipairs(sec.items) do if o.id == 12460 then juju = true end end end
+	check(juju, "Winterfall Firewater: Juju Might offered")
 	ns.char.roles = nil
 
 	-- explosives needing Engineering: only for engineers (Ez-Thro for all)
