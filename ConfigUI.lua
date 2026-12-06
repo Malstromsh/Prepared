@@ -372,7 +372,6 @@ end
 
 -- the merchant bag of the gossip menus: drawn on transparency, no pointer
 local PREPARE_ICON = "|TInterface\\GossipFrame\\VendorGossipIcon:14:14:0:0|t "
-local SHOP_ICON = "Interface\\Minimap\\Tracking\\Auctioneer"
 local SKULL_ICON = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:12:12:0:0|t"
 
 local function NewPreset()
@@ -1751,32 +1750,12 @@ function ConfigUI.Create()
 	local watch = CreateFrame("Frame", nil, page)
 	watch:SetScript("OnUpdate", function() ConfigUI.UpdateDropZone() end)
 
-	-- footer: the selected preset's shopping
+	-- footer: what the selected preset costs (the shopping itself: Prepare,
+	-- in the tracker)
 	f.footer = CreateFooter(page)
-	-- footer: the shopping (where the character is: in the activation menu)
-	-- the auctioneer's coins for a title (the line is short of room)
-	f.shopTitle = CreateFrame("Frame", nil, f.footer)
-	f.shopTitle:SetSize(18, 18)
-	f.shopTitle:SetPoint("LEFT", f.footer, "LEFT", 10, 0)
-	f.shopTitle.icon = f.shopTitle:CreateTexture(nil, "ARTWORK")
-	f.shopTitle.icon:SetAllPoints()
-	f.shopTitle.icon:SetTexture(SHOP_ICON)
-	f.shopTitle:EnableMouse(true)
-	f.shopTitle:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText(L["Shopping"])
-		GameTooltip:AddLine(L["Ready in your bags, then where the rest is: bank, mail, your other characters, or to get."], 1, 1, 1, true)
-		GameTooltip:Show()
-	end)
-	f.shopTitle:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	f.shop = W.Text(f.footer, "GameFontHighlightSmall")
-	f.shop:SetPoint("LEFT", f.shopTitle, "RIGHT", 8, 0)
-	f.bankSeen = W.Text(f.footer, "GameFontDisableSmall")
-	f.bankSeen:SetPoint("LEFT", f.shop, "RIGHT", 8, 0)
-	-- what the preset costs, after the shopping, up to Prepare
 	f.cost = CreateFrame("Frame", nil, f.footer)
 	f.cost:SetHeight(20)
-	f.cost:SetPoint("LEFT", f.bankSeen, "RIGHT", 16, 0)
+	f.cost:SetPoint("LEFT", f.footer, "LEFT", 10, 0)
 	f.cost:EnableMouse(true)
 	f.cost.title = W.Text(f.cost, "GameFontNormal", L["Cost"])
 	f.cost.title:SetPoint("LEFT")
@@ -1787,13 +1766,16 @@ function ConfigUI.Create()
 	if f.cost.text.SetWordWrap then f.cost.text:SetWordWrap(false) end
 	f.cost:SetScript("OnEnter", function(self) ConfigUI.CostTooltip(self) end)
 	f.cost:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- the bank not seen yet on this character: its stock is not counted
+	f.bankSeen = W.Text(f.footer, "GameFontDisableSmall")
 	f.footHint = W.Text(f.footer, "GameFontDisableSmall", L["Open this window any time with /prep, or the gear on the tracker."])
 	f.footHint:SetPoint("LEFT", f.footer, "LEFT", 10, 0)
 	-- Prepare: the tracker lists what to get for this preset (a bag beside
 	-- the word)
 	f.shopOpen = W.Button(f.footer, PREPARE_ICON .. L["Prepare"], 132, 22)
 	f.shopOpen:SetPoint("RIGHT", f.footer, "RIGHT", -24, 0) -- clear of the resize grip
-	f.cost:SetPoint("RIGHT", f.shopOpen, "LEFT", -10, 0)
+	f.bankSeen:SetPoint("RIGHT", f.shopOpen, "LEFT", -10, 0)
+	f.cost:SetPoint("RIGHT", f.bankSeen, "LEFT", -10, 0)
 	f.shopOpen:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText(L["Prepare"])
@@ -1908,20 +1890,6 @@ function ConfigUI.SelectPage(i)
 	ConfigUI.SettingsShownChanged()
 end
 
--- "12/20 ready, 3 in bank, 5 to get"
-local function ShoppingText(p)
-	local c = ns.Presets.ShoppingCounts(p)
-	if c.total == 0 then return W.Color(GREY, L["set how many to keep in bags"]) end
-	-- short: the colours tell what is what (the icon's tooltip too)
-	local parts = { W.Color(c.ready == c.total and GREEN or "ffffff", ("%d/%d"):format(c.ready, c.total)) }
-	if c.bank > 0 then parts[#parts + 1] = W.Color(ORANGE, L["%d bank"]:format(c.bank)) end
-	if c.mail > 0 then parts[#parts + 1] = W.Color(ORANGE, L["%d mail"]:format(c.mail)) end
-	if c.alt > 0 then parts[#parts + 1] = W.Color(ORANGE, L["%d alts"]:format(c.alt)) end
-	if c.get > 0 then parts[#parts + 1] = W.Color(RED, L["%d to get"]:format(c.get)) end
-	if c.farm > 0 then parts[#parts + 1] = W.Color("8888ff", L["%d to farm"]:format(c.farm)) end
-	return table.concat(parts, " · ")
-end
-
 -- What the preset costs, at a glance: "12g/buff · 8g/death · 6g/h"
 -- (a + when some prices are unknown).
 function ConfigUI.CostText(p)
@@ -1992,7 +1960,7 @@ function ConfigUI.Refresh()
 	local p = Selected()
 	local hasPreset = p ~= nil
 	for _, w in ipairs({ f.presetIcon, f.linkBtn, f.mode, f.statePill, f.activation, f.itemsTitle, f.statsInfo, f.add, f.cost,
-		f.itemBox, f.itemAdd, f.itemsPanel, f.shopTitle, f.shop, f.bankSeen, f.shopOpen }) do
+		f.itemBox, f.itemAdd, f.itemsPanel, f.bankSeen, f.shopOpen }) do
 		w:SetShown(hasPreset)
 	end
 	for _, w in ipairs({ f.none, f.new, f.classIcon, f.noneSub, f.footHint }) do w:SetShown(not hasPreset) end
@@ -2073,7 +2041,6 @@ function ConfigUI.Refresh()
 	f.content:SetHeight(math.max(ITEM_ROW_H, #p.items * ITEM_ROW_H))
 	f.empty:SetShown(#p.items == 0)
 
-	f.shop:SetText(ShoppingText(p))
 	f.cost.text:SetText(ConfigUI.CostText(p))
 	f.bankSeen:SetText(ns.char.bankSeen and "" or W.Color(ORANGE, L["open your bank once to count it"]))
 end
