@@ -451,6 +451,66 @@ local function SimTrees(sims)
 	return trees, others
 end
 
+-- The names of a shared setup, by talent tree: the tree's name ("Arms /
+-- Fury"), but a build's own name ("Demonology fire", "Survival melee") when
+-- another setup of the class is for the same tree too (else two setups
+-- would both read "Demonology"); then the builds of no tree ("SM/Ruin").
+local function SimParts(sim)
+	local out = {}
+	for _, m in ipairs(sim.members or { sim }) do
+		if m.name == "Default" and m.tree then
+			out[#out + 1] = { tree = m.tree }
+		else
+			for part in ((m.name or "") .. " / "):gmatch("(.-) / ") do
+				local tree
+				for i, t in ipairs(TREES[m.cls] or {}) do
+					if part == t then tree = i
+					elseif part:sub(1, #t + 1) == t .. " " then tree = i; out[#out + 1] = { tree = i, own = part } end
+				end
+				if tree and part == (TREES[m.cls] or {})[tree] then out[#out + 1] = { tree = tree }
+				elseif not tree and part ~= "Default" then out[#out + 1] = { other = part } end
+			end
+		end
+	end
+	return out
+end
+
+function ConfigUI.SimNames(sim)
+	-- the trees more than one setup of the class is for
+	local count = {}
+	for _, s in ipairs(ns.Presets.WowSimsForClass(sim.cls)) do
+		local mine = {}
+		for _, part in ipairs(SimParts(s)) do if part.tree then mine[part.tree] = true end end
+		for t in pairs(mine) do count[t] = (count[t] or 0) + 1 end
+	end
+	local byTree, others, seen = {}, {}, {}
+	for _, part in ipairs(SimParts(sim)) do
+		if part.tree then
+			local entry = byTree[part.tree] or {}
+			byTree[part.tree] = entry
+			if part.own then
+				if not entry.seen then entry.seen = {} end
+				if not entry.seen[part.own] then entry.seen[part.own] = true; entry[#entry + 1] = part.own end
+			else entry.plain = true end
+		elseif not seen[part.other] then
+			seen[part.other] = true; others[#others + 1] = part.other
+		end
+	end
+	local names = {}
+	for t = 1, 3 do
+		local entry = byTree[t]
+		if entry then
+			if (count[t] or 0) > 1 and #entry > 0 then
+				for _, own in ipairs(entry) do names[#names + 1] = L[own] end
+			else
+				names[#names + 1] = TreeLabel(sim.cls, t)
+			end
+		end
+	end
+	for _, o in ipairs(others) do names[#names + 1] = L[o] end
+	return names
+end
+
 -- The talent trees' icons, by class (the icon of each spec).
 local TREE_ICONS = {
 	[1] = { "Ability_Warrior_SavageBlow", "Ability_Warrior_InnerRage", "INV_Shield_06" },
@@ -501,10 +561,7 @@ function ConfigUI.SimLabel(sim)
 	if shared then
 		local alone = #ns.Presets.WowSimsForClass(sim.cls) == 1
 		if alone then return L[sim.spec] end
-		local trees, others = SimTrees(sim.members or { sim })
-		local names = {}
-		for _, t in ipairs(trees) do names[#names + 1] = TreeLabel(sim.cls, t) end
-		for _, o in ipairs(others) do names[#names + 1] = L[o] end
+		local names = ConfigUI.SimNames(sim)
 		if #names > 0 then return table.concat(names, " / ") end
 		return L[sim.spec]
 	end

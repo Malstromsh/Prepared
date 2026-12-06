@@ -36,10 +36,16 @@ An addon for **World of Warcraft Forever**.
 
 ## Install
 
-1. Download the zip of the latest release from [Releases](../../releases).
+**With the CurseForge app** (easiest, updates by itself): search for **Prepared: Consumables & Rebuff**
+in your Forever installation, or open [its page](https://www.curseforge.com/wow/addons/prepared-consumables).
+
+**By hand:**
+
+1. Download `Prepared-<version>.zip` from the latest [release](../../releases) (not "Source code": its folder has another name and the game does not load it).
 2. Unzip it into `World of Warcraft\_forever_\Interface\AddOns` (it makes a `Prepared` folder).
 3. Restart the game completely (a `/reload` is not enough for a new addon).
-4. Type `/prep`, or click the minimap button.
+
+Then type `/prep`, or click the minimap button.
 
 Optional: [Auctionator](https://www.curseforge.com/wow/addons/auctionator) (shopping lists),
 EllesmereUI (its look for the windows), BugSack + BugGrabber (to report errors).

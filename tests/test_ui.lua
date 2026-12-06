@@ -58,7 +58,7 @@ function RUN()
 	-- what sets the hunter's setups apart: their weapon oil or stone
 	local hunter = {}
 	for _, sim in ipairs(ns.WOWSIMS_PRESETS) do if sim.cls == 3 then hunter[#hunter + 1] = sim end end
-	eq(table.concat(ns.ConfigUI.SimOwnItems(hunter[1], hunter), ", "), ns.Catalog.Name(20748), "Beast Mastery: its mana oil")
+	eq(table.concat(ns.ConfigUI.SimOwnItems(hunter[1], hunter), ", "), ns.Catalog.Name(20745), "the ranged builds: their mana oil")
 	eq(#ns.ConfigUI.SimOwnItems(hunter[2], hunter), 2, "Survival melee: its stone and the off hand's")
 
 	-- rename from the right-click menu (the dialog is accepted as is in the tests)

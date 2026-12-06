@@ -15,11 +15,11 @@ function RUN()
 	eq(#war, 2, "warriors: 2 setups")
 	eq(labels(1), "Arms / Fury | Protection", "warriors' names (by their trees, in order)")
 	check(war[1].stones and #war[1].stones.mh == 2 and #war[1].stones.oh == 1, "its stones: two for the main hand, one for the off hand")
-	-- hunters: BM apart (its mana oil), the others one
+	-- hunters: the ranged builds (a mana oil), the melee one (stones)
 	eq(labels(4), "DPS", "a class's only setup: its role (every rogue)")
-	eq(labels(3), "Beast Mastery | Marksmanship / Survival", "hunters' names: their trees, not every build")
-	-- warlocks: by their stone
-	eq(labels(9), "Affliction / SM/Ruin | Demonology / Destruction", "warlocks' names")
+	eq(labels(3), "Beast Mastery / Marksmanship / Survival | Survival melee", "hunters' names: the trees, the build's own name when two setups share a tree")
+	-- warlocks: by their stone; Demonology in both, so by build
+	eq(labels(9), "Affliction / Demonology shadow / SM/Ruin | Demonology fire / Destruction", "warlocks' names")
 
 	-- the stones for the weapons in hand
 	local weapons = {}
@@ -72,8 +72,8 @@ function RUN()
 	local ns = ShConsums
 	local function icons(cls, i) return #ns.ConfigUI.SimIcons(ns.Presets.WowSimsForClass(cls)[i]) end
 	eq(icons(4, 1), 3, "rogues' only setup: the three specs")
-	eq(icons(3, 2), 2, "hunters' Marksmanship / Survival: two icons")
-	eq(icons(3, 1), 1, "Beast Mastery: one")
+	eq(icons(3, 1), 3, "hunters' ranged builds: three icons")
+	eq(icons(3, 2), 1, "Survival melee: one")
 	eq(icons(1, 1), 2, "warriors' Arms / Fury: two")
 	eq(ns.ConfigUI.SimIcons(ns.Presets.WowSimsForClass(11)[3])[1], "Interface\\Icons\\Ability_Druid_CatForm", "the feral cat: its form")
 	local row = ShConsumsConfig.welcome.simRows[1]
