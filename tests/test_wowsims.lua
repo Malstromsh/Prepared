@@ -25,8 +25,9 @@ function RUN()
 		for _, it in ipairs(sim.items) do
 			total = total + 1
 			local c = ns.Catalog.Get(it[1])
-			local found = false
-			if c then
+			-- healthstones: the Raid buffs tab's, never offered
+			local found = ns.Catalog.IsHealthstone(it[1])
+			if c and not found then
 				local want = ns.Catalog.Equivalents(it[1])[1]
 				for _, e in ipairs(ns.Catalog.List(c.k, false, false)) do
 					if e.id == want then found = true break end

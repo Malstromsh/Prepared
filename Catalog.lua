@@ -213,11 +213,19 @@ end
 -- Items of one kind for the picker, sorted by level then name: one entry
 -- per consumable (not per id), the character's roles, what its level allows
 -- and, unless allLevels, the best of each bucket. showAll lifts every filter.
+-- Healthstones: not in presets, the Raid buffs tab expects one when a
+-- warlock is in the group.
+function Catalog.IsHealthstone(id)
+	local c = byId[id]
+	return c ~= nil and c.k == "conjured" and type(c.n) == "string" and c.n:find("Healthstone") ~= nil
+end
+
 function Catalog.List(kind, showAll, allLevels)
 	local roles = Catalog.ActiveRoles()
 	local out = {}
 	for _, c in pairs(byId) do
-		if c.k == kind and (showAll or Catalog.Relevant(c, roles)) and Catalog.Equivalents(c.id)[1] == c.id then
+		if c.k == kind and (showAll or Catalog.Relevant(c, roles)) and Catalog.Equivalents(c.id)[1] == c.id
+			and not Catalog.IsHealthstone(c.id) then
 			out[#out + 1] = c
 		end
 	end

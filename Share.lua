@@ -100,7 +100,7 @@ function Share.DecodeWowSims(text)
 	local seen = {}
 	local function add(id, slot)
 		id = tonumber(id)
-		if not id or id == 0 or seen[id .. (slot or "")] then return end
+		if not id or id == 0 or seen[id .. (slot or "")] or ns.Catalog.IsHealthstone(id) then return end
 		seen[id .. (slot or "")] = true
 		if Known(id) then data.items[#data.items + 1] = { id = id, slot = slot } else data.unknown[#data.unknown + 1] = id end
 	end
@@ -148,7 +148,8 @@ function Share.Decode(text)
 			local id, want, flags = part:match("^(%d+)%.(%d+)%.?(%a*)$")
 			id, want = tonumber(id), tonumber(want)
 			if not id then return nil, L["the consumables are not readable"] end
-			if Known(id) then
+			if ns.Catalog.IsHealthstone(id) then -- not in presets: the Raid buffs tab's
+			elseif Known(id) then
 				data.items[#data.items + 1] = { id = id, want = want,
 					slot = flags:find("m") and "mh" or (flags:find("o") and "oh" or nil), off = flags:find("x") and true or nil }
 			else
@@ -169,9 +170,11 @@ function Share.Import(data)
 	local p = ns.Presets.New(name)
 	p.icon, p.auto, p.cond, p.unset = data.icon, data.auto, data.cond or {}, nil
 	for _, e in ipairs(data.items) do
-		local item = { id = e.id, want = e.want, slot = e.slot, off = e.off }
-		if not item.want then ns.Presets.SetDefaultWant(item) end -- WoWSims: a stack
-		p.items[#p.items + 1] = item
+		if not ns.Catalog.IsHealthstone(e.id) then -- the Raid buffs tab's
+			local item = { id = e.id, want = e.want, slot = e.slot, off = e.off }
+			if not item.want then ns.Presets.SetDefaultWant(item) end -- WoWSims: a stack
+			p.items[#p.items + 1] = item
+		end
 	end
 	ns.Presets.Changed()
 	return p

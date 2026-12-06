@@ -139,6 +139,10 @@ end
 -- Items
 -------------------------------------------------------------------------------
 function Presets.AddItem(p, itemID)
+	if ns.Catalog.IsHealthstone(itemID) then
+		ns.Print(L["healthstones are not in presets: the Raid buffs tab expects one when a warlock is in the group."])
+		return nil
+	end
 	for _, e in ipairs(p.items) do if e.id == itemID then return e end end
 	local c = ns.Catalog.Get(itemID)
 	local e = { id = itemID }
@@ -305,7 +309,7 @@ function Presets.ImportWowSims(p, sim)
 	end
 	for _, pick in ipairs(picks) do
 		local id, slot = pick[1], pick[2]
-		local exists = false
+		local exists = ns.Catalog.IsHealthstone(id) -- the Raid buffs tab's
 		for _, e in ipairs(p.items) do
 			if e.id == id and (e.slot or "mh") == (slot or e.slot or "mh") then exists = true end
 		end
@@ -668,7 +672,20 @@ function Presets.For(key)
 	return out
 end
 
+-- Healthstones out of every preset (older versions and WoWSims setups put
+-- them in): the Raid buffs tab has them.
+function Presets.DropHealthstones()
+	local removed = 0
+	for _, p in ipairs(ns.db.presets or {}) do
+		for i = #(p.items or {}), 1, -1 do
+			if ns.Catalog.IsHealthstone(p.items[i].id) then table.remove(p.items, i); removed = removed + 1 end
+		end
+	end
+	return removed
+end
+
 function Presets.OnLogin()
+	Presets.DropHealthstones()
 	-- entering an instance ends a preparation
 	ns.Context.Listen(function()
 		if ns.char.preparing and ns.Context.instance and ns.Context.instance ~= "world" then

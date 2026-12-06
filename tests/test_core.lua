@@ -47,7 +47,7 @@ function RUN()
 	local stones = ns.Catalog.List("conjured")
 	local majors = 0
 	for _, c in ipairs(stones) do if c.n == "Major Healthstone" then majors = majors + 1 end end
-	eq(majors, 1, "one Major Healthstone whatever the talent rank")
+	eq(majors, 0, "no healthstone in the list (the Raid buffs tab's)")
 	eq(ns.Catalog.Section(ns.Catalog.Get(MONGOOSE)), "Critical Strike", "mongoose under critical strike")
 	eq(ns.Catalog.Section(ns.Catalog.Get(SQUID)), "Crit", "squid under crit")
 	eq(ns.Catalog.Section(ns.Catalog.Get(21151)), "Stacks with Well Fed", "rums apart from the Well Fed foods")
@@ -209,15 +209,8 @@ function RUN()
 	row = ns.Presets.Shopping(default)[1]
 	check(row.fromBank == 1 and row.toGet == 2, "partly from bank")
 
-	-- healthstones: any talent rank counts, traded in the raid
-	local hs = ns.Presets.AddItem(farm, 9421)
-	hs.want = 1
-	WOW.state.bags[19013] = 1 -- Major Healthstone from a warlock with Improved Healthstone 2/2
-	local hsRow = ns.Presets.Shopping(farm)[1]
-	check(hsRow.bags == 1 and hsRow.need == 0, "improved healthstone counts")
-	WOW.state.bags[19013] = nil
-	hsRow = ns.Presets.Shopping(farm)[1]
-	check(hsRow.ask == 1 and hsRow.toGet == 0 and hsRow.source == "warlock", "healthstone: ask a warlock")
+	-- healthstones: not in presets (the Raid buffs tab's)
+	check(ns.Presets.AddItem(farm, 9421) == nil, "no healthstone in a preset")
 
 	-- tracking
 	local now = WOW.now
