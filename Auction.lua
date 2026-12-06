@@ -35,12 +35,17 @@ function Auction.Cost(p, forKey)
 	return total, unknown
 end
 
--- "12g 30s" (the game's coin icons when it has them).
+-- "12 30 5" with the game's gold, silver and copper coin icons (the
+-- empty parts left out; Forever has no GetCoinTextureString).
+local COIN = "|TInterface\\MoneyFrame\\UI-%sIcon:12:12:2:0|t"
 function Auction.Money(copper)
 	copper = math.floor((copper or 0) + 0.5)
-	if GetCoinTextureString then return GetCoinTextureString(copper) end
-	local g, s = math.floor(copper / 10000), math.floor(copper / 100) % 100
-	return (g > 0 and (g .. "g ") or "") .. s .. "s"
+	local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+	local parts = {}
+	if g > 0 then parts[#parts + 1] = g .. COIN:format("Gold") end
+	if s > 0 then parts[#parts + 1] = s .. COIN:format("Silver") end
+	if c > 0 or #parts == 0 then parts[#parts + 1] = c .. COIN:format("Copper") end
+	return table.concat(parts, " ")
 end
 
 -- The preset's lines left to get as the Auctionator shopping list
