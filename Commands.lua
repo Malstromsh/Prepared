@@ -9,6 +9,7 @@
 -- /cons hide|show  hide or show the tracker and the rebuff button (this character)
 local _, ns = ...
 local L = ns.L -- the client's language (Locales.lua)
+local W = ns.Widgets
 
 local Commands = { name = "Commands" }
 ns.Commands = Commands
@@ -222,6 +223,7 @@ function Commands.Run(msg)
 		ns.Rebuff.measuring = not ns.Rebuff.measuring or nil
 		ns.Print(ns.Rebuff.measuring and "measure on: each press of the rebuff button writes what it set off (GCD, cast, cooldowns). /prep measure again to stop."
 			or "measure off.")
+	elseif cmd == "welcome" then Commands.Welcome()
 	elseif cmd == "sims" then
 		local sub, arg = rest:match("^(%S*)%s*(.-)$")
 		if sub == "list" then return Sims(arg) end
@@ -253,15 +255,91 @@ function Commands.Run(msg)
 end
 
 -- The welcome of a new install: what the addon does, and where to start.
+-------------------------------------------------------------------------------
+-- The welcome window, on a new install (and /prep welcome): what the addon
+-- does in four steps, each with an icon, then Open Prepared or Later.
+-------------------------------------------------------------------------------
+local WELCOME_W, WELCOME_TEXT_W = 440, 350
+local WELCOME_STEPS = {
+	{ "Interface\\Icons\\INV_Scroll_03", "Make a preset for each activity: raid, dungeon, farm. One click starts it from what WoWSims sets up for your spec." },
+	{ "Interface\\Icons\\INV_Misc_PocketWatch_01", "The tracker shows the active preset's buffs: what is missing, and what runs out soon." },
+	{ "Interface\\Icons\\INV_Potion_32", "One button, or a key, puts them back up: one press each, in the right order." },
+	{ "Interface\\Icons\\INV_Misc_Coin_02", "Before a raid, Prepare lists what to take from the bank, the mail or your other characters, and what to buy." },
+}
+
+local function WelcomeFrame()
+	if Commands.welcome then return Commands.welcome end
+	local f = CreateFrame("Frame", "PreparedWelcome", UIParent, "ButtonFrameTemplate")
+	Commands.welcome = f
+	if ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(f) end
+	if ButtonFrameTemplate_HideButtonBar then ButtonFrameTemplate_HideButtonBar(f) end
+	if f.Inset then f.Inset:Hide() end
+	if f.SetTitle then f:SetTitle(ns.DISPLAY_NAME) end
+	f:SetWidth(WELCOME_W)
+	f:SetPoint("CENTER", 0, 60)
+	f:SetFrameStrata("DIALOG")
+	f:SetClampedToScreen(true)
+	f:SetMovable(true)
+	f:EnableMouse(true)
+	f:RegisterForDrag("LeftButton")
+	f:SetScript("OnDragStart", f.StartMoving)
+	f:SetScript("OnDragStop", f.StopMovingOrSizing)
+	table.insert(UISpecialFrames, "PreparedWelcome")
+	-- closed by itself (the game's way is refused in combat)
+	if f.CloseButton then
+		if f.CloseButton.UnregisterAllEvents then f.CloseButton:UnregisterAllEvents() end
+		f.CloseButton:SetScript("OnClick", function() f:Hide() end)
+	end
+
+	-- the addon's flask, its name, what it does
+	f.icon = f:CreateTexture(nil, "ARTWORK")
+	f.icon:SetSize(44, 44)
+	f.icon:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -34)
+	f.icon:SetTexture(ns.ICON)
+	f.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	f.title = W.Text(f, "GameFontNormalLarge", L["Welcome to Prepared"])
+	f.title:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 12, -4)
+	f.sub = W.Text(f, "GameFontDisable", L["Consumables checklist & one-button rebuff"])
+	f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4)
+
+	-- the steps, one under the other, each as tall as its text
+	local y = -34 - 44 - 18
+	f.steps = {}
+	for i, step in ipairs(WELCOME_STEPS) do
+		local icon = f:CreateTexture(nil, "ARTWORK")
+		icon:SetSize(30, 30)
+		icon:SetPoint("TOPLEFT", f, "TOPLEFT", 24, y)
+		icon:SetTexture(step[1])
+		icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		local text = W.Text(f, "GameFontHighlight", L[step[2]])
+		text:SetPoint("TOPLEFT", icon, "TOPRIGHT", 12, 0)
+		text:SetWidth(WELCOME_TEXT_W)
+		text:SetJustifyH("LEFT")
+		if text.SetWordWrap then text:SetWordWrap(true) end
+		f.steps[i] = { icon = icon, text = text }
+		local h = math.max(30, tonumber(text.GetStringHeight and text:GetStringHeight()) or 30)
+		y = y - h - 14
+	end
+
+	-- Open Prepared, Later; where to find it again
+	f.open = W.Button(f, L["Open Prepared"], 140, 24)
+	f.open:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -18, 16)
+	f.open:SetScript("OnClick", function() f:Hide(); ns.ConfigUI.Show() end)
+	f.later = W.Button(f, L["Later"], 90, 24)
+	f.later:SetPoint("RIGHT", f.open, "LEFT", -8, 0)
+	f.later:SetScript("OnClick", function() f:Hide() end)
+	f.hint = W.Text(f, "GameFontDisableSmall", L["Any time: /prep, or the minimap button."])
+	f.hint:SetPoint("LEFT", f, "BOTTOMLEFT", 20, 28)
+	f:SetHeight(-y + 6 + 24 + 16 + 10)
+	ns.Skin.Track("shell", f)
+	return f
+end
+
 function Commands.Welcome()
-	if not (StaticPopup_Show and StaticPopupDialogs) then return end
-	StaticPopupDialogs.PREPARED_WELCOME = StaticPopupDialogs.PREPARED_WELCOME or {
-		text = L["Welcome to Prepared!"] .. "\n\n" .. L["Make a preset for each activity (raid, dungeon, farm): the tracker shows what is missing, and one button puts your buffs back up."],
-		button1 = L["Open Prepared"], button2 = L["Later"],
-		OnAccept = function() ns.ConfigUI.Show() end,
-		timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
-	}
-	StaticPopup_Show("PREPARED_WELCOME")
+	local ok, f = pcall(WelcomeFrame)
+	if ok and f then f:Show() return end
+	-- no window (an error): the chat says it
+	ns.Print(L["Welcome to Prepared"] .. ": " .. L[WELCOME_STEPS[1][2]])
 end
 
 -- Esc > Options > AddOns entry

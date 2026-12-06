@@ -221,8 +221,10 @@ local function ItemCooldown(id)
 end
 
 -- Outside an instance a press asks first (a flask drunk by mistake in
--- town): the first press shows a warning, the next one while it is shown
--- uses the consumable, and the presses of the next minute go through.
+-- town): the first press uses nothing, lights the button and opens a small
+-- note beside it (no popup in the middle of the screen); the next press
+-- while it is open uses the consumable, and the presses of the next minute
+-- go through.
 -- A setting turns it off.
 -- Against a key spammed: the answer counts only after a pause. A press
 -- while the button waits (WAIT seconds after the question, or after the
@@ -240,18 +242,82 @@ function Rebuff.Asking() return Rebuff.askUntil ~= nil and GetTime() < Rebuff.as
 -- asking, and a press now would be too soon
 function Rebuff.Waiting() return Rebuff.Asking() and Rebuff.readyAt ~= nil and GetTime() < Rebuff.readyAt end
 
--- The popup's "No wait": the next press uses it, without the pause.
-function Rebuff.SkipWait()
-	if not Rebuff.Asking() then return end
-	Rebuff.readyAt = GetTime()
-	Rebuff.Refresh()
-end
-
 function Rebuff.StopAsking()
 	if not Rebuff.askUntil then return end
 	Rebuff.askUntil, Rebuff.readyAt = nil, nil
-	if StaticPopup_Hide then StaticPopup_Hide("SHCONSUMS_REBUFF_WORLD") end
 	Rebuff.Refresh()
+end
+
+-- The note beside the button while it asks: why it used nothing, and to
+-- press again (or wait a moment, after a key spammed).
+local CALLOUT_W = 240
+local function Callout()
+	if Rebuff.callout then return Rebuff.callout end
+	local b = Rebuff.button
+	local c = CreateFrame("Frame", "ShConsumsRebuffNote", Rebuff.frame, "BackdropTemplate")
+	Rebuff.callout = c
+	c:SetFrameStrata("DIALOG")
+	c:SetWidth(CALLOUT_W)
+	if c.SetBackdrop then
+		c:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+			edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+		c:SetBackdropColor(0.05, 0.05, 0.05, 0.92)
+		c:SetBackdropBorderColor(1, 0.6, 0.2, 1)
+	end
+	c.title = W.Text(c, "GameFontNormal", L["Not in an instance"])
+	c.title:SetPoint("TOPLEFT", 10, -9)
+	c.title:SetTextColor(1, 0.6, 0.2)
+	c.text = W.Text(c, "GameFontHighlight", "")
+	c.text:SetPoint("TOPLEFT", c.title, "BOTTOMLEFT", 0, -5)
+	c.text:SetWidth(CALLOUT_W - 20)
+	c.text:SetJustifyH("LEFT")
+	c.hint = W.Text(c, "GameFontDisableSmall", L["So that a click in town does not waste a flask. Settings: Rebuff button, to turn it off."])
+	c.hint:SetPoint("TOPLEFT", c.text, "BOTTOMLEFT", 0, -6)
+	c.hint:SetWidth(CALLOUT_W - 20)
+	c.hint:SetJustifyH("LEFT")
+	c.close = CreateFrame("Button", nil, c, "UIPanelCloseButton")
+	c.close:SetSize(20, 20)
+	c.close:SetPoint("TOPRIGHT", -2, -2)
+	c.close:SetScript("OnClick", function() Rebuff.StopAsking() end)
+	c:Hide()
+	-- the light around the button
+	b.askGlow = b:CreateTexture(nil, "OVERLAY")
+	b.askGlow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+	b.askGlow:SetBlendMode("ADD")
+	b.askGlow:SetVertexColor(1, 0.55, 0.1)
+	b.askGlow:SetPoint("CENTER")
+	b.askGlow:SetSize(b:GetWidth() * 1.9, b:GetHeight() * 1.9)
+	b.askGlow:Hide()
+	return c
+end
+
+-- Shown while asking, on the side of the button with room (the right one
+-- on the left half of the screen).
+function Rebuff.UpdateCallout(action)
+	local b = Rebuff.button
+	if not b then return end
+	local asking = Rebuff.Asking() and action and action.kind == "use"
+	if not asking then
+		if Rebuff.callout then Rebuff.callout:Hide() end
+		if b.askGlow then b.askGlow:Hide() end
+		return
+	end
+	local c = Callout()
+	local name = W.Color("ffd100", ns.Catalog.Name(action.id))
+	c.text:SetText((Rebuff.Waiting() and L["Wait a moment, then press again to use %s."] or L["Press again to use %s."]):format(name))
+	local h = 9 + (tonumber(c.title:GetStringHeight()) or 12) + 5 + (tonumber(c.text:GetStringHeight()) or 12)
+		+ 6 + (tonumber(c.hint:GetStringHeight()) or 10) + 10
+	c:SetHeight(h)
+	c:ClearAllPoints()
+	local x = b.GetCenter and b:GetCenter()
+	local width = UIParent and UIParent.GetWidth and UIParent:GetWidth()
+	if x and width and x > width / 2 then
+		c:SetPoint("RIGHT", b, "LEFT", -10, 0)
+	else
+		c:SetPoint("LEFT", b, "RIGHT", 10, 0)
+	end
+	c:Show()
+	b.askGlow:Show()
 end
 
 -- the question's end, checked when it should come (presses push it back)
@@ -272,23 +338,7 @@ local function Hold()
 end
 
 local function Ask(action)
-	local name = ns.Catalog.Name(action.id)
-	Hold()
-	if StaticPopup_Show and StaticPopupDialogs then
-		StaticPopupDialogs.SHCONSUMS_REBUFF_WORLD = StaticPopupDialogs.SHCONSUMS_REBUFF_WORLD or {
-			text = L["You are not in an instance.\nStop, then press the rebuff button again to use %s.\nNo wait: the next press uses it at once."],
-			-- a click, not a key held down: the wait lifted (the button
-			-- cannot drink it itself, only the rebuff button can); shown still
-			button1 = L["No wait"],
-			button2 = CANCEL or "Cancel",
-			OnAccept = function() Rebuff.SkipWait() return true end,
-			OnCancel = function() Rebuff.StopAsking() end,
-			timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
-		}
-		StaticPopup_Show("SHCONSUMS_REBUFF_WORLD", name)
-	else
-		ns.Print(L["not in an instance: stop, then press again to use %s."], name)
-	end
+	Hold() -- refreshes the button, its note too
 	Expire()
 end
 
@@ -334,7 +384,7 @@ DoPreClick = function(self, button, down)
 			-- the second press: used, and the next minute without asking
 			Rebuff.trustedUntil = GetTime() + TRUST_TIME
 			Rebuff.askUntil, Rebuff.readyAt = nil, nil
-			if StaticPopup_Hide then StaticPopup_Hide("SHCONSUMS_REBUFF_WORLD") end
+			Rebuff.UpdateCallout(nil) -- the note and the light gone
 		end
 	end
 	self.action = action
@@ -778,6 +828,7 @@ function Rebuff.Refresh()
 	f.previewBorder:SetShown(afterId and true or false)
 	if afterId then f.preview:SetTexture(ns.Catalog.Icon(afterId)) end
 	b.shownId, b.shownEating = id, why == "eating"
+	Rebuff.UpdateCallout(action)
 	Rebuff.UpdateCooldown()
 end
 

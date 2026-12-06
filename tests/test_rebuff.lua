@@ -301,7 +301,9 @@ function RUN()
 	check(b:GetAttribute("type1") == nil and ns.Rebuff.Asking(), "first press outside: asks, uses nothing")
 	b.scripts.PreClick(b, "LeftButton", true)
 	check(ns.Rebuff.Asking(), "the next press's down does not answer it")
-	check(chatContains("not in an instance") or (StaticPopup_Show ~= nil), "the warning")
+	local note = ns.Rebuff.callout
+	check(note and note:IsShown() and note.text.text:find("again"), "the note beside the button")
+	check(b.askGlow and b.askGlow:IsShown(), "the button lit")
 	-- a key spammed: each press too soon starts the wait again
 	for _ = 1, 5 do
 		WOW.Advance(1)
@@ -313,14 +315,14 @@ function RUN()
 	check(ns.Rebuff.Asking() and not ns.Rebuff.Waiting(), "a pause: ready")
 	b.scripts.PreClick(b)
 	eq(b:GetAttribute("type1"), "macro", "second press after a pause: used")
-	-- the popup's No wait: the next press at once, no pause
+	check(not note:IsShown() and not b.askGlow:IsShown(), "used: the note and the light gone")
+	-- its X: the question dropped
 	ns.Rebuff.trustedUntil = nil
 	b.scripts.PreClick(b)
-	check(ns.Rebuff.Waiting(), "asked again: waiting")
-	ns.Rebuff.SkipWait()
-	check(ns.Rebuff.Asking() and not ns.Rebuff.Waiting(), "No wait: ready at once")
-	b.scripts.PreClick(b)
-	eq(b:GetAttribute("type1"), "macro", "used without the pause")
+	check(note:IsShown(), "asked again")
+	note.close.scripts.OnClick(note.close)
+	check(not ns.Rebuff.Asking() and not note:IsShown(), "its X: no more asking")
+	ns.Rebuff.trustedUntil = GetTime() + 60
 	b.scripts.PreClick(b)
 	eq(b:GetAttribute("type1"), "macro", "then no asking for a while")
 	WOW.Advance(61)
