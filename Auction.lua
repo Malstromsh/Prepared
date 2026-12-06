@@ -37,14 +37,15 @@ end
 
 -- "12 30 5" with the game's gold, silver and copper coin icons (the
 -- empty parts left out; Forever has no GetCoinTextureString).
-local COIN = "|TInterface\\MoneyFrame\\UI-%sIcon:12:12:2:0|t"
-function Auction.Money(copper)
+local COIN = "|TInterface\\MoneyFrame\\UI-%sIcon:%d:%d:2:0|t"
+function Auction.Money(copper, size)
 	copper = math.floor((copper or 0) + 0.5)
+	size = size or 12
 	local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
 	local parts = {}
-	if g > 0 then parts[#parts + 1] = g .. COIN:format("Gold") end
-	if s > 0 then parts[#parts + 1] = s .. COIN:format("Silver") end
-	if c > 0 or #parts == 0 then parts[#parts + 1] = c .. COIN:format("Copper") end
+	if g > 0 then parts[#parts + 1] = g .. COIN:format("Gold", size, size) end
+	if s > 0 then parts[#parts + 1] = s .. COIN:format("Silver", size, size) end
+	if c > 0 or #parts == 0 then parts[#parts + 1] = c .. COIN:format("Copper", size, size) end
 	return table.concat(parts, " ")
 end
 
@@ -244,9 +245,9 @@ function Auction.PresetCost(p)
 end
 
 -- Rounded for a glance: whole gold from 1 gold, else silver.
-function Auction.ShortMoney(copper)
+function Auction.ShortMoney(copper, size)
 	copper = copper or 0
 	if copper >= 10000 then copper = math.floor(copper / 10000 + 0.5) * 10000
 	else copper = math.max(math.floor(copper / 100 + 0.5), copper > 0 and 1 or 0) * 100 end
-	return Auction.Money(copper)
+	return Auction.Money(copper, size)
 end

@@ -372,7 +372,7 @@ end
 
 -- the merchant bag of the gossip menus: drawn on transparency, no pointer
 local PREPARE_ICON = "|TInterface\\GossipFrame\\VendorGossipIcon:14:14:0:0|t "
-local SKULL_ICON = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:12:12:0:0|t"
+local SKULL_ICON = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:15:15:0:0|t"
 
 local function NewPreset()
 	W.Prompt(L["Name of the new preset"], L["New preset"], function(name) Select(ConfigUI.NewPreset(name).id) end)
@@ -1759,7 +1759,7 @@ function ConfigUI.Create()
 	f.cost:EnableMouse(true)
 	f.cost.title = W.Text(f.cost, "GameFontNormal", L["Cost"])
 	f.cost.title:SetPoint("LEFT")
-	f.cost.text = W.Text(f.cost, "GameFontHighlightSmall", "")
+	f.cost.text = W.Text(f.cost, "GameFontHighlight", "")
 	f.cost.text:SetPoint("LEFT", f.cost.title, "RIGHT", 8, 0)
 	f.cost.text:SetPoint("RIGHT")
 	if f.cost.text.SetJustifyH then f.cost.text:SetJustifyH("LEFT") end
@@ -1898,7 +1898,7 @@ function ConfigUI.CostText(p)
 		return W.Color(GREY, #cost.unknown > 0 and L["prices unknown"] or L["nothing to buy"])
 	end
 	local more = #cost.unknown > 0 and "+" or ""
-	local m = ns.Auction.ShortMoney
+	local function m(copper) return ns.Auction.ShortMoney(copper, 15) end
 	-- a full buff, a death (the skull), an hour
 	return ("%s · %s %s · %s/h"):format(m(cost.buff) .. more, SKULL_ICON, m(cost.death) .. more, m(cost.hour) .. more)
 end
