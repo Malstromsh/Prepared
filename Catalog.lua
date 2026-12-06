@@ -545,7 +545,8 @@ function Catalog.BestOnly(list, roles)
 		local classPick = Catalog.ClassSimPick(c.id, roles)
 		local b = Catalog.Bucket(c)
 		local underPick = below[b] ~= nil and Strength(c) == below[b]
-		if l <= level and (l >= threshold[b] or classPick) and (l >= level - LEVEL_GAP or SimPick(c.id) or underPick) then
+		-- the utility potions (Free Action...): useful at any level past theirs
+		if l <= level and (c.extra or ((l >= threshold[b] or classPick) and (l >= level - LEVEL_GAP or SimPick(c.id) or underPick))) then
 			out[#out + 1] = c
 		end
 	end

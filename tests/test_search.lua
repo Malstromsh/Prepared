@@ -5,6 +5,13 @@ function RUN()
 	local found = ns.Catalog.Search("mong")
 	check(#found >= 1 and found[1].id == 13452, "\"mong\": the Mongoose first")
 	eq(#ns.Catalog.Search("m"), 0, "one letter: nothing")
+	-- the utility potions WoWSims does not have
+	local fap = ns.Catalog.Search("free action")
+	check(#fap == 1 and fap[1].id == 5634 and fap[1].k == "potion", "Free Action Potion")
+	check(ns.Catalog.Get(3387) and ns.Catalog.Get(20008), "Limited Invulnerability, Living Action")
+	local listed = false
+	for _, c in ipairs(ns.Catalog.List("potion", false, false)) do if c.id == 5634 then listed = true end end
+	check(listed, "in the picker's potions at level 60")
 	check(#ns.Catalog.Search("elixir") <= 10, "at most ten")
 	for _, c in ipairs(ns.Catalog.Search("healthstone")) do
 		check(not ns.Catalog.IsHealthstone(c.id), "no healthstone")

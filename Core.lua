@@ -35,7 +35,9 @@ function ns.StatText(text)
 	return (text:gsub("[^,]+", function(part)
 		local lead, label, rest = part:match("^(%s*)(.-)(%s+[%+%-]%d.*)$")
 		if label then return lead .. ns.L[label] .. rest end
-		return part
+		-- a whole sentence (the utility potions): translated as one
+		local before, sentence = part:match("^(%s*)(.-)%s*$")
+		return before .. ns.L[sentence]
 	end))
 end
 -- Name shown in the game (windows, chat, options, key bindings); the addon

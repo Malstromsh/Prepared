@@ -447,4 +447,10 @@ ns.CONSUMABLES = {
 	{ id=282013, k="potion", n="Restored Mana Potion", b=1312702, lvl=60, r="" },
 	{ id=284868, k="explosive", n="Holy Hand Grenade of Alterac", b=1317268, lvl=52, r="" },
 	{ id=286152, k="food", n="Plated Armorfish", b=1319311, lvl=35, s="Armor +150", st={["Armor"]=150}, r="T" },
+	{ id=2459, k="potion", n="Swiftness Potion", b=2379, lvl=5, s="Run speed +50% for 15 sec", r="", extra=true },
+	{ id=5634, k="potion", n="Free Action Potion", b=6615, lvl=20, s="Immune to stuns and snares for 30 sec", r="", extra=true },
+	{ id=9030, k="potion", n="Restorative Potion", b=11359, lvl=32, s="Cures one harmful effect every 5 sec for 30 sec", r="", extra=true },
+	{ id=3387, k="potion", n="Limited Invulnerability Potion", b=3169, lvl=45, s="Immune to physical attacks for 6 sec", r="", extra=true },
+	{ id=13462, k="potion", n="Purification Potion", lvl=47, s="Cures one curse and one disease and one poison", r="", extra=true },
+	{ id=20008, k="potion", n="Living Action Potion", b=24364, lvl=47, s="Immune to stuns and snares for 5 sec and removes them", r="", extra=true },
 }

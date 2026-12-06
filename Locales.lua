@@ -648,6 +648,12 @@ ns.AddLocale("frFR", {
 	["Search or item ID"] = "Recherche ou ID",
 	["A few letters of its name: the list shows what matches, a click adds it (Enter: the first one). Or an item ID, or drag an item from your bags onto the window."] = "Quelques lettres de son nom : la liste montre ce qui correspond, un clic l'ajoute (Entrée : le premier). Ou un ID d'objet, ou glisse un objet de tes sacs sur la fenêtre.",
 	["type a name or an item ID, or drag an item from your bags onto the window"] = "tape un nom ou un ID d'objet, ou glisse un objet de tes sacs sur la fenêtre",
+	["Run speed"] = "Vitesse de course",
+	["Immune to stuns and snares for 30 sec"] = "Insensible aux étourdissements et ralentissements pendant 30 s",
+	["Cures one harmful effect every 5 sec for 30 sec"] = "Dissipe un effet néfaste toutes les 5 s pendant 30 s",
+	["Immune to physical attacks for 6 sec"] = "Insensible aux attaques physiques pendant 6 s",
+	["Cures one curse and one disease and one poison"] = "Dissipe une malédiction, une maladie et un poison",
+	["Immune to stuns and snares for 5 sec and removes them"] = "Insensible aux étourdissements et ralentissements pendant 5 s, et les retire",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",
