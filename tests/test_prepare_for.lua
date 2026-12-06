@@ -83,8 +83,8 @@ function RUN()
 	check(ns.TrackerUI.docked == AuctionFrame, "beside it again")
 
 	-- the bottom line stops it, where it started
-	check(t.footer:IsShown() and t.footer.mouse ~= false and ns.TrackerUI.footerAction == "stop", "the bottom line stops it")
-	t.footer:Click()
+	check(t.footer:IsShown() and t.prepBtn:IsShown() and t.prepBtn.text:find("Stop preparing") and ns.TrackerUI.footerAction == "stop", "its Stop preparing button")
+	t.prepBtn:Click()
 	WOW.Advance(0.01) -- the redraw: at the next frame
 	check(ns.char.preparing == nil, "stopped from the tracker")
 	check(not ns.TrackerUI.docked and t.point[2] ~= AuctionFrame, "not preparing: its own place, the auction house open")

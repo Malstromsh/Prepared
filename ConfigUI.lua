@@ -2505,7 +2505,7 @@ function ConfigUI.CreateSettingsPage(f)
 	o.showTitle = s:Check(Look(s.panel, L["Show the title (preset name, settings button)"], "showTitle"))
 	-- the setting stays "in capital cities only" (on by default); the box
 	-- says what ticking it adds, the line outside them
-	o.shopCapital = s:Check(W.Check(s.panel, L["Show the shopping line outside capital cities too"], function(checked)
+	o.shopCapital = s:Check(W.Check(s.panel, L["Show the Prepare button outside capital cities too"], function(checked)
 		ns.Look().shopCapitalOnly = not checked
 		LookChanged()
 	end))

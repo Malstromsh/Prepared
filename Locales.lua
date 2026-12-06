@@ -553,7 +553,6 @@ ns.AddLocale("frFR", {
 	["Show the consumable after it too (small icon)"] = "Afficher aussi le consommable d'après (petite icône)",
 	["Size, side of the tracker, header, icon of the one after, floating position."] = "Taille, côté du tracker, en-tête, icône du consommable d'après, position flottante.",
 	["%d farm"] = "%d à farmer",
-	["Show the shopping line outside capital cities too"] = "Afficher aussi la ligne d'achats hors des capitales",
 	["%s renamed %s: its presets and what the addon knew of it follow."] = "%s renommé %s : ses presets et ce que l'addon savait de lui suivent.",
 	["no other character named %s"] = "aucun autre personnage nommé %s",
 	["%s is another character, not this one renamed (/prep forget %s if it was deleted)."] = "%s est un autre personnage, pas celui-ci renommé (/prep forget %s s'il a été supprimé).",
@@ -648,6 +647,7 @@ ns.AddLocale("frFR", {
 	["Buff"] = "Buff",
 	["Death"] = "Mort",
 	["Hour"] = "Heure",
+	["Show the Prepare button outside capital cities too"] = "Afficher aussi le bouton Prepare hors des capitales",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",

@@ -174,8 +174,12 @@ local function BuildFrame(f)
 	f.footer.text:SetPoint("LEFT", f.footer, "LEFT", 0, 0)
 	f.footer.text:SetPoint("RIGHT", f.footer, "RIGHT", 0, 0)
 	f.footer.text:SetJustifyH("LEFT")
-	-- lit under the mouse when a click on it prepares or stops (TrackerUI.Create)
-	f.footer:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	-- the editor's Prepare button, here too: Prepare (where the shopping
+	-- shows), Stop preparing (while preparing)
+	f.prepBtn = W.Button(f.footer, PREPARE_ICON .. L["Prepare"], 90, 20)
+	if f.prepBtn.SetNormalFontObject then f.prepBtn:SetNormalFontObject("GameFontNormalSmall") end
+	if f.prepBtn.SetHighlightFontObject then f.prepBtn:SetHighlightFontObject("GameFontHighlightSmall") end
+	f.prepBtn:Hide()
 	-- preparing, with Auctionator and something to buy: the shopping list
 	-- as a button on the footer's right
 	f.listBtn = W.Button(f.footer, L["Auctionator list"], 100, 18)
@@ -200,11 +204,9 @@ function TrackerUI.Create()
 	f:SetFrameStrata("MEDIUM")
 	f:SetClampedToScreen(true)
 	f.gear:SetScript("OnClick", function() ns.ConfigUI.Toggle() end)
-	-- the bottom line turns the preparation on and off, at the same place:
-	-- the shopping line ("Shopping: 2 in bank") prepares the active preset,
-	-- the preparation's line ("4/8 ready") stops it. A drag on it moves the
-	-- tracker. Preparing, with Auctionator: its button makes what is left to
-	-- get a shopping list.
+	-- the bottom line: a Prepare button (where the shopping shows) that
+	-- becomes Stop preparing, as in the editor; while preparing, what is
+	-- ready above it, and the Auctionator list or the mail on its right.
 	f.footer:EnableMouse(false)
 	f.footer:RegisterForDrag("LeftButton")
 	f.footer:SetScript("OnDragStart", function()
@@ -215,8 +217,8 @@ function TrackerUI.Create()
 		local stop = f:GetScript("OnDragStop")
 		if stop then stop(f) end
 	end)
-	f.footer:SetScript("OnClick", function() TrackerUI.FooterClick() end)
-	f.footer:SetScript("OnEnter", function(self)
+	f.prepBtn:SetScript("OnClick", function() TrackerUI.FooterClick() end)
+	f.prepBtn:SetScript("OnEnter", function(self)
 		local action, p = TrackerUI.footerAction, ns.Presets.Active()
 		if not action then return end
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
@@ -224,11 +226,12 @@ function TrackerUI.Create()
 			GameTooltip:SetText(L["Click: stop preparing"])
 		else
 			GameTooltip:SetText(L["Click: prepare %s"]:format(p and p.name or ""))
+			if TrackerUI.footerTip then GameTooltip:AddLine(TrackerUI.footerTip, 1, 0.6, 0.2, true) end
 			GameTooltip:AddLine(L["The tracker lists what to get and where to find it, until you click here again or enter an instance."], 1, 1, 1, true)
 		end
 		GameTooltip:Show()
 	end)
-	f.footer:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	f.prepBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.listBtn:SetScript("OnClick", function()
 		local p = ns.Presets.Preparing()
 		if p and ns.Auction.Available() then ns.Auction.ShoppingList(p, ns.Presets.PreparingFor()) end
@@ -600,7 +603,7 @@ local EMPTY = {
 	prepnone = { L["Nothing to keep: set the counts in the preset"], GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
 }
 
-local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon)
+local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon, action)
 	f.title:SetText(title)
 	local titleH = PlaceContent(f, look, sub)
 	f.titleIcon:SetTexture(icon or ns.ICON)
@@ -691,23 +694,41 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon)
 	local contentH = Layout(f, slots, look.compact)
 
 	local h = PAD + titleH + contentH + PAD - 2
-	if shopText then
-		-- the purse of the Prepare button: the line prepares, or stops
-		f.footer.text:SetText(PREPARE_ICON .. W.Color(ORANGE, shopText))
+	if action then
 		f.footer:ClearAllPoints()
 		f.footer:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, -contentH - 2)
-		-- as wide as the tracker now (preparing widens it): the button on
-		-- the right edge, the text the rest
-		f.footer:SetWidth(Inner())
+		f.footer:SetWidth(Inner()) -- as wide as the tracker now (preparing widens it)
+		-- preparing: what is ready, the list or the mail on its right
+		local lineH = 0
 		local btn = (TrackerUI.footerButton == "list" and f.listBtn) or (TrackerUI.footerButton == "mail" and f.mailBtn) or nil
+		if action == "stop" and shopText then
+			f.footer.text:SetText(W.Color(ORANGE, shopText))
+			f.footer.text:ClearAllPoints()
+			f.footer.text:SetPoint("TOPLEFT", f.footer, "TOPLEFT", 0, btn and -4 or 0)
+			f.footer.text:SetPoint("RIGHT", btn or f.footer, btn and "LEFT" or "RIGHT", btn and -6 or 0, 0)
+			f.footer.text:Show()
+			if btn then
+				btn:ClearAllPoints()
+				btn:SetPoint("TOPRIGHT", f.footer, "TOPRIGHT", 0, 0)
+			end
+			lineH = btn and 22 or 16
+		else
+			f.footer.text:SetText("")
+			f.footer.text:Hide()
+			btn = nil
+		end
 		f.listBtn:SetShown(btn == f.listBtn)
 		f.mailBtn:SetShown(btn == f.mailBtn)
-		local list = btn ~= nil
-		f.footer.text:SetPoint("RIGHT", btn or f.footer, list and "LEFT" or "RIGHT", list and -6 or 0, 0)
-		f.footer:SetHeight(list and 20 or 14)
+		-- the button: Prepare, or Stop preparing
+		f.prepBtn:SetText(PREPARE_ICON .. (action == "stop" and L["Stop preparing"] or L["Prepare"]))
+		f.prepBtn:ClearAllPoints()
+		f.prepBtn:SetPoint("TOPLEFT", f.footer, "TOPLEFT", 0, -lineH)
+		f.prepBtn:Show()
+		f.footer:SetHeight(lineH + 20)
 		f.footer:Show()
-		h = h + (list and 22 or 16)
+		h = h + lineH + 22
 	else
+		f.prepBtn:Hide()
 		f.footer:Hide()
 	end
 	f:SetHeight(h)
@@ -819,8 +840,8 @@ function TrackerUI.Refresh()
 	local empty = (not p and #raid == 0 and (#ns.Presets.Mine() == 0 and "setup" or "nopreset")) or ((#rows == 0 and #raid == 0) and "noitems") or "allup"
 	TrackerUI.footerButton = nil
 	TrackerUI.footerAction = (shopText and p) and "prepare" or nil
-	f.footer:EnableMouse(TrackerUI.footerAction ~= nil)
-	local h = Draw(f, title, sub, rows, raid, shopText, look, GetTime(), empty, icon)
+	TrackerUI.footerTip = shopText -- what is missing and where, in the button's tooltip
+	local h = Draw(f, title, sub, rows, raid, nil, look, GetTime(), empty, icon, TrackerUI.footerAction)
 	if ns.RowClicks then ns.RowClicks.Update() end
 	-- the rebuff button docked under the tracker follows its height
 	if h ~= f.lastHeight then
@@ -887,12 +908,12 @@ function TrackerUI.DrawPreparing(f, p, look)
 		end
 	end
 	if not TrackerUI.footerButton and c.get > 0 and ns.Auction.Available() then TrackerUI.footerButton = "list" end
-	TrackerUI.footerAction = shopText and "stop" or nil
-	f.footer:EnableMouse(TrackerUI.footerAction ~= nil)
+	TrackerUI.footerAction = "stop"
 	local all = setmetatable({ onlyDue = false }, { __index = look })
 	local forName = forKey and (ns.db.chars[forKey].name or forKey)
-	local h = Draw(f, p.name, W.Color(GOLD, forName and L["preparing for %s"]:format(forName) or L["preparing"]), rows, {}, shopText, all, GetTime(), "prepnone",
-		ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON)
+	local h = Draw(f, p.name, W.Color(GOLD, forName and L["preparing for %s"]:format(forName) or L["preparing"]), rows, {},
+		c.total > 0 and shopText or nil, all, GetTime(), "prepnone",
+		ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON, "stop")
 	if ns.RowClicks then ns.RowClicks.Update() end
 	if h ~= f.lastHeight then
 		f.lastHeight = h
@@ -926,6 +947,7 @@ function TrackerUI.CreatePreview(parent)
 	BuildFrame(f)
 	f.gear:EnableMouse(false)
 	f.footer:EnableMouse(false)
+	f.prepBtn:EnableMouse(false)
 	return f
 end
 
@@ -950,9 +972,8 @@ function TrackerUI.DrawPreview(f, room, opts)
 	if opts and opts.rows then rows = opts.rows end
 	-- the shopping line as outside a capital city: there it shows only with
 	-- its option, so the preview tells what the option changes
-	Draw(f, L["Raid night"], "", rows, raid,
-		not look.shopCapitalOnly and L["Shopping: %s"]:format(L["%d in bank"]:format(1) .. ", " .. L["%d to get"]:format(1)) or nil,
-		look, now, "allup", ns.ICON)
+	Draw(f, L["Raid night"], "", rows, raid, nil, look, now, "allup", ns.ICON,
+		not look.shopCapitalOnly and "prepare" or nil)
 	return scale
 end
 
