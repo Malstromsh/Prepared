@@ -1697,19 +1697,6 @@ function ConfigUI.Create()
 	f.itemAdd = W.Button(page, L["Add"], 44)
 	f.itemBox:SetPoint("RIGHT", f.itemAdd, "LEFT", -4, 0)
 	f.itemAdd:SetScript("OnClick", AddTyped)
-	-- what the preset costs, between Add consumable and the item box
-	f.cost = CreateFrame("Frame", nil, page)
-	f.cost:SetHeight(20)
-	f.cost:SetPoint("LEFT", f.add, "RIGHT", 10, 0)
-	f.cost:SetPoint("RIGHT", f.itemBox, "LEFT", -10, 0)
-	f.cost:EnableMouse(true)
-	f.cost.text = W.Text(f.cost, "GameFontHighlightSmall", "")
-	f.cost.text:SetPoint("LEFT")
-	f.cost.text:SetPoint("RIGHT")
-	if f.cost.text.SetJustifyH then f.cost.text:SetJustifyH("LEFT") end
-	if f.cost.text.SetWordWrap then f.cost.text:SetWordWrap(false) end
-	f.cost:SetScript("OnEnter", function(self) ConfigUI.CostTooltip(self) end)
-	f.cost:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 	f.itemsPanel = W.Panel(page)
 	f.itemsPanel:SetPoint("TOPLEFT", page, "TOPLEFT", x, BODY_TOP - 26)
@@ -1771,12 +1758,27 @@ function ConfigUI.Create()
 	f.shop:SetPoint("LEFT", f.shopTitle, "RIGHT", 8, 0)
 	f.bankSeen = W.Text(f.footer, "GameFontDisableSmall")
 	f.bankSeen:SetPoint("LEFT", f.shop, "RIGHT", 8, 0)
+	-- what the preset costs, after the shopping, up to Prepare
+	f.cost = CreateFrame("Frame", nil, f.footer)
+	f.cost:SetHeight(20)
+	f.cost:SetPoint("LEFT", f.bankSeen, "RIGHT", 16, 0)
+	f.cost:EnableMouse(true)
+	f.cost.title = W.Text(f.cost, "GameFontNormal", L["Cost"])
+	f.cost.title:SetPoint("LEFT")
+	f.cost.text = W.Text(f.cost, "GameFontHighlightSmall", "")
+	f.cost.text:SetPoint("LEFT", f.cost.title, "RIGHT", 8, 0)
+	f.cost.text:SetPoint("RIGHT")
+	if f.cost.text.SetJustifyH then f.cost.text:SetJustifyH("LEFT") end
+	if f.cost.text.SetWordWrap then f.cost.text:SetWordWrap(false) end
+	f.cost:SetScript("OnEnter", function(self) ConfigUI.CostTooltip(self) end)
+	f.cost:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.footHint = W.Text(f.footer, "GameFontDisableSmall", L["Open this window any time with /prep, or the gear on the tracker."])
 	f.footHint:SetPoint("LEFT", f.footer, "LEFT", 10, 0)
 	-- Prepare: the tracker lists what to get for this preset (a bag beside
 	-- the word)
 	f.shopOpen = W.Button(f.footer, PREPARE_ICON .. L["Prepare"], 132, 22)
 	f.shopOpen:SetPoint("RIGHT", f.footer, "RIGHT", -24, 0) -- clear of the resize grip
+	f.cost:SetPoint("RIGHT", f.shopOpen, "LEFT", -10, 0)
 	f.shopOpen:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText(L["Prepare"])
@@ -1909,7 +1911,7 @@ end
 function ConfigUI.CostText(p)
 	local cost = ns.Auction.PresetCost(p)
 	if #cost.lines == 0 then
-		return #cost.unknown > 0 and W.Color(GREY, L["Cost: prices unknown"]) or ""
+		return W.Color(GREY, #cost.unknown > 0 and L["prices unknown"] or L["nothing to buy"])
 	end
 	local more = #cost.unknown > 0 and "+" or ""
 	local m = ns.Auction.ShortMoney
@@ -1920,7 +1922,7 @@ function ConfigUI.CostTooltip(owner)
 	local p = Selected()
 	if not p then return end
 	local cost = ns.Auction.PresetCost(p)
-	GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
+	GameTooltip:SetOwner(owner, "ANCHOR_TOP")
 	GameTooltip:SetText(L["What this preset costs"])
 	GameTooltip:AddLine(L["A full buff: one of each. A death: what it takes away (the flask and what is on the weapon stay). An hour: each buff as often as it runs out."], 1, 1, 1, true)
 	local m = ns.Auction.Money
