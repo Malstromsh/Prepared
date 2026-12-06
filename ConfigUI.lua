@@ -1315,6 +1315,7 @@ local function CreateItemRow(parent, i)
 		if d and not ConfigUI.itemDrag then
 			local lines = {}
 			for _, l in ipairs(self:GetParent().stackLines or {}) do lines[#lines + 1] = l end
+			for _, l in ipairs(ns.Auction.CraftLines(d)) do lines[#lines + 1] = l end
 			lines[#lines + 1] = { L["Right-click: options. Drag: reorder."], 0.6, 0.6, 0.6 }
 			W.ItemTooltip(self, d, lines)
 		end

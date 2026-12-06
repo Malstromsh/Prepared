@@ -63,7 +63,14 @@ end
 function W.ItemTooltip(owner, itemID, extra)
 	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
 	if GameTooltip.SetItemByID then GameTooltip:SetItemByID(itemID) else GameTooltip:SetHyperlink("item:" .. itemID) end
-	for _, line in ipairs(extra or {}) do GameTooltip:AddLine(line[1], line[2] or 1, line[3] or 1, line[4] or 1, true) end
+	for _, line in ipairs(extra or {}) do
+		-- a fifth value: shown on the right (a price)
+		if line[5] then
+			GameTooltip:AddDoubleLine(line[1], line[5], line[2] or 1, line[3] or 1, line[4] or 1, 1, 1, 1)
+		else
+			GameTooltip:AddLine(line[1], line[2] or 1, line[3] or 1, line[4] or 1, true)
+		end
+	end
 	GameTooltip:Show()
 end
 

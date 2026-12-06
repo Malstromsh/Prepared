@@ -654,6 +654,13 @@ ns.AddLocale("frFR", {
 	["Immune to physical attacks for 6 sec"] = "Insensible aux attaques physiques pendant 6 s",
 	["Cures one curse and one disease and one poison"] = "Dissipe une malédiction, une maladie et un poison",
 	["Immune to stuns and snares for 5 sec and removes them"] = "Insensible aux étourdissements et ralentissements pendant 5 s, et les retire",
+	["Craft or buy"] = "Crafter ou acheter",
+	["Buy"] = "Acheter",
+	["Craft"] = "Crafter",
+	["Craft (%d per craft)"] = "Crafter (%d par craft)",
+	["No price for %s"] = "Pas de prix pour %s",
+	["Crafting saves %s each"] = "Crafter fait gagner %s par unité",
+	["Buying saves %s each"] = "Acheter fait gagner %s par unité",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",

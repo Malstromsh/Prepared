@@ -166,13 +166,25 @@ end
 -- gives the sell price elsewhere), else Auctionator's last scan.
 Auction.name = "Auction"
 
+-- Every item a recipe of Recipes.lua uses (the vials, the spices...).
+local reagents
+local function IsReagent(id)
+	if not reagents then
+		reagents = {}
+		for _, r in pairs(ns.RECIPES or {}) do
+			for i = 1, #r[2], 2 do reagents[r[2][i]] = true end
+		end
+	end
+	return reagents[id] == true
+end
+
 local function NoteVendorPrices()
 	if not (GetMerchantNumItems and GetMerchantItemInfo and GetMerchantItemLink) then return end
 	ns.db.vendorPrices = ns.db.vendorPrices or {}
 	for i = 1, (tonumber(GetMerchantNumItems()) or 0) do
 		local link = GetMerchantItemLink(i)
 		local id = link and tonumber(link:match("item:(%d+)"))
-		if id and ns.Catalog.Get(id) then
+		if id and (ns.Catalog.Get(id) or IsReagent(id)) then
 			local _, _, price, quantity, _, _, _, extendedCost = GetMerchantItemInfo(i)
 			price, quantity = tonumber(price), tonumber(quantity) or 1
 			if price and price > 0 and quantity > 0 and not extendedCost then
@@ -189,10 +201,20 @@ function Auction.OnLogin()
 end
 ns.RegisterModule(Auction)
 
+-- What a vendor sells an item for as Auctionator noted it (it notes every
+-- merchant's list), or nil.
+local function AuctionatorVendorPrice(id)
+	local api = API()
+	if not (api and api.GetVendorPriceByItemID) then return nil end
+	local ok, price = pcall(api.GetVendorPriceByItemID, CALLER, id)
+	price = ok and tonumber(price) or nil
+	return price and price > 0 and price or nil
+end
+
 -- One item's price (copper): the vendor's when known, else the auction
 -- house's; second value: where it comes from ("vendor", "auction").
 function Auction.UnitPrice(id)
-	local vendor = ns.db and ns.db.vendorPrices and ns.db.vendorPrices[id]
+	local vendor = ns.db and ns.db.vendorPrices and ns.db.vendorPrices[id] or AuctionatorVendorPrice(id)
 	if vendor then return vendor, "vendor" end
 	local ah = Auction.Price(id)
 	if ah then return ah, "auction" end
@@ -251,4 +273,59 @@ function Auction.ShortMoney(copper, size)
 	if copper >= 1000000 then copper = math.floor(copper / 10000 + 0.5) * 10000
 	else copper = math.max(math.floor(copper / 100 + 0.5), copper > 0 and 1 or 0) * 100 end
 	return Auction.Money(copper, size)
+end
+
+-------------------------------------------------------------------------------
+-- Craft or buy: a consumable made from its reagents (Recipes.lua, from
+-- Wowhead's Forever database) against its price
+-------------------------------------------------------------------------------
+-- { each = copper for one (nil when a reagent has no price), made = made
+-- per craft, reagents = { { id, count, price } }, missing = { ids without
+-- a price } }, or nil when no profession makes it.
+function Auction.CraftCost(id)
+	local r = ns.RECIPES and ns.RECIPES[id]
+	if not r then return nil end
+	local out = { made = r[3] or 1, reagents = {}, missing = {} }
+	local total = 0
+	for i = 1, #r[2], 2 do
+		local reagent, count = r[2][i], r[2][i + 1]
+		local price = Auction.UnitPrice(reagent)
+		table.insert(out.reagents, { id = reagent, count = count, price = price })
+		if price then total = total + price * count else table.insert(out.missing, reagent) end
+	end
+	if #out.missing == 0 then out.each = total / out.made end
+	return out
+end
+
+-- The tooltip lines of craft or buy ({ text, r, g, b, right }), empty when
+-- no profession makes it or no price is known at all.
+function Auction.CraftLines(id)
+	local craft = Auction.CraftCost(id)
+	if not craft then return {} end
+	local buy = Auction.UnitPrice(id)
+	local known = buy ~= nil
+	for _, r in ipairs(craft.reagents) do known = known or r.price ~= nil end
+	if not known then return {} end
+	local lines = { { " " }, { L["Craft or buy"], 1, 0.82, 0 } }
+	local cheaper = buy and craft.each and (craft.each < buy and "craft" or buy < craft.each and "buy") or nil
+	local GREEN, WHITE = { 0.4, 0.87, 0.4 }, { 1, 1, 1 }
+	local function Line(label, copper, which)
+		local c = cheaper == which and GREEN or WHITE
+		lines[#lines + 1] = { label, c[1], c[2], c[3], copper and Auction.Money(copper) or "?" }
+	end
+	Line(L["Buy"], buy, "buy")
+	Line(craft.made > 1 and L["Craft (%d per craft)"]:format(craft.made) or L["Craft"], craft.each, "craft")
+	for _, r in ipairs(craft.reagents) do
+		lines[#lines + 1] = { "   " .. r.count .. " " .. ns.Catalog.Name(r.id), 0.7, 0.7, 0.7,
+			r.price and Auction.Money(r.price * r.count) or "?" }
+	end
+	if #craft.missing > 0 then
+		local names = {}
+		for _, m in ipairs(craft.missing) do names[#names + 1] = ns.Catalog.Name(m) end
+		lines[#lines + 1] = { L["No price for %s"]:format(table.concat(names, ", ")), 1, 0.6, 0.2 }
+	elseif cheaper then
+		local text = cheaper == "craft" and L["Crafting saves %s each"] or L["Buying saves %s each"]
+		lines[#lines + 1] = { text:format(Auction.Money(math.abs(buy - craft.each))), GREEN[1], GREEN[2], GREEN[3] }
+	end
+	return lines
 end

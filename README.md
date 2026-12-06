@@ -27,6 +27,8 @@ An addon for **World of Warcraft Forever**.
   or to buy. With [Auctionator](https://www.curseforge.com/wow/addons/auctionator), one click makes
   the shopping list with the quantities. **Preparing for another character** (a mule buying for
   your main): at the mailbox, one click fills the mail; you check it and click Send yourself.
+  **Craft or buy:** hover a consumable to see what its reagents cost against its own price, and
+  which is cheaper.
 - **WoWSims setups.** Start a preset from what [WoWSims Forever](https://github.com/wowsims/forever)
   sets up for your spec, or import a WoWSims export.
 - **Stacking rules.** The editor tells what each consumable really adds: elixirs that do not
@@ -73,6 +75,7 @@ BugSack installed, paste the error it shows. Screenshots help.
 
 - Consumable data, spec setups and stacking rules: [WoWSims Forever](https://github.com/wowsims/forever)
   (MIT license).
+- Recipes (reagents of the crafted consumables): [Wowhead's WoW Forever database](https://www.wowhead.com/forever).
 - Libraries: LibStub, CallbackHandler-1.0, LibDataBroker-1.1, LibDBIcon-1.0.
 - How it works in detail, for the curious and for contributors: [docs/DETAILS.md](docs/DETAILS.md).
 
