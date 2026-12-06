@@ -4,7 +4,7 @@
 ## Notes: Consumables checklist & one-button rebuff
 ## Notes-frFR: Checklist des consommables et rebuff en un bouton
 ## Author: Malström
-## Version: 0.6.0-beta.2
+## Version: 0.6.0-beta.3
 ## SavedVariables: ShConsumsDB
 ## AllowLoadGameType: camelot
 ## IconTexture: Interface\Icons\INV_Potion_62

@@ -42,7 +42,7 @@ end
 -- list keeps the folder's name.
 ns.DISPLAY_NAME = "Prepared"
 ns.ICON = "Interface\\Icons\\INV_Potion_62" -- the addon's icon (list of addons, windows, tracker)
-ns.VERSION = "0.6.0-beta.2"
+ns.VERSION = "0.6.0-beta.3"
 ns.SCHEMA = 1
 
 ns.DEFAULT_SETTINGS = {
