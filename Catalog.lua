@@ -16,7 +16,7 @@ Catalog.KINDS = {
 	{ key = "imbue", label = L["Poisons & weapon imbues"] },
 	{ key = "scroll", label = L["Scrolls"] },
 	{ key = "potion", label = L["Potions"] },
-	{ key = "conjured", label = L["Healthstones & conjured"] },
+	{ key = "conjured", label = L["Runes, gems & tea"] },
 	{ key = "explosive", label = L["Explosives"] },
 	{ key = "other", label = L["Other"] },
 	{ key = "device", label = L["Devices"] },
