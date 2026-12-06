@@ -69,7 +69,7 @@ function RUN()
 	ns.ConfigUI.selected = p.id
 	ns.ConfigUI.Refresh()
 	local rows = ns.ConfigUI.itemRows
-	check(rows[2].info.text:find("Agility %+18 %(Mongoose%)"), "Ferocity's line: its Agility under Mongoose")
+	check(rows[2].info.text:find("Agility %+18 already given %(Mongoose%)"), "Ferocity's line: its Agility under Mongoose")
 	check(rows[3].info.text:find("not applied: Mongoose first"), "Grizzly's line: left out by Mongoose")
 	check(rows[1].info.text:find("Grizzly left out"), "Mongoose's line: names Grizzly")
 	check(#rows[2].stackLines >= 1, "tooltip lines")

@@ -979,10 +979,12 @@ function ConfigUI.StackingInfo(c, e, r, beats, conflicts, raid)
 		end
 		return info, lines
 	end
-	local texts = {}
+	-- what it adds first, then in orange what another one already gives
+	-- (a light grey went unnoticed)
+	local texts, lost = {}, {}
 	for _, part in ipairs(r.parts) do
 		if part.by and not r.blockedBy then
-			texts[#texts + 1] = W.Color(DARK, S.PartText(part) .. " (" .. S.ShortName(part.by) .. ")")
+			lost[#lost + 1] = W.Color(ORANGE, L["%s already given (%s)"]:format(S.PartText(part), S.ShortName(part.by)))
 			if type(part.by) == "string" then
 				lines[#lines + 1] = { L["%s: replaced by %s"]:format(S.PartText(part), S.ShortName(part.by)), 1, 0.6, 0.2 }
 			else
@@ -992,6 +994,7 @@ function ConfigUI.StackingInfo(c, e, r, beats, conflicts, raid)
 			texts[#texts + 1] = W.Color(r.blockedBy and DARK or LIGHT, S.PartText(part))
 		end
 	end
+	for _, t in ipairs(lost) do texts[#texts + 1] = t end
 	local info = table.concat(texts, W.Color(DARK, ", "))
 	if e.off then return info, lines end
 	if r.blockedBy then
