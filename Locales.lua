@@ -637,6 +637,7 @@ ns.AddLocale("frFR", {
 	["nothing to buy"] = "rien à acheter",
 	["healthstones are not in presets: the Raid buffs tab expects one when a warlock is in the group."] = "les pierres de soins ne vont pas dans les presets : l'onglet Buffs de raid en attend une quand un démoniste est dans le groupe.",
 	["Runes, gems & tea"] = "Runes, gemmes et thé",
+	["Unique: you can carry %d at a time."] = "Unique : tu ne peux en porter que %d à la fois.",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",

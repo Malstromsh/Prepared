@@ -926,6 +926,7 @@ local function SaveWant(box)
 	if not e then return end
 	e.want = math.max(0, tonumber(box:GetText()) or 0)
 	e.stackPending = nil
+	ns.Presets.CapUnique(e)
 	box:ClearFocus()
 	ns.Presets.Changed()
 end
@@ -1049,6 +1050,12 @@ local function WantTooltip(self)
 	local stack = row.id and ns.Presets.StackSize(row.id)
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 	GameTooltip:SetText(L["Keep in bags"])
+	local unique = row.id and ns.Catalog.UniqueCount(row.id)
+	if unique then
+		GameTooltip:AddLine(L["Unique: you can carry %d at a time."]:format(unique), 1, 1, 1, true)
+		GameTooltip:Show()
+		return
+	end
 	GameTooltip:AddLine(L["How many to have on you. The checklist and the shopping line count what is missing (from the bank, to buy or craft)."], 1, 1, 1, true)
 	if stack then GameTooltip:AddLine(L["Stack: %s"]:format(stack), 0.7, 0.7, 0.7) end
 	GameTooltip:AddLine(L["- / +: a stack less or more. Shift: one by one."], 0.6, 0.6, 0.6, true)
@@ -1064,6 +1071,7 @@ local function StepButton(row, text, dir)
 		if not e then return end
 		e.want = ConfigUI.StepWant(e.want, ns.Presets.StackSize(e.id), dir, IsShiftKeyDown())
 		e.stackPending = nil
+		ns.Presets.CapUnique(e)
 		ns.Presets.Changed()
 	end)
 	b:SetScript("OnEnter", WantTooltip)
@@ -1110,7 +1118,7 @@ local function ItemMenu(owner, root)
 		root:CreateRadio(L["Off hand"], function() return e.slot == "oh" end, function() e.slot = "oh"; ns.Presets.Changed() end)
 	end
 	local stack = ns.Presets.StackSize(e.id)
-	if stack and stack > 1 then
+	if stack and stack > 1 and not ns.Catalog.UniqueCount(e.id) then
 		local keep = root:CreateButton(L["Keep in bags"])
 		for n = 1, 4 do
 			local count = n * stack
@@ -2035,6 +2043,14 @@ function ConfigUI.Refresh()
 		elseif not ns.Presets.ForMyClass(e.id) then info = W.Color(GREY, L["not for your class: left out here"]) end
 		row.info:SetText(info)
 		if not row.want:HasFocus() then row.want:SetText(tostring(e.want or 0)) end
+		-- a unique item: its count fixed (one may carry no more)
+		local unique = ns.Catalog.UniqueCount(e.id)
+		row.plus:SetShown(not unique)
+		row.minus:SetShown(not unique)
+		if row.want.SetEnabled then row.want:SetEnabled(not unique) end
+		if row.want.SetTextColor then
+			if unique then row.want:SetTextColor(0.6, 0.6, 0.6) else row.want:SetTextColor(1, 1, 1) end
+		end
 		row:Show()
 	end
 	for i = #p.items + 1, #ConfigUI.itemRows do ConfigUI.itemRows[i]:Hide(); ConfigUI.itemRows[i].index = nil end

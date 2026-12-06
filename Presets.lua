@@ -184,6 +184,8 @@ Presets.FIXED_WANT = { flask = 2 }
 -- asks for the stack once loaded (Presets.OnItemInfo); editing the count
 -- clears it.
 function Presets.SetDefaultWant(e)
+	local unique = ns.Catalog.UniqueCount(e.id)
+	if unique then e.want, e.stackPending = unique, nil; return end
 	local c = ns.Catalog.Get(e.id)
 	local fixed = c and Presets.FIXED_WANT[c.k]
 	if fixed then e.want, e.stackPending = fixed, nil; return end
@@ -205,9 +207,21 @@ function Presets.OnItemInfo(_, itemID)
 				stack = stack or Presets.StackSize(itemID)
 				if stack then e.want, e.stackPending, changed = stack, nil, true end
 			end
+			if e.id == itemID and Presets.CapUnique(e) then changed = true end
 		end
 	end
 	if changed then Presets.Changed() end
+end
+
+-- A unique item (R.O.I.D.S.): never more to carry than one may have.
+-- True when the count changed.
+function Presets.CapUnique(e)
+	local unique = ns.Catalog.UniqueCount(e.id)
+	if unique and (e.want or 0) > unique then
+		e.want, e.stackPending = unique, nil
+		return true
+	end
+	return false
 end
 
 -- Count to carry while the stack size is unknown, by kind.
@@ -686,6 +700,11 @@ end
 
 function Presets.OnLogin()
 	Presets.DropHealthstones()
+	-- unique items carried by the stack in older presets: one (the others
+	-- once the game has their tooltip, in OnItemInfo)
+	for _, p in ipairs(ns.db.presets or {}) do
+		for _, e in ipairs(p.items or {}) do Presets.CapUnique(e) end
+	end
 	-- entering an instance ends a preparation
 	ns.Context.Listen(function()
 		if ns.char.preparing and ns.Context.instance and ns.Context.instance ~= "world" then

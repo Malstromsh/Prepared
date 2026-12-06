@@ -291,6 +291,32 @@ function Catalog.Tradable(id)
 	return why == nil, why
 end
 
+-- How many of an item one may carry when it is unique (R.O.I.D.S.: 1):
+-- a number; false when it is not unique; nil while the game has not given
+-- its tooltip yet. Read from its tooltip ("Unique", "Unique (5)").
+local uniqueCount = {}
+function Catalog.UniqueCount(id)
+	if uniqueCount[id] ~= nil then return uniqueCount[id] end
+	if not (C_TooltipInfo and C_TooltipInfo.GetItemByID) then return nil end
+	local ok, data = pcall(C_TooltipInfo.GetItemByID, id)
+	local lines = ok and data and data.lines
+	if not lines or #lines == 0 then
+		if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+		return nil
+	end
+	local unique = ITEM_UNIQUE or "Unique"
+	local multiple = (ITEM_UNIQUE_MULTIPLE or "Unique (%d)"):gsub("[%(%)]", "%%%0"):gsub("%%d", "(%%d+)")
+	local n = false
+	for _, line in ipairs(lines) do
+		local text = line.leftText
+		if text == unique then n = 1 break end
+		local m = text and tonumber(text:match("^" .. multiple .. "$"))
+		if m then n = m break end
+	end
+	uniqueCount[id] = n
+	return n
+end
+
 function Catalog.Source(id)
 	local c = byId[id]
 	if c and c.k == "conjured" and c.n:find("Healthstone") then
