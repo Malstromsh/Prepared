@@ -453,4 +453,9 @@ ns.CONSUMABLES = {
 	{ id=3387, k="potion", n="Limited Invulnerability Potion", b=3169, lvl=45, s="Immune to physical attacks for 6 sec", r="", extra=true },
 	{ id=13462, k="potion", n="Purification Potion", lvl=47, s="Cures one curse and one disease and one poison", r="", extra=true },
 	{ id=20008, k="potion", n="Living Action Potion", b=24364, lvl=47, s="Immune to stuns and snares for 5 sec and removes them", r="", extra=true },
+	{ id=12450, k="potion", n="Juju Flurry", b=16322, lvl=60, s="Attack speed +3% for 20 sec", r="", extra=true },
+	{ id=12459, k="potion", n="Juju Escape", b=16321, lvl=60, s="Dodge +5% for 10 sec", r="", extra=true },
+	{ id=12458, k="elixir", n="Juju Guile", b=16327, lvl=60, s="Intellect +30", st={["Intellect"]=30}, r="CH", extra=true },
+	{ id=12455, k="elixir", n="Juju Ember", b=16326, lvl=60, s="Fire resistance +15", st={["Fire resistance"]=15}, r="", extra=true },
+	{ id=12457, k="elixir", n="Juju Chill", b=16325, lvl=60, s="Frost resistance +15", st={["Frost resistance"]=15}, r="", extra=true },
 }

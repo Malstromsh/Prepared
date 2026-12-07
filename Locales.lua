@@ -740,6 +740,7 @@ ns.AddLocale("frFR", {
 	["Back to the default look and position of the tracker, the rebuff button and the Craft or buy window?"] = "Revenir à l'apparence et à la position par défaut du tracker, du bouton de rebuff et de la fenêtre Crafter ou acheter ?",
 	["Back to the defaults for everything about the tracker, the rebuff button and the Craft or buy window?"] = "Revenir aux valeurs par défaut pour tout le tracker, le bouton de rebuff et la fenêtre Crafter ou acheter ?",
 	["Size and placement (under the tracker)."] = "Taille et emplacement (sous le tracker).",
+	["for %d sec"] = "pendant %d s",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",

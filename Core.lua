@@ -34,7 +34,8 @@ function ns.StatText(text)
 	if not text or text == "" then return text end
 	return (text:gsub("[^,]+", function(part)
 		local lead, label, rest = part:match("^(%s*)(.-)(%s+[%+%-]%d.*)$")
-		if label then return lead .. ns.L[label] .. rest end
+		-- "+3% for 20 sec": its duration too
+		if label then return lead .. ns.L[label] .. rest:gsub("for (%d+) sec", function(n) return ns.L["for %d sec"]:format(n) end) end
 		-- a whole sentence (the utility potions): translated as one
 		local before, sentence = part:match("^(%s*)(.-)%s*$")
 		return before .. ns.L[sentence]

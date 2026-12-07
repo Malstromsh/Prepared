@@ -118,6 +118,13 @@ function RUN()
 	eq(A.CraftCost(JUJU).each, 1500, "a Juju: an E'ko")
 	C.Open(JUJU)
 	check(f.canMake.left.text:find("3 each time"), "the window says it")
+	-- all seven in the catalog (Power and Might from WoWSims, the others added)
+	for _, id in ipairs({ 12450, 12451, 12455, 12457, 12458, 12459, 12460 }) do
+		check(ns.Catalog.Get(id) and C.Has(id), "Juju in the catalog with its hand-in: " .. id)
+	end
+	eq(ns.Catalog.Get(12458).st["Intellect"], 30, "Juju Guile: Intellect +30")
+	eq(ns.Catalog.Get(12450).k, "potion", "Juju Flurry: used on a pull, as a potion")
+	eq(ns.StatText("Attack speed +3% for 20 sec"), "Attack speed +3% for 20 sec", "its text")
 	-- the quantity's mouse wheel: 3 at a time, on the multiples of 3
 	f.count:SetText("20")
 	f.count.scripts.OnMouseWheel(f.count, 1)
