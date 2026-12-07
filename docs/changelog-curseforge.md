@@ -1,32 +1,18 @@
-## 0.6.0-beta.4: Craft or buy
+## 0.6.0-beta.5: Dragonbreath Chili, Jujus
 
-Making your own consumables? Prepared now tells you when crafting beats buying.
+**Dragonbreath Chili**
+- The rebuff button now uses it after the meal. Any food eaten removes its buff, so it used to be wasted.
+- While it is on, the rebuff button and the tracker's lines no longer make you eat: the food shows greyed, with why. Eat by hand if you want the food buff.
 
-**Craft or buy**
-- Hover any consumable to compare its price with the cost of its reagents.
-- At the auction house, click a line of the tracker while preparing: the consumable and its reagents are searched in one go, and the Craft or buy window opens under the tracker. You can also open it from a consumable's menu in the editor.
-- Buy or craft at a glance: the cheaper one in green with an arrow up, the dearer one in red.
-- See how many you can make with what you already have, on all your characters (with Syndicator, installed with Baganator). Hover a reagent to see which character holds it.
-- Planning a big crafting session? Type any quantity, or click Max: you see what buying costs, what crafting costs, and what you actually spend once your own herbs are counted.
-- Foods: the other foods giving the same buff are compared side by side, so you can pick the cheapest.
-- Oils made from fish (Blackmouth, Stonescale) are counted from your raw fish too. Vials and spices are priced at the vendor, never at the auction house.
-- The window tells how old the auction prices are.
+**Jujus**
+- All seven Jujus are in the list: Guile, Ember, Chill, Flurry and Escape join Power and Might.
+- Craft or buy knows Witch Doctor Mau'ari's hand-ins (3 E'ko for 3 Jujus). At the auction house, a click on a Juju also searches its E'ko.
+- The quantity's mouse wheel moves by a hand-in (3 for a Juju).
 
 **Tracker**
-- While preparing at the auction house, the tracker and the Craft or buy window share the auction house's height: the tracker scrolls with the mouse wheel, with a scroll bar.
-- The red count now only means "you need to buy some". Orange means you already have them in your bank, your mailbox or on another character.
-- The cog opens quick settings (placement, lock, compact, size...). Click the preset's name to open the editor.
+- Preparing has its own color: a line along the top, a tag under the title, the Stop preparing button.
+- 15 lines at most while preparing (10, 15, 20 or all, from the cog), the rest with the mouse wheel and the scroll bar.
 
-**Rebuff button**
-- The X is gone: the cog on its header opens its quick settings (placement, size...). Turning it off now tells you how to get it back.
-
-**Editor**
-- New search box: type a name, results show as you type, and the list stays open while you play.
-- Search by kind and stat too: try "elixir str" or "food agi".
-
-**Settings**
-- New Craft or buy section, a Reset button for it, and Reset all at the top (look and position, or everything).
-
-**More consumables**
-- Free Action, Limited Invulnerability, Swiftness, Restorative, Purification and Living Action Potions are now in the list.
-- Consumable data updated for the latest Forever patch.
+**Your first preset**
+- The welcome page offers a custom preset next to WoWSims, and shows how to add consumables: drag them from your bags, search, or pick them from the list.
+- Your first preset asks where it should turn on: raids, dungeons, both or everywhere.

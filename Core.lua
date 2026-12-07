@@ -45,7 +45,7 @@ end
 -- list keeps the folder's name.
 ns.DISPLAY_NAME = "Prepared"
 ns.ICON = "Interface\\Icons\\INV_Potion_62" -- the addon's icon (list of addons, windows, tracker)
-ns.VERSION = "0.6.0-beta.4"
+ns.VERSION = "0.6.0-beta.5"
 ns.SCHEMA = 1
 
 ns.DEFAULT_SETTINGS = {
@@ -68,6 +68,7 @@ ns.LOOK_DEFAULTS = {
 	compact = false,        -- icons and times in a grid, no names
 	grow = "down",          -- floating tracker: the edge that stays when its height changes
 	shopCapitalOnly = true, -- the shopping line only in capital cities
+	prepLines = 15,         -- preparing: lines shown at most, the rest scrolled (0: all)
 	rebuffSize = 40, rebuffAnchor = "below", rebuffHeader = true, rebuffPreview = true,
 }
 function ns.Look() return ns.settings.look end
