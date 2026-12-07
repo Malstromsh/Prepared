@@ -17,6 +17,15 @@ local HEADER_H, FOOTER_H = 58, 34 -- header band under the title bar, footer ban
 local PAGE_RAID, PAGE_SETTINGS = 2, 3 -- the tabs: Presets, Raid buffs, Settings
 ConfigUI.PAGE_RAID, ConfigUI.PAGE_SETTINGS = PAGE_RAID, PAGE_SETTINGS
 local ITEM_ROW_H = 30
+-- the Presets tab footer (costs, bag room): between the small and the normal font
+local FOOTER_SIZE, FOOTER_ICON = 11, 14
+local function FooterFont(fs)
+	if fs.GetFont and fs.SetFont then
+		local font, _, flags = fs:GetFont()
+		if font then fs:SetFont(font, FOOTER_SIZE, flags) end
+	end
+	return fs
+end
 local GOLD, GREY, ORANGE, RED, GREEN = "ffd100", "999999", "ff9933", "ff4040", "66dd66"
 
 local function Selected()
@@ -2119,7 +2128,7 @@ function ConfigUI.Create()
 	f.cost:SetPoint("LEFT", f.footer, "LEFT", 10, 0)
 	f.cost:EnableMouse(true)
 	-- no title: per buff, per death, per hour with coins says it is a cost
-	f.cost.text = W.Text(f.cost, "GameFontHighlightSmall", "")
+	f.cost.text = FooterFont(W.Text(f.cost, "GameFontHighlightSmall", ""))
 	f.cost.text:SetPoint("LEFT")
 	if f.cost.text.SetJustifyH then f.cost.text:SetJustifyH("LEFT") end
 	if f.cost.text.SetWordWrap then f.cost.text:SetWordWrap(false) end
@@ -2131,7 +2140,7 @@ function ConfigUI.Create()
 	f.bags:SetPoint("LEFT", f.cost.text, "RIGHT", 18, 0)
 	f.bags:SetFrameLevel(f.cost:GetFrameLevel() + 2)
 	f.bags:EnableMouse(true)
-	f.bags.text = W.Text(f.bags, "GameFontHighlightSmall", "")
+	f.bags.text = FooterFont(W.Text(f.bags, "GameFontHighlightSmall", ""))
 	f.bags.text:SetPoint("LEFT")
 	f.bags:SetScript("OnEnter", function(self) ConfigUI.BagsTooltip(self) end)
 	f.bags:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -2266,7 +2275,7 @@ function ConfigUI.CostText(p)
 	if #cost.lines == 0 then
 		return W.Color(GREY, #cost.unknown > 0 and L["prices unknown"] or L["nothing to buy"])
 	end
-	local function m(copper) return ns.Auction.ShortMoney(copper, 13) end
+	local function m(copper) return ns.Auction.ShortMoney(copper, FOOTER_ICON) end
 	-- named parts, wide apart: "Buff 33 79   Death 3 49   Hour 20 6"
 	local function part(label, copper) return W.Color(GOLD, label) .. " " .. m(copper) end
 	return table.concat({ part(L["Buff"], cost.buff), part(L["Death"], cost.death), part(L["Hour"], cost.hour) }, "     ")
@@ -2274,7 +2283,8 @@ end
 
 -- The bag room, after the costs: "Bags +4" (red: 4 slots short), "Bags
 -- just fits" (gold), "Bags 3 free" (green: free after taking all).
-local BAG_ICON = "|TInterface\\Icons\\INV_Misc_Bag_08:13:13:0:0:64:64:5:59:5:59|t"
+local BAG_TIP_LINES = 6
+local BAG_ICON = "|TInterface\\Icons\\INV_Misc_Bag_08:" .. FOOTER_ICON .. ":" .. FOOTER_ICON .. ":0:0:64:64:5:59:5:59|t"
 function ConfigUI.BagsText(p)
 	local room = ns.Stock.BagRoom(p)
 	if not room.free then return "" end
@@ -2292,7 +2302,7 @@ function ConfigUI.BagsTooltip(owner)
 	local room = ns.Stock.BagRoom(p)
 	GameTooltip:SetOwner(owner, "ANCHOR_TOP")
 	GameTooltip:SetText(L["Bag room"])
-	GameTooltip:AddLine(L["Whether all of this preset's consumables fit in your bags: what you carry already counts, the bank and the mail do not."], 1, 1, 1, true)
+	GameTooltip:AddLine(L["What you carry counts, not the bank or the mail."], 1, 1, 1, true)
 	if room.free then
 		local left = room.free - room.extra
 		GameTooltip:AddLine(" ")
@@ -2305,11 +2315,29 @@ function ConfigUI.BagsTooltip(owner)
 		else
 			GameTooltip:AddLine(L["%d slots left once all is taken."]:format(left), 0.4, 0.87, 0.4, true)
 		end
-		GameTooltip:AddLine(" ")
+		-- kept short: the consumables taking the most new slots, the rest summed
+		local list = {}
 		for _, it in ipairs(room.items) do
 			local more = it.slots - it.used
-			GameTooltip:AddDoubleLine(ns.Catalog.Name(it.id),
-				more > 0 and L["%d slots (%d more)"]:format(it.slots, more) or L["%d slots"]:format(it.slots), 1, 1, 1, 0.7, 0.7, 0.7)
+			if more > 0 then list[#list + 1] = { id = it.id, more = more } end
+		end
+		table.sort(list, function(a, b)
+			if a.more ~= b.more then return a.more > b.more end
+			return a.id < b.id
+		end)
+		local shown, rest, restSlots = 0, 0, 0
+		for _, it in ipairs(list) do
+			if shown < BAG_TIP_LINES and it.more > 1 then
+				if shown == 0 then GameTooltip:AddLine(" ") end
+				shown = shown + 1
+				GameTooltip:AddDoubleLine(ns.Catalog.Name(it.id), "+" .. it.more, 1, 1, 1, 1, 1, 1)
+			else
+				rest, restSlots = rest + 1, restSlots + it.more
+			end
+		end
+		if rest > 0 then
+			if shown == 0 then GameTooltip:AddLine(" ") end
+			GameTooltip:AddDoubleLine(L["%d other consumables"]:format(rest), "+" .. restSlots, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7)
 		end
 	end
 	if #room.unknown > 0 then

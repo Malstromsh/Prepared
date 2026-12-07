@@ -32,6 +32,14 @@ function RUN()
 	local f = ShConsumsConfig
 	ns.ConfigUI.Refresh()
 	check(f.bags:IsShown() and f.bags.text.text:find("3 free"), "in the footer")
+	local lines = {}
+	GameTooltip.AddLine = function(_, t) lines[#lines + 1] = t end
+	GameTooltip.AddDoubleLine = function(_, l, r) lines[#lines + 1] = l .. "=" .. r end
 	f.bags.scripts.OnEnter(f.bags)
 	check(GameTooltip:IsShown(), "its tooltip")
+	-- short: those taking 2 slots or more by name, the others summed
+	local text = table.concat(lines, "|")
+	check(text:find("Flask of the Titans=%+2"), "the flask by name: " .. text)
+	check(text:find("2 other consumables=%+2"), "the rest summed: " .. text)
+	check(not text:find("Stew="), "a single slot is not listed")
 end
