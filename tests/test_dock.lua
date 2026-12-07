@@ -21,16 +21,16 @@ function RUN()
 		local n, more = 0, nil
 		for _, r in ipairs(t.rows) do
 			if r:IsShown() then
-				if r.data then n = n + 1 elseif r.name.text and r.name.text:find("Mouse wheel") then more = r.name.text end
+				if r.data then n = n + 1 elseif r.name.text and r.name.text:find(" of 20") then more = r.name.text end
 			end
 		end
 		return n, more
 	end
 	eq((Shown()), 20, "all 20 lines, no window")
 
-	-- the auction house: 800 high, the tracker at its top
+	-- the auction house: 500 high, the tracker at its top
 	AuctionHouseFrame = CreateFrame("Frame", "AuctionHouseFrame")
-	AuctionHouseFrame.GetBottom = function() return 100 end
+	AuctionHouseFrame.GetBottom = function() return 400 end
 	AuctionHouseFrame.GetEffectiveScale = function() return 1 end
 	AuctionHouseFrame:Show()
 	t.GetTop = function() return 900 end
@@ -44,14 +44,15 @@ function RUN()
 	ns.TrackerUI.Refresh()
 	local n, more = Shown()
 	check(n < 20 and n >= 4, "the tracker keeps to the room left: " .. n .. " lines")
-	check(more and more:find("0 above"), "says what is scrolled out: " .. tostring(more))
-	check(t:GetHeight() + 6 + f:GetHeight() <= 800 + 0.5, "both within the auction house's height")
-	-- the mouse wheel
+	check(more and more:find("^.-1%-"), "says which are shown: " .. tostring(more))
+	check(t:GetHeight() + 4 + f:GetHeight() <= 500 + 0.5, "both within the auction house's height")
+	check(t.scrollBar and t.scrollBar:IsShown(), "a scroll bar")
+	-- the mouse wheel: three lines a notch
 	t.scripts.OnMouseWheel(t, -1)
 	local _, more2 = Shown()
-	check(more2:find("2 above"), "scrolled down: " .. more2)
+	check(more2:find("4%-"), "scrolled down: " .. more2)
 	t.scripts.OnMouseWheel(t, 1); t.scripts.OnMouseWheel(t, 1)
-	check(select(2, Shown()):find("0 above"), "back at the top, not beyond")
+	check(select(2, Shown()):find("^.-1%-"), "back at the top, not beyond")
 
 	-- dragged: where it is put, the tracker whole again
 	f.GetLeft = function() return 1300 end
@@ -61,6 +62,7 @@ function RUN()
 	check(not C.Docked(), "no longer under the tracker")
 	ns.TrackerUI.Refresh()
 	eq((Shown()), 20, "the tracker whole again")
+	check(not t.scrollBar:IsShown(), "no scroll bar")
 	-- its cog: under the tracker again, a size
 	f.gear:Click()
 	WOW.MenuClick("Under the tracker")
@@ -74,16 +76,17 @@ function RUN()
 	ns.TrackerUI.Refresh()
 	eq((Shown()), 20, "closed: the tracker whole")
 	-- its title: the addon's name, then this window
-	eq(f.titleDesc.text, "Craft or buy", "Craft or buy beside the addon's name")
+	check(f.name.text ~= nil, "the consumable as the title")
 	-- how fresh the prices are
 	C.Open(ids[1])
-	check(f.age.left.text:find("Auctionator"), "no Auctionator: says where prices come from")
+	check(f.sub.text:find("Auctionator"), "no Auctionator: says where prices come from")
 	Auctionator = { API = { v1 = {
 		GetAuctionPriceByItemID = function() return 1000 end,
 		GetAuctionAgeByItemID = function() return 3 end,
 	} } }
 	C.Refresh()
-	check(f.age.left.text:find("3 days ago"), "the scan's age: " .. f.age.left.text)
+	check(f.sub.text:find("3 days old"), "the scan's age: " .. f.sub.text)
+	check(f.sub.text:find("^Prepared") and f.sub.text:find("Craft or buy"), "the addon and the feature: " .. f.sub.text)
 	-- the quantity with the mouse wheel
 	f.count:SetText("20")
 	f.count.scripts.OnMouseWheel(f.count, 1)
@@ -93,6 +96,6 @@ function RUN()
 	eq(f.count:GetText(), "11", "ten less with Shift")
 	IsShiftKeyDown = function() return false end
 	-- totals rounded, a price of one to the copper
-	check(not f.buy.right.text:find("Copper"), "a total without copper: " .. f.buy.right.text)
-	check(f.buyEach.right.text:find("Silver"), "a price of one to the silver at least")
+	check(not f.totals.buy.text:find("Copper"), "a total without copper: " .. f.totals.buy.text)
+	check(f.each.right.text:find("Silver"), "a price of one to the silver at least")
 end

@@ -103,7 +103,7 @@ function RUN()
 	for _, l in ipairs(A.CraftLines(CHARGE)) do if l[1]:find("quest's hand%-in") then found = true end end
 	check(found, "the tooltip says it is a quest")
 	C.Open(CHARGE)
-	check(f.quest.left:IsShown() and f.quest.left.text:find("6 each time"), "the window says it")
+	check(f.canMake.left.text:find("6 each time"), "the window says it")
 	C.Open(FREE_ACTION)
-	check(not f.quest.left:IsShown(), "not for a craft")
+	check(not f.canMake.left.text:find("each time"), "not for a craft")
 end

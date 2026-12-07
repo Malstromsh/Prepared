@@ -476,6 +476,21 @@ local function PlaceContent(f, look, sub)
 	return 14 + (hasSub and 14 or 0) + 8
 end
 
+-- Another panel in the tracker's colors and border (the Craft or buy
+-- window): the Settings tab's look, or EllesmereUI's panel behind it.
+function TrackerUI.PaintLike(f)
+	if not f.SetBackdrop then return end
+	if f.skinBg then
+		f:SetBackdropColor(0, 0, 0, 0)
+		f:SetBackdropBorderColor(0, 0, 0, 0)
+		return
+	end
+	local look = ns.Look()
+	f:SetBackdropColor(unpack(look.bg))
+	local b = look.border
+	f:SetBackdropBorderColor(b[1], b[2], b[3], look.borderShown and b[4] or 0)
+end
+
 function TrackerUI.ApplyLook()
 	local f = TrackerUI.frame
 	if not f then return end
@@ -637,23 +652,64 @@ function TrackerUI.PrepMaxHeight(f)
 	return room / fs
 end
 
--- The lines that fit maxH (the header kept, a line saying what is
--- scrolled out), from TrackerUI.prepOffset; the mouse wheel scrolls them.
+-- The lines that fit maxH (the header kept, a line saying how many are
+-- shown), from TrackerUI.prepOffset; the mouse wheel scrolls them, a bar
+-- on the right shows where. Returns the slots, and { offset, room, lines,
+-- header } when scrolled.
 local function FitLines(f, slots, maxH, fixed)
 	local fits = math.floor((maxH - fixed) / ROW_HEIGHT)
 	local header = slots[1] == "consheader" and 1 or 0
 	local lines = #slots - header
-	local room = math.max(fits - header - 1, 4) -- one line for "more", at least 4 shown
+	local room = math.max(fits - header - 1, 4) -- one line for the count, at least 4 shown
 	if lines <= room + 1 then
 		TrackerUI.prepOffset = 0
-		return slots, false
+		return slots, nil
 	end
 	local offset = math.max(0, math.min(TrackerUI.prepOffset or 0, lines - room))
 	TrackerUI.prepOffset = offset
 	local out = header == 1 and { "consheader" } or {}
 	for i = header + offset + 1, header + offset + room do out[#out + 1] = slots[i] end
-	out[#out + 1] = W.Color(GREY, L["Mouse wheel: %d above, %d below"]:format(offset, lines - offset - room))
-	return out, true
+	out[#out + 1] = W.Color(GREY, L["%d-%d of %d"]:format(offset + 1, offset + room, lines))
+	return out, { offset = offset, room = room, lines = lines, header = header }
+end
+
+-- The scroll bar on the right of the lines: its thumb as tall as the part
+-- shown, where it is; a click on the bar goes there.
+local function DrawScrollBar(f, info)
+	if not f.scrollBar then
+		local bar = CreateFrame("Button", nil, f)
+		bar:SetWidth(6)
+		bar.track = bar:CreateTexture(nil, "BACKGROUND")
+		bar.track:SetPoint("TOP"); bar.track:SetPoint("BOTTOM")
+		bar.track:SetWidth(3)
+		bar.track:SetColorTexture(1, 1, 1, 0.12)
+		bar.thumb = bar:CreateTexture(nil, "ARTWORK")
+		bar.thumb:SetWidth(3)
+		bar.thumb:SetColorTexture(1, 0.82, 0, 0.8)
+		bar:SetScript("OnMouseDown", function(self)
+			local i = self.info
+			if not (i and GetCursorPosition) then return end
+			local _, cy = GetCursorPosition()
+			local scale = tonumber(self:GetEffectiveScale()) or 1
+			local top, h = tonumber(self:GetTop()), tonumber(self:GetHeight())
+			if not (top and h and h > 0) then return end
+			local at = (top - cy / scale) / h -- 0 at the top, 1 at the bottom
+			TrackerUI.prepOffset = math.floor(at * i.lines - i.room / 2 + 0.5)
+			TrackerUI.Refresh()
+		end)
+		f.scrollBar = bar
+	end
+	local bar = f.scrollBar
+	if not info then return bar:Hide() end
+	bar.info = info
+	local h = info.room * ROW_HEIGHT
+	bar:ClearAllPoints()
+	bar:SetPoint("TOPLEFT", f.content, "TOPRIGHT", 2, -info.header * ROW_HEIGHT)
+	bar:SetHeight(h)
+	bar.thumb:ClearAllPoints()
+	bar.thumb:SetPoint("TOP", bar, "TOP", 0, -h * info.offset / info.lines)
+	bar.thumb:SetHeight(math.max(8, h * info.room / info.lines))
+	bar:Show()
 end
 
 local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon, action, maxH)
@@ -679,19 +735,20 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 	if #slots == 0 then slots[1] = EMPTY[empty] and empty or "allup" end
 	-- preparing at the auction house, the Craft or buy window under it: the
 	-- lines that fit, the rest a mouse wheel away
-	local scrolled = false
+	local scrollInfo
 	if maxH and not look.compact then
 		local footerH = action and ((action == "stop" and shopText) and (TrackerUI.footerButton and 22 or 16) or 0) + 22 or 0
-		slots, scrolled = FitLines(f, slots, maxH, PAD + titleH + PAD - 2 + footerH)
+		slots, scrollInfo = FitLines(f, slots, maxH, PAD + titleH + PAD - 2 + footerH)
 	end
-	if f.EnableMouseWheel and not ns.InCombat() then f:EnableMouseWheel(scrolled) end
-	if scrolled and not f.wheel then
+	if f.EnableMouseWheel and not ns.InCombat() then f:EnableMouseWheel(scrollInfo ~= nil) end
+	if scrollInfo and not f.wheel then
 		f.wheel = true
 		f:SetScript("OnMouseWheel", function(_, delta)
-			TrackerUI.prepOffset = math.max(0, (TrackerUI.prepOffset or 0) - delta * 2)
+			TrackerUI.prepOffset = math.max(0, (TrackerUI.prepOffset or 0) - delta * 3)
 			TrackerUI.Refresh()
 		end)
 	end
+	if scrollInfo or f.scrollBar then DrawScrollBar(f, scrollInfo) end
 	for i, d in ipairs(slots) do
 		local row = f.rows[i] or CreateRow(f, i)
 		f.rows[i] = row
