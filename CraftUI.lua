@@ -396,11 +396,16 @@ local function Create()
 	f.count:SetScript("OnTextChanged", function(self, user) if user then CraftUI.Refresh() end end)
 	f.count:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 	f.count:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-	-- the mouse wheel: one more or less, ten with Shift
+	-- the mouse wheel: a craft more or less (3 for a Juju's hand-in, 1 for
+	-- most), ten with Shift; on the multiples of what one makes
 	f.count:EnableMouseWheel(true)
 	f.count:SetScript("OnMouseWheel", function(self, delta)
-		local step = (IsShiftKeyDown and IsShiftKeyDown()) and 10 or 1
-		self:SetText(tostring(math.max(0, (tonumber(self:GetText()) or 0) + delta * step)))
+		local recipe = f.id and ns.RECIPES[f.id]
+		local made = recipe and recipe[3] or 1
+		local crafts = (IsShiftKeyDown and IsShiftKeyDown()) and 10 or 1
+		local now = (tonumber(self:GetText()) or 0) / made
+		now = delta > 0 and math.floor(now) or math.ceil(now)
+		self:SetText(tostring(math.max(0, (now + delta * crafts) * made)))
 		CraftUI.Refresh()
 	end)
 	f.max = SmallButton(f, L["Max"], 50)

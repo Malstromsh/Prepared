@@ -118,5 +118,13 @@ function RUN()
 	eq(A.CraftCost(JUJU).each, 1500, "a Juju: an E'ko")
 	C.Open(JUJU)
 	check(f.canMake.left.text:find("3 each time"), "the window says it")
+	-- the quantity's mouse wheel: 3 at a time, on the multiples of 3
+	f.count:SetText("20")
+	f.count.scripts.OnMouseWheel(f.count, 1)
+	eq(f.count:GetText(), "21", "up to the next multiple of 3")
+	f.count.scripts.OnMouseWheel(f.count, 1)
+	eq(f.count:GetText(), "24", "3 more")
+	f.count.scripts.OnMouseWheel(f.count, -1)
+	eq(f.count:GetText(), "21", "3 less")
 	check(f.reagents[1].left.text:find("Winterfall E'ko") or f.reagents[1].left.text:find(tostring(EKO)) or f.reagents[1].left.text:find("^6 "), "its E'ko listed: " .. tostring(f.reagents[1].left.text))
 end
