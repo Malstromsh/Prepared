@@ -2387,7 +2387,10 @@ local RESETS = {
 		options = { settings = { "rebuffPlacement", "rebuffLocked", "rebuffConfirmWorld", "flaskAfterMeal" } },
 		pos = "rebuffPos",
 	},
+	-- its size and place only: nothing else to reset
+	craft = { look = {}, settings = { "craftScale" }, options = {}, pos = "craftPos" },
 }
+local RESET_ORDER = { "tracker", "rebuff", "craft" }
 local function DefaultOf(v)
 	if type(v) == "table" then return { v[1], v[2], v[3], v[4] } end
 	return v
@@ -2396,6 +2399,7 @@ function ConfigUI.ResetSection(which, all)
 	local r = RESETS[which]
 	local look, settings = ns.Look(), ns.settings
 	for _, k in ipairs(r.look) do look[k] = DefaultOf(ns.LOOK_DEFAULTS[k]) end
+	for _, k in ipairs(r.settings or {}) do settings[k] = DefaultOf(ns.DEFAULT_SETTINGS[k]) end
 	settings[r.pos] = nil
 	-- the tracker's places beside the auction house and the mailbox too
 	if which == "tracker" then settings.dockOffsets = nil end
@@ -2403,13 +2407,33 @@ function ConfigUI.ResetSection(which, all)
 		for _, k in ipairs(r.options.look or {}) do look[k] = DefaultOf(ns.LOOK_DEFAULTS[k]) end
 		for _, k in ipairs(r.options.settings or {}) do settings[k] = DefaultOf(ns.DEFAULT_SETTINGS[k]) end
 		-- shown again on this character
-		if which == "tracker" then ns.char.trackerHidden = nil else ns.char.buttonHidden = nil end
+		if which == "tracker" then ns.char.trackerHidden = nil
+		elseif which == "rebuff" then ns.char.buttonHidden = nil end
 	end
+	if which == "craft" and ns.CraftUI then ns.CraftUI.Place() end
 	LookChanged()
 	ns.TrackerUI.Refresh()
 	ns.Rebuff.Place()
 	ns.Rebuff.Refresh()
 end
+-- All the sections at once (the General section, the rebuff key and the
+-- raid buffs kept).
+function ConfigUI.ResetAll(all)
+	for _, which in ipairs(RESET_ORDER) do ConfigUI.ResetSection(which, all) end
+end
+local function ResetAllMenu(_, root)
+	root:CreateTitle(L["Reset all settings"])
+	local kept = "\n" .. L["Kept: the General section (look, minimap button, consumables offered), the rebuff key and the raid buffs."]
+	root:CreateButton(L["Look and position"], function()
+		W.Confirm(L["Back to the default look and position of the tracker, the rebuff button and the Craft or buy window?"] .. kept,
+			function() ConfigUI.ResetAll(false) end)
+	end)
+	root:CreateButton(L["Everything"], function()
+		W.Confirm(L["Back to the defaults for everything about the tracker, the rebuff button and the Craft or buy window?"] .. kept,
+			function() ConfigUI.ResetAll(true) end)
+	end)
+end
+-- allText nil: a section with its look and position only
 local function ResetMenu(which, name, lookText, allText)
 	return function(_, root)
 		root:CreateTitle(L["Reset the %s"]:format(name))
@@ -2417,6 +2441,7 @@ local function ResetMenu(which, name, lookText, allText)
 			W.Confirm(L["Back to the default look and position of the %s?"]:format(name) .. "\n" .. lookText,
 				function() ConfigUI.ResetSection(which, false) end)
 		end)
+		if not allText then return end
 		root:CreateButton(L["Everything in this section"], function()
 			W.Confirm(L["Back to the defaults for everything in %s?"]:format(name) .. "\n" .. allText,
 				function() ConfigUI.ResetSection(which, true) end)
@@ -2608,8 +2633,12 @@ function ConfigUI.CreateSettingsPage(f)
 
 	o.title = W.Text(page, "GameFontNormalLarge", L["Settings"])
 	o.title:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -28)
-	o.sub = W.Text(page, "GameFontHighlightSmall", L["General, tracker and rebuff button"])
+	o.sub = W.Text(page, "GameFontHighlightSmall", L["General, tracker, rebuff button and Craft or buy"])
 	o.sub:SetPoint("TOPLEFT", o.title, "BOTTOMLEFT", 0, -3)
+	-- every section at once, as each section's Reset: look and position, or everything
+	o.resetAll = W.Button(page, L["Reset all"], 96, 20)
+	o.resetAll:SetPoint("TOPRIGHT", f, "TOPRIGHT", -38, -30)
+	o.resetAll:SetScript("OnClick", function(btn) W.OpenMenu(btn, ResetAllMenu) end)
 
 	local scroll = ns.Skin.Track("scroll", CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate"))
 	o.scroll = scroll
@@ -2776,6 +2805,7 @@ function ConfigUI.CreateSettingsPage(f)
 		function(v) ns.CraftUI.SetScale(v) end,
 		function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
 	s:Row(L["Size"], o.craftScale)
+	o.craftReset = s:Reset(ResetMenu("craft", L["Craft or buy"], L["Size and placement (under the tracker)."]))
 	o.craftHelp = s:Help(L["Buy a consumable or craft it: what each costs, what you can make with what you have, the reagents to buy."],
 		L["Opened by a click on a line of the tracker while preparing at the auction house, or from a consumable's menu in the Presets tab."],
 		L["Under the tracker, it takes its width and the tracker scrolls to leave it room; dragged, it stays where you put it."])

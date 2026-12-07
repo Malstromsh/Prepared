@@ -161,8 +161,31 @@ function RUN()
 	o.rebuffReset:Click()
 	WOW.MenuClick("Look and position")
 	asked()
-	ns.Widgets.Confirm = Confirm
 	check(look.rebuffHeader == true, "rebuff look reset")
+	-- Craft or buy: its size and place, nothing more to reset
+	ns.settings.craftScale, ns.settings.craftPos = 1.2, { 100, 600 }
+	o.craftReset:Click()
+	check(WOW.MenuEntry("Look and position") and not WOW.MenuEntry("Everything in this section"), "Craft or buy: look and position only")
+	WOW.MenuClick("Look and position")
+	asked()
+	check(ns.settings.craftScale == nil and ns.settings.craftPos == nil, "Craft or buy reset: its size, under the tracker")
+	-- all at once: look and position, or everything (the General section kept)
+	look.width, look.rebuffSize, ns.settings.craftScale = 250, 56, 1.1
+	ns.settings.refreshShare, ns.settings.rebuffConfirmWorld = 6, false
+	local minimap = ns.settings.minimap and ns.settings.minimap.hide
+	o.resetAll:Click()
+	WOW.MenuClick("Look and position")
+	asked()
+	check(look.width == 214 and look.rebuffSize == 40 and ns.settings.craftScale == nil, "reset all: every look")
+	check(ns.settings.refreshShare == 6 and ns.settings.rebuffConfirmWorld == false, "reset all, look: options kept")
+	o.resetAll:Click()
+	WOW.MenuClick("Everything")
+	asked()
+	check(ns.settings.refreshShare == 12 and ns.settings.rebuffConfirmWorld ~= false, "reset all, everything: options too")
+	eq(ns.settings.minimap and ns.settings.minimap.hide, minimap, "the General section kept")
+	look.onlyDue = false
+	ns.ConfigUI.RefreshSettings()
+	ns.Widgets.Confirm = Confirm
 
 	-- a setting that does not apply reads as disabled
 	ns.settings.placement = "float"
