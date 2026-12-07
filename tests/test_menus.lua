@@ -1,0 +1,94 @@
+-- The tracker's cog: its own settings (the Settings tab's words and
+-- values), the preset's name: the editor; the Craft or buy window's cog
+-- alike, and its section in the Settings tab.
+function RUN()
+	login()
+	local ns = ShConsums
+	local P = ns.Presets
+	local p = P.New("Raid")
+	P.AddItem(p, 13452).want = 2
+	ns.settings.placement = "float"; ns.TrackerUI.Place()
+	WOW.Advance(1)
+	local t = ShConsumsTracker
+	local C = ns.ConfigUI
+
+	-- the cog: a menu, not the editor
+	t.gear:Click()
+	check(not (C.frame and C.frame:IsShown()), "the cog does not open the editor")
+	for _, text in ipairs({ "Floating", "Lock the floating tracker", "Show only what needs a refresh", "Use the compact layout",
+		"100%", "All settings..." }) do
+		check(WOW.MenuEntry(text), "in the tracker's menu: " .. text)
+	end
+	WOW.MenuClick("Use the compact layout")
+	eq(ns.Look().compact, true, "compact from the cog")
+	t.gear:Click()
+	WOW.MenuClick("Use the compact layout")
+	eq(ns.Look().compact, false, "and back")
+	t.gear:Click()
+	WOW.MenuClick("120%")
+	eq(ns.Look().scale, 1.2, "the size, the Settings tab's value")
+	eq(t:GetScale(), 1.2, "applied")
+	t.gear:Click()
+	WOW.MenuClick("Lock the floating tracker")
+	eq(ns.settings.trackerLocked, true, "locked from the cog")
+	-- a size set by the slider: shown checked among the steps
+	ns.Look().scale = 0.95
+	t.gear:Click()
+	local e = WOW.MenuEntry("95%")
+	check(e and e.isSelected(), "the slider's 95% checked in the menu")
+	check(not WOW.MenuEntry("100%").isSelected(), "not 100%")
+
+	-- the preset's name: a click opens the editor, a drag does not
+	local hit = t.titleHit
+	check(hit ~= nil, "the title is a button")
+	hit.scripts.OnMouseDown(hit)
+	hit.scripts.OnDragStart(hit)
+	hit.scripts.OnDragStop(hit)
+	hit.scripts.OnClick(hit)
+	check(not (C.frame and C.frame:IsShown()), "dragged: no editor")
+	hit.scripts.OnMouseDown(hit)
+	hit.scripts.OnClick(hit)
+	check(C.frame and C.frame:IsShown(), "clicked: the editor")
+	hit.scripts.OnEnter(hit)
+	check(GameTooltip:IsShown(), "it says so")
+	hit.scripts.OnLeave(hit)
+	C.frame:Hide()
+	-- no title: no button either
+	ns.Look().showTitle = false; ns.TrackerUI.ApplyLook()
+	check(not hit:IsShown(), "hidden with the title")
+	ns.Look().showTitle = true; ns.TrackerUI.ApplyLook()
+
+	-- All settings...: the Settings tab
+	t.gear:Click()
+	WOW.MenuClick("All settings...")
+	check(C.frame:IsShown() and C.page == C.PAGE_SETTINGS, "the Settings tab")
+	local o = C.options
+	eq(o.craftPlace:GetText(), "Under the tracker", "Craft or buy in the Settings tab")
+	-- its size from the Settings tab and from its cog: one value
+	ns.CraftUI.SetScale(1.1)
+	eq(ns.settings.craftScale, 1.1, "set")
+	ns.CraftUI.SetScale(1)
+	eq(ns.settings.craftScale, nil, "100%: nothing saved")
+	-- where I drag it, the window never shown: centered until dragged
+	ns.CraftUI.SetFree(true)
+	check(type(ns.settings.craftPos) == "table", "free")
+	eq(o.craftPlace:GetText(), "Where I drag it", "the Settings tab follows")
+	ns.CraftUI.SetFree(false)
+	eq(ns.settings.craftPos, nil, "under the tracker again")
+
+	-- the Craft or buy window's cog: the same entries
+	local id
+	for k in pairs(ns.RECIPES) do id = k; break end
+	ns.CraftUI.Open(id)
+	local f = PreparedCraftOrBuy
+	f.gear:Click()
+	for _, text in ipairs({ "Under the tracker", "Where I drag it", "120%", "All settings..." }) do
+		check(WOW.MenuEntry(text), "in its menu: " .. text)
+	end
+	WOW.MenuClick("Where I drag it")
+	check(ns.settings.craftPos ~= nil, "free from its cog")
+	f.gear:Click()
+	WOW.MenuClick("110%")
+	eq(ns.settings.craftScale, 1.1, "its size from its cog")
+	eq(o.craftScale.slider and o.craftScale.slider:GetValue() or 1.1, 1.1, "the slider follows")
+end

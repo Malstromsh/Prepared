@@ -72,6 +72,19 @@ function RUN()
 	check(t.footer.text.text:find("to buy: 5g 99s") or t.footer.text.text:find("to buy"), "the cost: " .. tostring(t.footer.text.text))
 	eq(ns.Auction.Cost(p), 3 * 18300 + 10 * 500, "cost in copper")
 	check(t.listBtn:IsShown(), "an Auctionator list button on the footer")
+	-- at the bottom right, beside Stop preparing; the summary over the whole width
+	-- (the mock measures the purse's texture code as text: its real width)
+	t.prepBtn.GetWidth = function() return 104 end
+	ns.TrackerUI.Refresh()
+	local pt = t.listBtn.point
+	check(pt[1] == "TOPRIGHT" and pt[2] == t.footer and pt[5] < 0, "the list at the bottom right: " .. tostring(pt[5]))
+	eq(t.footer:GetHeight(), 16 + 20, "one line, then the buttons")
+	-- both do not fit on one line: the list beside the summary, as before
+	t.prepBtn.GetWidth = function() return 300 end
+	ns.TrackerUI.Refresh()
+	eq(t.listBtn.point[5], 0, "too narrow: the list on the summary's line")
+	t.prepBtn.GetWidth = function() return 104 end
+	ns.TrackerUI.Refresh()
 	t.listBtn:Click()
 	check(made and made.name == "Prepared: Raid" and #made.terms == 2 and made.terms[1]:find(";3$"), "the shopping list, with the counts")
 	check(made.temp == true, "a temporary list: Auctionator does not keep it")

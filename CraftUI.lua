@@ -324,11 +324,12 @@ local function Create()
 	f:EnableMouse(true)
 	f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", f.StartMoving)
-	-- dragged: it stays where it is put, from now on (Position in its menu)
+	-- dragged: it stays where it is put, from now on (Placement in its menu)
 	f:SetScript("OnDragStop", function(self)
 		self:StopMovingOrSizing()
 		ns.settings.craftPos = { self:GetLeft(), self:GetTop() }
 		CraftUI.Place()
+		if ns.ConfigUI.RefreshSettings then ns.ConfigUI.RefreshSettings() end
 	end)
 	table.insert(UISpecialFrames, "PreparedCraftOrBuy")
 
@@ -359,7 +360,7 @@ local function Create()
 	f.gear:SetScript("OnClick", function(self) W.OpenMenu(self, CraftUI.Menu) end)
 	f.gear:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(L["Size and position"])
+		GameTooltip:SetText(L["Settings"])
 		GameTooltip:Show()
 	end)
 	f.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -707,8 +708,6 @@ end
 -- auction house, then scrolls to leave room: both within the auction
 -- house's height), or where the player dragged it (remembered); its size
 -------------------------------------------------------------------------------
-local SIZES = { 0.8, 0.9, 1, 1.1, 1.2 }
-
 function CraftUI.Place()
 	local f = CraftUI.frame
 	if not f then return end
@@ -719,7 +718,7 @@ function CraftUI.Place()
 	local width = FREE_W
 	if pos and pos[1] and pos[2] then
 		f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos[1], pos[2])
-	elseif tracker and tracker:IsVisible() then
+	elseif pos == nil and tracker and tracker:IsVisible() then
 		-- under it, as wide as it (in this window's own size)
 		f:SetPoint("TOPLEFT", tracker, "BOTTOMLEFT", 0, -4)
 		f.underTracker = true
@@ -742,26 +741,40 @@ function CraftUI.Docked()
 end
 
 -- Its menu (the cog in its title bar).
-function CraftUI.Menu(_, root)
-	root:CreateTitle(L["Size"])
-	for _, size in ipairs(SIZES) do
-		root:CreateRadio(("%d%%"):format(size * 100 + 0.5), function() return math.abs((ns.settings.craftScale or 1) - size) < 0.01 end,
-			function()
-				ns.settings.craftScale = size ~= 1 and size or nil
-				CraftUI.Place()
-			end)
-	end
-	root:CreateDivider()
-	root:CreateTitle(L["Position"])
-	root:CreateRadio(L["Under the tracker"], function() return ns.settings.craftPos == nil end, function()
+-- Its settings, here and in the Settings tab (same values, same words).
+function CraftUI.GetScale() return ns.settings.craftScale or 1 end
+function CraftUI.SetScale(v)
+	ns.settings.craftScale = math.abs(v - 1) > 0.001 and v or nil
+	CraftUI.Place()
+	if ns.ConfigUI.RefreshSettings then ns.ConfigUI.RefreshSettings() end
+end
+-- Under the tracker, or free: where it is now (centered until dragged when
+-- it is not shown).
+function CraftUI.SetFree(free)
+	local f = CraftUI.frame
+	if not free then
 		ns.settings.craftPos = nil
-		CraftUI.Place()
-	end)
-	root:CreateRadio(L["Where I drag it"], function() return ns.settings.craftPos ~= nil end, function()
-		local f = CraftUI.frame
-		ns.settings.craftPos = { f:GetLeft(), f:GetTop() }
-		CraftUI.Place()
-	end)
+	elseif ns.settings.craftPos == nil then
+		local left, top = f and f:IsShown() and f:GetLeft(), f and f:IsShown() and f:GetTop()
+		ns.settings.craftPos = left and top and { left, top } or {}
+	end
+	CraftUI.Place()
+	if ns.ConfigUI.RefreshSettings then ns.ConfigUI.RefreshSettings() end
+end
+function CraftUI.PlacementMenu(_, root)
+	root:CreateRadio(L["Under the tracker"], function() return ns.settings.craftPos == nil end, function() CraftUI.SetFree(false) end)
+	root:CreateRadio(L["Where I drag it"], function() return ns.settings.craftPos ~= nil end, function() CraftUI.SetFree(true) end)
+end
+
+-- Its menu (the cog in its title bar), as the tracker's: placement, size,
+-- then all the settings.
+function CraftUI.Menu(_, root)
+	root:CreateTitle(L["Placement"])
+	CraftUI.PlacementMenu(_, root)
+	root:CreateTitle(L["Size"])
+	W.SizeRadios(root, CraftUI.GetScale, CraftUI.SetScale)
+	root:CreateDivider()
+	root:CreateButton(L["All settings..."], function() ns.ConfigUI.OpenSettings() end)
 end
 
 function CraftUI.Has(id) return ns.RECIPES ~= nil and ns.RECIPES[id] ~= nil end

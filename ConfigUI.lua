@@ -2291,6 +2291,7 @@ local function PlacementMenu(_, root)
 		end)
 	end
 end
+ConfigUI.PlacementMenu = PlacementMenu -- the tracker's cog too
 
 -- Share of a buff's duration under which it is due again.
 local SHARES = {
@@ -2332,6 +2333,7 @@ local function LookChanged()
 	if ns.RowClicks then ns.RowClicks.Update() end
 	ConfigUI.RefreshSettings()
 end
+ConfigUI.LookChanged = LookChanged -- the tracker's cog too
 
 local function ChoiceMenu(field, choices)
 	return function(_, root)
@@ -2705,7 +2707,7 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Sep(L["Look"])
 	o.compact = s:Check(Look(s.panel, L["Use the compact layout (icons and times only)"], "compact"))
 	o.scale = LookSlider(s.panel, "scale", 0.5, 2, 0.05, function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
-	s:Row(L["Scale"], o.scale)
+	s:Row(L["Size"], o.scale)
 	o.width = LookSlider(s.panel, "width", 150, 360, 2, function(v) return string.format("%d px", math.floor(v + 0.5)) end)
 	s:Row(L["Width"], o.width)
 	o.bg = W.Swatch(s.panel, function() return ns.Look().bg end, function(c) ns.Look().bg = c; ns.TrackerUI.ApplyLook() end)
@@ -2762,6 +2764,19 @@ function ConfigUI.CreateSettingsPage(f)
 	o.rebuffHelp = s:Help(L["One button, or its key, for all the rebuffs: each press uses the next consumable due in the active preset, out of combat."],
 		L["Order: first the instant buffs that would cancel a meal (scrolls, rums, chili...), with an elixir between two scrolls, then weapon stones and oils (standing), then the food, then the elixirs while eating, and the flask last."],
 		L["Shown only when something is due. The cooldown on the icon tells when a press works again; when the game asks to replace a weapon enchant, the next press confirms it."])
+	y = s:Done()
+
+	-- Craft or buy: its size and where it sits (its cog has the same)
+	s = Section(content, L["Craft or buy"], y, sw)
+	o.craftPlace = W.DropButton(s.panel, DROP_W, function(_, root) ns.CraftUI.PlacementMenu(_, root) end)
+	s:Row(L["Placement"], o.craftPlace)
+	o.craftScale = W.Slider(s.panel, DROP_W, 0.5, 2, 0.05, function() return ns.CraftUI.GetScale() end,
+		function(v) ns.CraftUI.SetScale(v) end,
+		function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
+	s:Row(L["Size"], o.craftScale)
+	o.craftHelp = s:Help(L["Buy a consumable or craft it: what each costs, what you can make with what you have, the reagents to buy."],
+		L["Opened by a click on a line of the tracker while preparing at the auction house, or from a consumable's menu in the Presets tab."],
+		L["Under the tracker, it takes its width and the tracker scrolls to leave it room; dragged, it stays where you put it."])
 	y = s:Done()
 
 	content:SetHeight(y - 6) -- no empty space under the last section
@@ -2869,6 +2884,9 @@ function ConfigUI.RefreshSettings()
 	o.header:SetChecked(look.rebuffHeader)
 	o.preview:SetChecked(look.rebuffPreview)
 	o.bindKey:Refresh()
+	-- craft or buy
+	o.craftPlace:SetText(s.craftPos and L["Where I drag it"] or L["Under the tracker"])
+	o.craftScale:Refresh()
 	-- style
 	local why = ns.Skin.Unavailable()
 	o.style:SetText(ns.Skin.Wanted() and "EllesmereUI" or L["Classic"])
@@ -2920,6 +2938,11 @@ function ConfigUI.RefreshPreviews()
 end
 
 function ConfigUI.Show() ConfigUI.Create():Show() end
+-- The Settings tab, from a window's cog (All settings...).
+function ConfigUI.OpenSettings()
+	ConfigUI.Create():Show()
+	ConfigUI.SelectPage(PAGE_SETTINGS)
+end
 function ConfigUI.Toggle()
 	local f = ConfigUI.Create()
 	if f:IsShown() then f:Hide() else f:Show() end

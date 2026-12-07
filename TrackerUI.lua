@@ -167,7 +167,7 @@ local function BuildFrame(f)
 	f.gear:SetPoint("TOPRIGHT", -PAD + 2, -PAD + 2)
 	f.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
 	f.gear:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(L["%s presets"]:format(ns.DISPLAY_NAME)); GameTooltip:Show()
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(L["Settings"]); GameTooltip:Show()
 	end)
 	f.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.content = CreateFrame("Frame", nil, f)
@@ -207,7 +207,10 @@ function TrackerUI.Create()
 	TrackerUI.rows = f.rows
 	f:SetFrameStrata("MEDIUM")
 	f:SetClampedToScreen(true)
-	f.gear:SetScript("OnClick", function() ns.ConfigUI.Toggle() end)
+	-- the cog: its own settings (as the Craft or buy window's); the name of
+	-- the preset: the editor
+	f.gear:SetScript("OnClick", function(self) W.OpenMenu(self, TrackerUI.Menu) end)
+	TrackerUI.TitleButton(f)
 	-- the bottom line: a Prepare button (where the shopping shows) that
 	-- becomes Stop preparing, as in the editor; while preparing, what is
 	-- ready above it, and the Auctionator list or the mail on its right.
@@ -323,6 +326,74 @@ function TrackerUI.SideTabsWidth()
 	end
 	if not any then return TABS_FALLBACK end
 	return width
+end
+
+-- The preset's name as a button: a click opens the editor, a drag moves
+-- the tracker as anywhere on it (a click only when it was not dragged).
+function TrackerUI.TitleButton(f)
+	local hit = CreateFrame("Button", nil, f)
+	f.titleHit = hit
+	hit:SetPoint("TOPLEFT", f.titleIcon, "TOPLEFT", -2, 2)
+	hit:SetPoint("BOTTOMRIGHT", f.title, "BOTTOMRIGHT", 0, -2)
+	hit:RegisterForDrag("LeftButton")
+	hit:SetScript("OnMouseDown", function(self) self.dragged = nil end)
+	hit:SetScript("OnDragStart", function(self)
+		self.dragged = true
+		local start = f:GetScript("OnDragStart")
+		if start then start(f) end
+	end)
+	hit:SetScript("OnDragStop", function()
+		local stop = f:GetScript("OnDragStop")
+		if stop then stop(f) end
+	end)
+	hit:SetScript("OnClick", function(self)
+		if self.dragged then self.dragged = nil; return end
+		ns.ConfigUI.Toggle()
+	end)
+	hit:SetScript("OnEnter", function(self)
+		self.color = { f.title:GetTextColor() }
+		f.title:SetTextColor(1, 1, 1)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText(L["Click: open %s"]:format(ns.DISPLAY_NAME))
+		GameTooltip:Show()
+	end)
+	hit:SetScript("OnLeave", function(self)
+		if self.color and self.color[1] then f.title:SetTextColor(unpack(self.color)) end
+		GameTooltip:Hide()
+	end)
+end
+
+-- Its menu (the cog): what one changes while playing, with the Settings
+-- tab's words and values (one setting, two places); the rest there.
+function TrackerUI.Menu(_, root)
+	local C, s = ns.ConfigUI, ns.settings
+	root:CreateTitle(L["Placement"])
+	C.PlacementMenu(_, root)
+	local lock = root:CreateCheckbox(L["Lock the floating tracker"], function() return s.trackerLocked and true or false end,
+		function()
+			s.trackerLocked = not s.trackerLocked
+			C.RefreshSettings()
+		end)
+	if lock and lock.SetEnabled then lock:SetEnabled(s.placement == "float") end
+	root:CreateTitle(L["Content"])
+	root:CreateCheckbox(L["Show only what needs a refresh (hides when all is up)"], function() return ns.Look().onlyDue and true or false end,
+		function()
+			ns.Look().onlyDue = not ns.Look().onlyDue
+			C.LookChanged()
+		end)
+	root:CreateTitle(L["Look"])
+	root:CreateCheckbox(L["Use the compact layout (icons and times only)"], function() return ns.Look().compact and true or false end,
+		function()
+			ns.Look().compact = not ns.Look().compact
+			C.LookChanged()
+		end)
+	root:CreateTitle(L["Size"])
+	W.SizeRadios(root, function() return ns.Look().scale end, function(v)
+		ns.Look().scale = v
+		C.LookChanged()
+	end)
+	root:CreateDivider()
+	root:CreateButton(L["All settings..."], function() C.OpenSettings() end)
 end
 
 -- Docked: child of the character sheet, at its right. Floating: free.
@@ -459,6 +530,7 @@ local function ApplyFrameLook(f, look)
 	f.title:SetShown(look.showTitle)
 	f.titleIcon:SetShown(look.showTitle)
 	f.gear:SetShown(look.showTitle)
+	if f.titleHit then f.titleHit:SetShown(look.showTitle) end
 end
 
 -- The lines under the title block (the name, and "forced" when it is),
@@ -829,14 +901,19 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		if action == "stop" and shopText then
 			f.footer.text:SetText(W.Color(ORANGE, shopText))
 			f.footer.text:ClearAllPoints()
-			f.footer.text:SetPoint("TOPLEFT", f.footer, "TOPLEFT", 0, btn and -4 or 0)
-			f.footer.text:SetPoint("RIGHT", btn or f.footer, btn and "LEFT" or "RIGHT", btn and -6 or 0, 0)
+			-- the list or the mail at the bottom right, beside Stop preparing
+			-- (on the line above when both do not fit)
+			local room = Inner() - (tonumber(f.prepBtn:GetWidth()) or 90) - 6
+			local low = btn and (tonumber(btn:GetWidth()) or 0) <= room
+			local up = btn and not low
+			f.footer.text:SetPoint("TOPLEFT", f.footer, "TOPLEFT", 0, up and -4 or 0)
+			f.footer.text:SetPoint("RIGHT", up and btn or f.footer, up and "LEFT" or "RIGHT", up and -6 or 0, 0)
 			f.footer.text:Show()
+			lineH = up and 22 or 16
 			if btn then
 				btn:ClearAllPoints()
-				btn:SetPoint("TOPRIGHT", f.footer, "TOPRIGHT", 0, 0)
+				btn:SetPoint("TOPRIGHT", f.footer, "TOPRIGHT", 0, low and -lineH - 1 or 0)
 			end
-			lineH = btn and 22 or 16
 		else
 			f.footer.text:SetText("")
 			f.footer.text:Hide()
