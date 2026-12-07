@@ -1,0 +1,108 @@
+name: Upload release to CurseForge
+
+# When a release is published on GitHub (or by hand: Actions > this
+# workflow > Run workflow, for the latest release or a tag given): the zip
+# is built from the tag (git archive: tests, tools, docs and .github left
+# out by .gitattributes), attached to the GitHub release, and uploaded to
+# CurseForge.
+#
+# Repository settings (Settings > Secrets and variables > Actions):
+#   secret   CF_API_TOKEN         a CurseForge API token
+#   variable CF_PROJECT_ID        the project's ID (its page, About Project)
+#   variable CF_GAME_VERSION      optional, the game version's name, 1.60.1 by default
+#   variable CF_GAME_VERSION_ID   optional, its ID, when the name is not found or not alone
+#   variable CF_RELEASE_TYPE      optional: release (default), beta or alpha
+#
+# The changelog on CurseForge: docs/changelog-curseforge.md from the tag
+# when it starts with "## <version>" (the version of this release), else
+# the release's text.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to upload (empty: the latest release)"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  curseforge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Which release
+        id: rel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "release" ]; then
+            tag=$(jq -r '.release.tag_name' "$GITHUB_EVENT_PATH")
+          elif [ -n "$INPUT_TAG" ]; then
+            tag="$INPUT_TAG"
+          else
+            tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1 --json tagName --jq '.[0].tagName')
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json body --jq '.body // ""' > release-body.md
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.rel.outputs.tag }}
+
+      - name: Build the zip
+        id: zip
+        run: |
+          zip="Prepared-${{ steps.rel.outputs.version }}.zip"
+          git archive --format=zip --prefix=Prepared/ -o "$zip" "${{ steps.rel.outputs.tag }}"
+          unzip -l "$zip"
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
+
+      - name: Attach it to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ steps.rel.outputs.tag }}" "${{ steps.zip.outputs.zip }}" --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Upload to CurseForge
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
+          CF_GAME_VERSION: ${{ vars.CF_GAME_VERSION }}
+          CF_GAME_VERSION_ID: ${{ vars.CF_GAME_VERSION_ID }}
+          CF_RELEASE_TYPE: ${{ vars.CF_RELEASE_TYPE }}
+          VERSION: ${{ steps.rel.outputs.version }}
+          ZIP: ${{ steps.zip.outputs.zip }}
+        run: |
+          if [ -z "$CF_API_TOKEN" ]; then echo "::error::The CF_API_TOKEN repository secret is missing."; exit 1; fi
+          if [ -z "$CF_PROJECT_ID" ]; then echo "::error::The CF_PROJECT_ID repository variable is missing."; exit 1; fi
+          name="${CF_GAME_VERSION:-1.60.1}"
+          id="$CF_GAME_VERSION_ID"
+          if [ -z "$id" ]; then
+            curl -fsS -H "X-Api-Token: $CF_API_TOKEN" https://wow.curseforge.com/api/game/versions > versions.json
+            ids=$(jq -r --arg n "$name" '[.[] | select(.name == $n) | .id] | join(" ")' versions.json)
+            count=$(echo "$ids" | wc -w)
+            if [ "$count" -ne 1 ]; then
+              echo "::error::$count game versions named $name on CurseForge: set the CF_GAME_VERSION_ID variable. Close ones:"
+              jq -r --arg n "${name%.*}" '.[] | select(.name | startswith($n)) | "\(.id)  \(.name)  (type \(.gameVersionTypeID))"' versions.json
+              exit 1
+            fi
+            id="$ids"
+          fi
+          echo "Game version: $name ($id)"
+          # the players' changelog when written for this version, else the release's text
+          changelog=release-body.md
+          if [ -f docs/changelog-curseforge.md ] && head -n 1 docs/changelog-curseforge.md | grep -q "^## $VERSION\b"; then
+            changelog=docs/changelog-curseforge.md
+          fi
+          echo "Changelog: $changelog"
+          jq -n --rawfile log "$changelog" --arg type "${CF_RELEASE_TYPE:-release}" --arg name "Prepared $VERSION" --argjson id "$id" \
+            '{changelog: $log, changelogType: "markdown", displayName: $name, gameVersions: [$id], releaseType: $type}' > metadata.json
+          cat metadata.json | jq '{displayName, gameVersions, releaseType}'
+          curl -fsS -H "X-Api-Token: $CF_API_TOKEN" \
+            -F "metadata=<metadata.json;type=application/json" \
+            -F "file=@$ZIP" \
+            "https://wow.curseforge.com/api/projects/$CF_PROJECT_ID/upload-file"
