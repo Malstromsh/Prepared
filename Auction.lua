@@ -278,6 +278,7 @@ local function BuffLength(c)
 	local rec = c.k == "food" and snap.wellFed or (c.b and snap.auras and snap.auras[c.b])
 	local d = rec and tonumber(rec.duration)
 	if d and d > 60 then return d end
+	if ns.Catalog.BLASTED_LANDS and ns.Catalog.BLASTED_LANDS[c.id] then return 3600 end -- an hour
 	return COST_KINDS[c.k][1]
 end
 
@@ -288,10 +289,15 @@ function Auction.PresetCost(p)
 	for _, e in ipairs(ns.Presets.Enabled(p)) do
 		local c = ns.Catalog.Get(e.id)
 		if c and COST_KINDS[c.k] then
-			if ns.Catalog.Tradable(e.id) == false then
+			-- a quest's hand-in (the Jujus, Blasted Lands' buffs): what its
+			-- parts cost, bought, though the item itself is not sold
+			local recipe = ns.RECIPES and ns.RECIPES[e.id]
+			local handIn = recipe and recipe[1] == 0 and Auction.CraftCost(e.id)
+			if ns.Catalog.Tradable(e.id) == false and not handIn then
 				table.insert(out.untradable, e.id)
 			else
 				local price, source = Auction.UnitPrice(e.id)
+				if not price and handIn then price, source = handIn.each, "handin" end
 				if not price then
 					table.insert(out.unknown, e.id)
 				else

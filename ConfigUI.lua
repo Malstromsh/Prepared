@@ -2278,7 +2278,7 @@ function ConfigUI.CostTooltip(owner)
 		GameTooltip:AddDoubleLine(L["An hour"], m(cost.hour), 1, 0.82, 0, 1, 1, 1)
 		GameTooltip:AddLine(" ")
 		for _, line in ipairs(cost.lines) do
-			local where = line.source == "vendor" and L["vendor"] or L["auction"]
+			local where = (line.source == "vendor" and L["vendor"]) or (line.source == "handin" and L["its parts"]) or L["auction"]
 			GameTooltip:AddDoubleLine(ns.Catalog.Name(line.id) .. W.Color(GREY, " (" .. where .. ", " .. math.floor(line.length / 60 + 0.5) .. " min)"),
 				m(line.price), 1, 1, 1, 1, 1, 1)
 		end

@@ -761,6 +761,7 @@ ns.AddLocale("frFR", {
 	["It does not turn on here, so the tracker stays hidden. To see it now, click %s."] = "Ici, il ne s'active pas : le tracker reste caché. Pour le voir maintenant, cliquer sur %s.",
 	["Elixirs & Jujus"] = "Élixirs et Jujus",
 	["Blasted Lands buffs (one of each)"] = "Buffs des Terres foudroyées (un de chaque)",
+	["its parts"] = "ses composants",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",

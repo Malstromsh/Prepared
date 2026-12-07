@@ -57,4 +57,13 @@ function RUN()
 	p.items[1].off = true
 	cost = ns.Auction.PresetCost(p)
 	eq(cost.buff, 17000, "the flask off: elixir, food and stone (1g 70s)")
+	-- a quest's hand-in (R.O.I.D.S., not sold): what its parts cost, an hour
+	local bl = ns.Presets.New("Blasted Lands")
+	ns.Presets.AddItem(bl, 8410)
+	ns.db.vendorPrices[8391], ns.db.vendorPrices[8392], ns.db.vendorPrices[8393] = 100, 200, 300
+	local blCost = ns.Auction.PresetCost(bl)
+	eq(#blCost.lines, 1, "R.O.I.D.S. counted")
+	eq(blCost.lines[1].price, 3 * 100 + 2 * 200 + 300, "3 jowls, 2 lungs, a pincer")
+	eq(blCost.lines[1].source, "handin", "from its parts")
+	eq(blCost.lines[1].length, 3600, "an hour")
 end
