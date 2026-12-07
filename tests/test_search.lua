@@ -64,6 +64,19 @@ function RUN()
 	f.itemBox.scripts.OnTextChanged(f.itemBox)
 	check(f.search and f.search:IsShown(), "the list under the box")
 	check(f.search.rows[1].id == 13452, "the Mongoose on its first line")
+	-- the box left (a click in the world): the list stays
+	f.itemBox:ClearFocus()
+	f.itemBox.scripts.OnEditFocusLost(f.itemBox)
+	WOW.Advance(1)
+	check(f.search:IsShown(), "the list stays when the box loses the focus")
+	-- its cross: closed, the text cleared
+	f.search.close:Click()
+	check(not f.search:IsShown() and f.itemBox:GetText() == "", "the cross closes it and clears the text")
+	-- another tab: gone with the Presets tab
+	f.itemBox:SetText("mong"); f.itemBox.scripts.OnTextChanged(f.itemBox)
+	check(f.search:IsShown(), "shown again")
+	check(f.search:GetParent() == f.itemBox:GetParent(), "on the Presets tab")
+	f.itemBox:SetFocus()
 	-- Enter: the first one added
 	f.itemBox.scripts.OnEnterPressed(f.itemBox)
 	eq(p.items[1] and p.items[1].id, 13452, "Enter adds it")

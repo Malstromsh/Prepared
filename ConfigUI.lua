@@ -1445,6 +1445,9 @@ end
 
 -- The search under the box: a line per consumable found as one types
 -- (icon, name, what it would add), the ones already in the preset greyed.
+-- It stays while something is typed, the box left (to play meanwhile): it
+-- closes with Escape in the box, its cross, an item added, the text cleared,
+-- another tab.
 local SEARCH_ROWS, SEARCH_ROW_H, SEARCH_W = 10, 22, 320
 
 local function HideSearch()
@@ -1460,9 +1463,17 @@ local function SearchPick(id)
 	HideSearch()
 end
 
+local function ClearSearch()
+	local f = ConfigUI.frame
+	f.itemBox:SetText("")
+	f.itemBox:ClearFocus()
+	HideSearch()
+end
+
 local function SearchFrame(f)
 	if f.search then return f.search end
-	local s = CreateFrame("Frame", nil, f, "BackdropTemplate")
+	-- on the Presets tab: gone with it
+	local s = CreateFrame("Frame", nil, f.itemBox:GetParent(), "BackdropTemplate")
 	f.search = s
 	s:SetFrameStrata("DIALOG")
 	s:SetWidth(SEARCH_W)
@@ -1473,12 +1484,17 @@ local function SearchFrame(f)
 		s:SetBackdropColor(0.05, 0.05, 0.05, 0.95)
 		s:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
 	end
+	-- its cross: closes it, the text cleared
+	s.close = ns.Skin.Track("close", CreateFrame("Button", nil, s, "UIPanelCloseButton"))
+	s.close:SetSize(20, 20)
+	s.close:SetPoint("TOPRIGHT", s, "TOPRIGHT", 0, 0)
+	s.close:SetScript("OnClick", ClearSearch)
 	s.rows = {}
 	for i = 1, SEARCH_ROWS do
 		local row = CreateFrame("Button", nil, s)
 		row:SetHeight(SEARCH_ROW_H)
 		row:SetPoint("TOPLEFT", s, "TOPLEFT", 5, -5 - (i - 1) * SEARCH_ROW_H)
-		row:SetPoint("RIGHT", s, "RIGHT", -5, 0)
+		row:SetPoint("RIGHT", s, "RIGHT", i == 1 and -22 or -5, 0)
 		row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
 		row.icon = row:CreateTexture(nil, "ARTWORK")
 		row.icon:SetSize(18, 18)
@@ -1508,7 +1524,7 @@ function ConfigUI.UpdateSearch()
 	local f = ConfigUI.frame
 	local p = Selected()
 	local text = f.itemBox:GetText() or ""
-	if not p or tonumber(text) or not f.itemBox:HasFocus() then return HideSearch() end
+	if not p or tonumber(text) or not f.itemBox:IsVisible() then return HideSearch() end
 	local found = ns.Catalog.Search(text, SEARCH_ROWS)
 	f.searchFound = found
 	if #found == 0 then return HideSearch() end
@@ -1863,7 +1879,7 @@ function ConfigUI.Create()
 	-- once the list exists)
 	f.itemBox:SetAutoFocus(false)
 	f.itemBox:SetScript("OnEnterPressed", AddTyped)
-	f.itemBox:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus(); HideSearch() end)
+	f.itemBox:SetScript("OnEscapePressed", ClearSearch)
 	f.itemBox:SetScript("OnEnter", function(self)
 		if f.search and f.search:IsShown() then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -1878,11 +1894,8 @@ function ConfigUI.Create()
 	local function hint(self) f.itemHint:SetShown(self:GetText() == "" and not self:HasFocus()) end
 	f.itemBox:SetScript("OnTextChanged", function(self) hint(self); ConfigUI.UpdateSearch() end)
 	f.itemBox:SetScript("OnEditFocusGained", function(self) hint(self); ConfigUI.UpdateSearch() end)
-	-- the list a moment longer: a click on it takes the focus first
-	f.itemBox:SetScript("OnEditFocusLost", function(self)
-		hint(self)
-		C_Timer.After(0.2, function() if not self:HasFocus() then HideSearch() end end)
-	end)
+	-- the list stays: the box left to play meanwhile
+	f.itemBox:SetScript("OnEditFocusLost", function(self) hint(self) end)
 	f.itemBox:SetScript("OnReceiveDrag", DropCursorItem)
 	f.itemBox:SetScript("OnMouseDown", DropCursorItem)
 	f.itemAdd = W.Button(page, L["Add"], 44)
@@ -2150,6 +2163,8 @@ function ConfigUI.Refresh()
 
 	local p = Selected()
 	local hasPreset = p ~= nil
+	-- the search's list kept up to date (another preset: other greyed lines)
+	if f.search and f.search:IsShown() then ConfigUI.UpdateSearch() end
 	for _, w in ipairs({ f.presetIcon, f.linkBtn, f.mode, f.statePill, f.activation, f.itemsTitle, f.statsInfo, f.add, f.cost,
 		f.itemBox, f.itemAdd, f.itemsPanel, f.bankSeen, f.shopOpen }) do
 		w:SetShown(hasPreset)
