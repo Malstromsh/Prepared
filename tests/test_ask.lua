@@ -25,7 +25,7 @@ function RUN()
 	-- then two tips: Auto / Off / Always (not here: the tracker hidden), then Prepare
 	local tips = ns.Tips.box
 	check(tips and tips:IsShown() and ns.Tips.current.target == f.mode, "a tip on Auto / Off / Always")
-	check(tips.text.text:find("does not turn on here") and tips.text.text:find("Dungeon"), "where it turns on, and not here: " .. tips.text.text)
+	check(tips.text.text:find("does not turn on here") and tips.text.text:find("click .-%[Always%]") and tips.text.text:find("Dungeon"), "where it turns on, and not here: " .. tips.text.text)
 	check(tips.text.text:find("Off.-: never turns on by itself") and tips.text.text:find("Always.-: on everywhere"), "each button, then what it does")
 	check(tips.glow:IsShown(), "the buttons lit")
 	eq(tips.next.text, "Next", "Next")

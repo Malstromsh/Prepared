@@ -685,7 +685,7 @@ function ConfigUI.FirstTips(p)
 		L["%s: on everywhere, whatever the conditions."]:format(Name(L["Always"])),
 	}
 	if ns.Presets.Active() ~= p then
-		modes[#modes + 1] = W.Color(ORANGE, L["It does not turn on here, so the tracker stays hidden. Always shows it at once."])
+		modes[#modes + 1] = W.Color(ORANGE, L["It does not turn on here, so the tracker stays hidden. To see it now, click %s."]:format("|r" .. Name(L["Always"]) .. "|cffff9933"))
 	end
 	ns.Tips.Show(f, {
 		{ target = f.mode, side = "below", text = table.concat(modes, "\n") },

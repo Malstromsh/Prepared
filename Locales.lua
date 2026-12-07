@@ -759,7 +759,7 @@ ns.AddLocale("frFR", {
 	["%s: never turns on by itself."] = "%s : ne s'active jamais tout seul.",
 	["%s: on everywhere, whatever the conditions."] = "%s : actif partout, quelles que soient les conditions.",
 	["%s: before a raid, the list of what to bring, from your bank, the auction house or your other characters."] = "%s : avant un raid, la liste de ce qu'il faut emporter, depuis la banque, l'HV ou les autres personnages.",
-	["It does not turn on here, so the tracker stays hidden. Always shows it at once."] = "Ici, il ne s'active pas : le tracker reste caché. Toujours l'affiche tout de suite.",
+	["It does not turn on here, so the tracker stays hidden. To see it now, click %s."] = "Ici, il ne s'active pas : le tracker reste caché. Pour le voir maintenant, cliquer sur %s.",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",
