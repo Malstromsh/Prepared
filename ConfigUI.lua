@@ -674,18 +674,33 @@ end
 function ConfigUI.FirstTips(p)
 	local f = ConfigUI.frame
 	if not (f and p and ns.Tips) then return end
+	ns.settings.tipsSeen = true
 	local where = ns.Context.IsAny(p.cond) and L["Anywhere"] or (ns.Context.DescribeCond(p.cond):gsub(", ", " · "))
-	local modes
-	if ns.Presets.Active() == p then
-		modes = L["Auto: it turns on by itself where you chose (%s). Off: never by itself. Always: everywhere, until Auto or Off."]:format(where)
-	else
-		modes = L["Auto: it turns on by itself where you chose (%s). Not here: the tracker stays hidden. To use it now: Always."]:format(where)
+	local function Name(label) return W.Color("ffd100", label) end
+	-- each button, then what it does; where it is not on now, why nothing shows
+	local modes = {
+		L["%s: turns on by itself where you chose (%s)."]:format(Name(L["Auto"]), where),
+		L["%s: never turns on by itself."]:format(Name(L["Off"])),
+		L["%s: on everywhere, whatever the conditions."]:format(Name(L["Always"])),
+	}
+	if ns.Presets.Active() ~= p then
+		modes[#modes + 1] = W.Color(ORANGE, L["It does not turn on here, so the tracker stays hidden. Always shows it at once."])
 	end
 	ns.Tips.Show(f, {
-		{ target = f.mode, side = "below", text = modes },
+		{ target = f.mode, side = "below", text = table.concat(modes, "\n") },
 		{ target = f.shopOpen, side = "above",
-			text = L["Before a raid: Prepare lists what to bring, from your bank, the auction house or your other characters."] },
+			text = L["%s: before a raid, the list of what to bring, from your bank, the auction house or your other characters."]:format(Name(L["Prepare"])) },
 	})
+end
+
+-- The tips, once for everyone (those who made a preset before them too):
+-- the first time the editor shows a preset.
+function ConfigUI.MaybeTips()
+	local f = ConfigUI.frame
+	if ns.settings.tipsSeen or not f or ConfigUI.page ~= 1 then return end
+	if f.ask and f.ask:IsShown() then return end
+	local p = ConfigUI.selected and ns.Presets.Get(ConfigUI.selected)
+	if p and not p.unset then ConfigUI.FirstTips(p) end
 end
 
 -- The answer ticked while the question is open, for the Activation
@@ -1846,7 +1861,7 @@ function ConfigUI.Create()
 		for _, child in ipairs({ holder.slider, holder.minus, holder.plus }) do child:SetFrameLevel(level + 3) end
 	end
 	RaiseSlider()
-	f:SetScript("OnShow", function() RaiseSlider(); ConfigUI.Refresh(); ConfigUI.SettingsShownChanged() end)
+	f:SetScript("OnShow", function() RaiseSlider(); ConfigUI.Refresh(); ConfigUI.SettingsShownChanged(); ConfigUI.MaybeTips() end)
 	f:SetScript("OnHide", function() ConfigUI.SettingsShownChanged() end)
 	f.header = CreateHeader(f)
 

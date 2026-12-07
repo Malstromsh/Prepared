@@ -25,7 +25,8 @@ function RUN()
 	-- then two tips: Auto / Off / Always (not here: the tracker hidden), then Prepare
 	local tips = ns.Tips.box
 	check(tips and tips:IsShown() and ns.Tips.current.target == f.mode, "a tip on Auto / Off / Always")
-	check(tips.text.text:find("Not here") and tips.text.text:find("Dungeon"), "where it turns on, and not here: " .. tips.text.text)
+	check(tips.text.text:find("does not turn on here") and tips.text.text:find("Dungeon"), "where it turns on, and not here: " .. tips.text.text)
+	check(tips.text.text:find("Off.-: never turns on by itself") and tips.text.text:find("Always.-: on everywhere"), "each button, then what it does")
 	check(tips.glow:IsShown(), "the buttons lit")
 	eq(tips.next.text, "Next", "Next")
 	tips.next:Click()
@@ -51,6 +52,15 @@ function RUN()
 	ns.ConfigUI.AskActivation(q)
 	f.ask.ok:Click()
 	check(q.auto and q.cond.instance.raid and not q.cond.instance.dungeon, "raids")
+	-- someone with presets from before the tips: shown once, as the editor opens
+	ns.settings.tipsSeen = nil
+	ns.Tips.Hide()
+	ns.ConfigUI.selected = q.id -- set (a preset still to set gets the dropdown's pulse instead)
+	f:Hide(); f:Show()
+	check(ns.Tips.box:IsShown() and ns.settings.tipsSeen, "shown once to those with presets already")
+	ns.Tips.Hide()
+	f:Hide(); f:Show()
+	check(not ns.Tips.box:IsShown(), "not twice")
 	-- /prep tips: again, on the preset shown
 	ns.Tips.Hide()
 	ns.Commands.Run("tips")
