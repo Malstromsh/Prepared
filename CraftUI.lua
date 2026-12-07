@@ -293,11 +293,11 @@ local function Create()
 		b:SetScript("OnEnter", function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_TOP")
 			if not self:IsEnabled() then
-				GameTooltip:SetText(L["Open the auction house to search."], 1, 1, 1, true)
+				GameTooltip:SetText(L["Open the auction house to search."], 1, 1, 1, 1, true)
 			elseif self == f.searchItem and #CraftUI.SameBuffList(f.id) > 0 then
-				GameTooltip:SetText(L["With the foods giving the same buff."], 1, 1, 1, true)
+				GameTooltip:SetText(L["With the foods giving the same buff."], 1, 1, 1, 1, true)
 			else
-				GameTooltip:SetText(L["The ones you lack, with the counts (all of them when none is missing)."], 1, 1, 1, true)
+				GameTooltip:SetText(L["The ones you lack, with the counts (all of them when none is missing)."], 1, 1, 1, 1, true)
 			end
 			GameTooltip:Show()
 		end)

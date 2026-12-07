@@ -220,6 +220,14 @@ UIParent = CreateFrame("Frame", "UIParent")
 CharacterFrame = CreateFrame("Frame", "CharacterFrame", UIParent)
 CharacterFrame.shown = false
 GameTooltip = CreateFrame("GameTooltip", "GameTooltip")
+-- the game's checks: SetText(text, r, g, b, alpha, wrap), the alpha a number
+local setText = GameTooltip.SetText
+function GameTooltip:SetText(text, r, g, b, a, ...)
+	for i, v in ipairs({ r or 0, g or 0, b or 0, a or 0 }) do
+		if type(v) ~= "number" then error("bad argument #" .. (i + 1) .. " to 'SetText'", 2) end
+	end
+	return setText(self, text, r, g, b, a, ...)
+end
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, msg) table.insert(WOW.chat, msg) end }
 SlashCmdList = {}
 function RegisterStateDriver(f, state, cond) f.stateDriver = cond end

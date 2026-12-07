@@ -72,6 +72,8 @@ function RUN()
 	check(names["Smoked Desert Dumplings"] and names["Bear Bruscitti"] and names["Steaming Stag Steak"], "the three foods searched")
 	eq(f.id, DUMPLINGS, "the window on it")
 	searched = nil
+	f.searchItem.scripts.OnEnter(f.searchItem)
+	f.searchReagents.scripts.OnEnter(f.searchReagents)
 	f.searchItem:Click()
 	eq(#searched, #list, "Search the consumable: with the same buff ones")
 end
