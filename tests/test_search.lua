@@ -23,6 +23,37 @@ function RUN()
 	check(#found >= 1 and found[1].id == 13452, "the French name found")
 	C_Item.GetItemNameByID = nameByID
 
+	-- smarter: every word in the name, the kind or the stats
+	local function Has(list, id) for _, c in ipairs(list) do if c.id == id then return true end end end
+	local function All(list, test) for _, c in ipairs(list) do if not test(c) then return false end end return #list > 0 end
+	local S = ns.Catalog.Search
+	found = S("elixir str", 30)
+	check(All(found, function(c) return c.k == "elixir" and (c.s or ""):find("Strength") end), "elixir str: Strength elixirs only")
+	check(Has(found, 9206), "Elixir of Giants among them")
+	found = S("food agi", 40)
+	check(Has(found, 250069) and Has(found, 250072), "food agi: Flank au Poivre and Swiftstrike Steak")
+	check(All(found, function(c) return c.k == "food" end), "food agi: foods only")
+	found = S("sp", 40)
+	check(Has(found, 13454) or #found > 0, "sp: something")
+	check(Has(S("elixir sp", 40), 13454), "elixir sp: Greater Arcane Elixir")
+	for _, c in ipairs(S("elixir sp", 40)) do
+		check(c.k == "elixir" and (c.s or ""):lower():find("spell power"), "elixir sp: spell power, not spirit: " .. c.n)
+	end
+	found = S("flask", 20)
+	check(Has(found, 13510), "flask: the Flask of the Titans")
+	found = S("potion fire", 20)
+	check(Has(found, 6049), "potion fire: Fire Protection Potion")
+	-- the names first, as before
+	found = S("mongoose")
+	eq(found[1].id, 13452, "mongoose: the Mongoose first")
+	eq(S("mong")[1].id, 13452, "mong: as before")
+	found = S("str", 30)
+	check(found[1].n:lower():find("str"), "str: names holding it first (" .. found[1].n .. ")")
+	eq(#S("zz qq"), 0, "nothing for nonsense")
+	-- the client's words: French stat and kind labels
+	found = S("élixirs force", 30)
+	check(All(found, function(c) return c.k == "elixir" end) or #found == 0, "French words: no wrong kind")
+
 	local p = ns.Presets.New("Raid")
 	ns.ConfigUI.Toggle()
 	ns.ConfigUI.selected = p.id

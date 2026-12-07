@@ -46,9 +46,10 @@ local TREE_ROLES = {
 local byId, byName = {}, {}
 Catalog.byId = byId
 local sameBuff -- Catalog.SameBuff's foods by what they give, built when asked
+local searchIndex -- Catalog.Search's words of each consumable, built when asked
 
 function Catalog.Build()
-	sameBuff = nil
+	sameBuff, searchIndex = nil, nil
 	wipe(byId)
 	wipe(byName)
 	for _, c in ipairs(ns.CONSUMABLES or {}) do
@@ -97,14 +98,83 @@ function Catalog.SameBuff(id)
 	return out
 end
 
+-- Words of the kinds, beside their labels (English and the client's):
+-- what a player types for them.
+local KIND_WORDS = {
+	elixir = { "elixir" }, flask = { "flask" }, food = { "food", "meal" }, scroll = { "scroll" },
+	potion = { "potion", "pot" }, weapon = { "stone", "oil", "weightstone", "sharpening" },
+	imbue = { "poison", "imbue" }, conjured = { "rune", "tea" }, explosive = { "bomb", "explosive" },
+	bandage = { "bandage" },
+}
+-- Short words for the stats: the whole word typed means the stat, no
+-- more (sp is spell power, not spirit).
+local STAT_ABBR = {
+	str = "strength", agi = "agility", sta = "stamina", stam = "stamina", int = "intellect", spi = "spirit",
+	ap = "attack power", rap = "ranged attack power", sp = "spell power", mp5 = "mana per 5 sec",
+	hp5 = "health per 5 sec", res = "resistance", resist = "resistance", dmg = "damage",
+}
+
+-- Each consumable's words of its kind and its stats (built when first
+-- searched, again after Build).
+local function SearchIndex()
+	if searchIndex then return searchIndex end
+	searchIndex = {}
+	for _, c in ipairs(ns.CONSUMABLES or {}) do
+		local kinds, stats = {}, {}
+		local function addWords(list, text)
+			for word in tostring(text or ""):lower():gmatch("[^%s&,]+") do list[#list + 1] = word end
+		end
+		for _, w in ipairs(KIND_WORDS[c.k] or {}) do kinds[#kinds + 1] = w end
+		addWords(kinds, c.k)
+		addWords(kinds, Catalog.KIND_LABEL[c.k])
+		for _, label in ipairs(Catalog.StatLabels(c)) do
+			stats[#stats + 1] = label:lower()
+			local translated = L[label]
+			if translated and translated ~= label then stats[#stats + 1] = translated:lower() end
+		end
+		searchIndex[c.id] = { kinds = kinds, stats = stats }
+	end
+	return searchIndex
+end
+
+local function StartsWord(phrase, word)
+	if phrase:sub(1, #word) == word then return true end
+	return phrase:find(" " .. word, 1, true) ~= nil
+end
+
+-- How a word typed matches a consumable: "name", "kind", "stat" or nil.
+local function WordMatch(c, entry, word, en, local_)
+	local abbr = STAT_ABBR[word]
+	-- a stat's short word is that stat ("sp" is not in "Spirit")
+	if not abbr and (en:find(word, 1, true) or (local_ and local_:find(word, 1, true))) then return "name" end
+	for _, k in ipairs(entry.kinds) do
+		if k:sub(1, #word) == word then return "kind" end
+	end
+	for _, s in ipairs(entry.stats) do
+		if abbr then
+			if s:find(abbr, 1, true) then return "stat" end
+		elseif StartsWord(s, word) then
+			return "stat"
+		end
+	end
+end
+
 -- The consumables whose name holds the text typed (its English name, or
 -- its name in the client's language once the game has it), the ones that
--- start with it first, then by level: at most max. Each keystroke: a pass
--- over a few hundred names, no request to the game (no item loading).
+-- start with it first, then by level; then those where every word typed
+-- is in the name, the kind or the stats ("elixir str": the Strength
+-- elixirs), those naming the kind first: at most max. Each keystroke: a
+-- pass over a few hundred consumables, no request to the game (no item
+-- loading).
 function Catalog.Search(text, max)
 	text = type(text) == "string" and text:lower():gsub("^%s+", ""):gsub("%s+$", "") or ""
 	if #text < 2 then return {} end
-	local first, rest = {}, {}
+	local words = {}
+	for word in text:gmatch("%S+") do
+		if #word >= 2 then words[#words + 1] = word end
+	end
+	local index = #words > 0 and SearchIndex() or {}
+	local first, rest, byKind, byStat = {}, {}, {}, {}
 	local nameByID = C_Item and C_Item.GetItemNameByID
 	for _, c in ipairs(ns.CONSUMABLES or {}) do
 		if not Catalog.IsHealthstone(c.id) and (Catalog.Equivalents(c.id)[1] == c.id) then
@@ -115,6 +185,15 @@ function Catalog.Search(text, max)
 				first[#first + 1] = c
 			elseif en:find(text, 1, true) or (local_ and local_:find(text, 1, true)) then
 				rest[#rest + 1] = c
+			elseif #words > 0 and index[c.id] then
+				-- every word somewhere: the name, the kind, the stats
+				local kind, all = false, true
+				for _, word in ipairs(words) do
+					local how = WordMatch(c, index[c.id], word, en, local_)
+					if not how then all = false break end
+					kind = kind or how == "kind"
+				end
+				if all then table.insert(kind and byKind or byStat, c) end
 			end
 		end
 	end
@@ -124,8 +203,10 @@ function Catalog.Search(text, max)
 	end
 	table.sort(first, byLevel)
 	table.sort(rest, byLevel)
+	table.sort(byKind, byLevel)
+	table.sort(byStat, byLevel)
 	local out = {}
-	for _, list in ipairs({ first, rest }) do
+	for _, list in ipairs({ first, rest, byKind, byStat }) do
 		for _, c in ipairs(list) do
 			if #out >= (max or 10) then return out end
 			out[#out + 1] = c
