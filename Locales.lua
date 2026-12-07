@@ -206,7 +206,6 @@ ns.AddLocale("frFR", {
 	["Add consumable"] = "Ajouter un consommable",
 	["Add"] = "Ajouter",
 	["No consumable yet: Add consumable, or drop an item here."] = "Aucun consommable pour l'instant : Ajouter un consommable, ou déposez un objet ici.",
-	["Open this window any time with /prep, or the gear on the tracker."] = "Ouvrez cette fenêtre à tout moment avec /prep, ou l'engrenage du tracker.",
 	["Prepare"] = "Préparer",
 	["The tracker lists this preset's consumables with what is missing and where to find it: bank, mail, your other characters, or to get. Until you stop or enter an instance."] = "Le tracker liste les consommables de ce preset avec ce qui manque et où le trouver : banque, courrier, vos autres personnages, ou à obtenir. Jusqu'à ce que vous arrêtiez ou entriez dans une instance.",
 	["Drag to resize"] = "Glisser pour redimensionner",
@@ -620,7 +619,6 @@ ns.AddLocale("frFR", {
 	["Prices come from Auctionator's last scan, or from the vendor once you open its window."] = "Les prix viennent du dernier scan d'Auctionator, ou du marchand une fois sa fenêtre ouverte.",
 	["Not bought (farmed or conjured): %s"] = "Pas acheté (farmé ou invoqué) : %s",
 	["prices unknown"] = "prix inconnus",
-	["Cost"] = "Coût",
 	["nothing to buy"] = "rien à acheter",
 	["healthstones are not in presets: the Raid buffs tab expects one when a warlock is in the group."] = "les pierres de soins ne vont pas dans les presets : l'onglet Buffs de raid en attend une quand un démoniste est dans le groupe.",
 	["Runes, gems & tea"] = "Runes, gemmes et thé",
@@ -734,6 +732,7 @@ ns.AddLocale("frFR", {
 	["The cog: its settings."] = "La roue dentée : ses réglages.",
 	["Turn it off on this character"] = "Le désactiver sur ce personnage",
 	["Back with /prep button, or in the Settings tab (Show the rebuff button on this character)."] = "Il revient avec /prep button, ou dans l'onglet Réglages (Afficher le bouton de rebuff sur ce personnage).",
+	["Open this window any time with /prep, or a click on the tracker's title."] = "Ouvrez cette fenêtre à tout moment avec /prep, ou d'un clic sur le titre du tracker.",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",

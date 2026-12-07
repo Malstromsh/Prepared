@@ -1961,10 +1961,9 @@ function ConfigUI.Create()
 	f.cost:SetHeight(20)
 	f.cost:SetPoint("LEFT", f.footer, "LEFT", 10, 0)
 	f.cost:EnableMouse(true)
-	f.cost.title = W.Text(f.cost, "GameFontNormal", L["Cost"])
-	f.cost.title:SetPoint("LEFT")
+	-- no title: per buff, per death, per hour with coins says it is a cost
 	f.cost.text = W.Text(f.cost, "GameFontHighlight", "")
-	f.cost.text:SetPoint("LEFT", f.cost.title, "RIGHT", 8, 0)
+	f.cost.text:SetPoint("LEFT")
 	f.cost.text:SetPoint("RIGHT")
 	if f.cost.text.SetJustifyH then f.cost.text:SetJustifyH("LEFT") end
 	if f.cost.text.SetWordWrap then f.cost.text:SetWordWrap(false) end
@@ -1972,7 +1971,7 @@ function ConfigUI.Create()
 	f.cost:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	-- the bank not seen yet on this character: its stock is not counted
 	f.bankSeen = W.Text(f.footer, "GameFontDisableSmall")
-	f.footHint = W.Text(f.footer, "GameFontDisableSmall", L["Open this window any time with /prep, or the gear on the tracker."])
+	f.footHint = W.Text(f.footer, "GameFontDisableSmall", L["Open this window any time with /prep, or a click on the tracker's title."])
 	f.footHint:SetPoint("LEFT", f.footer, "LEFT", 10, 0)
 	-- Prepare: the tracker lists what to get for this preset (a bag beside
 	-- the word)
