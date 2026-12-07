@@ -2475,6 +2475,8 @@ function ConfigUI.Refresh()
 
 	f.cost.text:SetText(ConfigUI.CostText(p))
 	f.bags.text:SetText(ConfigUI.BagsText(p))
+	-- a frame without a width has no rect, and WoW draws none of its text
+	f.bags:SetWidth(math.max(1, f.bags.text:GetStringWidth() or 0))
 	f.bankSeen:SetText(ns.char.bankSeen and "" or W.Color(ORANGE, L["open your bank once to count it"]))
 end
 
