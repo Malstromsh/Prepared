@@ -2283,7 +2283,6 @@ end
 
 -- The bag room, after the costs: "Bags +4" (red: 4 slots short), "Bags
 -- just fits" (gold), "Bags 3 free" (green: free after taking all).
-local BAG_TIP_LINES = 6
 local BAG_ICON = "|TInterface\\Icons\\INV_Misc_Bag_08:" .. FOOTER_ICON .. ":" .. FOOTER_ICON .. ":0:0:64:64:5:59:5:59|t"
 function ConfigUI.BagsText(p)
 	local room = ns.Stock.BagRoom(p)
@@ -2305,39 +2304,12 @@ function ConfigUI.BagsTooltip(owner)
 	GameTooltip:AddLine(L["What you carry counts, not the bank or the mail."], 1, 1, 1, true)
 	if room.free then
 		local left = room.free - room.extra
-		GameTooltip:AddLine(" ")
-		GameTooltip:AddDoubleLine(L["Slots to fill"], tostring(room.extra), 1, 0.82, 0, 1, 1, 1)
-		GameTooltip:AddDoubleLine(L["Free now"], tostring(room.free), 1, 0.82, 0, 1, 1, 1)
 		if left < 0 then
 			GameTooltip:AddLine(L["%d slots short: put some items in the bank first."]:format(-left), 1, 0.3, 0.3, true)
 		elseif left == 0 then
 			GameTooltip:AddLine(L["Just fits: no slot left."], 1, 0.82, 0, true)
 		else
 			GameTooltip:AddLine(L["%d slots left once all is taken."]:format(left), 0.4, 0.87, 0.4, true)
-		end
-		-- kept short: the consumables taking the most new slots, the rest summed
-		local list = {}
-		for _, it in ipairs(room.items) do
-			local more = it.slots - it.used
-			if more > 0 then list[#list + 1] = { id = it.id, more = more } end
-		end
-		table.sort(list, function(a, b)
-			if a.more ~= b.more then return a.more > b.more end
-			return a.id < b.id
-		end)
-		local shown, rest, restSlots = 0, 0, 0
-		for _, it in ipairs(list) do
-			if shown < BAG_TIP_LINES and it.more > 1 then
-				if shown == 0 then GameTooltip:AddLine(" ") end
-				shown = shown + 1
-				GameTooltip:AddDoubleLine(ns.Catalog.Name(it.id), "+" .. it.more, 1, 1, 1, 1, 1, 1)
-			else
-				rest, restSlots = rest + 1, restSlots + it.more
-			end
-		end
-		if rest > 0 then
-			if shown == 0 then GameTooltip:AddLine(" ") end
-			GameTooltip:AddDoubleLine(L["%d other consumables"]:format(rest), "+" .. restSlots, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7)
 		end
 	end
 	if #room.unknown > 0 then
@@ -2354,7 +2326,6 @@ function ConfigUI.CostTooltip(owner)
 	local cost = ns.Auction.PresetCost(p)
 	GameTooltip:SetOwner(owner, "ANCHOR_TOP")
 	GameTooltip:SetText(L["What this preset costs"])
-	GameTooltip:AddLine(L["A full buff: one of each. A death: what it takes away (the flask and what is on the weapon stay). An hour: each buff as often as it runs out."], 1, 1, 1, true)
 	local m = ns.Auction.Money
 	if #cost.lines > 0 then
 		GameTooltip:AddLine(" ")
@@ -2362,7 +2333,14 @@ function ConfigUI.CostTooltip(owner)
 		GameTooltip:AddDoubleLine(L["A death"], m(cost.death), 1, 0.82, 0, 1, 1, 1)
 		GameTooltip:AddDoubleLine(L["An hour"], m(cost.hour), 1, 0.82, 0, 1, 1, 1)
 		GameTooltip:AddLine(" ")
-		for _, line in ipairs(cost.lines) do
+		-- the dearest first
+		local lines = {}
+		for i, line in ipairs(cost.lines) do lines[i] = line end
+		table.sort(lines, function(a, b)
+			if a.price ~= b.price then return a.price > b.price end
+			return a.id < b.id
+		end)
+		for _, line in ipairs(lines) do
 			local where = (line.source == "vendor" and L["vendor"]) or (line.source == "handin" and L["its parts"]) or L["auction"]
 			GameTooltip:AddDoubleLine(ns.Catalog.Name(line.id) .. W.Color(GREY, " (" .. where .. ", " .. math.floor(line.length / 60 + 0.5) .. " min)"),
 				m(line.price), 1, 1, 1, 1, 1, 1)

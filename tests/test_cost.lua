@@ -51,7 +51,16 @@ function RUN()
 	cost = ns.Auction.PresetCost(p)
 	eq(#cost.unknown, 1, "the scroll without a price")
 	check(not ns.ConfigUI.CostText(p):find("%+"), "no + when a price is missing (its tooltip lists them)")
+	-- its tooltip: the dearest first, whatever the preset's order
+	local names = {}
+	local add = GameTooltip.AddDoubleLine
+	GameTooltip.AddDoubleLine = function(_, l) names[#names + 1] = l end
+	ns.ConfigUI.selected = p.id
 	ns.ConfigUI.CostTooltip(WOW.Stub)
+	GameTooltip.AddDoubleLine = add
+	local order = table.concat(names, "|")
+	local flask, stew = order:find(ns.Catalog.Name(TITANS), 1, true), order:find(ns.Catalog.Name(STEW), 1, true)
+	check(flask and stew and flask < stew, "the flask (10g) before the stew (50s): " .. order)
 
 	-- a disabled item is not counted
 	p.items[1].off = true

@@ -37,9 +37,8 @@ function RUN()
 	GameTooltip.AddDoubleLine = function(_, l, r) lines[#lines + 1] = l .. "=" .. r end
 	f.bags.scripts.OnEnter(f.bags)
 	check(GameTooltip:IsShown(), "its tooltip")
-	-- short: those taking 2 slots or more by name, the others summed
+	-- short: no list of the consumables, the answer only
 	local text = table.concat(lines, "|")
-	check(text:find("Flask of the Titans=%+2"), "the flask by name: " .. text)
-	check(text:find("2 other consumables=%+2"), "the rest summed: " .. text)
-	check(not text:find("Stew="), "a single slot is not listed")
+	check(text:find("3 slots left once all is taken"), "the answer: " .. text)
+	check(not text:find("Flask of the Titans"), "no list: " .. text)
 end
