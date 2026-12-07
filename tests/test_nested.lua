@@ -106,4 +106,17 @@ function RUN()
 	check(f.canMake.left.text:find("6 each time"), "the window says it")
 	C.Open(FREE_ACTION)
 	check(not f.canMake.left.text:find("each time"), "not for a craft")
+
+	-- the Jujus: Witch Doctor Mau'ari's, 3 E'ko for 3 (Juju Power: Winterfall E'ko)
+	local JUJU, EKO = 12451, 12431
+	r = ns.RECIPES[JUJU]
+	check(r[1] == 0 and r[2][1] == EKO and r[2][2] == 3 and r[3] == 3 and r[4] == 4802, "Juju Power: 3 Winterfall E'ko, quest 4802")
+	check(ns.RECIPES[12460][2][1] == 12436 and ns.RECIPES[12450][2][1] == 12430, "Juju Might: Frostmaul E'ko; Juju Flurry: Frostsaber E'ko")
+	have[EKO], ah[EKO] = 10, 1500
+	plan = C.Plan(JUJU, 6)
+	eq(plan.canMake, 9, "10 E'ko: 3 hand-ins, 9 Jujus")
+	eq(A.CraftCost(JUJU).each, 1500, "a Juju: an E'ko")
+	C.Open(JUJU)
+	check(f.canMake.left.text:find("3 each time"), "the window says it")
+	check(f.reagents[1].left.text:find("Winterfall E'ko") or f.reagents[1].left.text:find(tostring(EKO)) or f.reagents[1].left.text:find("^6 "), "its E'ko listed: " .. tostring(f.reagents[1].left.text))
 end

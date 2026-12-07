@@ -45,6 +45,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 QUESTS = {
     # Un'Goro's pylons, repeatable: 10 red and 10 yellow Power Crystals
     11566: ([[11186, 10], [11188, 10]], 6, 4385),  # Crystal Charge
+    # Witch Doctor Mau'ari (Everlook), repeatable: 3 E'ko for 3 Jujus, the
+    # E'ko looted in Winterspring with the Cache of Mau'ari in the bags
+    12450: ([[12430, 3]], 3, 4801),  # Juju Flurry: Frostsaber E'ko
+    12451: ([[12431, 3]], 3, 4802),  # Juju Power: Winterfall E'ko
+    12455: ([[12432, 3]], 3, 4803),  # Juju Ember: Shardtooth E'ko
+    12457: ([[12434, 3]], 3, 4804),  # Juju Chill: Chillwind E'ko
+    12459: ([[12435, 3]], 3, 4805),  # Juju Escape: Ice Thistle E'ko
+    12460: ([[12436, 3]], 3, 4806),  # Juju Might: Frostmaul E'ko
+    12458: ([[12433, 3]], 3, 4807),  # Juju Guile: Wildkin E'ko
 }
 
 
@@ -70,7 +79,7 @@ def main():
     print("-- Source: Wowhead's WoW Forever database, https://www.wowhead.com/forever")
     print("-- [item] = { skill line, { reagent, count, reagent, count, ... }, made per craft (1 if absent) }:")
     print("-- the consumables, and the reagents that are made themselves (Blackmouth Oil); a quest's")
-    print("-- hand-in: skill line 0, the quest's ID last (Crystal Charge)")
+    print("-- hand-in: skill line 0, the quest's ID last (Crystal Charge, the Jujus)")
     print("local _, ns = ...")
     print("ns.RECIPES = {")
     print("\n".join(out))

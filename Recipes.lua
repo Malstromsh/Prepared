@@ -2,7 +2,7 @@
 -- Source: Wowhead's WoW Forever database, https://www.wowhead.com/forever
 -- [item] = { skill line, { reagent, count, reagent, count, ... }, made per craft (1 if absent) }:
 -- the consumables, and the reagents that are made themselves (Blackmouth Oil); a quest's
--- hand-in: skill line 0, the quest's ID last (Crystal Charge)
+-- hand-in: skill line 0, the quest's ID last (Crystal Charge, the Jujus)
 local _, ns = ...
 ns.RECIPES = {
 	[118]={129,{3371,1,2678,1,2447,1}},
@@ -325,4 +325,11 @@ ns.RECIPES = {
 	[274976]={185,{769,2,2678,1}},
 	[286152]={185,{13890,1,3713,1}},
 	[11566]={0,{11186,10,11188,10},6,4385}, -- a quest's hand-in
+	[12450]={0,{12430,3},3,4801}, -- a quest's hand-in
+	[12451]={0,{12431,3},3,4802}, -- a quest's hand-in
+	[12455]={0,{12432,3},3,4803}, -- a quest's hand-in
+	[12457]={0,{12434,3},3,4804}, -- a quest's hand-in
+	[12458]={0,{12433,3},3,4807}, -- a quest's hand-in
+	[12459]={0,{12435,3},3,4805}, -- a quest's hand-in
+	[12460]={0,{12436,3},3,4806}, -- a quest's hand-in
 }
