@@ -578,8 +578,23 @@ local function PrepHow(d)
 	return table.concat(parts, W.Color(GREY, ", "))
 end
 
+-- The count of a line being prepared, colored by the hardest part of what
+-- is missing: green all in the bags, orange all yours elsewhere (bank,
+-- mail, another character), blue to farm or to ask for, red to buy.
+local HOW_RANK = { get = 3, ask = 2, farm = 2 }
+function TrackerUI.PrepCountColor(d)
+	if d.need <= 0 then return GREEN end
+	local worst, worstRank = nil, 0
+	for _, h in ipairs(d.how or {}) do
+		local rank = HOW_RANK[h[2]] or 1
+		if rank > worstRank then worst, worstRank = h[2], rank end
+	end
+	if worstRank == 0 then return RED end -- missing, nowhere known
+	return worstRank >= 2 and HOW_COLORS[worst] or ORANGE
+end
+
 local function RowRight(d, now)
-	if d.prep then return W.Color(d.need > 0 and RED or GREEN, d.bags .. "/" .. d.want) end
+	if d.prep then return W.Color(TrackerUI.PrepCountColor(d), d.bags .. "/" .. d.want) end
 	if d.state == "stock" or d.state == "unknown" then
 		local want = d.entry.want or 0
 		return W.Color(d.bags < want and RED or GREY, want > 0 and (d.bags .. "/" .. want) or ("x" .. d.bags))
