@@ -26,6 +26,26 @@ function RUN()
 		end
 		return n, more
 	end
+	-- the line open in Craft or buy: in preparing's color, while it is
+	local function OpenRows()
+		local n, id = 0, nil
+		for _, r in ipairs(t.rows) do if r:IsShown() and r.open:IsShown() then n = n + 1; id = r.data.id end end
+		return n, id
+	end
+	eq(OpenRows(), 0, "no window: no line")
+	local made = {}
+	for _, r in ipairs(t.rows) do
+		if r:IsShown() and r.data and r.data.id and ns.RECIPES[r.data.id] and #made < 2 then made[#made + 1] = r.data.id end
+	end
+	eq(#made, 2, "two lines with a recipe")
+	ns.CraftUI.Open(made[1])
+	local n1, id1 = OpenRows()
+	check(n1 == 1 and id1 == made[1], "its line, in blue")
+	ns.CraftUI.Open(made[2])
+	local _, id2 = OpenRows()
+	eq(id2, made[2], "another one opened: its line")
+	ns.CraftUI.frame:Hide()
+	eq(OpenRows(), 0, "closed: none")
 	-- preparing's own color: the line along the top, the tag, the button
 	check(t.accent:IsShown() and t.tag:IsShown(), "preparing: its line and its tag")
 	check(t.prepBtn:GetText():find("6fa8ff"), "its button's text in its color")

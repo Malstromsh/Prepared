@@ -27,6 +27,12 @@ local function CreateRow(parent, i)
 	local row = CreateFrame("Button", nil, parent)
 	row:SetSize(Inner(), ROW_HEIGHT)
 	row:SetPoint("TOPLEFT", parent.content, "TOPLEFT", 0, -(i - 1) * ROW_HEIGHT)
+	-- preparing: the line open in Craft or buy, in preparing's color (gold
+	-- is the mouse over)
+	row.open = row:CreateTexture(nil, "BACKGROUND")
+	row.open:SetAllPoints(row)
+	row.open:SetColorTexture(PREP_RGB[1], PREP_RGB[2], PREP_RGB[3], 0.22)
+	row.open:Hide()
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	-- compact mode: the time left swept over the icon (the time is written
@@ -873,9 +879,12 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		end)
 	end
 	if scrollInfo or f.scrollBar then DrawScrollBar(f, scrollInfo) end
+	local craft = ns.CraftUI and ns.CraftUI.frame
+	local openId = craft and craft:IsShown() and craft.id
 	for i, d in ipairs(slots) do
 		local row = f.rows[i] or CreateRow(f, i)
 		f.rows[i] = row
+		row.open:SetShown(openId ~= nil and type(d) == "table" and d.prep and d.id == openId or false)
 		row.prepCols = type(d) == "table" and d.prep or false
 		if row.prepCols then row.sub:SetText(PrepHow(d)) end
 		if type(d) == "string" then
