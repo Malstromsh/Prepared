@@ -31,6 +31,7 @@ local function PreClick(self, _, down)
 		return
 	end
 	local usable = d and not d.raid and not d.prep and d.bags > 0
+		and not (ns.Rebuff.MealWouldRemove() and ns.Rebuff.IsMeal(d)) -- the chili: eaten by hand
 	self:SetAttribute("type1", usable and "macro" or nil)
 	self:SetAttribute("macrotext1", usable and ns.Rebuff.Macro(d) or nil)
 	if usable then ns.Rebuff.lastId, ns.Rebuff.lastAt = d.id, GetTime() end
@@ -52,7 +53,12 @@ local function CreateButton(i)
 		if onEnter then onEnter(row) end
 		local d = row and row.data
 		if d and not d.raid and not d.prep and d.bags > 0 then
-			GameTooltip:AddLine(L["Click: use it"], 0.4, 0.87, 0.4)
+			local chili = ns.Rebuff.MealWouldRemove()
+			if chili and ns.Rebuff.IsMeal(d) then
+				GameTooltip:AddLine(L["Eating would remove %s: eat it yourself if you want the food buff."]:format(ns.Catalog.Name(chili)), 1, 0.6, 0.2, true)
+			else
+				GameTooltip:AddLine(L["Click: use it"], 0.4, 0.87, 0.4)
+			end
 			GameTooltip:Show()
 		end
 	end)

@@ -40,6 +40,19 @@ Rebuff.PHASE_TEXT = { L["instant buff, before eating"], L["weapon (stand still)"
 -- food): after the meal, never before it. Dragonbreath Chili.
 local AFTER_MEAL = { [12217] = true }
 Rebuff.AFTER_MEAL = AFTER_MEAL
+
+-- The consumable among those whose buff is on and that a meal would remove
+-- (its id), else nil: the meal is then the player's to choose (eaten by
+-- hand), the button and the tracker's lines do not eat.
+function Rebuff.MealWouldRemove()
+	if not (C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID) then return nil end
+	for id in pairs(AFTER_MEAL) do
+		local c = ns.Catalog.Get(id)
+		local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, c and c.b or 0)
+		if ok and aura ~= nil then return id end
+	end
+end
+
 function Rebuff.PhaseText(phase)
 	if phase == PHASE_FLASK and ns.settings.flaskAfterMeal ~= false then return L["flask, last (after the meal)"] end
 	return Rebuff.PHASE_TEXT[phase]
@@ -60,6 +73,8 @@ local function Phase(row)
 	if c.k == "elixir" then return PHASE_DRINK end
 	return PHASE_INSTANT -- scrolls and the other buffs interrupt eating
 end
+-- True for a line whose use is a meal (the Well Fed food).
+function Rebuff.IsMeal(row) return row.c ~= nil and Phase(row) == PHASE_FOOD end
 
 -- Macro that uses a tracker row's item: on the weapon of its hand for
 -- stones, oils and poisons, else on the player.
@@ -182,9 +197,12 @@ function Rebuff.Next()
 	local plan, missingInBags = Rebuff.Plan(p)
 	local eating = Rebuff.Eating()
 	local moving = not eating and Rebuff.Moving()
-	local best, bestPhase, waiting, held
+	local chili = Rebuff.MealWouldRemove()
+	local best, bestPhase, waiting, held, kept
 	for _, step in ipairs(plan) do
-		if eating and WaitsForMeal(step.phase) then
+		if chili and step.phase == PHASE_FOOD then
+			kept = kept or step.row -- a meal would remove the chili: the player's choice
+		elseif eating and WaitsForMeal(step.phase) then
 			waiting = true -- would cancel the meal (or is the meal, or the flask): after it
 		elseif moving and STILL[step.phase] then
 			held = held or step.row -- once the character stops
@@ -196,6 +214,7 @@ function Rebuff.Next()
 	if not best then
 		if waiting then return nil, "eating" end
 		if held then return nil, "moving", held end
+		if kept then return nil, "chili", kept end
 		return nil, missingInBags and "missing in bags" or "done"
 	end
 	return { kind = "use", row = best, macro = Rebuff.Macro(best), id = best.id, phase = bestPhase }
@@ -583,6 +602,9 @@ function Rebuff.Create()
 		elseif why == "moving" then
 			GameTooltip:SetText(L["Next: %s"]:format(ns.Catalog.Name(held.id)))
 			GameTooltip:AddLine(L["Stop to use it: the food and the weapon stones and oils wait while you move."], 1, 1, 1, true)
+		elseif why == "chili" then
+			GameTooltip:SetText(ns.Catalog.Name(held.id))
+			GameTooltip:AddLine(L["Eating would remove %s: eat it yourself if you want the food buff."]:format(ns.Catalog.Name(12217)), 1, 0.6, 0.2, true)
 		end
 		GameTooltip:AddLine(L["Click or key binding: use the next consumable."], 0.6, 0.6, 0.6, true)
 		GameTooltip:Show()
@@ -821,7 +843,7 @@ function Rebuff.UpdateVisibility(action, why)
 	if not f or ns.InCombat() then return end
 	if action == nil and why == nil then action, why = Rebuff.Next() end
 	-- with the Settings tab open: shown anyway (a placeholder), to see it
-	local show = not ns.ButtonHidden() and (action ~= nil or why == "eating" or why == "moving"
+	local show = not ns.ButtonHidden() and (action ~= nil or why == "eating" or why == "moving" or why == "chili"
 		or ns.ConfigUI.SettingsOpen())
 	-- with the tracker: shown with it; the tracker hidden on purpose, where
 	-- it was beside it (docked: with the character sheet)
@@ -863,6 +885,13 @@ function Rebuff.Refresh()
 		if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
 		b.count:SetText(held.bags or "")
 		b.label:SetText(W.Color("999999", L["stop"]))
+	elseif why == "chili" then
+		-- the food, greyed: eating would remove the chili
+		id = held.id
+		b.icon:SetTexture(ns.Catalog.Icon(id))
+		if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
+		b.count:SetText(held.bags or "")
+		b.label:SetText(W.Color("ff9933", L["chili"]))
 	else
 		-- nothing to press, shown for the Settings tab: a placeholder
 		b.icon:SetTexture(PLACEHOLDER_ICON)

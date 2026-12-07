@@ -742,6 +742,8 @@ ns.AddLocale("frFR", {
 	["for %d sec"] = "pendant %d s",
 	["Order: first the instant buffs that would cancel a meal (scrolls, rums...), with an elixir between two scrolls, then weapon stones and oils (standing), then the food, then the elixirs while eating; after the meal, Dragonbreath Chili (any food eaten removes it), and the flask last."] = "Ordre : d'abord les buffs instantanés qui annuleraient un repas (parchemins, rhums...), avec un élixir entre deux parchemins, puis pierres et huiles d'arme (debout), puis la nourriture, puis les élixirs pendant le repas ; après le repas, le Dragonbreath Chili (toute nourriture mangée l'enlève), et le flacon en dernier.",
 	["after the meal (eating removes it)"] = "après le repas (manger l'enlève)",
+	["Eating would remove %s: eat it yourself if you want the food buff."] = "Manger retirerait %s : manger à la main pour avoir le buff de nourriture.",
+	["chili"] = "chili",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",
