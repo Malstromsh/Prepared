@@ -145,6 +145,10 @@ function RUN()
 	-- unique: the quantity at one, and kept there
 	C.Open(8411)
 	eq(f.count:GetText(), "1", "Lung Juice Cocktail: one, not 20")
+	have[12431] = 0
+	C.Open(12451)
+	eq(f.count:GetText(), "21", "a Juju, nothing to make it with: 21, not 20 (3 a hand-in)")
+	C.Open(8411)
 	f.count.scripts.OnMouseWheel(f.count, 1)
 	eq(f.count:GetText(), "1", "the mouse wheel: still one")
 	-- preparing it: the Auctionator list asks what the missing one needs

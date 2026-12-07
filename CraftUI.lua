@@ -716,8 +716,11 @@ function CraftUI.Open(id, count, fromAuction)
 	-- opened at the auction house: closed with it; from the editor: stays
 	f.fromAuction = fromAuction == true
 	local plan = CraftUI.Plan(id, 1)
-	-- what one can make, else 20; a unique one: what one may carry (1)
-	local start = Capped(id, count or (plan and plan.canMake and plan.canMake > 0 and plan.canMake) or 20)
+	-- what one can make, else 20 (on the multiples of what one makes: 21 for
+	-- a Juju, 3 a hand-in); a unique one: what one may carry (1)
+	local made = ns.RECIPES[id][3] or 1
+	local start = count or (plan and plan.canMake and plan.canMake > 0 and plan.canMake) or 20
+	start = Capped(id, math.ceil(start / made) * made)
 	f.count:SetText(tostring(start))
 	f:Show()
 	CraftUI.Place() -- drawn there
