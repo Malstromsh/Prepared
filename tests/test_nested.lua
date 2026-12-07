@@ -142,4 +142,23 @@ function RUN()
 	f.count.scripts.OnMouseWheel(f.count, -1)
 	eq(f.count:GetText(), "21", "3 less")
 	check(f.reagents[1].left.text:find("Winterfall E'ko") or f.reagents[1].left.text:find(tostring(EKO)) or f.reagents[1].left.text:find("^6 "), "its E'ko listed: " .. tostring(f.reagents[1].left.text))
+	-- unique: the quantity at one, and kept there
+	C.Open(8411)
+	eq(f.count:GetText(), "1", "Lung Juice Cocktail: one, not 20")
+	f.count.scripts.OnMouseWheel(f.count, 1)
+	eq(f.count:GetText(), "1", "the mouse wheel: still one")
+	-- preparing it: the Auctionator list asks what the missing one needs
+	local bl = ns.Presets.New("Blasted Lands")
+	ns.Presets.AddItem(bl, 8411)
+	ns.Presets.SetPreparing(bl.id); WOW.Advance(1)
+	have[8392] = 1
+	searched = nil
+	C.SearchAndOpen(8411)
+	local q = {}
+	for _, t in ipairs(searched or {}) do q[t.searchString] = t.quantity end
+	eq(q["Item 8411"], 1, "the cocktail: one")
+	eq(q["Item 8392"], 2, "the lungs: 3, one in the bags")
+	eq(q["Item 8393"], 2, "the pincers: 2")
+	eq(q["Item 8394"], 1, "the brain: 1")
+	eq(f.count:GetText(), "1", "the window at one")
 end
