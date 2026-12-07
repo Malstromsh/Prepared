@@ -1,11 +1,13 @@
 -- ShConsums - Rebuff
 -- One button (and key binding) that uses the active preset's next missing
 -- consumable, one per press, out of combat only. Order:
---   1. the instant buffs that would cancel a meal: scrolls, rums, chili,
---      Jujus and the like;
+--   1. the instant buffs that would cancel a meal: scrolls, rums, Jujus
+--      and the like;
 --   2. weapon stones, oils and poisons (a cast, standing);
 --   3. the Well Fed food;
---   4. while eating: flasks and elixirs.
+--   4. while eating: elixirs (and flasks, if so set);
+--   5. after the meal: Dragonbreath Chili (any food eaten removes its
+--      buff), then the flask.
 -- While eating, only flasks and elixirs are offered.
 -- A consumable is due when it is missing, has less than a share of its
 -- duration left (Tracker.RefreshAt: 5 min of an hour by default), or
@@ -31,9 +33,13 @@ local SLOT_ID = { mh = 16, oh = 17 }
 local DUE = { missing = true, low = true, other = true }
 
 -- the flask last: the most precious, drunk once the rest went well
-local PHASE_INSTANT, PHASE_WEAPON, PHASE_FOOD, PHASE_DRINK, PHASE_FLASK = 1, 2, 3, 4, 5
+local PHASE_INSTANT, PHASE_WEAPON, PHASE_FOOD, PHASE_DRINK, PHASE_AFTER_MEAL, PHASE_FLASK = 1, 2, 3, 4, 5, 6
 Rebuff.PHASE_TEXT = { L["instant buff, before eating"], L["weapon (stand still)"], L["food (sit and eat)"],
-	L["elixir (fine while eating)"], L["flask, last (fine while eating)"] }
+	L["elixir (fine while eating)"], L["after the meal (eating removes it)"], L["flask, last (fine while eating)"] }
+-- Food buffs that any food eaten afterwards removes (the game counts them as
+-- food): after the meal, never before it. Dragonbreath Chili.
+local AFTER_MEAL = { [12217] = true }
+Rebuff.AFTER_MEAL = AFTER_MEAL
 function Rebuff.PhaseText(phase)
 	if phase == PHASE_FLASK and ns.settings.flaskAfterMeal ~= false then return L["flask, last (after the meal)"] end
 	return Rebuff.PHASE_TEXT[phase]
@@ -42,12 +48,13 @@ end
 -- The flask waits for the end of the meal (Settings), else it goes with
 -- the elixirs while eating.
 local function WaitsForMeal(phase)
-	return phase < PHASE_DRINK or (phase == PHASE_FLASK and ns.settings.flaskAfterMeal ~= false)
+	return phase < PHASE_DRINK or phase == PHASE_AFTER_MEAL or (phase == PHASE_FLASK and ns.settings.flaskAfterMeal ~= false)
 end
 
 local function Phase(row)
 	local c = row.c
 	if ns.Catalog.WEAPON_KINDS[c.k] then return PHASE_WEAPON end
+	if AFTER_MEAL[row.id] then return PHASE_AFTER_MEAL end
 	if c.k == "food" then return ns.Catalog.Stacks(row.id) and PHASE_INSTANT or PHASE_FOOD end
 	if c.k == "flask" then return PHASE_FLASK end
 	if c.k == "elixir" then return PHASE_DRINK end
@@ -134,8 +141,8 @@ function Rebuff.Weave(plan)
 	end
 	local woven, seen = {}, 0
 	for _, step in ipairs(rest) do
-		-- the elixirs left: before the flask, where they were
-		if step.phase == PHASE_FLASK then
+		-- the elixirs left: before what waits for the end of the meal, where they were
+		if step.phase >= PHASE_AFTER_MEAL then
 			for _, e in ipairs(elixirs) do woven[#woven + 1] = e end
 			elixirs = {}
 		end

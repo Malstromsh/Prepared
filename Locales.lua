@@ -606,7 +606,6 @@ ns.AddLocale("frFR", {
 	["Consumables checklist & one-button rebuff"] = "Checklist des consommables et rebuff en un bouton",
 	["flask, last (after the meal)"] = "flacon, en dernier (après le repas)",
 	["The flask after the meal (else with the elixirs, while eating)"] = "Le flacon après le repas (sinon avec les élixirs, pendant le repas)",
-	["Order: first the instant buffs that would cancel a meal (scrolls, rums, chili...), with an elixir between two scrolls, then weapon stones and oils (standing), then the food, then the elixirs while eating, and the flask last."] = "Ordre : d'abord les buffs instantanés qui annuleraient un repas (parchemins, rhums, chili...), avec un élixir entre deux parchemins, puis pierres et huiles d'arme (debout), puis la nourriture, puis les élixirs pendant le repas, et le flacon en dernier.",
 	["What this preset costs"] = "Ce que coûte ce preset",
 	["A full buff: one of each. A death: what it takes away (the flask and what is on the weapon stay). An hour: each buff as often as it runs out."] = "Un buff complet : un de chaque. Une mort : ce qu'elle retire (le flacon et ce qui est sur l'arme restent). Une heure : chaque buff aussi souvent qu'il expire.",
 	["Full buff"] = "Buff complet",
@@ -741,6 +740,8 @@ ns.AddLocale("frFR", {
 	["Back to the defaults for everything about the tracker, the rebuff button and the Craft or buy window?"] = "Revenir aux valeurs par défaut pour tout le tracker, le bouton de rebuff et la fenêtre Crafter ou acheter ?",
 	["Size and placement (under the tracker)."] = "Taille et emplacement (sous le tracker).",
 	["for %d sec"] = "pendant %d s",
+	["Order: first the instant buffs that would cancel a meal (scrolls, rums...), with an elixir between two scrolls, then weapon stones and oils (standing), then the food, then the elixirs while eating; after the meal, Dragonbreath Chili (any food eaten removes it), and the flask last."] = "Ordre : d'abord les buffs instantanés qui annuleraient un repas (parchemins, rhums...), avec un élixir entre deux parchemins, puis pierres et huiles d'arme (debout), puis la nourriture, puis les élixirs pendant le repas ; après le repas, le Dragonbreath Chili (toute nourriture mangée l'enlève), et le flacon en dernier.",
+	["after the meal (eating removes it)"] = "après le repas (manger l'enlève)",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",

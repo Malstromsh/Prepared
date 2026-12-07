@@ -2793,7 +2793,7 @@ function ConfigUI.CreateSettingsPage(f)
 		L["Size, side of the tracker, header, icon of the one after, floating position."],
 		L["Its look and position, and enabled, asking outside instances, placement and lock. The key stays bound."]))
 	o.rebuffHelp = s:Help(L["One button, or its key, for all the rebuffs: each press uses the next consumable due in the active preset, out of combat."],
-		L["Order: first the instant buffs that would cancel a meal (scrolls, rums, chili...), with an elixir between two scrolls, then weapon stones and oils (standing), then the food, then the elixirs while eating, and the flask last."],
+		L["Order: first the instant buffs that would cancel a meal (scrolls, rums...), with an elixir between two scrolls, then weapon stones and oils (standing), then the food, then the elixirs while eating; after the meal, Dragonbreath Chili (any food eaten removes it), and the flask last."],
 		L["Shown only when something is due. The cooldown on the icon tells when a press works again; when the game asks to replace a weapon enchant, the next press confirms it."])
 	y = s:Done()
 
