@@ -15,7 +15,20 @@ local CraftUI = { name = "CraftUI" }
 ns.CraftUI = CraftUI
 
 local MAX_REAGENTS = 8
-local GREEN, ORANGE, GREY, GOLD = "66dd66", "ff9933", "999999", "ffd100"
+local GREEN, ORANGE, GREY, GOLD, RED = "66dd66", "ff9933", "999999", "ffd100", "ff5555"
+-- buy against craft: the cheaper green with an arrow up, the dearer red with
+-- an arrow down (ItemRackSmartQueue's arrows, tinted)
+local UP = "|TInterface\\Buttons\\Arrow-Up-Up:12:12:0:-2:16:16:0:16:0:16:77:255:77|t"
+local DOWN = "|TInterface\\Buttons\\Arrow-Down-Up:12:12:0:2:16:16:0:16:0:16:255:77:77|t"
+local function Versus(which, cheaper, text)
+	if not cheaper then return text end
+	if cheaper == which then return UP .. W.Color(GREEN, text) end
+	return DOWN .. W.Color(RED, text)
+end
+local function Cheaper(buy, craft)
+	if not buy or not craft or buy == craft then return nil end
+	return craft < buy and "craft" or "buy"
+end
 
 -------------------------------------------------------------------------------
 -- The numbers
@@ -543,11 +556,10 @@ function CraftUI.Draw(f)
 	f.sub:SetText(ns.DISPLAY_NAME .. " · " .. L["Craft or buy"] .. (age and (" · " .. age) or ""))
 	local y = -PAD - 14 - 14 - 6
 
-	-- one: bought, crafted (the cheaper green)
-	local cheaper = plan.buyEach and plan.each and (plan.each < plan.buyEach and "craft" or plan.buyEach < plan.each and "buy") or nil
-	local function Paint(which, text) return cheaper == which and W.Color(GREEN, text) or text end
-	SetLine(f.each, L["Each"], Paint("buy", L["buy %s"]:format(Money(plan.buyEach))) .. W.Color(GREY, "  ·  ")
-		.. Paint("craft", L["craft %s"]:format(Money(plan.each))))
+	-- one: bought, crafted (the cheaper green, the dearer red)
+	local cheaper = Cheaper(plan.buyEach, plan.each)
+	SetLine(f.each, L["Each"], Versus("buy", cheaper, L["buy %s"]:format(Money(plan.buyEach))) .. W.Color(GREY, "  ·  ")
+		.. Versus("craft", cheaper, L["craft %s"]:format(Money(plan.each))))
 	Place(f, f.each, y)
 	y = y - LH
 	-- what you can make with what you have; a quest's hand-in, several a craft
@@ -571,8 +583,9 @@ function CraftUI.Draw(f)
 	local third = (width - 2 * PAD) / 3
 	PlaceColumns(f, f.totHead, y, PAD + third, PAD + 2 * third, width - PAD)
 	y = y - LH + 2
-	f.totals.buy:SetText(Total(plan.buy))
-	f.totals.craft:SetText(Total(plan.market))
+	local cheaperAll = Cheaper(plan.buy, plan.market)
+	f.totals.buy:SetText(Versus("buy", cheaperAll, Total(plan.buy)))
+	f.totals.craft:SetText(Versus("craft", cheaperAll, Total(plan.market)))
 	f.totals.pocket:SetText(W.Color(GOLD, Total(plan.pocket)))
 	PlaceColumns(f, f.totals, y, PAD + third, PAD + 2 * third, width - PAD)
 	y = y - LH - 4

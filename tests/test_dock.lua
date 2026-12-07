@@ -98,4 +98,10 @@ function RUN()
 	-- totals rounded, a price of one to the copper
 	check(not f.totals.buy.text:find("Copper"), "a total without copper: " .. f.totals.buy.text)
 	check(f.each.right.text:find("Silver"), "a price of one to the silver at least")
+	-- buy against craft: one up and green, the other down and red
+	local e = f.each.right.text
+	check(e:find("Arrow%-Up%-Up") and e:find("Arrow%-Down%-Up"), "both arrows on the price of one: " .. e)
+	check(e:find("66dd66") and e:find("ff5555"), "the cheaper green, the dearer red")
+	local tb, tc = f.totals.buy.text, f.totals.craft.text
+	check((tb:find("Arrow%-Up") and tc:find("Arrow%-Down")) or (tb:find("Arrow%-Down") and tc:find("Arrow%-Up")), "the totals too: " .. tb .. " / " .. tc)
 end
