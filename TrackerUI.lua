@@ -328,7 +328,8 @@ function TrackerUI.SideTabsWidth()
 	return width
 end
 
--- The preset's name as a button: a click opens the editor, a drag moves
+-- The preset's name as a button: a click opens the editor on its Presets
+-- tab (closes it when it shows that already), a drag moves
 -- the tracker as anywhere on it (a click only when it was not dragged).
 function TrackerUI.TitleButton(f)
 	local hit = CreateFrame("Button", nil, f)
@@ -348,7 +349,7 @@ function TrackerUI.TitleButton(f)
 	end)
 	hit:SetScript("OnClick", function(self)
 		if self.dragged then self.dragged = nil; return end
-		ns.ConfigUI.Toggle()
+		ns.ConfigUI.OpenPresets()
 	end)
 	hit:SetScript("OnEnter", function(self)
 		self.color = { f.title:GetTextColor() }

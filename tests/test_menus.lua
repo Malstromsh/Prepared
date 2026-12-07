@@ -58,6 +58,16 @@ function RUN()
 	check(not hit:IsShown(), "hidden with the title")
 	ns.Look().showTitle = true; ns.TrackerUI.ApplyLook()
 
+	-- the title opens the Presets tab, whatever tab was last shown
+	C.SelectPage(C.PAGE_SETTINGS)
+	C.frame:Hide()
+	hit.scripts.OnMouseDown(hit)
+	hit.scripts.OnClick(hit)
+	check(C.frame:IsShown() and C.page == 1, "the Presets tab")
+	hit.scripts.OnMouseDown(hit)
+	hit.scripts.OnClick(hit)
+	check(not C.frame:IsShown(), "clicked again: closed")
+
 	-- All settings...: the Settings tab
 	t.gear:Click()
 	WOW.MenuClick("All settings...")

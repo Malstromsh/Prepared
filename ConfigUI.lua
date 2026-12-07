@@ -2941,6 +2941,13 @@ function ConfigUI.RefreshPreviews()
 end
 
 function ConfigUI.Show() ConfigUI.Create():Show() end
+-- The Presets tab, from the tracker's title (closed when already shown).
+function ConfigUI.OpenPresets()
+	local f = ConfigUI.Create()
+	if f:IsShown() and ConfigUI.page == 1 then return f:Hide() end
+	f:Show()
+	ConfigUI.SelectPage(1)
+end
 -- The Settings tab, from a window's cog (All settings...).
 function ConfigUI.OpenSettings()
 	ConfigUI.Create():Show()

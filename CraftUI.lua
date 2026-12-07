@@ -17,14 +17,17 @@ ns.CraftUI = CraftUI
 local MAX_REAGENTS = 8
 local GREEN, ORANGE, GREY, GOLD, RED = "66dd66", "ff9933", "999999", "ffd100", "ff5555"
 -- buy against craft: the cheaper green with an arrow up, the dearer red with
--- an arrow down (ItemRackSmartQueue's arrows, tinted)
-local UP = "|TInterface\\Buttons\\Arrow-Up-Up:12:12:0:0:16:16:0:16:0:16:77:255:77|t"
-local DOWN = "|TInterface\\Buttons\\Arrow-Down-Up:12:12:0:0:16:16:0:16:0:16:255:77:77|t"
+-- an arrow down (ItemRackSmartQueue's arrows, tinted; their drawing sits low
+-- for the up one, high for the down one: moved to the text's middle)
+local UP = "|TInterface\\Buttons\\Arrow-Up-Up:12:12:0:3:16:16:0:16:0:16:77:255:77|t"
+local DOWN = "|TInterface\\Buttons\\Arrow-Down-Up:12:12:0:-3:16:16:0:16:0:16:255:77:77|t"
 local function Versus(which, cheaper, text)
 	if not cheaper then return text end
 	if cheaper == which then return UP .. W.Color(GREEN, text) end
 	return DOWN .. W.Color(RED, text)
 end
+-- an item's icon before its name, cropped as the editor's
+local function Icon(id) return "|T" .. ns.Catalog.Icon(id) .. ":13:13:0:0:64:64:5:59:5:59|t " end
 local function Cheaper(buy, craft)
 	if not buy or not craft or buy == craft then return nil end
 	return craft < buy and "craft" or "buy"
@@ -532,7 +535,7 @@ local function DrawSameBuff(f, y, width)
 			b.cols[j]:SetPoint("RIGHT", b, "LEFT", x - PAD, 0)
 		end
 		local name = ns.Catalog.Name(r.id)
-		b.name:SetText(r.id == f.id and W.Color(GOLD, name) or name)
+		b.name:SetText(Icon(r.id) .. (r.id == f.id and W.Color(GOLD, name) or name))
 		b.cols[1]:SetText(Cell(r.buy, r.buy == best.buy and #rows > 1, Money(r.buy)))
 		b.cols[2]:SetText(Cell(r.craft, r.craft == best.craft and #rows > 1, Money(r.craft)))
 		b.cols[3]:SetText(Cell(r.canMake, r.canMake == best.make, tostring(r.canMake)))
@@ -610,7 +613,7 @@ function CraftUI.Draw(f)
 				end
 				right = W.Color(r.toBuy > 0 and ORANGE or GREEN, right)
 			end
-			SetLine(line, r.need .. " " .. ns.Catalog.Name(r.id), right)
+			SetLine(line, r.need .. " " .. Icon(r.id) .. ns.Catalog.Name(r.id), right)
 			Place(f, line, y)
 			line.hit.id = r.id
 			line.hit:ClearAllPoints()
