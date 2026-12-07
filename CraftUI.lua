@@ -78,13 +78,29 @@ end
 -------------------------------------------------------------------------------
 local function Money(copper) return copper and ns.Auction.Money(copper) or "?" end
 
+-- What one consumable costs each way, and what you can make: the lines of
+-- "Same buff". { id, buy, craft, canMake } (nil when unknown).
+function CraftUI.Compare(id)
+	local craft = ns.Auction.CraftCost(id)
+	local plan = craft and CraftUI.Plan(id, 0)
+	return { id = id, buy = ns.Auction.UnitPrice(id), craft = craft and craft.each, canMake = plan and plan.canMake }
+end
+
+-- The consumable and the foods giving the same, by name.
+function CraftUI.SameBuffList(id)
+	local others = ns.Catalog.SameBuff(id)
+	if #others == 0 then return {} end
+	local list = { id }
+	for _, o in ipairs(others) do list[#list + 1] = o end
+	table.sort(list, function(a, b) return ns.Catalog.Name(a) < ns.Catalog.Name(b) end)
+	return list
+end
+
 -- A line: a text on the left, one on the right.
-local function Line(f, y, leftTemplate)
+local function Line(f, leftTemplate)
 	local l = W.Text(f, leftTemplate or "GameFontHighlight")
-	l:SetPoint("TOPLEFT", f, "TOPLEFT", 18, y)
 	l:SetJustifyH("LEFT")
-	local r = W.Text(f, "GameFontHighlight")
-	r:SetPoint("TOPRIGHT", f, "TOPRIGHT", -18, y)
+	local r = W.Text(f, leftTemplate == "GameFontHighlightSmall" and "GameFontHighlightSmall" or "GameFontHighlight")
 	r:SetJustifyH("RIGHT")
 	return { left = l, right = r }
 end
@@ -94,6 +110,49 @@ local function SetLine(line, left, right)
 	line.right:SetText(right or "")
 	line.left:SetShown(left ~= nil)
 	line.right:SetShown(right ~= nil)
+end
+
+local function Place(f, line, y)
+	line.left:ClearAllPoints()
+	line.left:SetPoint("TOPLEFT", f, "TOPLEFT", 18, y)
+	line.right:ClearAllPoints()
+	line.right:SetPoint("TOPRIGHT", f, "TOPRIGHT", -18, y)
+end
+
+-- "Same buff": its columns' right edges, from the window's left.
+local COL_BUY, COL_CRAFT, COL_MAKE = WIDTH - 18 - 150, WIDTH - 18 - 72, WIDTH - 18
+
+local function SameRow(f, i)
+	local b = CreateFrame("Button", nil, f)
+	b:SetSize(WIDTH - 30, LINE_H)
+	b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	b.name = W.Text(b, "GameFontHighlightSmall")
+	b.name:SetPoint("LEFT", b, "LEFT", 6, 0)
+	b.name:SetWidth(COL_BUY - 18 - 80)
+	b.name:SetJustifyH("LEFT")
+	if b.name.SetWordWrap then b.name:SetWordWrap(false) end
+	b.cols = {}
+	for j, x in ipairs({ COL_BUY, COL_CRAFT, COL_MAKE }) do
+		local t = W.Text(b, "GameFontHighlightSmall")
+		t:SetPoint("RIGHT", b, "LEFT", x - 12, 0)
+		t:SetJustifyH("RIGHT")
+		b.cols[j] = t
+	end
+	-- another one: the window on it
+	b:SetScript("OnClick", function(self)
+		if self.id and self.id ~= f.id then
+			f.id = self.id
+			CraftUI.Refresh()
+		end
+	end)
+	b:SetScript("OnEnter", function(self)
+		if self.id and self.id ~= f.id then
+			W.ItemTooltip(self, self.id, { { L["Click: compare this one"], 0.4, 0.87, 0.4 } })
+		end
+	end)
+	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	f.same[i] = b
+	return b
 end
 
 local function Create()
@@ -128,15 +187,20 @@ local function Create()
 	f.name:SetPoint("RIGHT", f, "RIGHT", -18, 0)
 	f.name:SetJustifyH("LEFT")
 	if f.name.SetWordWrap then f.name:SetWordWrap(false) end
+	f.buyEach, f.craftEach, f.canMake = Line(f), Line(f), Line(f, "GameFontDisable")
 
-	local y = -32 - 32 - 12
-	f.buyEach = Line(f, y); y = y - LINE_H
-	f.craftEach = Line(f, y); y = y - LINE_H
-	f.canMake = Line(f, y, "GameFontDisable"); y = y - LINE_H - 8
+	-- the foods giving the same: which one to buy or craft
+	f.sameTitle = W.Text(f, "GameFontNormal", L["Same buff"])
+	f.sameHead = {}
+	for j, text in ipairs({ L["Buy"], L["Craft"], L["You can make"] }) do
+		local t = W.Text(f, "GameFontDisableSmall", text)
+		t:SetJustifyH("RIGHT")
+		f.sameHead[j] = t
+	end
+	f.same = {}
 
 	-- the count to craft or buy (in bulk)
 	f.countLabel = W.Text(f, "GameFontNormal", L["Quantity"])
-	f.countLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 18, y - 3)
 	f.count = ns.Skin.Track("editbox", CreateFrame("EditBox", nil, f, "InputBoxTemplate"))
 	f.count:SetSize(54, 20)
 	f.count:SetPoint("LEFT", f.countLabel, "RIGHT", 12, 0)
@@ -156,35 +220,32 @@ local function Create()
 			CraftUI.Refresh()
 		end
 	end)
-	y = y - 30
 
-	f.buy = Line(f, y); y = y - LINE_H
-	f.market = Line(f, y); y = y - LINE_H
-	f.pocket = Line(f, y); y = y - LINE_H - 4
+	f.buy, f.market, f.pocket = Line(f), Line(f), Line(f)
 	f.reagents = {}
-	f.reagentTop = y
-	for i = 1, MAX_REAGENTS do
-		f.reagents[i] = Line(f, y - (i - 1) * LINE_H, "GameFontHighlightSmall")
-		f.reagents[i].right:SetFontObject("GameFontHighlightSmall")
-	end
+	for i = 1, MAX_REAGENTS do f.reagents[i] = Line(f, "GameFontHighlightSmall") end
 	f.source = W.Text(f, "GameFontDisableSmall")
 	f.source:SetJustifyH("LEFT")
 	f.source:SetWidth(WIDTH - 36)
 
 	-- the searches, at the auction house
-	f.searchItem = W.Button(f, L["Search the consumable"], 156, 22)
+	f.searchItem = W.Button(f, L["Search the consumable"], 170, 22)
 	f.searchItem:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 18, 14)
-	f.searchItem:SetScript("OnClick", function() if f.id then ns.Auction.Search(f.id) end end)
-	f.searchReagents = W.Button(f, L["Search the reagents"], 156, 22)
+	f.searchItem:SetScript("OnClick", function() CraftUI.SearchItem() end)
+	f.searchReagents = W.Button(f, L["Search the reagents"], 170, 22)
 	f.searchReagents:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -18, 14)
 	f.searchReagents:SetScript("OnClick", function() CraftUI.SearchReagents() end)
 	for _, b in ipairs({ f.searchItem, f.searchReagents }) do
 		b:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
 			if not self:IsEnabled() then
-				GameTooltip:SetOwner(self, "ANCHOR_TOP")
 				GameTooltip:SetText(L["Open the auction house to search."], 1, 1, 1, true)
-				GameTooltip:Show()
+			elseif self == f.searchItem and #CraftUI.SameBuffList(f.id) > 0 then
+				GameTooltip:SetText(L["With the foods giving the same buff."], 1, 1, 1, true)
+			else
+				GameTooltip:SetText(L["The ones you lack, with the counts (all of them when none is missing)."], 1, 1, 1, true)
 			end
+			GameTooltip:Show()
 		end)
 		b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	end
@@ -202,7 +263,53 @@ local function Create()
 	return f
 end
 
--- Fills the window for its consumable and the count typed.
+-- The "Same buff" lines from y down; returns the y under them.
+local function DrawSameBuff(f, y)
+	local list = CraftUI.SameBuffList(f.id)
+	local shown = #list > 0
+	f.sameTitle:SetShown(shown)
+	for _, t in ipairs(f.sameHead) do t:SetShown(shown) end
+	for i, b in ipairs(f.same) do if i > #list then b:Hide() end end
+	if not shown then return y end
+	f.sameTitle:ClearAllPoints()
+	f.sameTitle:SetPoint("TOPLEFT", f, "TOPLEFT", 18, y)
+	for j, x in ipairs({ COL_BUY, COL_CRAFT, COL_MAKE }) do
+		f.sameHead[j]:ClearAllPoints()
+		f.sameHead[j]:SetPoint("TOPRIGHT", f, "TOPLEFT", x, y - 2)
+	end
+	y = y - LINE_H
+	-- the best of each column green: the cheapest buy, the cheapest craft,
+	-- the most you can make
+	local rows, best = {}, {}
+	for i, id in ipairs(list) do
+		local r = CraftUI.Compare(id)
+		rows[i] = r
+		if r.buy and (not best.buy or r.buy < best.buy) then best.buy = r.buy end
+		if r.craft and (not best.craft or r.craft < best.craft) then best.craft = r.craft end
+		if r.canMake and r.canMake > 0 and (not best.make or r.canMake > best.make) then best.make = r.canMake end
+	end
+	local function Cell(value, isBest, text)
+		if value == nil then return W.Color(GREY, "-") end
+		return isBest and W.Color(GREEN, text) or text
+	end
+	for i, r in ipairs(rows) do
+		local b = f.same[i] or SameRow(f, i)
+		b.id = r.id
+		b:ClearAllPoints()
+		b:SetPoint("TOPLEFT", f, "TOPLEFT", 12, y + 2)
+		local name = ns.Catalog.Name(r.id)
+		b.name:SetText(r.id == f.id and W.Color(GOLD, name) or name)
+		b.cols[1]:SetText(Cell(r.buy, r.buy == best.buy and #rows > 1, Money(r.buy)))
+		b.cols[2]:SetText(Cell(r.craft, r.craft == best.craft and #rows > 1, Money(r.craft)))
+		b.cols[3]:SetText(Cell(r.canMake, r.canMake == best.make, tostring(r.canMake)))
+		b:Show()
+		y = y - LINE_H
+	end
+	return y - 8
+end
+
+-- Fills the window for its consumable and the count typed, laid out from
+-- the top.
 function CraftUI.Refresh()
 	local f = CraftUI.frame
 	if not (f and f.id) then return end
@@ -211,6 +318,7 @@ function CraftUI.Refresh()
 	if not plan then return end
 	f.icon:SetTexture(ns.Catalog.Icon(f.id))
 	f.name:SetText(ns.Catalog.Name(f.id))
+	local y = -32 - 32 - 12
 
 	-- one: the cheaper green
 	local cheaper = plan.buyEach and plan.each and (plan.each < plan.buyEach and "craft" or plan.buyEach < plan.each and "buy") or nil
@@ -223,31 +331,37 @@ function CraftUI.Refresh()
 	else
 		SetLine(f.canMake, L["Its reagents are sold by vendors."])
 	end
+	for _, line in ipairs({ f.buyEach, f.craftEach, f.canMake }) do Place(f, line, y); y = y - LINE_H end
+	y = DrawSameBuff(f, y - 8)
 
 	-- for the count
+	f.countLabel:ClearAllPoints()
+	f.countLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 18, y - 3)
+	y = y - 30
 	SetLine(f.buy, L["Buy %d"]:format(n), Money(plan.buy))
 	SetLine(f.market, L["Craft %d, at market prices"]:format(n), Money(plan.market))
-	SetLine(f.pocket, W.Color(GOLD, L["Craft %d, out of pocket"]:format(n)),
-		W.Color(GOLD, Money(plan.pocket)))
+	SetLine(f.pocket, W.Color(GOLD, L["Craft %d, out of pocket"]:format(n)), W.Color(GOLD, Money(plan.pocket)))
+	for _, line in ipairs({ f.buy, f.market, f.pocket }) do Place(f, line, y); y = y - LINE_H end
+	y = y - 4
 	for i, line in ipairs(f.reagents) do
 		local r = plan.reagents[i]
 		if r then
-			local need, toBuy = r.need, r.toBuy
 			local right
-			if toBuy == 0 then
+			if r.toBuy == 0 then
 				right = W.Color(GREEN, L["have %d"]:format(r.have))
 			elseif r.vendor then
-				right = W.Color(GREY, L["%d at a vendor (%s)"]:format(toBuy, Money(r.price and r.price * toBuy)))
+				right = W.Color(GREY, L["%d at a vendor (%s)"]:format(r.toBuy, Money(r.price and r.price * r.toBuy)))
 			else
-				right = W.Color(ORANGE, L["have %d, %d to buy (%s)"]:format(r.have, toBuy, Money(r.price and r.price * toBuy)))
+				right = W.Color(ORANGE, L["have %d, %d to buy (%s)"]:format(r.have, r.toBuy, Money(r.price and r.price * r.toBuy)))
 			end
-			SetLine(line, need .. " " .. ns.Catalog.Name(r.id), right)
+			SetLine(line, r.need .. " " .. ns.Catalog.Name(r.id), right)
+			Place(f, line, y)
+			y = y - LINE_H
 		else
 			SetLine(line, nil, nil)
 		end
 	end
-	local shown = #plan.reagents
-	local y = f.reagentTop - shown * LINE_H - 6
+	y = y - 6
 	f.source:ClearAllPoints()
 	f.source:SetPoint("TOPLEFT", f, "TOPLEFT", 18, y)
 	f.source:SetText(plan.all and L["Your reagents: every character's bags, bank and mail (Syndicator)."]
@@ -257,6 +371,18 @@ function CraftUI.Refresh()
 	f.searchItem:SetEnabled(open)
 	f.searchReagents:SetEnabled(open)
 	f.max:SetEnabled(plan.canMake ~= nil and plan.canMake > 0)
+end
+
+-- Searches the consumable at the auction house, with the foods giving the
+-- same buff (which one to buy is decided there).
+function CraftUI.SearchItem(id, quantity)
+	local f = CraftUI.frame
+	id = id or (f and f.id)
+	if not id then return end
+	local list = { { id = id, quantity = quantity } }
+	for _, o in ipairs(ns.Catalog.SameBuff(id)) do list[#list + 1] = { id = o } end
+	if #list == 1 then return ns.Auction.Search(id) end
+	return ns.Auction.SearchMany(list)
 end
 
 -- Searches the reagents at the auction house, with what is left to buy
@@ -308,6 +434,8 @@ function CraftUI.Has(id) return ns.RECIPES ~= nil and ns.RECIPES[id] ~= nil end
 function CraftUI.SearchAndOpen(id)
 	if not CraftUI.Has(id) then return ns.Auction.Search(id) end
 	local list = { { id = id, quantity = ns.Auction.ToBuy(id) } }
+	-- the foods giving the same buff: which one to buy is decided there
+	for _, o in ipairs(ns.Catalog.SameBuff(id)) do list[#list + 1] = { id = o } end
 	for i = 1, #ns.RECIPES[id][2], 2 do
 		local reagent = ns.RECIPES[id][2][i]
 		local _, source = ns.Auction.UnitPrice(reagent)

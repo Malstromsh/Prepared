@@ -45,8 +45,10 @@ local TREE_ROLES = {
 
 local byId, byName = {}, {}
 Catalog.byId = byId
+local sameBuff -- Catalog.SameBuff's foods by what they give, built when asked
 
 function Catalog.Build()
+	sameBuff = nil
 	wipe(byId)
 	wipe(byName)
 	for _, c in ipairs(ns.CONSUMABLES or {}) do
@@ -72,6 +74,28 @@ function Catalog.Build()
 end
 
 function Catalog.Get(id) return byId[id] end
+
+-- The other Well Fed foods that give exactly the same (Agility +20: Flank au
+-- Poivre and Swiftstrike Steak), by name; empty for anything else.
+function Catalog.SameBuff(id)
+	local c = byId[id]
+	if not (c and c.k == "food" and c.s and not Catalog.Stacks(id)) then return {} end
+	if not sameBuff then
+		sameBuff = {}
+		for _, o in pairs(byId) do
+			if o.k == "food" and o.s and not Catalog.Stacks(o.id) then
+				sameBuff[o.s] = sameBuff[o.s] or {}
+				table.insert(sameBuff[o.s], o)
+			end
+		end
+		for _, list in pairs(sameBuff) do table.sort(list, function(a, b) return a.n < b.n end) end
+	end
+	local out = {}
+	for _, o in ipairs(sameBuff[c.s] or {}) do
+		if o.id ~= id then out[#out + 1] = o.id end
+	end
+	return out
+end
 
 -- The consumables whose name holds the text typed (its English name, or
 -- its name in the client's language once the game has it), the ones that

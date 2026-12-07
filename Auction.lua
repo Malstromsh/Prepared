@@ -350,5 +350,21 @@ function Auction.CraftLines(id)
 		local text = cheaper == "craft" and L["Crafting saves %s each"] or L["Buying saves %s each"]
 		lines[#lines + 1] = { text:format(Auction.Money(math.abs(buy - craft.each))), GREEN[1], GREEN[2], GREEN[3] }
 	end
+	-- a food giving the same buff for less
+	local mine = math.min(buy or math.huge, craft.each or math.huge)
+	local bestId, bestPrice, bestCraft
+	for _, o in ipairs(ns.Catalog.SameBuff(id)) do
+		local oBuy, oCraft = Auction.UnitPrice(o), Auction.CraftCost(o)
+		oCraft = oCraft and oCraft.each
+		local price = math.min(oBuy or math.huge, oCraft or math.huge)
+		if price < mine and (not bestPrice or price < bestPrice) then
+			bestId, bestPrice, bestCraft = o, price, oCraft == price
+		end
+	end
+	if bestId then
+		local how = bestCraft and L["craft %s"] or L["buy %s"]
+		lines[#lines + 1] = { L["Cheaper, same buff: %s (%s)"]:format(ns.Catalog.Name(bestId), how:format(Auction.Money(bestPrice))),
+			GREEN[1], GREEN[2], GREEN[3] }
+	end
 	return lines
 end
