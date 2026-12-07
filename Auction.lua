@@ -49,6 +49,28 @@ function Auction.Money(copper, size)
 	return table.concat(parts, " ")
 end
 
+-- Searches several items at once (Auctionator's Shopping tab, exact names,
+-- the counts given): { { id, quantity }, ... }. Without Auctionator, the
+-- game's search for the first one.
+function Auction.SearchMany(list)
+	local terms, names = {}, {}
+	for _, it in ipairs(list) do
+		local name = ns.Catalog.GameName(it.id)
+		if name then
+			terms[#terms + 1] = { searchString = name, isExact = true, quantity = it.quantity }
+			names[#names + 1] = name
+		end
+	end
+	if #terms == 0 then
+		if #list > 0 then ns.Print(L["the item's name is not loaded yet: try again in a moment."]) end
+		return false
+	end
+	local api = API()
+	if api and api.MultiSearchAdvanced and pcall(api.MultiSearchAdvanced, CALLER, terms) then return true end
+	if api and api.MultiSearchExact and pcall(api.MultiSearchExact, CALLER, names) then return true end
+	return Auction.Search(list[1].id)
+end
+
 -- The preset's lines left to get as the Auctionator shopping list
 -- "Prepared: <preset>" (replaced if there; searched at once at the AH).
 -- The auction house's window is open (TrackerUI follows its events).
@@ -62,6 +84,7 @@ local function ToBuy(id)
 		if r.id == id and (r.toGet or 0) > 0 then return r.toGet end
 	end
 end
+Auction.ToBuy = ToBuy
 
 -- Searches an item at the open auction house: Auctionator's Shopping tab
 -- (with the count left to buy, as in the list), else the game's own search.

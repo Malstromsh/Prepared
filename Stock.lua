@@ -23,6 +23,8 @@ local function Count(id, includeBank)
 	return 0
 end
 
+Stock.Count = Count
+
 -- Counts add up the ids of one consumable (Catalog.Equivalents).
 function Stock.Bags(id)
 	local n = 0

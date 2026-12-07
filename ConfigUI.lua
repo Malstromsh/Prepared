@@ -1197,6 +1197,9 @@ local function ItemMenu(owner, root)
 		keep:CreateRadio(L["None (track only)"], function() return (e.want or 0) == 0 end,
 			function() e.want, e.stackPending = 0, nil; ns.Presets.Changed() end)
 	end
+	if ns.CraftUI.Has(e.id) then
+		root:CreateButton(L["Craft or buy..."], function() ns.CraftUI.Open(e.id) end)
+	end
 	-- alternatives: its other ranks, the others of its sections
 	local inPreset = {}
 	for _, o in ipairs(p.items) do inPreset[o.id] = true end

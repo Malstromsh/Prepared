@@ -109,4 +109,79 @@ function RUN()
 		if f.data and f.data.prep and f.data.id == MONGOOSE then f.scripts.OnEnter(f); shown = shown + 1 end
 	end
 	check(shown > 0, "a line being prepared hovered")
+
+	---------------------------------------------------------------------------
+	-- The window: a count of your choosing, your reagents everywhere
+	---------------------------------------------------------------------------
+	local C = ns.CraftUI
+	-- this character only: bags and bank
+	WOW.state.bags[SILVERSAGE], WOW.state.bags[PLAGUEBLOOM] = 40, 10
+	local plan = C.Plan(MONGOOSE, 20)
+	check(not plan.all, "without Syndicator: this character")
+	eq(plan.canMake, 5, "10 Plaguebloom make 5")
+	eq(plan.limit, PLAGUEBLOOM, "the Plaguebloom runs out first")
+	-- Syndicator: every character's bags, bank and mail
+	Syndicator = { API = { GetInventoryInfoByItemID = function(id)
+		local have = { [SILVERSAGE] = { 40, 0, 131 }, [PLAGUEBLOOM] = { 0, 40, 91 }, [CRYSTAL_VIAL] = { 3, 0, 0 } }
+		local h = have[id] or { 0, 0, 0 }
+		return { characters = { { bags = h[1], bank = h[2], mail = 0 }, { bags = 0, bank = 0, mail = h[3] } }, guilds = { { bank = 500 } }, warband = { 0 } }
+	end } }
+	plan = C.Plan(MONGOOSE, 200)
+	check(plan.all, "Syndicator: every character")
+	eq(plan.canMake, 65, "171 Silversage, 131 Plaguebloom: 65")
+	eq(plan.crafts, 200, "200 crafts")
+	eq(plan.buy, 200 * 9100, "buying 200")
+	eq(plan.market, 200 * (2 * 1300 + 2 * 2500 + 450), "crafting 200 at market prices")
+	local sage, plague, vial = plan.reagents[1], plan.reagents[2], plan.reagents[3]
+	eq(sage.need, 400, "400 Silversage"); eq(sage.toBuy, 229, "229 to buy")
+	eq(plague.toBuy, 269, "269 Plaguebloom to buy")
+	check(vial.vendor, "the vial from a vendor"); eq(vial.toBuy, 197, "197 vials (3 owned)")
+	eq(plan.pocket, 229 * 1300 + 269 * 2500 + 197 * 450, "out of pocket: only what you lack")
+	plan = C.Plan(MONGOOSE, 60)
+	eq(plan.reagents[1].toBuy, 0, "60: the Silversage is there")
+	eq(plan.pocket, 0 * 1300 + 0 * 2500 + 57 * 450, "60: only the vials")
+
+	-- opened from the editor's menu, at what you can make
+	local row = ns.ConfigUI.itemRows[1]
+	row.hover.scripts.OnMouseUp(row.hover, "RightButton")
+	WOW.MenuClick("Craft or buy...")
+	local f = C.frame
+	check(f and f:IsShown(), "the window open")
+	eq(f.count:GetText(), "65", "starts at what you can make")
+	check(f.canMake.left.text:find("65"), "says it: " .. tostring(f.canMake.left.text))
+	check(f.pocket.right.text:find("|T"), "an out of pocket price")
+	check(f.reagents[1].left.text:find("^130 "), "130 Silversage for 65: " .. f.reagents[1].left.text)
+	check(f.reagents[1].right.text:find("have 171"), "you have 171")
+	check(not f.reagents[4].left:IsShown(), "three reagents only")
+	-- a bulk count typed: recomputed
+	f.count:SetText("200")
+	f.count.scripts.OnTextChanged(f.count, true)
+	check(f.reagents[1].right.text:find("229 to buy"), "200: 229 Silversage to buy")
+	check(not f.searchReagents:IsEnabled(), "the searches wait for the auction house")
+	f.max:Click()
+	eq(f.count:GetText(), "65", "All I can make")
+	f:Hide()
+
+	-- a click on a line being prepared at the auction house: the item and
+	-- its reagents searched, the window opened
+	local searched
+	Auctionator.API.v1.MultiSearchAdvanced = function(_, terms) searched = terms end
+	C_Item.GetItemNameByID = function(id) return "Item " .. id end
+	WOW.Fire("AUCTION_HOUSE_SHOW"); WOW.Advance(1)
+	for i, r in ipairs(ns.TrackerUI.rows) do
+		if r:IsShown() and r.data and r.data.prep and r.data.id == MONGOOSE then
+			local b = CreateFrame("Button"); b.index = i
+			ns.RowClicks.PreClick(b, "LeftButton", false)
+		end
+	end
+	check(searched, "searched")
+	eq(#searched, 3, "the Mongoose, the Silversage, the Plaguebloom (not the vendor's vial)")
+	eq(searched[2].searchString, "Item " .. SILVERSAGE, "the reagents searched")
+	check(f:IsShown(), "the window opened")
+	check(f.searchReagents:IsEnabled(), "the searches at the auction house")
+	searched = nil
+	f.count:SetText("200"); f.count.scripts.OnTextChanged(f.count, true)
+	f.searchReagents:Click()
+	eq(#searched, 2, "the reagents to buy")
+	eq(searched[1].quantity, 229, "with the count to buy")
 end

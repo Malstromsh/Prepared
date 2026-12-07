@@ -28,7 +28,9 @@ An addon for **World of Warcraft Forever**.
   the shopping list with the quantities. **Preparing for another character** (a mule buying for
   your main): at the mailbox, one click fills the mail; you check it and click Send yourself.
   **Craft or buy:** hover a consumable to see what its reagents cost against its own price, and
-  which is cheaper.
+  which is cheaper. Click it at the auction house (or "Craft or buy..." in its menu) for a window:
+  how many your reagents make (all your characters, with Syndicator), and for a count of your
+  choosing what buying costs, what crafting costs, and what you actually spend on what you lack.
 - **WoWSims setups.** Start a preset from what [WoWSims Forever](https://github.com/wowsims/forever)
   sets up for your spec, or import a WoWSims export.
 - **Stacking rules.** The editor tells what each consumable really adds: elixirs that do not

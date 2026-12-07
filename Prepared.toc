@@ -37,6 +37,7 @@ TrackerUI.lua
 Rebuff.lua
 RowClicks.lua
 ConfigUI.lua
+CraftUI.lua
 ImportUI.lua
 RaidUI.lua
 Minimap.lua
