@@ -790,6 +790,16 @@ local function DrawScrollBar(f, info)
 	bar:Show()
 end
 
+-- The list or the mail button beside Stop preparing when both fit, else
+-- on the summary's line (6 px taller).
+local function ButtonFitsLow(f, btn)
+	return (tonumber(btn:GetWidth()) or 0) <= Inner() - (tonumber(f.prepBtn:GetWidth()) or 90) - 6
+end
+local function FooterLineH(f)
+	local btn = (TrackerUI.footerButton == "list" and f.listBtn) or (TrackerUI.footerButton == "mail" and f.mailBtn) or nil
+	return (btn and not ButtonFitsLow(f, btn)) and 22 or 16
+end
+
 local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon, action, maxH)
 	f.title:SetText(title)
 	local titleH = PlaceContent(f, look, sub)
@@ -815,14 +825,14 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 	-- lines that fit, the rest a mouse wheel away
 	local scrollInfo
 	if maxH and not look.compact then
-		local footerH = action and ((action == "stop" and shopText) and (TrackerUI.footerButton and 22 or 16) or 0) + 22 or 0
+		local footerH = action and ((action == "stop" and shopText) and FooterLineH(f) or 0) + 22 or 0
 		slots, scrollInfo = FitLines(f, slots, maxH, PAD + titleH + PAD - 2 + footerH)
 	end
 	if f.EnableMouseWheel and not ns.InCombat() then f:EnableMouseWheel(scrollInfo ~= nil) end
 	if scrollInfo and not f.wheel then
 		f.wheel = true
 		f:SetScript("OnMouseWheel", function(_, delta)
-			TrackerUI.prepOffset = math.max(0, (TrackerUI.prepOffset or 0) - delta * 3)
+			TrackerUI.prepOffset = math.max(0, (TrackerUI.prepOffset or 0) - delta) -- a line a notch
 			TrackerUI.Refresh()
 		end)
 	end
@@ -909,8 +919,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			f.footer.text:ClearAllPoints()
 			-- the list or the mail at the bottom right, beside Stop preparing
 			-- (on the line above when both do not fit)
-			local room = Inner() - (tonumber(f.prepBtn:GetWidth()) or 90) - 6
-			local low = btn and (tonumber(btn:GetWidth()) or 0) <= room
+			local low = btn and ButtonFitsLow(f, btn)
 			local up = btn and not low
 			f.footer.text:SetPoint("TOPLEFT", f.footer, "TOPLEFT", 0, up and -4 or 0)
 			f.footer.text:SetPoint("RIGHT", up and btn or f.footer, up and "LEFT" or "RIGHT", up and -6 or 0, 0)

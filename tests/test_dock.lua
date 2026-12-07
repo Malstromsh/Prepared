@@ -49,10 +49,10 @@ function RUN()
 	check(t:GetHeight() + 4 + f:GetHeight() > 500 - 20 - 30, "using that room")
 	check(t.scrollBar and t.scrollBar:IsShown(), "a scroll bar")
 	eq(t.scrollBar.point[4], t:GetWidth() - 10 - 2, "at the right edge, in the margin")
-	-- the mouse wheel: three lines a notch
+	-- the mouse wheel: a line a notch
 	t.scripts.OnMouseWheel(t, -1)
 	local _, more2 = Shown()
-	check(more2:find("4%-"), "scrolled down: " .. more2)
+	check(more2:find("^.-2%-"), "scrolled down one line: " .. more2)
 	t.scripts.OnMouseWheel(t, 1); t.scripts.OnMouseWheel(t, 1)
 	check(select(2, Shown()):find("^.-1%-"), "back at the top, not beyond")
 
