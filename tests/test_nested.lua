@@ -150,10 +150,10 @@ function RUN()
 	eq(f.count:GetText(), "21", "a Juju, nothing to make it with: 21, not 20 (3 a hand-in)")
 	C.Open(8411)
 	f.count.scripts.OnMouseWheel(f.count, 1)
-	eq(f.count:GetText(), "1", "the mouse wheel: still one")
+	eq(f.count:GetText(), "2", "the mouse wheel: more, for the next raids")
 	-- preparing it: the Auctionator list asks what the missing one needs
 	local bl = ns.Presets.New("Blasted Lands")
-	ns.Presets.AddItem(bl, 8411)
+	ns.Presets.AddItem(bl, 8411).want = 1 -- unique: one (from its tooltip in the game)
 	ns.Presets.SetPreparing(bl.id); WOW.Advance(1)
 	have[8392] = 1
 	searched = nil

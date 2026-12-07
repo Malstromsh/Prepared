@@ -28,15 +28,12 @@ local function Versus(which, cheaper, text)
 	return UP .. W.Color(RED, text)
 end
 -- How many one may carry (R.O.I.D.S. and the Blasted Lands' buffs: one),
--- nil when not unique: the quantity never above.
+-- nil when not unique: where the quantity starts (more may be planned, for
+-- the next raids).
 local function Carry(id)
 	local n = ns.Catalog.UniqueCount(id)
 	if n then return n end
 	if ns.Catalog.BLASTED_LANDS[id] then return 1 end
-end
-local function Capped(id, count)
-	local cap = id and Carry(id)
-	return cap and math.min(count, cap) or count
 end
 -- an item's icon before its name, cropped as the editor's
 local function Icon(id) return "|T" .. ns.Catalog.Icon(id) .. ":13:13:0:0:64:64:5:59:5:59|t " end
@@ -417,7 +414,7 @@ local function Create()
 		local crafts = (IsShiftKeyDown and IsShiftKeyDown()) and 10 or 1
 		local now = (tonumber(self:GetText()) or 0) / made
 		now = delta > 0 and math.floor(now) or math.ceil(now)
-		self:SetText(tostring(Capped(f.id, math.max(0, (now + delta * crafts) * made))))
+		self:SetText(tostring(math.max(0, (now + delta * crafts) * made)))
 		CraftUI.Refresh()
 	end)
 	f.max = SmallButton(f, L["Max"], 50)
@@ -425,7 +422,7 @@ local function Create()
 	f.max:SetScript("OnClick", function()
 		local plan = f.id and CraftUI.Plan(f.id, 1)
 		if plan and plan.canMake and plan.canMake > 0 then
-			f.count:SetText(tostring(Capped(f.id, plan.canMake)))
+			f.count:SetText(tostring(plan.canMake))
 			CraftUI.Refresh()
 		end
 	end)
@@ -717,10 +714,12 @@ function CraftUI.Open(id, count, fromAuction)
 	f.fromAuction = fromAuction == true
 	local plan = CraftUI.Plan(id, 1)
 	-- what one can make, else 20 (on the multiples of what one makes: 21 for
-	-- a Juju, 3 a hand-in); a unique one: what one may carry (1)
+	-- a Juju, 3 a hand-in); a unique one: what one may carry (1), more typed
+	-- or scrolled for the next raids
 	local made = ns.RECIPES[id][3] or 1
-	local start = count or (plan and plan.canMake and plan.canMake > 0 and plan.canMake) or 20
-	start = Capped(id, math.ceil(start / made) * made)
+	local carry = not count and Carry(id)
+	local start = count or carry or (plan and plan.canMake and plan.canMake > 0 and plan.canMake) or 20
+	start = math.ceil(start / made) * made
 	f.count:SetText(tostring(start))
 	f:Show()
 	CraftUI.Place() -- drawn there
@@ -807,7 +806,7 @@ function CraftUI.Has(id) return ns.RECIPES ~= nil and ns.RECIPES[id] ~= nil end
 -- and its reagents searched at once, the window opened on it.
 function CraftUI.SearchAndOpen(id)
 	if not CraftUI.Has(id) then return ns.Auction.Search(id) end
-	local missing = Capped(id, ns.Auction.ToBuy(id) or 0)
+	local missing = ns.Auction.ToBuy(id) or 0
 	local list = { { id = id, quantity = missing > 0 and missing or nil } }
 	-- the foods giving the same buff: which one to buy is decided there
 	for _, o in ipairs(ns.Catalog.SameBuff(id)) do list[#list + 1] = { id = o } end
