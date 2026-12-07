@@ -234,11 +234,20 @@ local function AuctionatorVendorPrice(id)
 	return price and price > 0 and price or nil
 end
 
+-- What vendors sell, even before their price is noted: the vials, the
+-- cooking spices, the water and milk (never short in "what you can make",
+-- never searched at the auction house, where some sell them dearer). The
+-- vials and Soothing Spices with their list price (before a reputation
+-- discount), used until the vendor's is noted.
+local VENDOR_SOLD = { [3371] = 4, [3372] = 40, [8925] = 500, [18256] = 6000, [3713] = 160,
+	[2678] = true, [2692] = true, [159] = true, [1179] = true, [4536] = true, [2596] = true }
+
 -- One item's price (copper): the vendor's when known, else the auction
 -- house's; second value: where it comes from ("vendor", "auction").
 function Auction.UnitPrice(id)
 	local vendor = ns.db and ns.db.vendorPrices and ns.db.vendorPrices[id] or AuctionatorVendorPrice(id)
 	if vendor then return vendor, "vendor" end
+	if type(VENDOR_SOLD[id]) == "number" then return VENDOR_SOLD[id], "vendor" end
 	local ah = Auction.Price(id)
 	if ah then return ah, "auction" end
 	return nil
@@ -302,13 +311,9 @@ end
 -- Craft or buy: a consumable made from its reagents (Recipes.lua, from
 -- Wowhead's Forever database) against its price
 -------------------------------------------------------------------------------
--- What vendors sell, even before their price is noted: the vials, the
--- cooking spices, the water and milk (never short in "what you can make").
-local VENDOR_SOLD = { [3371] = true, [3372] = true, [8925] = true, [18256] = true, [2678] = true, [2692] = true,
-	[3713] = true, [159] = true, [1179] = true, [4536] = true, [2596] = true }
 function Auction.FromVendor(id)
 	local _, source = Auction.UnitPrice(id)
-	return source == "vendor" or VENDOR_SOLD[id] == true
+	return source == "vendor" or VENDOR_SOLD[id] ~= nil
 end
 
 -- A reagent that is made itself (Blackmouth Oil from Oily Blackmouth):
@@ -360,7 +365,9 @@ function Auction.CraftLines(id)
 	if not craft then return {} end
 	local buy = Auction.UnitPrice(id)
 	local known = buy ~= nil
-	for _, r in ipairs(craft.reagents) do known = known or r.price ~= nil end
+	-- a vial's list price alone says nothing: a price of its own or of a
+	-- reagent from the auction house
+	for _, r in ipairs(craft.reagents) do known = known or (r.price ~= nil and not Auction.FromVendor(r.id)) end
 	if not known then return {} end
 	local lines = { { " " }, { L["Craft or buy"], 1, 0.82, 0 } }
 	local cheaper = buy and craft.each and (craft.each < buy and "craft" or buy < craft.each and "buy") or nil

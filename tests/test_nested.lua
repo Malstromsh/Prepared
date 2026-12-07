@@ -77,8 +77,15 @@ function RUN()
 	have[EEL] = 5
 	eq(C.Made(STONESCALE).canMake, 10, "5 eels make 10 oils")
 
-	-- a vial not yet seen at a vendor: never short in what you can make
+	-- a vial not yet seen at a vendor: never short in what you can make,
+	-- at its list price, not at the auction house's (sold dearer there)
 	vendor[EMPTY] = nil
+	ah[EMPTY], ah[8925] = 500, 9000
 	check(A.FromVendor(EMPTY), "the Empty Vial is a vendor's")
 	eq(C.Made(OIL).canMake, 53, "the fish still make 53")
+	local p, source = A.UnitPrice(EMPTY)
+	eq(p, 4, "the Empty Vial at its list price"); eq(source, "vendor", "a vendor's")
+	eq(A.UnitPrice(8925), 500, "the Crystal Vial at 5s, not the auction house's 90s")
+	vendor[8925] = 450
+	eq(A.UnitPrice(8925), 450, "the vendor's noted price first (a reputation discount)")
 end
