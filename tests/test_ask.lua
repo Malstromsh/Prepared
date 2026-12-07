@@ -51,4 +51,8 @@ function RUN()
 	ns.ConfigUI.AskActivation(q)
 	f.ask.ok:Click()
 	check(q.auto and q.cond.instance.raid and not q.cond.instance.dungeon, "raids")
+	-- /prep tips: again, on the preset shown
+	ns.Tips.Hide()
+	ns.Commands.Run("tips")
+	check(ns.Tips.box:IsShown(), "/prep tips shows them again")
 end

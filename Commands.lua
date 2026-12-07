@@ -224,6 +224,12 @@ function Commands.Run(msg)
 		ns.Print(ns.Rebuff.measuring and "measure on: each press of the rebuff button writes what it set off (GCD, cast, cooldowns). /prep measure again to stop."
 			or "measure off.")
 	elseif cmd == "welcome" then Commands.Welcome()
+	elseif cmd == "tips" then
+		-- the first preset's tips again, on the preset shown in the editor
+		ns.ConfigUI.Show()
+		ns.ConfigUI.Refresh()
+		local p = ns.ConfigUI.selected and ns.Presets.Get and ns.Presets.Get(ns.ConfigUI.selected)
+		if p then ns.ConfigUI.FirstTips(p) else ns.Print(L["no preset to show the tips on"]) end
 	elseif cmd == "sims" then
 		local sub, arg = rest:match("^(%S*)%s*(.-)$")
 		if sub == "list" then return Sims(arg) end

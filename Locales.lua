@@ -757,6 +757,7 @@ ns.AddLocale("frFR", {
 	["Auto: it turns on by itself where you chose (%s). Off: never by itself. Always: everywhere, until Auto or Off."] = "Auto : il s'active tout seul là où il a été choisi (%s). Off : jamais tout seul. Toujours : partout, jusqu'à Auto ou Off.",
 	["Auto: it turns on by itself where you chose (%s). Not here: the tracker stays hidden. To use it now: Always."] = "Auto : il s'active tout seul là où il a été choisi (%s). Pas ici : le tracker reste caché. Pour l'utiliser maintenant : Toujours.",
 	["Before a raid: Prepare lists what to bring, from your bank, the auction house or your other characters."] = "Avant un raid : Préparer liste ce qu'il faut emporter, depuis la banque, l'HV ou les autres personnages.",
+	["no preset to show the tips on"] = "aucun preset sur lequel montrer les astuces",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",
