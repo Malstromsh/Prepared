@@ -31,7 +31,9 @@ An addon for **World of Warcraft Forever**.
   which is cheaper. Click it at the auction house (or "Craft or buy..." in its menu) for a window:
   how many your reagents make (all your characters, with Syndicator), and for a count of your
   choosing what buying costs, what crafting costs, and what you actually spend on what you lack.
-  For a food, the others giving the same buff are compared beside it, and searched with it.
+  For a food, the others giving the same buff are compared beside it, and searched with it. A
+  reagent that is made itself (Blackmouth Oil from Oily Blackmouth) counts at the cheaper of
+  buying or making it, and your raw ones count in what you can make.
 - **WoWSims setups.** Start a preset from what [WoWSims Forever](https://github.com/wowsims/forever)
   sets up for your spec, or import a WoWSims export.
 - **Stacking rules.** The editor tells what each consumable really adds: elixirs that do not

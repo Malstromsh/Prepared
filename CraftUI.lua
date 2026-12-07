@@ -58,15 +58,12 @@ function CraftUI.Where(id)
 end
 
 -- The tooltip of a reagent's line: on which character it is, and where.
-function CraftUI.WhereTooltip(owner, id)
-	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-	GameTooltip:SetText(ns.Catalog.Name(id))
+local function AddWhere(id)
 	local chars, warband = CraftUI.Where(id)
 	if not chars then
 		local bags = ns.Stock.Count(id, false)
 		GameTooltip:AddDoubleLine(L["This character"], L["%d bags, %d bank"]:format(bags, ns.Stock.Count(id, true) - bags), 1, 1, 1, 1, 1, 1)
-		GameTooltip:AddLine(L["Syndicator (with Baganator) counts your other characters too."], 0.6, 0.6, 0.6, true)
-		return GameTooltip:Show()
+		return false
 	end
 	if #chars == 0 and warband == 0 then GameTooltip:AddLine(L["None on your characters."], 0.6, 0.6, 0.6) end
 	for _, c in ipairs(chars) do
@@ -80,7 +77,52 @@ function CraftUI.WhereTooltip(owner, id)
 		GameTooltip:AddDoubleLine(c.name, table.concat(parts, ", "), r, g, b, 1, 1, 1)
 	end
 	if warband > 0 then GameTooltip:AddDoubleLine(L["Warband bank"], tostring(warband), 1, 0.82, 0, 1, 1, 1) end
+	return true
+end
+
+function CraftUI.WhereTooltip(owner, id)
+	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+	GameTooltip:SetText(ns.Catalog.Name(id))
+	local all = AddWhere(id)
+	-- made itself: where its raw ones are, and what making one costs
+	local made = CraftUI.Made(id)
+	if made then
+		local each, buy = ns.Auction.MadeCost(id), ns.Auction.UnitPrice(id)
+		GameTooltip:AddLine(" ")
+		GameTooltip:AddDoubleLine(L["Made, each"], each and ns.Auction.Money(each) or "?", 1, 0.82, 0, 1, 1, 1)
+		GameTooltip:AddDoubleLine(L["Bought, each"], buy and ns.Auction.Money(buy) or "?", 1, 0.82, 0, 1, 1, 1)
+		for _, raw in ipairs(made.raw) do
+			GameTooltip:AddLine(L["%d %s for %d:"]:format(raw.count, ns.Catalog.Name(raw.id), made.made), 0.7, 0.7, 0.7)
+			AddWhere(raw.id)
+		end
+	end
+	if not all then
+		GameTooltip:AddLine(L["Syndicator (with Baganator) counts your other characters too."], 0.6, 0.6, 0.6, true)
+	end
 	GameTooltip:Show()
+end
+
+-- A reagent made itself, from what you have: { canMake (how many your raw
+-- ones make), vendorEach (the vendor's part of one, copper), raw = { {
+-- id, count } } (not the vendor's), made (per craft) }, or nil.
+function CraftUI.Made(id)
+	local r = ns.RECIPES and ns.RECIPES[id]
+	if not r then return nil end
+	local made = r[3] or 1
+	local out = { made = made, raw = {}, vendorEach = 0 }
+	for i = 1, #r[2], 2 do
+		local reagent, count = r[2][i], r[2][i + 1]
+		if ns.Auction.FromVendor(reagent) then
+			local price = ns.Auction.UnitPrice(reagent)
+			out.vendorEach = out.vendorEach and price and out.vendorEach + price * count / made or nil
+		else
+			table.insert(out.raw, { id = reagent, count = count })
+			local makes = math.floor(CraftUI.Owned(reagent) / count) * made
+			if not out.canMake or makes < out.canMake then out.canMake = makes end
+		end
+	end
+	out.canMake = out.canMake or 0
+	return out
 end
 
 -- For count of a consumable: { crafts, buy, market, pocket (copper, nil when
@@ -99,18 +141,27 @@ function CraftUI.Plan(id, count)
 	for _, r in ipairs(craft.reagents) do
 		local have, all = CraftUI.Owned(r.id)
 		out.all = out.all or all
-		local _, source = ns.Auction.UnitPrice(r.id)
 		local need = r.count * out.crafts
-		local line = { id = r.id, per = r.count, need = need, have = have, toBuy = math.max(0, need - have),
-			price = r.price, vendor = source == "vendor" }
+		local line = { id = r.id, per = r.count, need = need, have = have, price = r.price, viaCraft = r.viaCraft,
+			vendor = ns.Auction.FromVendor(r.id) }
+		-- made itself (the oil from the fish): what your raw ones make
+		local sub = CraftUI.Made(r.id)
+		line.sub = sub
+		local fromHave = math.min(need, have)
+		line.fromRaw = sub and math.min(need - fromHave, sub.canMake) or 0
+		line.toBuy = need - fromHave - line.fromRaw
 		table.insert(out.reagents, line)
 		if market and r.price then market = market + r.price * need else market = nil end
-		if line.toBuy > 0 then
-			if pocket and r.price then pocket = pocket + r.price * line.toBuy else pocket = nil end
+		if pocket and line.fromRaw > 0 then
+			-- made from your raw ones: only the vendor's part (the vials)
+			pocket = sub.vendorEach and pocket + sub.vendorEach * line.fromRaw or nil
+		end
+		if pocket and line.toBuy > 0 then
+			if r.price then pocket = pocket + r.price * line.toBuy else pocket = nil end
 		end
 		-- what you have makes: the vendor's reagents never run out
 		if not line.vendor then
-			local makes = math.floor(have / r.count) * craft.made
+			local makes = math.floor((have + (sub and sub.canMake or 0)) / r.count) * craft.made
 			if not out.canMake or makes < out.canMake then out.canMake, out.limit = makes, r.id end
 		end
 	end
@@ -401,12 +452,19 @@ function CraftUI.Refresh()
 		local r = plan.reagents[i]
 		if r then
 			local right
-			if r.toBuy == 0 then
-				right = W.Color(GREEN, L["have %d"]:format(r.have))
-			elseif r.vendor then
+			if r.vendor and r.toBuy > 0 then
 				right = W.Color(GREY, L["%d at a vendor (%s)"]:format(r.toBuy, Money(r.price and r.price * r.toBuy)))
 			else
-				right = W.Color(ORANGE, L["have %d, %d to buy (%s)"]:format(r.have, r.toBuy, Money(r.price and r.price * r.toBuy)))
+				-- what you have, what your raw ones make (the oil from the
+				-- fish), what is left to buy (or to make from bought ones)
+				right = L["have %d"]:format(r.have)
+				if r.fromRaw > 0 then right = right .. L[", %d to make"]:format(r.fromRaw) end
+				if r.toBuy > 0 then
+					local cost = Money(r.price and r.price * r.toBuy)
+					right = right .. (r.viaCraft and L[", %d to make from bought %s (%s)"]:format(r.toBuy,
+						ns.Catalog.Name(r.sub.raw[1] and r.sub.raw[1].id or r.id), cost) or L[", %d to buy (%s)"]:format(r.toBuy, cost))
+				end
+				right = W.Color(r.toBuy > 0 and ORANGE or GREEN, right)
 			end
 			SetLine(line, r.need .. " " .. ns.Catalog.Name(r.id), right)
 			Place(f, line, y)
@@ -457,7 +515,13 @@ function CraftUI.SearchReagents()
 	end
 	for _, r in ipairs(plan.reagents) do
 		if not r.vendor and (r.toBuy > 0 or not missing) then
-			list[#list + 1] = { id = r.id, quantity = r.toBuy > 0 and r.toBuy or nil }
+			if r.viaCraft and r.toBuy > 0 then
+				-- cheaper made: its raw ones (the fish), for what is left
+				local crafts = math.ceil(r.toBuy / r.sub.made)
+				for _, raw in ipairs(r.sub.raw) do list[#list + 1] = { id = raw.id, quantity = raw.count * crafts } end
+			else
+				list[#list + 1] = { id = r.id, quantity = r.toBuy > 0 and r.toBuy or nil }
+			end
 		end
 	end
 	return ns.Auction.SearchMany(list)
@@ -497,8 +561,12 @@ function CraftUI.SearchAndOpen(id)
 	for _, o in ipairs(ns.Catalog.SameBuff(id)) do list[#list + 1] = { id = o } end
 	for i = 1, #ns.RECIPES[id][2], 2 do
 		local reagent = ns.RECIPES[id][2][i]
-		local _, source = ns.Auction.UnitPrice(reagent)
-		if source ~= "vendor" then list[#list + 1] = { id = reagent } end
+		if not ns.Auction.FromVendor(reagent) then
+			list[#list + 1] = { id = reagent }
+			-- made itself: its raw ones too (the fish of the oil)
+			local made = CraftUI.Made(reagent)
+			for _, raw in ipairs(made and made.raw or {}) do list[#list + 1] = { id = raw.id } end
+		end
 	end
 	ns.Auction.SearchMany(list)
 	return CraftUI.Open(id)

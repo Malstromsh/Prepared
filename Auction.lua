@@ -302,9 +302,42 @@ end
 -- Craft or buy: a consumable made from its reagents (Recipes.lua, from
 -- Wowhead's Forever database) against its price
 -------------------------------------------------------------------------------
+-- What vendors sell, even before their price is noted: the vials, the
+-- cooking spices, the water and milk (never short in "what you can make").
+local VENDOR_SOLD = { [3371] = true, [3372] = true, [8925] = true, [18256] = true, [2678] = true, [2692] = true,
+	[3713] = true, [159] = true, [1179] = true, [4536] = true, [2596] = true }
+function Auction.FromVendor(id)
+	local _, source = Auction.UnitPrice(id)
+	return source == "vendor" or VENDOR_SOLD[id] == true
+end
+
+-- A reagent that is made itself (Blackmouth Oil from Oily Blackmouth):
+-- what making one costs from its own reagents' prices (one level, no
+-- deeper), or nil.
+function Auction.MadeCost(id)
+	local r = ns.RECIPES and ns.RECIPES[id]
+	if not r then return nil end
+	local total = 0
+	for i = 1, #r[2], 2 do
+		local price = Auction.UnitPrice(r[2][i])
+		if not price then return nil end
+		total = total + price * r[2][i + 1]
+	end
+	return total / (r[3] or 1)
+end
+
+-- A reagent's price: bought, or made when that is cheaper (the player
+-- knows whether someone can make it); second value: true when made.
+function Auction.ReagentPrice(id)
+	local buy = Auction.UnitPrice(id)
+	local made = Auction.MadeCost(id)
+	if made and (not buy or made < buy) then return made, true end
+	return buy, false
+end
+
 -- { each = copper for one (nil when a reagent has no price), made = made
--- per craft, reagents = { { id, count, price } }, missing = { ids without
--- a price } }, or nil when no profession makes it.
+-- per craft, reagents = { { id, count, price, viaCraft } }, missing = {
+-- ids without a price } }, or nil when no profession makes it.
 function Auction.CraftCost(id)
 	local r = ns.RECIPES and ns.RECIPES[id]
 	if not r then return nil end
@@ -312,8 +345,8 @@ function Auction.CraftCost(id)
 	local total = 0
 	for i = 1, #r[2], 2 do
 		local reagent, count = r[2][i], r[2][i + 1]
-		local price = Auction.UnitPrice(reagent)
-		table.insert(out.reagents, { id = reagent, count = count, price = price })
+		local price, viaCraft = Auction.ReagentPrice(reagent)
+		table.insert(out.reagents, { id = reagent, count = count, price = price, viaCraft = viaCraft })
 		if price then total = total + price * count else table.insert(out.missing, reagent) end
 	end
 	if #out.missing == 0 then out.each = total / out.made end
@@ -339,7 +372,7 @@ function Auction.CraftLines(id)
 	Line(L["Buy"], buy, "buy")
 	Line(craft.made > 1 and L["Craft (%d per craft)"]:format(craft.made) or L["Craft"], craft.each, "craft")
 	for _, r in ipairs(craft.reagents) do
-		lines[#lines + 1] = { "   " .. r.count .. " " .. ns.Catalog.Name(r.id), 0.7, 0.7, 0.7,
+		lines[#lines + 1] = { "   " .. r.count .. " " .. ns.Catalog.Name(r.id) .. (r.viaCraft and L[", made"] or ""), 0.7, 0.7, 0.7,
 			r.price and Auction.Money(r.price * r.count) or "?" }
 	end
 	if #craft.missing > 0 then

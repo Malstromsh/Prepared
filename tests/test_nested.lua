@@ -1,0 +1,84 @@
+-- A reagent made itself (Blackmouth Oil from Oily Blackmouth): its price
+-- the cheaper of buying or making it, what your raw ones make counted.
+local FREE_ACTION, OIL, FISH, KELP, LEADED, EMPTY = 5634, 6370, 6358, 3820, 3372, 3371
+local TITANS, STONESCALE, EEL = 13510, 13423, 13422
+
+local ah, vendor, have = {}, {}, {}
+
+function RUN()
+	login()
+	local ns = ShConsums
+	local A, C = ns.Auction, ns.CraftUI
+
+	-- the recipes of the reagents, from Wowhead's Forever database
+	eq(table.concat(ns.RECIPES[OIL][2], ","), "6358,2,3371,1", "Blackmouth Oil: 2 Oily Blackmouth, an Empty Vial")
+	eq(ns.RECIPES[STONESCALE][3], 2, "Stonescale Oil: two made")
+	check(not ns.RECIPES[7068], "no transmute")
+
+	Auctionator = { API = { v1 = {
+		GetAuctionPriceByItemID = function(_, id) return ah[id] end,
+		GetVendorPriceByItemID = function(_, id) return vendor[id] end,
+	} } }
+	Syndicator = { API = { GetInventoryInfoByItemID = function(id)
+		return { characters = { { character = "Brioche", bags = have[id] or 0, bank = 0, mail = 0 } }, warband = { 0 } }
+	end } }
+
+	-- the oil cheaper made: 2 fish at 1c and a vial (4c) against 3s
+	ah[OIL], ah[FISH], ah[KELP], ah[FREE_ACTION] = 300, 1, 400, 1300
+	vendor[EMPTY], vendor[LEADED] = 4, 36
+	eq(A.MadeCost(OIL), 2 * 1 + 4, "an oil made: 6c")
+	local price, made = A.ReagentPrice(OIL)
+	eq(price, 6, "the oil at its made price"); check(made, "made")
+	local craft = A.CraftCost(FREE_ACTION)
+	eq(craft.each, 2 * 6 + 400 + 36, "Free Action with made oil")
+	check(craft.reagents[1].viaCraft, "the oil line: made")
+	-- bought cheaper: the bought price
+	ah[OIL] = 3
+	price, made = A.ReagentPrice(OIL)
+	eq(price, 3, "bought cheaper"); check(not made, "bought")
+	ah[OIL] = 300
+
+	-- your fish count: 106 Oily Blackmouth make 53 oils, 26 Free Action
+	have[FISH], have[KELP] = 106, 211
+	local plan = C.Plan(FREE_ACTION, 20)
+	local oil = plan.reagents[1]
+	eq(oil.have, 0, "no oil"); eq(oil.fromRaw, 40, "40 made from your fish"); eq(oil.toBuy, 0, "none to buy")
+	eq(plan.canMake, 26, "53 oils make 26")
+	eq(plan.pocket, 40 * 4 + 20 * 36, "out of pocket: the empty vials and the leaded ones")
+	plan = C.Plan(FREE_ACTION, 30)
+	oil = plan.reagents[1]
+	eq(oil.fromRaw, 53, "53 from your fish"); eq(oil.toBuy, 7, "7 more")
+	eq(plan.pocket, 53 * 4 + 7 * 6 + 30 * 36, "the 7 more made from bought fish")
+
+	-- the window says it; the search asks for the fish
+	C_Item.GetItemNameByID = function(id) return "Item " .. id end
+	C.Open(FREE_ACTION, 30)
+	local f = C.frame
+	local right = f.reagents[1].right.text
+	check(right:find("53 to make") and right:find("7 to make from bought Item " .. FISH), "the oil line: " .. right)
+	f.reagents[1].hit.scripts.OnEnter(f.reagents[1].hit)
+	check(GameTooltip:IsShown(), "the oil's tooltip: where the fish are")
+	local searched
+	Auctionator.API.v1.MultiSearchAdvanced = function(_, terms) searched = terms end
+	WOW.Fire("AUCTION_HOUSE_SHOW"); WOW.Advance(1)
+	C.SearchReagents()
+	eq(searched[1].searchString, "Item " .. FISH, "the fish searched for the oil")
+	eq(searched[1].quantity, 14, "14 fish for 7 oils")
+	searched = nil
+	C.SearchAndOpen(FREE_ACTION)
+	local names = {}
+	for _, t in ipairs(searched) do names[t.searchString] = true end
+	check(names["Item " .. OIL] and names["Item " .. FISH] and names["Item " .. KELP], "the oil, its fish, the kelp searched")
+	check(not names["Item " .. LEADED], "not the vial")
+
+	-- the Flask of the Titans: Stonescale Oil, two per eel
+	ah[STONESCALE], ah[EEL] = 500, 100
+	eq(A.MadeCost(STONESCALE), (100 + 36) / 2, "a Stonescale Oil made: half an eel and half a vial")
+	have[EEL] = 5
+	eq(C.Made(STONESCALE).canMake, 10, "5 eels make 10 oils")
+
+	-- a vial not yet seen at a vendor: never short in what you can make
+	vendor[EMPTY] = nil
+	check(A.FromVendor(EMPTY), "the Empty Vial is a vendor's")
+	eq(C.Made(OIL).canMake, 53, "the fish still make 53")
+end
