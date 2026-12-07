@@ -1,0 +1,98 @@
+-- The Craft or buy window under the tracker while preparing at the auction
+-- house: the tracker keeps to the height left (scrolls with the mouse
+-- wheel), both within the auction house's height; dragged, the window
+-- stays where it is put; its size and position from its cog.
+function RUN()
+	login()
+	local ns = ShConsums
+	local P = ns.Presets
+	local p = P.New("Raid")
+	p.cond = { instance = { raid = true } }
+	local ids = {}
+	for id in pairs(ns.RECIPES) do
+		local c = ns.Catalog.Get(id)
+		if c and c.k == "elixir" and #ids < 20 then ids[#ids + 1] = id; P.AddItem(p, id).want = 5 end
+	end
+	eq(#ids, 20, "20 elixirs")
+	ns.settings.placement = "float"; ns.TrackerUI.Place()
+	ns.Presets.SetPreparing(p.id); WOW.Advance(1)
+	local t = ShConsumsTracker
+	local function Shown()
+		local n, more = 0, nil
+		for _, r in ipairs(t.rows) do
+			if r:IsShown() then
+				if r.data then n = n + 1 elseif r.name.text and r.name.text:find("Mouse wheel") then more = r.name.text end
+			end
+		end
+		return n, more
+	end
+	eq((Shown()), 20, "all 20 lines, no window")
+
+	-- the auction house: 800 high, the tracker at its top
+	AuctionHouseFrame = CreateFrame("Frame", "AuctionHouseFrame")
+	AuctionHouseFrame.GetBottom = function() return 100 end
+	AuctionHouseFrame.GetEffectiveScale = function() return 1 end
+	AuctionHouseFrame:Show()
+	t.GetTop = function() return 900 end
+	t.GetEffectiveScale = function() return 1 end
+	WOW.Fire("AUCTION_HOUSE_SHOW"); WOW.Advance(1)
+	local C = ns.CraftUI
+	C.Open(ids[1], nil, true)
+	local f = C.frame
+	f.GetEffectiveScale = function() return 1 end
+	check(C.Docked(), "under the tracker")
+	ns.TrackerUI.Refresh()
+	local n, more = Shown()
+	check(n < 20 and n >= 4, "the tracker keeps to the room left: " .. n .. " lines")
+	check(more and more:find("0 above"), "says what is scrolled out: " .. tostring(more))
+	check(t:GetHeight() + 6 + f:GetHeight() <= 800 + 0.5, "both within the auction house's height")
+	-- the mouse wheel
+	t.scripts.OnMouseWheel(t, -1)
+	local _, more2 = Shown()
+	check(more2:find("2 above"), "scrolled down: " .. more2)
+	t.scripts.OnMouseWheel(t, 1); t.scripts.OnMouseWheel(t, 1)
+	check(select(2, Shown()):find("0 above"), "back at the top, not beyond")
+
+	-- dragged: where it is put, the tracker whole again
+	f.GetLeft = function() return 1300 end
+	f.GetTop = function() return 700 end
+	f.scripts.OnDragStop(f)
+	eq(ns.settings.craftPos[1], 1300, "its place remembered")
+	check(not C.Docked(), "no longer under the tracker")
+	ns.TrackerUI.Refresh()
+	eq((Shown()), 20, "the tracker whole again")
+	-- its cog: under the tracker again, a size
+	f.gear:Click()
+	WOW.MenuClick("Under the tracker")
+	check(ns.settings.craftPos == nil and C.Docked(), "under the tracker again")
+	f.gear:Click()
+	WOW.MenuClick("120%")
+	eq(ns.settings.craftScale, 1.2, "its own size")
+	eq(f:GetScale(), 1.2, "applied")
+	-- closed: the tracker whole
+	f:Hide()
+	ns.TrackerUI.Refresh()
+	eq((Shown()), 20, "closed: the tracker whole")
+	-- its title: the addon's name, then this window
+	eq(f.titleDesc.text, "Craft or buy", "Craft or buy beside the addon's name")
+	-- how fresh the prices are
+	C.Open(ids[1])
+	check(f.age.left.text:find("Auctionator"), "no Auctionator: says where prices come from")
+	Auctionator = { API = { v1 = {
+		GetAuctionPriceByItemID = function() return 1000 end,
+		GetAuctionAgeByItemID = function() return 3 end,
+	} } }
+	C.Refresh()
+	check(f.age.left.text:find("3 days ago"), "the scan's age: " .. f.age.left.text)
+	-- the quantity with the mouse wheel
+	f.count:SetText("20")
+	f.count.scripts.OnMouseWheel(f.count, 1)
+	eq(f.count:GetText(), "21", "one more")
+	IsShiftKeyDown = function() return true end
+	f.count.scripts.OnMouseWheel(f.count, -1)
+	eq(f.count:GetText(), "11", "ten less with Shift")
+	IsShiftKeyDown = function() return false end
+	-- totals rounded, a price of one to the copper
+	check(not f.buy.right.text:find("Copper"), "a total without copper: " .. f.buy.right.text)
+	check(f.buyEach.right.text:find("Silver"), "a price of one to the silver at least")
+end

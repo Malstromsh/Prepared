@@ -182,7 +182,10 @@ end
 -------------------------------------------------------------------------------
 -- The window
 -------------------------------------------------------------------------------
+-- A price of one: to the copper (12s 87c against 12s 26c); a total:
+-- rounded as the editor's costs (no copper; whole gold from 100 gold).
 local function Money(copper) return copper and ns.Auction.Money(copper) or "?" end
+local function Total(copper) return copper and ns.Auction.ShortMoney(copper) or "?" end
 
 -- What one consumable costs each way, and what you can make: the lines of
 -- "Same buff". { id, buy, craft, canMake } (nil when unknown).
@@ -219,10 +222,24 @@ local function SetLine(line, left, right)
 end
 
 local function Place(f, line, y)
-	line.left:ClearAllPoints()
-	line.left:SetPoint("TOPLEFT", f, "TOPLEFT", 18, y)
 	line.right:ClearAllPoints()
 	line.right:SetPoint("TOPRIGHT", f, "TOPRIGHT", -18, y)
+	line.left:ClearAllPoints()
+	line.left:SetPoint("TOPLEFT", f, "TOPLEFT", 18, y)
+	-- a long left text cut short rather than under the right one
+	if line.right:IsShown() and (line.right:GetText() or "") ~= "" then
+		line.left:SetPoint("RIGHT", line.right, "LEFT", -8, 0)
+	else
+		line.left:SetPoint("RIGHT", f, "RIGHT", -18, 0)
+	end
+	if line.left.SetWordWrap then line.left:SetWordWrap(false) end
+end
+
+-- A section's title with its line, as the editor's.
+local function Heading(f, text)
+	local h = ns.Skin.Track("heading", W.Heading(f, text))
+	h.line:SetPoint("RIGHT", f, "RIGHT", -18, 0)
+	return h
 end
 
 -- "Same buff": its columns' right edges, from the window's left.
@@ -267,7 +284,6 @@ local function Create()
 	if ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(f) end
 	if ButtonFrameTemplate_HideButtonBar then ButtonFrameTemplate_HideButtonBar(f) end
 	if f.Inset then f.Inset:Hide() end
-	if f.SetTitle then f:SetTitle(L["Craft or buy"]) end
 	f:SetWidth(WIDTH)
 	f:SetFrameStrata("DIALOG")
 	f:SetClampedToScreen(true)
@@ -275,7 +291,12 @@ local function Create()
 	f:EnableMouse(true)
 	f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", f.StartMoving)
-	f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); self.moved = true end)
+	-- dragged: it stays where it is put, from now on (Position in its menu)
+	f:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		ns.settings.craftPos = { self:GetLeft(), self:GetTop() }
+		CraftUI.Place()
+	end)
 	table.insert(UISpecialFrames, "PreparedCraftOrBuy")
 	-- closed by itself (the game's way is refused in combat)
 	if f.CloseButton then
@@ -283,21 +304,55 @@ local function Create()
 		f.CloseButton:SetScript("OnClick", function() f:Hide() end)
 	end
 
+	-- the title, as the editor's: the addon's icon and name, then this window
+	if f.SetTitle then f:SetTitle(ns.DISPLAY_NAME) end
+	local titleText = (f.TitleContainer and f.TitleContainer.TitleText) or f.TitleText
+	f.titleIcon = f:CreateTexture(nil, "OVERLAY")
+	f.titleIcon:SetSize(16, 16)
+	f.titleIcon:SetTexture(ns.ICON)
+	f.titleIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	f.titleIcon:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -3)
+	if titleText then
+		titleText:ClearAllPoints()
+		titleText:SetPoint("LEFT", f.titleIcon, "RIGHT", 5, 0)
+		if titleText.SetWidth then titleText:SetWidth(0) end
+		titleText:SetJustifyH("LEFT")
+	end
+	f.titleDesc = W.Text(f, "GameFontDisableSmall", L["Craft or buy"])
+	f.titleDesc:SetPoint("LEFT", titleText or f.titleIcon, "RIGHT", 8, 0)
+	-- its settings, at hand at the auction house: size, position
+	f.gear = CreateFrame("Button", nil, f)
+	f.gear:SetSize(16, 16)
+	f.gear:SetPoint("TOPRIGHT", f, "TOPRIGHT", -28, -3)
+	f.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
+	f.gear:SetScript("OnClick", function(self) W.OpenMenu(self, CraftUI.Menu) end)
+	f.gear:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(L["Size and position"])
+		GameTooltip:Show()
+	end)
+	f.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
 	-- the consumable
-	f.icon = f:CreateTexture(nil, "ARTWORK")
-	f.icon:SetSize(32, 32)
-	f.icon:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -32)
+	f.iconBox = CreateFrame("Frame", nil, f)
+	f.iconBox:SetSize(32, 32)
+	f.iconBox:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -32)
+	f.icon = f.iconBox:CreateTexture(nil, "ARTWORK")
+	f.icon:SetAllPoints(f.iconBox)
 	f.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	f.iconBox.icon = f.icon
+	ns.Skin.Track("icon", f.iconBox)
 	f.name = W.Text(f, "GameFontNormalLarge")
-	f.name:SetPoint("LEFT", f.icon, "RIGHT", 10, 0)
+	f.name:SetPoint("LEFT", f.iconBox, "RIGHT", 10, 0)
 	f.name:SetPoint("RIGHT", f, "RIGHT", -18, 0)
 	f.name:SetJustifyH("LEFT")
 	if f.name.SetWordWrap then f.name:SetWordWrap(false) end
 	f.buyEach, f.craftEach, f.canMake = Line(f), Line(f), Line(f, "GameFontDisable")
+	f.age = Line(f, "GameFontDisableSmall")
 	f.quest = Line(f, "GameFontDisable")
 
 	-- the foods giving the same: which one to buy or craft
-	f.sameTitle = W.Text(f, "GameFontNormal", L["Same buff"])
+	f.sameTitle = Heading(f, L["Same buff"])
 	f.sameHead = {}
 	for j, text in ipairs({ L["Buy"], L["Craft"], L["You can make"] }) do
 		local t = W.Text(f, "GameFontDisableSmall", text)
@@ -307,6 +362,7 @@ local function Create()
 	f.same = {}
 
 	-- the count to craft or buy (in bulk)
+	f.bulkTitle = Heading(f, L["In bulk"])
 	f.countLabel = W.Text(f, "GameFontNormal", L["Quantity"])
 	f.count = ns.Skin.Track("editbox", CreateFrame("EditBox", nil, f, "InputBoxTemplate"))
 	f.count:SetSize(54, 20)
@@ -318,6 +374,13 @@ local function Create()
 	f.count:SetScript("OnTextChanged", function(self, user) if user then CraftUI.Refresh() end end)
 	f.count:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 	f.count:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+	-- the mouse wheel: one more or less, ten with Shift
+	f.count:EnableMouseWheel(true)
+	f.count:SetScript("OnMouseWheel", function(self, delta)
+		local step = (IsShiftKeyDown and IsShiftKeyDown()) and 10 or 1
+		self:SetText(tostring(math.max(0, (tonumber(self:GetText()) or 0) + delta * step)))
+		CraftUI.Refresh()
+	end)
 	f.max = W.Button(f, L["All I can make"], 120, 20)
 	f.max:SetPoint("LEFT", f.count, "RIGHT", 10, 0)
 	f.max:SetScript("OnClick", function()
@@ -383,10 +446,27 @@ local function Create()
 			pcall(self.RegisterEvent, self, e)
 		end
 	end)
-	f:SetScript("OnHide", function(self) self:UnregisterAllEvents() end)
+	f:SetScript("OnHide", function(self)
+		self:UnregisterAllEvents()
+		self.drawnHeight = nil
+		-- the tracker gets its room back
+		if self.underTracker then ns.TrackerUI.Refresh() end
+	end)
 	ns.Skin.Track("shell", f)
 	f:Hide()
 	return f
+end
+
+-- How fresh the consumable's auction price is: today's scan, n days ago,
+-- none seen lately; without Auctionator, what to do. "" for a quest's
+-- hand-in (never sold).
+function CraftUI.PriceAgeText(id, quest)
+	if quest then return "" end
+	if not ns.Auction.Available() then return L["No auction prices: Auctionator scans them at the auction house."] end
+	local days = ns.Auction.PriceAge(id)
+	if days == nil then return L["Not seen at the auction house lately."] end
+	if days == 0 then return L["Auction price: today's scan."] end
+	return days == 1 and L["Auction price: yesterday's scan."] or L["Auction price: %d days ago."]:format(days)
 end
 
 -- The "Same buff" lines from y down; returns the y under them.
@@ -394,6 +474,7 @@ local function DrawSameBuff(f, y)
 	local list = CraftUI.SameBuffList(f.id)
 	local shown = #list > 0
 	f.sameTitle:SetShown(shown)
+	f.sameTitle.line:SetShown(shown)
 	for _, t in ipairs(f.sameHead) do t:SetShown(shown) end
 	for i, b in ipairs(f.same) do if i > #list then b:Hide() end end
 	if not shown then return y end
@@ -467,16 +548,26 @@ function CraftUI.Draw(f)
 	-- handed in, not crafted (the Crystal Charge at Un'Goro's pylons)
 	local recipe = ns.RECIPES[f.id]
 	SetLine(f.quest, recipe[4] and L["Not crafted: a quest's hand-in, %d each time."]:format(plan.made) or nil)
-	for _, line in ipairs({ f.buyEach, f.craftEach, f.canMake, recipe[4] and f.quest or nil }) do Place(f, line, y); y = y - LINE_H end
+	-- how fresh the auction prices are (or why there are none)
+	SetLine(f.age, CraftUI.PriceAgeText(f.id, recipe[4] ~= nil))
+	local lines = { f.buyEach, f.craftEach }
+	if f.age.left:GetText() ~= "" then lines[#lines + 1] = f.age end
+	lines[#lines + 1] = f.canMake
+	if recipe[4] then lines[#lines + 1] = f.quest end
+	for _, line in ipairs(lines) do Place(f, line, y); y = y - LINE_H end
+	if f.age.left:GetText() == "" then SetLine(f.age, nil) end
 	y = DrawSameBuff(f, y - 8)
 
 	-- for the count
+	f.bulkTitle:ClearAllPoints()
+	f.bulkTitle:SetPoint("TOPLEFT", f, "TOPLEFT", 18, y)
+	y = y - LINE_H - 4
 	f.countLabel:ClearAllPoints()
 	f.countLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 18, y - 3)
 	y = y - 30
-	SetLine(f.buy, L["Buy %d"]:format(n), Money(plan.buy))
-	SetLine(f.market, L["Craft %d, at market prices"]:format(n), Money(plan.market))
-	SetLine(f.pocket, W.Color(GOLD, L["Craft %d, out of pocket"]:format(n)), W.Color(GOLD, Money(plan.pocket)))
+	SetLine(f.buy, L["Buy %d"]:format(n), Total(plan.buy))
+	SetLine(f.market, L["Craft %d, at market prices"]:format(n), Total(plan.market))
+	SetLine(f.pocket, W.Color(GOLD, L["Craft %d, out of pocket"]:format(n)), W.Color(GOLD, Total(plan.pocket)))
 	for _, line in ipairs({ f.buy, f.market, f.pocket }) do Place(f, line, y); y = y - LINE_H end
 	y = y - 4
 	for i, line in ipairs(f.reagents) do
@@ -484,14 +575,14 @@ function CraftUI.Draw(f)
 		if r then
 			local right
 			if r.vendor and r.toBuy > 0 then
-				right = W.Color(GREY, L["%d at a vendor (%s)"]:format(r.toBuy, Money(r.price and r.price * r.toBuy)))
+				right = W.Color(GREY, L["%d at a vendor (%s)"]:format(r.toBuy, Total(r.price and r.price * r.toBuy)))
 			else
 				-- what you have, what your raw ones make (the oil from the
 				-- fish), what is left to buy (or to make from bought ones)
 				right = L["have %d"]:format(r.have)
 				if r.fromRaw > 0 then right = right .. L[", %d to make"]:format(r.fromRaw) end
 				if r.toBuy > 0 then
-					local cost = Money(r.price and r.price * r.toBuy)
+					local cost = Total(r.price and r.price * r.toBuy)
 					right = right .. (r.viaCraft and L[", %d to make from bought %s (%s)"]:format(r.toBuy,
 						ns.Catalog.Name(r.sub.raw[1] and r.sub.raw[1].id or r.id), cost) or L[", %d to buy (%s)"]:format(r.toBuy, cost))
 				end
@@ -515,6 +606,11 @@ function CraftUI.Draw(f)
 	f.source:SetText(plan.all and L["Your reagents: every character's bags, bank and mail (Syndicator)."]
 		or L["Your reagents: this character's bags and bank (Syndicator counts all of them)."])
 	f:SetHeight(-y + 30 + 14 + 22 + 6)
+	-- under the tracker: the tracker's room follows this height
+	if f.underTracker and f.drawnHeight ~= f:GetHeight() then
+		f.drawnHeight = f:GetHeight()
+		ns.TrackerUI.Refresh()
+	end
 	local open = ns.Auction.IsOpen()
 	f.searchItem:SetEnabled(open)
 	f.searchReagents:SetEnabled(open)
@@ -569,18 +665,65 @@ function CraftUI.Open(id, count, fromAuction)
 	local plan = CraftUI.Plan(id, 1)
 	local start = count or (plan and plan.canMake and plan.canMake > 0 and plan.canMake) or 20
 	f.count:SetText(tostring(start))
-	if not f.moved then
-		f:ClearAllPoints()
-		local tracker = ns.TrackerUI.frame
-		if tracker and tracker:IsVisible() then
-			f:SetPoint("TOPLEFT", tracker, "TOPRIGHT", 12, 0)
-		else
-			f:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
-		end
-	end
 	f:Show()
+	CraftUI.Place()
 	CraftUI.Refresh()
 	return true
+end
+
+-------------------------------------------------------------------------------
+-- Where it sits: under the tracker (the tracker, while preparing at the
+-- auction house, then scrolls to leave room: both within the auction
+-- house's height), or where the player dragged it (remembered); its size
+-------------------------------------------------------------------------------
+local SIZES = { 0.8, 0.9, 1, 1.1, 1.2 }
+
+function CraftUI.Place()
+	local f = CraftUI.frame
+	if not f then return end
+	f:SetScale(ns.settings.craftScale or 1)
+	f:ClearAllPoints()
+	local pos, tracker = ns.settings.craftPos, ns.TrackerUI.frame
+	f.underTracker = false
+	if pos and pos[1] and pos[2] then
+		f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos[1], pos[2])
+	elseif tracker and tracker:IsVisible() then
+		f:SetPoint("TOPLEFT", tracker, "BOTTOMLEFT", 0, -6)
+		f.underTracker = true
+	else
+		f:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
+	end
+	if ns.TrackerUI.Refresh then ns.TrackerUI.Refresh() end
+end
+
+-- The window when it is shown under the tracker (the tracker leaves it
+-- room), else nil.
+function CraftUI.Docked()
+	local f = CraftUI.frame
+	return f and f:IsShown() and f.underTracker and f or nil
+end
+
+-- Its menu (the cog in its title bar).
+function CraftUI.Menu(_, root)
+	root:CreateTitle(L["Size"])
+	for _, size in ipairs(SIZES) do
+		root:CreateRadio(("%d%%"):format(size * 100 + 0.5), function() return math.abs((ns.settings.craftScale or 1) - size) < 0.01 end,
+			function()
+				ns.settings.craftScale = size ~= 1 and size or nil
+				CraftUI.Place()
+			end)
+	end
+	root:CreateDivider()
+	root:CreateTitle(L["Position"])
+	root:CreateRadio(L["Under the tracker"], function() return ns.settings.craftPos == nil end, function()
+		ns.settings.craftPos = nil
+		CraftUI.Place()
+	end)
+	root:CreateRadio(L["Where I drag it"], function() return ns.settings.craftPos ~= nil end, function()
+		local f = CraftUI.frame
+		ns.settings.craftPos = { f:GetLeft(), f:GetTop() }
+		CraftUI.Place()
+	end)
 end
 
 function CraftUI.Has(id) return ns.RECIPES ~= nil and ns.RECIPES[id] ~= nil end

@@ -622,7 +622,41 @@ local EMPTY = {
 	prepnone = { L["Nothing to keep: set the counts in the preset"], GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
 }
 
-local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon, action)
+-- Preparing at the auction house with the Craft or buy window under the
+-- tracker: the tracker's height left above the window, within the auction
+-- house's height (nil: no limit).
+function TrackerUI.PrepMaxHeight(f)
+	local craft = ns.CraftUI and ns.CraftUI.Docked()
+	if not craft or not ns.Auction.IsOpen() then return nil end
+	local ah = (AuctionHouseFrame and AuctionHouseFrame:IsShown() and AuctionHouseFrame)
+		or (AuctionFrame and AuctionFrame:IsShown() and AuctionFrame)
+	local top, bottom = tonumber(f:GetTop()), ah and tonumber(ah:GetBottom())
+	if not (top and bottom) then return nil end
+	local fs, cs = tonumber(f:GetEffectiveScale()) or 1, tonumber(craft:GetEffectiveScale()) or 1
+	local room = top * fs - bottom * (tonumber(ah:GetEffectiveScale()) or 1) - ((tonumber(craft:GetHeight()) or 0) + 6) * cs
+	return room / fs
+end
+
+-- The lines that fit maxH (the header kept, a line saying what is
+-- scrolled out), from TrackerUI.prepOffset; the mouse wheel scrolls them.
+local function FitLines(f, slots, maxH, fixed)
+	local fits = math.floor((maxH - fixed) / ROW_HEIGHT)
+	local header = slots[1] == "consheader" and 1 or 0
+	local lines = #slots - header
+	local room = math.max(fits - header - 1, 4) -- one line for "more", at least 4 shown
+	if lines <= room + 1 then
+		TrackerUI.prepOffset = 0
+		return slots, false
+	end
+	local offset = math.max(0, math.min(TrackerUI.prepOffset or 0, lines - room))
+	TrackerUI.prepOffset = offset
+	local out = header == 1 and { "consheader" } or {}
+	for i = header + offset + 1, header + offset + room do out[#out + 1] = slots[i] end
+	out[#out + 1] = W.Color(GREY, L["Mouse wheel: %d above, %d below"]:format(offset, lines - offset - room))
+	return out, true
+end
+
+local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon, action, maxH)
 	f.title:SetText(title)
 	local titleH = PlaceContent(f, look, sub)
 	f.titleIcon:SetTexture(icon or ns.ICON)
@@ -643,6 +677,21 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		for _, d in ipairs(raidShown) do slots[#slots + 1] = d end
 	end
 	if #slots == 0 then slots[1] = EMPTY[empty] and empty or "allup" end
+	-- preparing at the auction house, the Craft or buy window under it: the
+	-- lines that fit, the rest a mouse wheel away
+	local scrolled = false
+	if maxH and not look.compact then
+		local footerH = action and ((action == "stop" and shopText) and (TrackerUI.footerButton and 22 or 16) or 0) + 22 or 0
+		slots, scrolled = FitLines(f, slots, maxH, PAD + titleH + PAD - 2 + footerH)
+	end
+	if f.EnableMouseWheel and not ns.InCombat() then f:EnableMouseWheel(scrolled) end
+	if scrolled and not f.wheel then
+		f.wheel = true
+		f:SetScript("OnMouseWheel", function(_, delta)
+			TrackerUI.prepOffset = math.max(0, (TrackerUI.prepOffset or 0) - delta * 2)
+			TrackerUI.Refresh()
+		end)
+	end
 	for i, d in ipairs(slots) do
 		local row = f.rows[i] or CreateRow(f, i)
 		f.rows[i] = row
@@ -932,7 +981,7 @@ function TrackerUI.DrawPreparing(f, p, look)
 	local forName = forKey and (ns.db.chars[forKey].name or forKey)
 	local h = Draw(f, p.name, W.Color(GOLD, forName and L["preparing for %s"]:format(forName) or L["preparing"]), rows, {},
 		c.total > 0 and shopText or nil, all, GetTime(), "prepnone",
-		ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON, "stop")
+		ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON, "stop", TrackerUI.PrepMaxHeight(f))
 	if ns.RowClicks then ns.RowClicks.Update() end
 	if h ~= f.lastHeight then
 		f.lastHeight = h

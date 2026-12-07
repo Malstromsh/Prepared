@@ -49,6 +49,15 @@ function Auction.Money(copper, size)
 	return table.concat(parts, " ")
 end
 
+-- Days since Auctionator last saw the item at the auction house (0:
+-- today), nil when not within 21 days or without Auctionator.
+function Auction.PriceAge(id)
+	local api = API()
+	if not (api and api.GetAuctionAgeByItemID) then return nil end
+	local ok, days = pcall(api.GetAuctionAgeByItemID, CALLER, id)
+	return ok and tonumber(days) or nil
+end
+
 -- Searches several items at once (Auctionator's Shopping tab, exact names,
 -- the counts given): { { id, quantity }, ... }. Without Auctionator, the
 -- game's search for the first one.

@@ -1515,6 +1515,7 @@ local function SearchFrame(f)
 		row:SetScript("OnLeave", function() GameTooltip:Hide() end)
 		s.rows[i] = row
 	end
+	ns.Skin.Track("frame", s)
 	s:Hide()
 	return s
 end
