@@ -44,6 +44,8 @@ function RUN()
 	ns.ConfigUI.Refresh()
 	check(f.none:IsShown(), "no preset again")
 	f.new:Click()
+	-- the first preset asks where it turns on (test_ask.lua): left for later
+	if f.ask and f.ask:IsShown() then f.ask.scripts.OnKeyDown(f.ask, "ESCAPE"); ns.ConfigUI.Refresh() end
 	local p = ns.Presets.Mine()[1]
 	check(p ~= nil and ns.ConfigUI.selected == p.id, "New selects the preset")
 	check(not f.none:IsShown(), "editor shown")

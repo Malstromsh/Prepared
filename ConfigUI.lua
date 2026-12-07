@@ -617,7 +617,11 @@ function ConfigUI.AskActivation(p)
 		a.title:SetJustifyH("LEFT")
 		a.checks = {}
 		for i, c in ipairs(ASK_CHOICES) do
-			local cb = W.Check(a, c[1], function() a.choice = i; for k, o in ipairs(a.checks) do o:SetChecked(k == i) end end)
+			local cb = W.Check(a, c[1], function()
+				a.choice = i
+				for k, o in ipairs(a.checks) do o:SetChecked(k == i) end
+				ConfigUI.Refresh() -- the Activation dropdown shows it, still pulsing
+			end)
 			cb:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -38 - (i - 1) * 24)
 			a.checks[i] = cb
 		end
@@ -644,12 +648,23 @@ function ConfigUI.AskActivation(p)
 			if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(key ~= "ESCAPE") end
 		end)
 		a:EnableKeyboard(true)
+		-- closed: the dropdown back to its own text
+		a:SetScript("OnHide", function() ConfigUI.Refresh() end)
 		f.ask = a
 	end
 	a.preset, a.choice = p, 1
 	a.title:SetText(L["Where should \"%s\" turn on?"]:format(p.name))
 	for k, o in ipairs(a.checks) do o:SetChecked(k == 1) end
 	a:Show()
+	ConfigUI.Refresh()
+end
+
+-- The answer ticked while the question is open, for the Activation
+-- dropdown (nil: not asking about this preset).
+function ConfigUI.AskedCond(p)
+	local a = ConfigUI.frame and ConfigUI.frame.ask
+	if not (a and a:IsShown() and a.preset == p) then return nil end
+	return ASK_CHOICES[a.choice or 1][2]
 end
 
 -- The welcome (no preset for this character yet): what a preset is, then
@@ -2190,17 +2205,16 @@ function ConfigUI.SelectPage(i)
 	ConfigUI.SettingsShownChanged()
 end
 
--- What the preset costs, at a glance: "12g/buff · 8g/death · 6g/h"
--- (a + when some prices are unknown).
+-- What the preset costs, at a glance: "Buff 12 30   Death 8 15   Hour 6 2"
+-- (to the silver; the consumables without a price in its tooltip).
 function ConfigUI.CostText(p)
 	local cost = ns.Auction.PresetCost(p)
 	if #cost.lines == 0 then
 		return W.Color(GREY, #cost.unknown > 0 and L["prices unknown"] or L["nothing to buy"])
 	end
-	local more = #cost.unknown > 0 and "+" or ""
 	local function m(copper) return ns.Auction.ShortMoney(copper, 15) end
 	-- named parts, wide apart: "Buff 33 79   Death 3 49   Hour 20 6"
-	local function part(label, copper) return W.Color(GOLD, label) .. " " .. m(copper) .. more end
+	local function part(label, copper) return W.Color(GOLD, label) .. " " .. m(copper) end
 	return table.concat({ part(L["Buff"], cost.buff), part(L["Death"], cost.death), part(L["Hour"], cost.hour) }, "     ")
 end
 
@@ -2298,7 +2312,12 @@ function ConfigUI.Refresh()
 	f.statePill:SetWidth((tonumber(f.statePill.text:GetStringWidth()) or 40) + 14)
 	-- the activation in its dropdown, labelled; a new preset: where to click
 	local unset = p.unset and not p.auto and ns.char.forced ~= p.id
-	if unset then
+	local asked = unset and ConfigUI.AskedCond(p)
+	if asked then
+		-- the question open: its ticked answer, still pulsing until OK
+		local text = ns.Context.IsAny(asked) and L["Anywhere"] or (ns.Context.DescribeCond(asked):gsub(", ", " · "))
+		f.activation:SetText(W.Color(ORANGE, L["Activation: %s"]:format(text)))
+	elseif unset then
 		f.activation:SetText(W.Color(ORANGE, L["Activation: choose where it turns on"]))
 	else
 		local text = L["Activation: %s"]:format(ActivationText(p))

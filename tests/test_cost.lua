@@ -50,7 +50,7 @@ function RUN()
 	ns.db.vendorPrices[SCROLL] = nil
 	cost = ns.Auction.PresetCost(p)
 	eq(#cost.unknown, 1, "the scroll without a price")
-	check(ns.ConfigUI.CostText(p):find("%+"), "a + when a price is missing")
+	check(not ns.ConfigUI.CostText(p):find("%+"), "no + when a price is missing (its tooltip lists them)")
 	ns.ConfigUI.CostTooltip(WOW.Stub)
 
 	-- a disabled item is not counted
