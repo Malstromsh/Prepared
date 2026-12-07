@@ -378,6 +378,9 @@ function Auction.CraftLines(id)
 	end
 	Line(L["Buy"], buy, "buy")
 	Line(craft.made > 1 and L["Craft (%d per craft)"]:format(craft.made) or L["Craft"], craft.each, "craft")
+	if ns.RECIPES[id][4] then
+		lines[#lines + 1] = { L["Not crafted: a quest's hand-in, %d each time."]:format(craft.made), 0.6, 0.6, 0.6 }
+	end
 	for _, r in ipairs(craft.reagents) do
 		lines[#lines + 1] = { "   " .. r.count .. " " .. ns.Catalog.Name(r.id) .. (r.viaCraft and L[", made"] or ""), 0.7, 0.7, 0.7,
 			r.price and Auction.Money(r.price * r.count) or "?" }

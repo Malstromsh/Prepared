@@ -88,4 +88,22 @@ function RUN()
 	eq(A.UnitPrice(8925), 500, "the Crystal Vial at 5s, not the auction house's 90s")
 	vendor[8925] = 450
 	eq(A.UnitPrice(8925), 450, "the vendor's noted price first (a reputation discount)")
+
+	-- the Crystal Charge: a quest's hand-in, 10 red and 10 yellow crystals for 6
+	local CHARGE, RED, YELLOW = 11566, 11186, 11188
+	local r = ns.RECIPES[CHARGE]
+	eq(r[1], 0, "no profession"); eq(r[3], 6, "6 each time"); eq(r[4], 4385, "the quest")
+	have[RED], have[YELLOW] = 200, 200
+	ah[RED], ah[YELLOW] = 50, 80
+	local plan = C.Plan(CHARGE, 20)
+	eq(plan.canMake, 120, "200 of each: 20 hand-ins, 120 charges")
+	eq(plan.crafts, 4, "20 charges: 4 hand-ins")
+	eq(A.CraftCost(CHARGE).each, (10 * 50 + 10 * 80) / 6, "a charge: a sixth of 20 crystals")
+	local found
+	for _, l in ipairs(A.CraftLines(CHARGE)) do if l[1]:find("quest's hand%-in") then found = true end end
+	check(found, "the tooltip says it is a quest")
+	C.Open(CHARGE)
+	check(f.quest.left:IsShown() and f.quest.left.text:find("6 each time"), "the window says it")
+	C.Open(FREE_ACTION)
+	check(not f.quest.left:IsShown(), "not for a craft")
 end

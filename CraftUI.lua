@@ -284,6 +284,7 @@ local function Create()
 	f.name:SetJustifyH("LEFT")
 	if f.name.SetWordWrap then f.name:SetWordWrap(false) end
 	f.buyEach, f.craftEach, f.canMake = Line(f), Line(f), Line(f, "GameFontDisable")
+	f.quest = Line(f, "GameFontDisable")
 
 	-- the foods giving the same: which one to buy or craft
 	f.sameTitle = W.Text(f, "GameFontNormal", L["Same buff"])
@@ -436,7 +437,10 @@ function CraftUI.Refresh()
 	else
 		SetLine(f.canMake, L["Its reagents are sold by vendors."])
 	end
-	for _, line in ipairs({ f.buyEach, f.craftEach, f.canMake }) do Place(f, line, y); y = y - LINE_H end
+	-- handed in, not crafted (the Crystal Charge at Un'Goro's pylons)
+	local recipe = ns.RECIPES[f.id]
+	SetLine(f.quest, recipe[4] and L["Not crafted: a quest's hand-in, %d each time."]:format(plan.made) or nil)
+	for _, line in ipairs({ f.buyEach, f.craftEach, f.canMake, recipe[4] and f.quest or nil }) do Place(f, line, y); y = y - LINE_H end
 	y = DrawSameBuff(f, y - 8)
 
 	-- for the count

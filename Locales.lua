@@ -703,6 +703,7 @@ ns.AddLocale("frFR", {
 	["Made, each"] = "Fait, l'unité",
 	["Bought, each"] = "Acheté, l'unité",
 	["%d %s for %d:"] = "%d %s pour %d :",
+	["Not crafted: a quest's hand-in, %d each time."] = "Pas un craft : une quête à rendre, %d à chaque fois.",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",
