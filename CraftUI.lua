@@ -22,7 +22,17 @@ local GREEN, ORANGE, GREY, GOLD = "66dd66", "ff9933", "999999", "ffd100"
 -------------------------------------------------------------------------------
 -- How many of an item you have: every character's bags, bank and mail (and
 -- the warband bank) known to Syndicator, else this character's bags and bank.
+-- Asked once per item while the window is drawn (the same reagent comes
+-- back in several lines: Same buff, the oil and its fish).
+local owned -- { [id] = { n, all } } while drawing
 function CraftUI.Owned(id)
+	if owned and owned[id] then return owned[id][1], owned[id][2] end
+	local n, all = CraftUI.CountOwned(id)
+	if owned then owned[id] = { n, all } end
+	return n, all
+end
+
+function CraftUI.CountOwned(id)
 	local api = Syndicator and Syndicator.API
 	if api and api.GetInventoryInfoByItemID then
 		local ok, info = pcall(api.GetInventoryInfoByItemID, id, true, true)
@@ -356,10 +366,18 @@ local function Create()
 		b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	end
 
-	-- your reagents change as you buy, take your mail, craft
-	f:SetScript("OnEvent", function() if f:IsShown() then CraftUI.Refresh() end end)
+	-- your reagents change as you buy, take your mail, craft; left open in
+	-- a fight (a potion drunk changes the bags), it waits for the end of it
+	f:SetScript("OnEvent", function(self, event)
+		if not self:IsShown() then return end
+		if event ~= "PLAYER_REGEN_ENABLED" and ns.InCombat() then self.stale = true return end
+		if event == "PLAYER_REGEN_ENABLED" and not self.stale then return end
+		self.stale = nil
+		CraftUI.Refresh()
+	end)
 	f:SetScript("OnShow", function(self)
-		for _, e in ipairs({ "BAG_UPDATE_DELAYED", "MAIL_INBOX_UPDATE", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED" }) do
+		for _, e in ipairs({ "BAG_UPDATE_DELAYED", "MAIL_INBOX_UPDATE", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED",
+			"PLAYER_REGEN_ENABLED" }) do
 			pcall(self.RegisterEvent, self, e)
 		end
 	end)
@@ -419,6 +437,13 @@ end
 function CraftUI.Refresh()
 	local f = CraftUI.frame
 	if not (f and f.id) then return end
+	owned = {}
+	local ok, err = pcall(CraftUI.Draw, f)
+	owned = nil
+	if not ok then error(err, 0) end
+end
+
+function CraftUI.Draw(f)
 	local n = tonumber(f.count:GetText()) or 0
 	local plan = CraftUI.Plan(f.id, n)
 	if not plan then return end

@@ -163,6 +163,28 @@ function RUN()
 	check(GameTooltip:IsShown(), "the searches' tooltips")
 	f.max:Click()
 	eq(f.count:GetText(), "65", "All I can make")
+	-- left open in a fight: frozen until it ends (a potion drunk changes the bags)
+	local draws = 0
+	local draw = C.Draw
+	C.Draw = function(...) draws = draws + 1; return draw(...) end
+	WOW.state.combat = true
+	WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Fire("BAG_UPDATE_DELAYED")
+	eq(draws, 0, "not drawn in combat")
+	WOW.state.combat = false
+	WOW.Fire("PLAYER_REGEN_ENABLED")
+	eq(draws, 1, "drawn once after the fight")
+	WOW.Fire("PLAYER_REGEN_ENABLED")
+	eq(draws, 1, "not again for nothing")
+	WOW.Fire("BAG_UPDATE_DELAYED")
+	eq(draws, 2, "out of combat: drawn on a bag change")
+	C.Draw = draw
+	-- each reagent counted once per drawing
+	local asked = 0
+	local count = C.CountOwned
+	C.CountOwned = function(...) asked = asked + 1; return count(...) end
+	C.Refresh()
+	check(asked <= 3, "three reagents, three lookups: " .. asked)
+	C.CountOwned = count
 	-- a reagent hovered: on which character it is
 	local where = C.Where(SILVERSAGE)
 	eq(#where, 2, "two characters have Silversage")
