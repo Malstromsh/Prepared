@@ -32,6 +32,7 @@ Tracker.lua
 RaidBuffs.lua
 Stacking.lua
 Widgets.lua
+Tips.lua
 Skin.lua
 TrackerUI.lua
 Rebuff.lua

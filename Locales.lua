@@ -753,6 +753,10 @@ ns.AddLocale("frFR", {
 	["Changed any time: Activation, under its name."] = "Modifiable à tout moment : Activation, sous son nom.",
 	["Where should \"%s\" turn on?"] = "Où « %s » doit-il s'activer ?",
 	["The tracker shows your missing consumables all the time, even while questing."] = "Le tracker affiche les consommables manquants en permanence, même en quêtant.",
+	["Got it"] = "Compris",
+	["Auto: it turns on by itself where you chose (%s). Off: never by itself. Always: everywhere, until Auto or Off."] = "Auto : il s'active tout seul là où il a été choisi (%s). Off : jamais tout seul. Toujours : partout, jusqu'à Auto ou Off.",
+	["Auto: it turns on by itself where you chose (%s). Not here: the tracker stays hidden. To use it now: Always."] = "Auto : il s'active tout seul là où il a été choisi (%s). Pas ici : le tracker reste caché. Pour l'utiliser maintenant : Toujours.",
+	["Before a raid: Prepare lists what to bring, from your bank, the auction house or your other characters."] = "Avant un raid : Préparer liste ce qu'il faut emporter, depuis la banque, l'HV ou les autres personnages.",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",

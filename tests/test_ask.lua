@@ -22,6 +22,17 @@ function RUN()
 	check(not f.ask:IsShown(), "closed")
 	check(p.auto and not p.unset and p.cond.instance and p.cond.instance.dungeon and not p.cond.instance.raid, "dungeons, automatic")
 	check(not f.activation.pulse, "set: no more pulsing")
+	-- then two tips: Auto / Off / Always (not here: the tracker hidden), then Prepare
+	local tips = ns.Tips.box
+	check(tips and tips:IsShown() and ns.Tips.current.target == f.mode, "a tip on Auto / Off / Always")
+	check(tips.text.text:find("Not here") and tips.text.text:find("Dungeon"), "where it turns on, and not here: " .. tips.text.text)
+	check(tips.glow:IsShown(), "the buttons lit")
+	eq(tips.next.text, "Next", "Next")
+	tips.next:Click()
+	check(ns.Tips.current.target == f.shopOpen and tips.text.text:find("Prepare"), "then Prepare")
+	eq(tips.next.text, "Got it", "the last one")
+	tips.next:Click()
+	check(not tips:IsShown() and not tips.glow:IsShown(), "closed")
 	-- the answers are copies: changing one preset's leaves the next answer alone
 	p.cond.instance.party = true
 	ns.Presets.Delete(p.id); ns.ConfigUI.selected = nil; ns.ConfigUI.Refresh()

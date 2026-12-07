@@ -649,6 +649,7 @@ function ConfigUI.AskActivation(p)
 			q.cond, q.auto, q.unset = cond, true, nil
 			ns.Presets.Changed()
 			ConfigUI.Refresh()
+			ConfigUI.FirstTips(q)
 		end)
 		-- Escape: asked later by the Activation dropdown
 		a:SetScript("OnKeyDown", function(self, key)
@@ -665,6 +666,26 @@ function ConfigUI.AskActivation(p)
 	for k, o in ipairs(a.checks) do o:SetChecked(k == 1) end
 	a:Show()
 	ConfigUI.Refresh()
+end
+
+-- After the first preset's activation: two tips. Auto, Off and Always
+-- (here, where it does not turn on, the tracker stays hidden: Always shows
+-- it now), then Prepare (what to bring, before a raid).
+function ConfigUI.FirstTips(p)
+	local f = ConfigUI.frame
+	if not (f and p and ns.Tips) then return end
+	local where = ns.Context.IsAny(p.cond) and L["Anywhere"] or (ns.Context.DescribeCond(p.cond):gsub(", ", " · "))
+	local modes
+	if ns.Presets.Active() == p then
+		modes = L["Auto: it turns on by itself where you chose (%s). Off: never by itself. Always: everywhere, until Auto or Off."]:format(where)
+	else
+		modes = L["Auto: it turns on by itself where you chose (%s). Not here: the tracker stays hidden. To use it now: Always."]:format(where)
+	end
+	ns.Tips.Show(f, {
+		{ target = f.mode, side = "below", text = modes },
+		{ target = f.shopOpen, side = "above",
+			text = L["Before a raid: Prepare lists what to bring, from your bank, the auction house or your other characters."] },
+	})
 end
 
 -- The answer ticked while the question is open, for the Activation
