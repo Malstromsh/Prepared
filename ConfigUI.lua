@@ -589,18 +589,19 @@ end
 -- welcome): a few common answers, raids ticked; Escape leaves it Off, the
 -- Activation dropdown then asking (and pulsing).
 local ASK_CHOICES = {
-	{ L["In raids"], { instance = { raid = true } } },
-	{ L["In dungeons"], { instance = { dungeon = true } } },
-	{ L["In raids and dungeons"], { instance = { raid = true, dungeon = true } } },
-	{ L["Everywhere"], {} },
+	{ L["In raids"], { instance = { raid = true } }, L["The tracker reminds you of your buffs in raids."] },
+	{ L["In dungeons"], { instance = { dungeon = true } }, L["The tracker reminds you of your buffs in dungeons."] },
+	{ L["In raids and dungeons"], { instance = { raid = true, dungeon = true } }, L["The tracker reminds you of your buffs in both."] },
+	{ L["Everywhere"], {}, L["The tracker reminds you of your buffs all the time, even while questing."] },
 }
+local ASK_ROW = 36
 function ConfigUI.AskActivation(p)
 	local f = ConfigUI.frame
 	if not (f and p) then return end
 	local a = f.ask
 	if not a then
 		a = CreateFrame("Frame", nil, f, "BackdropTemplate")
-		a:SetSize(330, 60 + #ASK_CHOICES * 24 + 40)
+		a:SetSize(360, 44 + #ASK_CHOICES * ASK_ROW + 64)
 		a:SetPoint("CENTER", f, "CENTER", 0, 20)
 		a:SetFrameLevel((f:GetFrameLevel() or 1) + 30)
 		a:EnableMouse(true)
@@ -622,9 +623,19 @@ function ConfigUI.AskActivation(p)
 				for k, o in ipairs(a.checks) do o:SetChecked(k == i) end
 				ConfigUI.Refresh() -- the Activation dropdown shows it, still pulsing
 			end)
-			cb:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -38 - (i - 1) * 24)
+			cb:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -38 - (i - 1) * ASK_ROW)
+			-- what it means, in grey under it
+			cb.desc = W.Text(a, "GameFontDisableSmall", c[3])
+			cb.desc:SetPoint("TOPLEFT", cb.label, "BOTTOMLEFT", 0, -1)
+			cb.desc:SetPoint("RIGHT", a, "RIGHT", -14, 0)
+			cb.desc:SetJustifyH("LEFT")
 			a.checks[i] = cb
 		end
+		-- the shopping list is something else: Prepare
+		a.prepare = W.Text(a, "GameFontHighlightSmall", L["Getting ready for a raid (bank, auction house, your other characters): the Prepare button, in capital cities."])
+		a.prepare:SetPoint("TOPLEFT", a, "TOPLEFT", 14, -38 - #ASK_CHOICES * ASK_ROW - 2)
+		a.prepare:SetPoint("RIGHT", a, "RIGHT", -14, 0)
+		a.prepare:SetJustifyH("LEFT")
 		a.hint = W.Text(a, "GameFontDisableSmall", L["Changed any time: Activation, under its name."])
 		a.hint:SetPoint("BOTTOMLEFT", a, "BOTTOMLEFT", 14, 16)
 		a.ok = W.Button(a, OKAY or "OK", 80, 22)

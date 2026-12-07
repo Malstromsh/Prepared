@@ -752,6 +752,11 @@ ns.AddLocale("frFR", {
 	["Everywhere"] = "Partout",
 	["Changed any time: Activation, under its name."] = "Modifiable à tout moment : Activation, sous son nom.",
 	["Where should \"%s\" turn on?"] = "Où « %s » doit-il s'activer ?",
+	["The tracker reminds you of your buffs in raids."] = "Le tracker rappelle les buffs en raid.",
+	["The tracker reminds you of your buffs in dungeons."] = "Le tracker rappelle les buffs en donjon.",
+	["The tracker reminds you of your buffs in both."] = "Le tracker rappelle les buffs dans les deux.",
+	["The tracker reminds you of your buffs all the time, even while questing."] = "Le tracker rappelle les buffs en permanence, même en quêtant.",
+	["Getting ready for a raid (bank, auction house, your other characters): the Prepare button, in capital cities."] = "Se préparer pour un raid (banque, HV, autres personnages) : le bouton Préparer, dans les capitales.",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",
