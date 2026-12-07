@@ -104,13 +104,16 @@ local function CloseOpenMenu()
 	openMenu, openOwner = nil, nil
 end
 
--- Size steps in a menu (80 to 120 %), the same for every window's cog;
--- a size set elsewhere (the Settings tab's slider) shows checked among them.
+-- Size steps in a menu (80 to 120 %, or the steps given), the same for
+-- every window's cog; a size set elsewhere (the Settings tab's slider)
+-- shows checked among them.
 local SIZE_STEPS = { 0.8, 0.9, 1, 1.1, 1.2 }
-function W.SizeRadios(root, get, set)
-	local now = get() or 1
+local function Percent(v) return ("%d%%"):format(math.floor(v * 100 + 0.5)) end
+function W.SizeRadios(root, get, set, sizes, fmt, default)
+	sizes, fmt, default = sizes or SIZE_STEPS, fmt or Percent, default or 1
+	local now = get() or default
 	local steps, custom = {}, true
-	for _, v in ipairs(SIZE_STEPS) do
+	for _, v in ipairs(sizes) do
 		steps[#steps + 1] = v
 		if math.abs(v - now) < 0.001 then custom = false end
 	end
@@ -119,7 +122,7 @@ function W.SizeRadios(root, get, set)
 		table.sort(steps)
 	end
 	for _, v in ipairs(steps) do
-		root:CreateRadio(("%d%%"):format(math.floor(v * 100 + 0.5)), function() return math.abs((get() or 1) - v) < 0.001 end,
+		root:CreateRadio(fmt(v), function() return math.abs((get() or default) - v) < 0.001 end,
 			function() set(v) end)
 	end
 end

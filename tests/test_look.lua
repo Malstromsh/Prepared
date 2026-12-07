@@ -174,10 +174,11 @@ function RUN()
 	check(o.side.enabled and o.side.arrow:IsShown() and o.side.rowLabel.color[1] == 1, "enabled again when docked")
 	check(o.lock.label.color[1] == 0.5, "floating-only checkbox greyed when docked")
 
-	-- the X on the button's header: Enabled unticked at once in the settings
+	-- turned off from the cog on the button's header: Enabled unticked at once in the settings
 	check(o.rebuff:GetChecked(), "enabled")
-	ShConsumsRebuff.header.close:Click()
-	check(not o.rebuff:GetChecked() and not ShConsumsRebuff:IsShown(), "X: Enabled unticked, button hidden")
+	ShConsumsRebuff.header.gear:Click()
+	WOW.MenuClick("Turn it off on this character")
+	check(not o.rebuff:GetChecked() and not ShConsumsRebuff:IsShown(), "off: Enabled unticked, button hidden")
 	ns.Commands.Run("button")
 	check(o.rebuff:GetChecked(), "/cons button: ticked again")
 

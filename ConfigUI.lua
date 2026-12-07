@@ -2292,6 +2292,13 @@ local function PlacementMenu(_, root)
 	end
 end
 ConfigUI.PlacementMenu = PlacementMenu -- the tracker's cog too
+function ConfigUI.RebuffPlacementMenu(_, root)
+	for _, e in ipairs({ { "tracker", L["Docked to the tracker (shown with it)"] }, { "free", L["Floating (drag its header)"] } }) do
+		root:CreateRadio(e[2], function() return ns.settings.rebuffPlacement == e[1] end, function()
+			ns.settings.rebuffPlacement = e[1]; ns.Rebuff.Place(); ns.Rebuff.Refresh(); ConfigUI.RefreshSettings()
+		end)
+	end
+end
 
 -- Share of a buff's duration under which it is due again.
 local SHARES = {
@@ -2349,6 +2356,8 @@ local LOOK_CHOICES = {
 	rebuffAnchor = { { "below", L["Below the tracker"] }, { "above", L["Above the tracker"] },
 		{ "left", L["Left of the tracker"] }, { "right", L["Right of the tracker"] } },
 }
+
+ConfigUI.ChoiceMenu, ConfigUI.LOOK_CHOICES = ChoiceMenu, LOOK_CHOICES -- the rebuff button's cog too
 
 local function ChoiceText(field)
 	for _, c in ipairs(LOOK_CHOICES[field]) do if ns.Look()[field] == c[1] then return c[2] end end
@@ -2739,13 +2748,7 @@ function ConfigUI.CreateSettingsPage(f)
 		ns.Rebuff.Refresh()
 	end))
 	s:Sep(L["Position"])
-	o.rebuffPlace = W.DropButton(s.panel, DROP_W, function(_, root)
-		for _, e in ipairs({ { "tracker", L["Docked to the tracker (shown with it)"] }, { "free", L["Floating (drag its header)"] } }) do
-			root:CreateRadio(e[2], function() return ns.settings.rebuffPlacement == e[1] end, function()
-				ns.settings.rebuffPlacement = e[1]; ns.Rebuff.Place(); ns.Rebuff.Refresh(); ConfigUI.RefreshSettings()
-			end)
-		end
-	end)
+	o.rebuffPlace = W.DropButton(s.panel, DROP_W, ConfigUI.RebuffPlacementMenu)
 	s:Row(L["Placement"], o.rebuffPlace)
 	o.anchor = W.DropButton(s.panel, DROP_W, ChoiceMenu("rebuffAnchor", LOOK_CHOICES.rebuffAnchor))
 	s:Row(L["Side of the tracker"], o.anchor)

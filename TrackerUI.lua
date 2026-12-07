@@ -712,6 +712,7 @@ local EMPTY = {
 -- Preparing at the auction house with the Craft or buy window under the
 -- tracker: the tracker's height left above the window, within the auction
 -- house's height (nil: no limit).
+local AH_TABS = 30 -- the auction house's tabs, under its frame
 function TrackerUI.PrepMaxHeight(f)
 	local craft = ns.CraftUI and ns.CraftUI.Docked()
 	if not craft or not ns.Auction.IsOpen() then return nil end
@@ -720,7 +721,8 @@ function TrackerUI.PrepMaxHeight(f)
 	local top, bottom = tonumber(f:GetTop()), ah and tonumber(ah:GetBottom())
 	if not (top and bottom) then return nil end
 	local fs, cs = tonumber(f:GetEffectiveScale()) or 1, tonumber(craft:GetEffectiveScale()) or 1
-	local room = top * fs - bottom * (tonumber(ah:GetEffectiveScale()) or 1) - ((tonumber(craft:GetHeight()) or 0) + 6) * cs
+	-- down to the bottom of its tabs, under it
+	local room = top * fs - (bottom - AH_TABS) * (tonumber(ah:GetEffectiveScale()) or 1) - ((tonumber(craft:GetHeight()) or 0) + 6) * cs
 	return room / fs
 end
 
@@ -776,7 +778,10 @@ local function DrawScrollBar(f, info)
 	bar.info = info
 	local h = info.room * ROW_HEIGHT
 	bar:ClearAllPoints()
-	bar:SetPoint("TOPLEFT", f.content, "TOPRIGHT", 2, -info.header * ROW_HEIGHT)
+	-- at the frame's right edge, in its margin (the where-from column ends
+	-- at the lines' right)
+	local width = tonumber(f:GetWidth()) or Width()
+	bar:SetPoint("TOPRIGHT", f.content, "TOPLEFT", width - PAD - 2, -info.header * ROW_HEIGHT)
 	bar:SetHeight(h)
 	bar.thumb:ClearAllPoints()
 	bar.thumb:SetPoint("TOP", bar, "TOP", 0, -h * info.offset / info.lines)

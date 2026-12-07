@@ -16,7 +16,7 @@
 -- Addons may use items only from a click or a key press of the player, and
 -- never in combat: the button is a secure action button whose macro is set
 -- right before each press (PreClick). It sits in a small frame with a
--- header (drag to move, X to close), hidden in combat by a secure state
+-- header (drag to move, a cog for its settings), hidden in combat by a secure state
 -- handler and out of combat when there is nothing to do. It can follow the
 -- tracker instead of standing free.
 local _, ns = ...
@@ -465,7 +465,7 @@ function Rebuff.Create()
 	f:SetClampedToScreen(true)
 	f:SetMovable(true)
 
-	-- header: drag to move, X to close
+	-- header: drag to move, a cog for its settings (as the tracker's)
 	local h = CreateFrame("Frame", nil, f, "BackdropTemplate")
 	f.header = h
 	h:SetPoint("TOPLEFT")
@@ -481,15 +481,15 @@ function Rebuff.Create()
 		local font, _, flags = h.text:GetFont()
 		if font then h.text:SetFont(font, 9, flags) end
 	end
-	h.close = CreateFrame("Button", nil, h)
-	h.close:SetSize(HEADER, HEADER)
-	h.close:SetPoint("RIGHT", 0, 0)
-	h.close:SetNormalTexture("Interface\\Buttons\\UI-StopButton")
-	h.close:SetHighlightTexture("Interface\\Buttons\\UI-StopButton", "ADD")
-	h.close:SetScript("OnClick", function()
-		ns.SetHidden(nil, true)
-		ns.Print(L["rebuff button hidden on this character: /prep button or the Settings tab brings it back"])
+	h.gear = CreateFrame("Button", nil, h)
+	h.gear:SetSize(HEADER - 2, HEADER - 2)
+	h.gear:SetPoint("RIGHT", -1, 0)
+	h.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
+	h.gear:SetScript("OnClick", function(self) W.OpenMenu(self, Rebuff.Menu) end)
+	h.gear:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(L["Settings"]); GameTooltip:Show()
 	end)
+	h.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	h:EnableMouse(true)
 	h:RegisterForDrag("LeftButton")
 	h:SetScript("OnDragStart", function()
@@ -511,7 +511,7 @@ function Rebuff.Create()
 		elseif not ns.settings.rebuffLocked then
 			GameTooltip:AddLine(L["Drag this bar to move it."], 0.7, 0.7, 0.7, true)
 		end
-		GameTooltip:AddLine(L["X: turn it off."], 0.7, 0.7, 0.7, true)
+		GameTooltip:AddLine(L["The cog: its settings."], 0.7, 0.7, 0.7, true)
 		GameTooltip:Show()
 	end)
 	h:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -613,6 +613,47 @@ function Rebuff.ApplyLook()
 	Rebuff.Refresh()
 end
 
+-- Its menu (the cog on its header), as the tracker's: the Settings tab's
+-- words and values; turning it off is said plainly, with how to get it back.
+local SIZES = { 32, 40, 48, 56, 64 }
+function Rebuff.Menu(_, root)
+	local C, s = ns.ConfigUI, ns.settings
+	root:CreateTitle(L["Placement"])
+	C.RebuffPlacementMenu(_, root)
+	if s.rebuffPlacement == "tracker" then
+		root:CreateTitle(L["Side of the tracker"])
+		C.ChoiceMenu("rebuffAnchor", C.LOOK_CHOICES.rebuffAnchor)(_, root)
+	else
+		root:CreateCheckbox(L["Lock the position"], function() return s.rebuffLocked and true or false end, function()
+			s.rebuffLocked = not s.rebuffLocked
+			C.RefreshSettings()
+		end)
+	end
+	root:CreateTitle(L["Look"])
+	root:CreateCheckbox(L["Show the consumable after it too (small icon)"], function() return ns.Look().rebuffPreview and true or false end,
+		function()
+			ns.Look().rebuffPreview = not ns.Look().rebuffPreview
+			C.LookChanged()
+		end)
+	root:CreateTitle(L["Size"])
+	W.SizeRadios(root, function() return tonumber(ns.Look().rebuffSize) end, function(v)
+		ns.Look().rebuffSize = v
+		C.LookChanged()
+	end, SIZES, function(v) return ("%d px"):format(v) end, SIZE)
+	root:CreateDivider()
+	local off = root:CreateButton(L["Turn it off on this character"], function()
+		ns.SetHidden(nil, true)
+		ns.Print(L["rebuff button hidden on this character: /prep button or the Settings tab brings it back"])
+	end)
+	if off and off.SetTooltip then
+		off:SetTooltip(function(tooltip)
+			tooltip:SetText(L["Turn it off on this character"])
+			tooltip:AddLine(L["Back with /prep button, or in the Settings tab (Show the rebuff button on this character)."], 1, 1, 1, true)
+		end)
+	end
+	root:CreateButton(L["All settings..."], function() C.OpenSettings() end)
+end
+
 -------------------------------------------------------------------------------
 -- Preview in the Settings tab: a look-alike (not the secure button), with a
 -- stand-in tracker when it follows the tracker, on the chosen side.
@@ -647,10 +688,10 @@ function Rebuff.CreatePreview(parent)
 		local font, _, flags = h.text:GetFont()
 		if font then h.text:SetFont(font, 9, flags) end
 	end
-	h.close = h:CreateTexture(nil, "ARTWORK")
-	h.close:SetSize(HEADER, HEADER)
-	h.close:SetPoint("RIGHT", 0, 0)
-	h.close:SetTexture("Interface\\Buttons\\UI-StopButton")
+	h.gear = h:CreateTexture(nil, "ARTWORK")
+	h.gear:SetSize(HEADER - 2, HEADER - 2)
+	h.gear:SetPoint("RIGHT", -1, 0)
+	h.gear:SetTexture("Interface\\Buttons\\UI-OptionsButton")
 	ns.Skin.Track("frame", h)
 	local b = CreateFrame("Frame", nil, f)
 	pv.button = b

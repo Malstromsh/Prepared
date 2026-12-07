@@ -438,7 +438,6 @@ ns.AddLocale("frFR", {
 	["rebuff button hidden on this character: /prep button or the Settings tab brings it back"] = "bouton de rebuff masqué sur ce personnage : /prep button ou l'onglet Réglages le fait revenir",
 	["Click it, or press its key, to use the next consumable due."] = "Cliquez dessus, ou appuyez sur sa touche, pour utiliser le prochain consommable à rebuff.",
 	["Drag this bar to move it."] = "Glissez cette barre pour le déplacer.",
-	["X: turn it off."] = "X : le désactiver.",
 	["Confirm the weapon enchant"] = "Confirmer l'enchantement d'arme",
 	["Click to accept the replacement."] = "Cliquez pour accepter le remplacement.",
 	["Next: %s"] = "Suivant : %s",
@@ -732,6 +731,9 @@ ns.AddLocale("frFR", {
 	["Buy a consumable or craft it: what each costs, what you can make with what you have, the reagents to buy."] = "Acheter une conso ou la crafter : ce que coûte chacun, ce que tu peux faire avec ce que tu as, les composants à acheter.",
 	["Opened by a click on a line of the tracker while preparing at the auction house, or from a consumable's menu in the Presets tab."] = "S'ouvre d'un clic sur une ligne du tracker en préparation à l'HV, ou depuis le menu d'une conso dans l'onglet Presets.",
 	["Under the tracker, it takes its width and the tracker scrolls to leave it room; dragged, it stays where you put it."] = "Sous le tracker, elle prend sa largeur et le tracker défile pour lui laisser la place ; déplacée, elle reste là où tu la mets.",
+	["The cog: its settings."] = "La roue dentée : ses réglages.",
+	["Turn it off on this character"] = "Le désactiver sur ce personnage",
+	["Back with /prep button, or in the Settings tab (Show the rebuff button on this character)."] = "Il revient avec /prep button, ou dans l'onglet Réglages (Afficher le bouton de rebuff sur ce personnage).",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",

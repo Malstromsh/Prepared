@@ -18,8 +18,8 @@ local MAX_REAGENTS = 8
 local GREEN, ORANGE, GREY, GOLD, RED = "66dd66", "ff9933", "999999", "ffd100", "ff5555"
 -- buy against craft: the cheaper green with an arrow up, the dearer red with
 -- an arrow down (ItemRackSmartQueue's arrows, tinted)
-local UP = "|TInterface\\Buttons\\Arrow-Up-Up:12:12:0:-2:16:16:0:16:0:16:77:255:77|t"
-local DOWN = "|TInterface\\Buttons\\Arrow-Down-Up:12:12:0:2:16:16:0:16:0:16:255:77:77|t"
+local UP = "|TInterface\\Buttons\\Arrow-Up-Up:12:12:0:0:16:16:0:16:0:16:77:255:77|t"
+local DOWN = "|TInterface\\Buttons\\Arrow-Down-Up:12:12:0:0:16:16:0:16:0:16:255:77:77|t"
 local function Versus(which, cheaper, text)
 	if not cheaper then return text end
 	if cheaper == which then return UP .. W.Color(GREEN, text) end
