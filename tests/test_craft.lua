@@ -160,6 +160,14 @@ function RUN()
 	check(not f.searchReagents:IsEnabled(), "the searches wait for the auction house")
 	f.max:Click()
 	eq(f.count:GetText(), "65", "All I can make")
+	-- a reagent hovered: on which character it is
+	local where = C.Where(SILVERSAGE)
+	eq(#where, 2, "two characters have Silversage")
+	eq(where[1].mail, 131, "the most first: 131 in a mailbox")
+	f.reagents[1].hit.scripts.OnEnter(f.reagents[1].hit)
+	check(GameTooltip:IsShown(), "the reagent's tooltip")
+	eq(f.reagents[1].hit.id, SILVERSAGE, "on the Silversage")
+	check(not f.reagents[4].hit:IsShown(), "no hover on an empty line")
 	f:Hide()
 
 	-- a click on a line being prepared at the auction house: the item and

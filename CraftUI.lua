@@ -38,6 +38,51 @@ function CraftUI.Owned(id)
 	return ns.Stock.Count(id, true), false
 end
 
+-- Where your reagents are: { { name, class, bags, bank, mail } } by
+-- character (Syndicator), the warband bank's count; nil without Syndicator.
+function CraftUI.Where(id)
+	local api = Syndicator and Syndicator.API
+	if not (api and api.GetInventoryInfoByItemID) then return nil end
+	local ok, info = pcall(api.GetInventoryInfoByItemID, id, true, true)
+	if not (ok and type(info) == "table") then return nil end
+	local out, warband = {}, 0
+	for _, c in ipairs(info.characters or {}) do
+		local bags, bank, mail = tonumber(c.bags) or 0, tonumber(c.bank) or 0, tonumber(c.mail) or 0
+		if bags + bank + mail > 0 then
+			out[#out + 1] = { name = c.character or "?", class = c.className, bags = bags, bank = bank, mail = mail }
+		end
+	end
+	table.sort(out, function(a, b) return a.bags + a.bank + a.mail > b.bags + b.bank + b.mail end)
+	for _, w in ipairs(info.warband or {}) do warband = warband + (tonumber(w) or 0) end
+	return out, warband
+end
+
+-- The tooltip of a reagent's line: on which character it is, and where.
+function CraftUI.WhereTooltip(owner, id)
+	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+	GameTooltip:SetText(ns.Catalog.Name(id))
+	local chars, warband = CraftUI.Where(id)
+	if not chars then
+		local bags = ns.Stock.Count(id, false)
+		GameTooltip:AddDoubleLine(L["This character"], L["%d bags, %d bank"]:format(bags, ns.Stock.Count(id, true) - bags), 1, 1, 1, 1, 1, 1)
+		GameTooltip:AddLine(L["Syndicator (with Baganator) counts your other characters too."], 0.6, 0.6, 0.6, true)
+		return GameTooltip:Show()
+	end
+	if #chars == 0 and warband == 0 then GameTooltip:AddLine(L["None on your characters."], 0.6, 0.6, 0.6) end
+	for _, c in ipairs(chars) do
+		local parts = {}
+		if c.bags > 0 then parts[#parts + 1] = L["%d bags"]:format(c.bags) end
+		if c.bank > 0 then parts[#parts + 1] = L["%d bank"]:format(c.bank) end
+		if c.mail > 0 then parts[#parts + 1] = L["%d mail"]:format(c.mail) end
+		local color = c.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[c.class]
+		local r, g, b = 1, 1, 1
+		if color then r, g, b = color.r, color.g, color.b end
+		GameTooltip:AddDoubleLine(c.name, table.concat(parts, ", "), r, g, b, 1, 1, 1)
+	end
+	if warband > 0 then GameTooltip:AddDoubleLine(L["Warband bank"], tostring(warband), 1, 0.82, 0, 1, 1, 1) end
+	GameTooltip:Show()
+end
+
 -- For count of a consumable: { crafts, buy, market, pocket (copper, nil when
 -- a price is missing), reagents = { { id, need, have, toBuy, price,
 -- vendor } }, canMake (with what you have, nil when only vendor reagents),
@@ -223,7 +268,16 @@ local function Create()
 
 	f.buy, f.market, f.pocket = Line(f), Line(f), Line(f)
 	f.reagents = {}
-	for i = 1, MAX_REAGENTS do f.reagents[i] = Line(f, "GameFontHighlightSmall") end
+	for i = 1, MAX_REAGENTS do
+		local line = Line(f, "GameFontHighlightSmall")
+		-- hovered: on which character it is
+		line.hit = CreateFrame("Frame", nil, f)
+		line.hit:SetSize(WIDTH - 36, LINE_H)
+		line.hit:EnableMouse(true)
+		line.hit:SetScript("OnEnter", function(self) if self.id then CraftUI.WhereTooltip(self, self.id) end end)
+		line.hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		f.reagents[i] = line
+	end
 	f.source = W.Text(f, "GameFontDisableSmall")
 	f.source:SetJustifyH("LEFT")
 	f.source:SetWidth(WIDTH - 36)
@@ -356,9 +410,14 @@ function CraftUI.Refresh()
 			end
 			SetLine(line, r.need .. " " .. ns.Catalog.Name(r.id), right)
 			Place(f, line, y)
+			line.hit.id = r.id
+			line.hit:ClearAllPoints()
+			line.hit:SetPoint("TOPLEFT", f, "TOPLEFT", 18, y + 2)
+			line.hit:Show()
 			y = y - LINE_H
 		else
 			SetLine(line, nil, nil)
+			line.hit:Hide()
 		end
 	end
 	y = y - 6
