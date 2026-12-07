@@ -217,4 +217,11 @@ function RUN()
 	f.searchReagents:Click()
 	eq(#searched, 2, "the reagents to buy")
 	eq(searched[1].quantity, 229, "with the count to buy")
+	-- the auction house closed: the window opened there closes with it
+	WOW.Fire("AUCTION_HOUSE_CLOSED")
+	check(not f:IsShown(), "closed with the auction house")
+	-- opened from the editor: it stays
+	C.Open(MONGOOSE)
+	WOW.Fire("AUCTION_HOUSE_CLOSED")
+	check(f:IsShown(), "from the editor: stays")
 end

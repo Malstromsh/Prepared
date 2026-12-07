@@ -370,6 +370,8 @@ local function Create()
 	-- a fight (a potion drunk changes the bags), it waits for the end of it
 	f:SetScript("OnEvent", function(self, event)
 		if not self:IsShown() then return end
+		-- opened by a click at the auction house: closed with it
+		if event == "AUCTION_HOUSE_CLOSED" and self.fromAuction then return self:Hide() end
 		if event ~= "PLAYER_REGEN_ENABLED" and ns.InCombat() then self.stale = true return end
 		if event == "PLAYER_REGEN_ENABLED" and not self.stale then return end
 		self.stale = nil
@@ -558,10 +560,12 @@ end
 
 -- Opens the window on a consumable (count: the one to start with, else
 -- what the reagents you have make), beside the tracker unless moved.
-function CraftUI.Open(id, count)
+function CraftUI.Open(id, count, fromAuction)
 	if not (ns.RECIPES and ns.RECIPES[id]) then return false end
 	local f = CraftUI.frame or Create()
 	f.id = id
+	-- opened at the auction house: closed with it; from the editor: stays
+	f.fromAuction = fromAuction == true
 	local plan = CraftUI.Plan(id, 1)
 	local start = count or (plan and plan.canMake and plan.canMake > 0 and plan.canMake) or 20
 	f.count:SetText(tostring(start))
@@ -598,5 +602,5 @@ function CraftUI.SearchAndOpen(id)
 		end
 	end
 	ns.Auction.SearchMany(list)
-	return CraftUI.Open(id)
+	return CraftUI.Open(id, nil, true)
 end
