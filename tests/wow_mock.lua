@@ -324,3 +324,5 @@ for i = 1, 2 do
 	function cf:AddMessage(text) table.insert(self.lines, text) end
 end
 NUM_CHAT_WINDOWS = 2
+-- free slots of the bags: WOW.freeSlots[bag] (ordinary bags)
+C_Container.GetContainerNumFreeSlots = function(bag) return (WOW.freeSlots and WOW.freeSlots[bag]) or 0, 0 end

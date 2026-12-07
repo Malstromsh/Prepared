@@ -2119,13 +2119,22 @@ function ConfigUI.Create()
 	f.cost:SetPoint("LEFT", f.footer, "LEFT", 10, 0)
 	f.cost:EnableMouse(true)
 	-- no title: per buff, per death, per hour with coins says it is a cost
-	f.cost.text = W.Text(f.cost, "GameFontHighlight", "")
+	f.cost.text = W.Text(f.cost, "GameFontHighlightSmall", "")
 	f.cost.text:SetPoint("LEFT")
-	f.cost.text:SetPoint("RIGHT")
 	if f.cost.text.SetJustifyH then f.cost.text:SetJustifyH("LEFT") end
 	if f.cost.text.SetWordWrap then f.cost.text:SetWordWrap(false) end
 	f.cost:SetScript("OnEnter", function(self) ConfigUI.CostTooltip(self) end)
 	f.cost:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- after the costs: the bag room taking all of them asks (its own tooltip)
+	f.bags = CreateFrame("Frame", nil, f.footer)
+	f.bags:SetHeight(20)
+	f.bags:SetPoint("LEFT", f.cost.text, "RIGHT", 18, 0)
+	f.bags:SetFrameLevel(f.cost:GetFrameLevel() + 2)
+	f.bags:EnableMouse(true)
+	f.bags.text = W.Text(f.bags, "GameFontHighlightSmall", "")
+	f.bags.text:SetPoint("LEFT")
+	f.bags:SetScript("OnEnter", function(self) ConfigUI.BagsTooltip(self) end)
+	f.bags:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	-- the bank not seen yet on this character: its stock is not counted
 	f.bankSeen = W.Text(f.footer, "GameFontDisableSmall")
 	f.footHint = W.Text(f.footer, "GameFontDisableSmall", L["Open this window any time with /prep, or a click on the tracker's title."])
@@ -2257,10 +2266,58 @@ function ConfigUI.CostText(p)
 	if #cost.lines == 0 then
 		return W.Color(GREY, #cost.unknown > 0 and L["prices unknown"] or L["nothing to buy"])
 	end
-	local function m(copper) return ns.Auction.ShortMoney(copper, 15) end
+	local function m(copper) return ns.Auction.ShortMoney(copper, 13) end
 	-- named parts, wide apart: "Buff 33 79   Death 3 49   Hour 20 6"
 	local function part(label, copper) return W.Color(GOLD, label) .. " " .. m(copper) end
 	return table.concat({ part(L["Buff"], cost.buff), part(L["Death"], cost.death), part(L["Hour"], cost.hour) }, "     ")
+end
+
+-- The bag room, after the costs: "Bags +4" (red: 4 slots short), "Bags
+-- just fits" (gold), "Bags 3 free" (green: free after taking all).
+local BAG_ICON = "|TInterface\\Icons\\INV_Misc_Bag_08:13:13:0:0:64:64:5:59:5:59|t"
+function ConfigUI.BagsText(p)
+	local room = ns.Stock.BagRoom(p)
+	if not room.free then return "" end
+	local left = room.free - room.extra
+	local value
+	if left < 0 then value = W.Color(RED, "+" .. -left)
+	elseif left == 0 then value = W.Color(GOLD, L["just fits"])
+	else value = W.Color(GREEN, L["%d free"]:format(left)) end
+	return BAG_ICON .. " " .. W.Color(GOLD, L["Bags"]) .. " " .. value
+end
+
+function ConfigUI.BagsTooltip(owner)
+	local p = Selected()
+	if not p then return end
+	local room = ns.Stock.BagRoom(p)
+	GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+	GameTooltip:SetText(L["Bag room"])
+	GameTooltip:AddLine(L["Whether all of this preset's consumables fit in your bags: what you carry already counts, the bank and the mail do not."], 1, 1, 1, true)
+	if room.free then
+		local left = room.free - room.extra
+		GameTooltip:AddLine(" ")
+		GameTooltip:AddDoubleLine(L["Slots to fill"], tostring(room.extra), 1, 0.82, 0, 1, 1, 1)
+		GameTooltip:AddDoubleLine(L["Free now"], tostring(room.free), 1, 0.82, 0, 1, 1, 1)
+		if left < 0 then
+			GameTooltip:AddLine(L["%d slots short: put some items in the bank first."]:format(-left), 1, 0.3, 0.3, true)
+		elseif left == 0 then
+			GameTooltip:AddLine(L["Just fits: no slot left."], 1, 0.82, 0, true)
+		else
+			GameTooltip:AddLine(L["%d slots left once all is taken."]:format(left), 0.4, 0.87, 0.4, true)
+		end
+		GameTooltip:AddLine(" ")
+		for _, it in ipairs(room.items) do
+			local more = it.slots - it.used
+			GameTooltip:AddDoubleLine(ns.Catalog.Name(it.id),
+				more > 0 and L["%d slots (%d more)"]:format(it.slots, more) or L["%d slots"]:format(it.slots), 1, 1, 1, 0.7, 0.7, 0.7)
+		end
+	end
+	if #room.unknown > 0 then
+		local names = {}
+		for _, id in ipairs(room.unknown) do names[#names + 1] = ns.Catalog.Name(id) end
+		GameTooltip:AddLine(L["Not counted yet (stack size not loaded): %s"]:format(table.concat(names, ", ")), 0.6, 0.6, 0.6, true)
+	end
+	GameTooltip:Show()
 end
 
 function ConfigUI.CostTooltip(owner)
@@ -2321,7 +2378,7 @@ function ConfigUI.Refresh()
 	local hasPreset = p ~= nil
 	-- the search's list kept up to date (another preset: other greyed lines)
 	if f.search and f.search:IsShown() then ConfigUI.UpdateSearch() end
-	for _, w in ipairs({ f.presetIcon, f.linkBtn, f.mode, f.statePill, f.activation, f.itemsTitle, f.statsInfo, f.add, f.cost,
+	for _, w in ipairs({ f.presetIcon, f.linkBtn, f.mode, f.statePill, f.activation, f.itemsTitle, f.statsInfo, f.add, f.cost, f.bags,
 		f.itemBox, f.itemAdd, f.itemsPanel, f.bankSeen, f.shopOpen }) do
 		w:SetShown(hasPreset)
 	end
@@ -2417,6 +2474,7 @@ function ConfigUI.Refresh()
 	f.empty:SetShown(#p.items == 0)
 
 	f.cost.text:SetText(ConfigUI.CostText(p))
+	f.bags.text:SetText(ConfigUI.BagsText(p))
 	f.bankSeen:SetText(ns.char.bankSeen and "" or W.Color(ORANGE, L["open your bank once to count it"]))
 end
 

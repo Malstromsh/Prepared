@@ -11,6 +11,42 @@ local L = ns.L -- the client's language (Locales.lua)
 local Stock = { name = "Stock" }
 ns.Stock = Stock
 
+-- Free slots of the ordinary bags (a herb bag, a quiver or a soul bag
+-- holds no consumable).
+function Stock.FreeSlots()
+	local free = 0
+	local api = C_Container and C_Container.GetContainerNumFreeSlots or GetContainerNumFreeSlots
+	if not api then return nil end
+	for bag = 0, (NUM_BAG_SLOTS or 4) do
+		local ok, n, family = pcall(api, bag)
+		if ok and tonumber(n) and (tonumber(family) or 0) == 0 then free = free + n end
+	end
+	return free
+end
+
+-- The bag room a preset asks for: { extra (slots to fill beyond those its
+-- consumables already take), free, items = { { id, want, have, slots,
+-- used } }, unknown = { ids without a stack size yet } }. Bags only: what
+-- is in the bank or the mail would come to the bags.
+function Stock.BagRoom(p)
+	local out = { extra = 0, free = Stock.FreeSlots(), items = {}, unknown = {} }
+	for _, e in ipairs(ns.Presets.Enabled(p)) do
+		local want = tonumber(e.want) or 0
+		if want > 0 then
+			local stack = ns.Presets.StackSize(e.id)
+			if not stack then
+				out.unknown[#out.unknown + 1] = e.id
+			else
+				local have = Stock.Count(e.id, false)
+				local slots, used = math.ceil(want / stack), math.ceil(have / stack)
+				out.extra = out.extra + math.max(0, slots - used)
+				out.items[#out.items + 1] = { id = e.id, want = want, have = have, slots = slots, used = used }
+			end
+		end
+	end
+	return out
+end
+
 local function Count(id, includeBank)
 	if C_Item and C_Item.GetItemCount then
 		local ok, n = pcall(C_Item.GetItemCount, id, includeBank)
