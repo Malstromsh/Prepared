@@ -676,7 +676,8 @@ function ConfigUI.FirstTips(p)
 	if not (f and p and ns.Tips) then return end
 	ns.settings.tipsSeen = true
 	local where = ns.Context.IsAny(p.cond) and L["Anywhere"] or (ns.Context.DescribeCond(p.cond):gsub(", ", " · "))
-	local function Name(label) return W.Color("ffd100", label) end
+	-- a button's name: in brackets, gold (a text cannot be bold in part)
+	local function Name(label) return W.Color("ffd100", "[" .. label .. "]") end
 	-- each button, then what it does; where it is not on now, why nothing shows
 	local modes = {
 		L["%s: turns on by itself where you chose (%s)."]:format(Name(L["Auto"]), where),
