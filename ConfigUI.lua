@@ -576,10 +576,80 @@ end
 
 -- A first preset from a WoWSims setup, active everywhere until told where.
 function ConfigUI.StartFromWowSims(sim)
+	local first = #ns.Presets.Mine() == 0
 	local p = ConfigUI.NewPreset(ConfigUI.SimLabel(sim))
 	local n = ns.Presets.ImportWowSims(p, sim)
 	Select(p.id)
-	ns.Print(L["preset %s made with the %d consumables WoWSims sets up. Choose where it turns on (Activation, under its name): raids, dungeons..."], p.name, n)
+	ns.Print(L["preset %s made with the %d consumables WoWSims sets up."], p.name, n)
+	-- the first one: where it turns on, asked now rather than missed
+	if first then ConfigUI.AskActivation(p) end
+end
+
+-- Where a new preset turns on, asked as it is made (the first one, from the
+-- welcome): a few common answers, raids ticked; Escape leaves it Off, the
+-- Activation dropdown then asking (and pulsing).
+local ASK_CHOICES = {
+	{ L["In raids"], { instance = { raid = true } } },
+	{ L["In dungeons"], { instance = { dungeon = true } } },
+	{ L["In raids and dungeons"], { instance = { raid = true, dungeon = true } } },
+	{ L["Everywhere"], {} },
+}
+function ConfigUI.AskActivation(p)
+	local f = ConfigUI.frame
+	if not (f and p) then return end
+	local a = f.ask
+	if not a then
+		a = CreateFrame("Frame", nil, f, "BackdropTemplate")
+		a:SetSize(330, 60 + #ASK_CHOICES * 24 + 40)
+		a:SetPoint("CENTER", f, "CENTER", 0, 20)
+		a:SetFrameLevel((f:GetFrameLevel() or 1) + 30)
+		a:EnableMouse(true)
+		if a.SetBackdrop then
+			a:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+				edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+			a:SetBackdropColor(0.05, 0.05, 0.05, 0.97)
+			a:SetBackdropBorderColor(1, 0.82, 0, 0.9)
+		end
+		if ns.Skin then ns.Skin.Track("frame", a) end
+		a.title = W.Text(a, "GameFontNormal")
+		a.title:SetPoint("TOPLEFT", 14, -14)
+		a.title:SetPoint("RIGHT", a, "RIGHT", -14, 0)
+		a.title:SetJustifyH("LEFT")
+		a.checks = {}
+		for i, c in ipairs(ASK_CHOICES) do
+			local cb = W.Check(a, c[1], function() a.choice = i; for k, o in ipairs(a.checks) do o:SetChecked(k == i) end end)
+			cb:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -38 - (i - 1) * 24)
+			a.checks[i] = cb
+		end
+		a.hint = W.Text(a, "GameFontDisableSmall", L["Changed any time: Activation, under its name."])
+		a.hint:SetPoint("BOTTOMLEFT", a, "BOTTOMLEFT", 14, 16)
+		a.ok = W.Button(a, OKAY or "OK", 80, 22)
+		a.ok:SetPoint("BOTTOMRIGHT", a, "BOTTOMRIGHT", -12, 10)
+		a.ok:SetScript("OnClick", function()
+			local q, c = a.preset, ASK_CHOICES[a.choice or 1]
+			a:Hide()
+			if not q then return end
+			local cond = {}
+			for field, set in pairs(c[2]) do
+				cond[field] = {}
+				for k, v in pairs(set) do cond[field][k] = v end
+			end
+			q.cond, q.auto, q.unset = cond, true, nil
+			ns.Presets.Changed()
+			ConfigUI.Refresh()
+		end)
+		-- Escape: asked later by the Activation dropdown
+		a:SetScript("OnKeyDown", function(self, key)
+			if key == "ESCAPE" then self:Hide() end
+			if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(key ~= "ESCAPE") end
+		end)
+		a:EnableKeyboard(true)
+		f.ask = a
+	end
+	a.preset, a.choice = p, 1
+	a.title:SetText(L["Where should \"%s\" turn on?"]:format(p.name))
+	for k, o in ipairs(a.checks) do o:SetChecked(k == 1) end
+	a:Show()
 end
 
 -- The welcome (no preset for this character yet): what a preset is, then
@@ -637,15 +707,42 @@ function ConfigUI.CreateWelcome(f, page)
 	w.classBtn:SetPoint("BOTTOMRIGHT", w.start.line, "TOPRIGHT", 0, 3)
 	w.classBtn:Hide()
 	w.sims, w.simRows = {}, {}
-	w.other = W.Heading(w, "")
+	-- the other start, as much a card as WoWSims': a custom preset, and how
+	-- its consumables come in (at the bottom of the window, over the footer)
+	w.hints = W.Text(w, "GameFontHighlightSmall", L["Add its consumables: |T%s:14|t drag them from your bags  ·  |T%s:14|t search by name or stat (\"elixir str\")  ·  |T%s:14|t pick them from the list"]:format(
+		"Interface\\Icons\\INV_Misc_Bag_08", "Interface\\Common\\UI-Searchbox-Icon", "Interface\\Icons\\INV_Misc_Note_01"))
+	w.hints:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 6, 6)
+	w.hints:SetPoint("RIGHT", w, "RIGHT", 0, 0)
+	w.hints:SetJustifyH("LEFT")
+	local custom = CreateFrame("Frame", nil, w)
+	custom:SetHeight(SIM_ROW_H)
+	custom:SetPoint("BOTTOMLEFT", w.hints, "TOPLEFT", -6, 6)
+	custom:SetPoint("RIGHT", w, "RIGHT", 0, 0)
+	custom.icon = custom:CreateTexture(nil, "ARTWORK")
+	custom.icon:SetSize(22, 22)
+	custom.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	custom.icon:SetPoint("LEFT", custom, "LEFT", 6, 0)
+	custom.icon:SetTexture("Interface\\Icons\\INV_Misc_Bag_10")
+	custom.name = W.Text(custom, "GameFontHighlight", L["Custom preset"])
+	custom.name:SetPoint("LEFT", custom.icon, "RIGHT", 8, 0)
+	custom.count = W.Text(custom, "GameFontDisableSmall", L["your own pick, for any activity"])
+	custom.count:SetPoint("LEFT", custom.name, "RIGHT", 8, 0)
+	f.new = W.Button(custom, L["Create"], 70, 22)
+	f.new:SetPoint("RIGHT", custom, "RIGHT", -4, 0)
+	f.new:SetScript("OnClick", function()
+		W.Prompt(L["Name of the new preset"], L["New preset"], function(name)
+			local p = ConfigUI.NewPreset(name)
+			Select(p.id)
+			ConfigUI.AskActivation(p)
+		end)
+	end)
+	w.custom = custom
+	w.other = W.Heading(w, L["Custom preset"])
+	w.other:SetPoint("BOTTOMLEFT", custom, "TOPLEFT", 0, 10)
 	w.other.line:SetPoint("RIGHT", w, "RIGHT", 0, 0)
-	f.new = W.Button(w, L["Empty preset"], 110, 22)
-	-- "Or" and its buttons at the bottom of the window, over the footer
-	f.new:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 0, 4)
-	w.other:SetPoint("BOTTOMLEFT", f.new, "TOPLEFT", 0, 12)
-	f.new:SetScript("OnClick", NewPreset)
-	w.import = W.Button(w, L["Import..."], 90, 22)
-	w.import:SetPoint("LEFT", f.new, "RIGHT", 6, 0)
+	-- a preset someone shared: its import, on the heading's line
+	w.import = W.Button(w, L["Import..."], 90, 18)
+	w.import:SetPoint("BOTTOMRIGHT", w.other.line, "TOPRIGHT", 0, 3)
 	w.import:SetScript("OnClick", function() ConfigUI.ImportPreset() end)
 	ConfigUI.FillWelcome()
 end
@@ -741,7 +838,7 @@ function ConfigUI.FillWelcome()
 		w.sims[i] = row.button
 	end
 	for i = #sims + 1, #w.simRows do w.simRows[i]:Hide(); w.sims[i] = nil end
-	w.other:SetText(#sims > 0 and L["Or"] or L["Make your first preset"])
+	w.other:SetText(L["Custom preset"])
 end
 
 -- No preset: the header shows the class (its icon, "Presets - Class", a
@@ -2354,6 +2451,7 @@ local LOOK_CHOICES = {
 	side = { { "right", L["Right of the character sheet"] }, { "left", L["Left of the character sheet"] } },
 	rebuffAnchor = { { "below", L["Below the tracker"] }, { "above", L["Above the tracker"] },
 		{ "left", L["Left of the tracker"] }, { "right", L["Right of the tracker"] } },
+	prepLines = { { 10, "10" }, { 15, "15" }, { 20, "20" }, { 0, L["All"] } },
 }
 
 ConfigUI.ChoiceMenu, ConfigUI.LOOK_CHOICES = ChoiceMenu, LOOK_CHOICES -- the rebuff button's cog too
@@ -2377,7 +2475,7 @@ end
 -- it. The key binding and the raid buffs (their tab) are left alone.
 local RESETS = {
 	tracker = {
-		look = { "bg", "border", "borderShown", "scale", "width", "side", "grow", "showTitle", "compact" },
+		look = { "bg", "border", "borderShown", "scale", "width", "side", "grow", "showTitle", "compact", "prepLines" },
 		options = { look = { "onlyDue", "hideInCombat", "shopCapitalOnly" },
 			settings = { "placement", "refreshShare", "refreshMin", "trackerLocked", "hideNoPreset" } },
 		pos = "trackerPos",
@@ -2740,6 +2838,9 @@ function ConfigUI.CreateSettingsPage(f)
 		ns.Look().shopCapitalOnly = not checked
 		LookChanged()
 	end))
+	-- preparing: lines shown at most, the rest scrolled
+	o.prepLines = W.DropButton(s.panel, DROP_W, ChoiceMenu("prepLines", LOOK_CHOICES.prepLines))
+	s:Row(L["Lines while preparing"], o.prepLines)
 	-- how it looks
 	s:Sep(L["Look"])
 	o.compact = s:Check(Look(s.panel, L["Use the compact layout (icons and times only)"], "compact"))
@@ -2900,6 +3001,7 @@ function ConfigUI.RefreshSettings()
 	o.showTitle:SetChecked(look.showTitle)
 	o.onlyDue:SetChecked(look.onlyDue)
 	o.compact:SetChecked(look.compact)
+	o.prepLines:SetText(ChoiceText("prepLines"))
 	o.shopCapital:SetChecked(not look.shopCapitalOnly)
 	-- rebuff button
 	local tracker = s.rebuffPlacement == "tracker"
