@@ -26,7 +26,7 @@ jobs:
           fi
           jq '{username: "Prepared",
                embeds: [{title: ("Prepared " + .tagName), url: .url,
-                         description: ((.body // "") | gsub("\r"; "") | .[0:4000]),
+                         description: ((.body // "") | gsub("\r"; "") | split("\n---\n")[0] | .[0:4000]),
                          color: 15105570}]}' release.json > message.json
           # One webhook URL per line in the secret: the message goes to each of them.
           printf '%s\n' "$WEBHOOK" | tr -d '\r' | while read -r url; do
