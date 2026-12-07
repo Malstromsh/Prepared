@@ -54,7 +54,7 @@ local function CreateRow(parent, i)
 	row:SetScript("OnEnter", function(self)
 		if not self.data then
 			if self.empty == "setup" or self.empty == "nopreset" then
-				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+				GameTooltip:SetOwner(self, "ANCHOR_RIGHT", TrackerUI.PastTracker(self), 0)
 				GameTooltip:SetText(ns.DISPLAY_NAME)
 				GameTooltip:AddLine(L["Click: choose the consumables to keep up (/prep)."], 1, 1, 1, true)
 				GameTooltip:Show()
@@ -72,7 +72,7 @@ local function CreateRow(parent, i)
 					or L["Click: search it at the auction house"], 0.4, 0.87, 0.4 }
 			end
 			for _, l in ipairs(ns.Auction.CraftLines(d.id)) do lines[#lines + 1] = l end
-			return W.ItemTooltip(self, d.id, lines)
+			return W.ItemTooltip(self, d.id, lines, TrackerUI.PastTracker(self))
 		end
 		local d, lines = self.data, {}
 		if d.via then lines[#lines + 1] = { L["Covered by %s (they do not stack)"]:format(ns.Catalog.Name(d.via)), 0.4, 0.87, 0.4 } end
@@ -81,7 +81,7 @@ local function CreateRow(parent, i)
 		if d.state == "other" then lines[#lines + 1] = { L["Another enchant is on this weapon"], 1, 0.6, 0.2 } end
 		if d.entry.slot then lines[#lines + 1] = { d.entry.slot == "oh" and L["Off hand"] or L["Main hand"], 0.7, 0.7, 0.7 } end
 		lines[#lines + 1] = { string.format(L["In bags: %d (keep %d), in bank: %d"], d.bags, d.entry.want or 0, ns.Stock.Bank(d.id)), 0.7, 0.7, 0.7 }
-		W.ItemTooltip(self, d.via or d.id, lines)
+		W.ItemTooltip(self, d.via or d.id, lines, TrackerUI.PastTracker(self))
 	end)
 	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	-- a drag on a line moves the tracker (the section headers, the lines
@@ -107,8 +107,18 @@ local RAID_TEXT = {
 	healthstone = L["None in your bags: ask a warlock"],
 }
 
+-- A line's tooltip starts past the tracker's right edge (its scroll bar
+-- and border stay seen): how far from the line's right.
+local function PastTracker(row)
+	local f = TrackerUI.frame
+	local fr, rr = f and tonumber(f:GetRight()), tonumber(row:GetRight())
+	if not (fr and rr) then return 12 end
+	return math.max(0, fr - rr) + 4
+end
+TrackerUI.PastTracker = PastTracker
+
 function TrackerUI.RaidTooltip(owner, d)
-	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT", PastTracker(owner), 0)
 	GameTooltip:SetText(d.label)
 	local text = RAID_TEXT[d.state]
 	if text then GameTooltip:AddLine(text, 1, 1, 1, true) end

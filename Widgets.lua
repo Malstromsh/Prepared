@@ -60,8 +60,9 @@ function W.Text(parent, template, text)
 	return fs
 end
 
-function W.ItemTooltip(owner, itemID, extra)
-	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+-- x: moved right from the owner (past a frame's edge)
+function W.ItemTooltip(owner, itemID, extra, x)
+	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT", x or 0, 0)
 	if GameTooltip.SetItemByID then GameTooltip:SetItemByID(itemID) else GameTooltip:SetHyperlink("item:" .. itemID) end
 	for _, line in ipairs(extra or {}) do
 		-- a fifth value: shown on the right (a price)
