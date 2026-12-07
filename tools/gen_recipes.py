@@ -54,6 +54,13 @@ QUESTS = {
     12459: ([[12435, 3]], 3, 4805),  # Juju Escape: Ice Thistle E'ko
     12460: ([[12436, 3]], 3, 4806),  # Juju Might: Frostmaul E'ko
     12458: ([[12433, 3]], 3, 4807),  # Juju Guile: Wildkin E'ko
+    # Blasted Lands, Bloodmage Drazial and Bloodmage Lynnore (Wowhead
+    # Forever), repeatable: parts of the zone's beasts for one (unique)
+    8410: ([[8391, 3], [8392, 2], [8393, 1]], 1, 2581),  # R.O.I.D.S.
+    8411: ([[8392, 3], [8393, 2], [8394, 1]], 1, 2583),  # Lung Juice Cocktail
+    8412: ([[8393, 3], [8396, 2], [8392, 1]], 1, 2585),  # Ground Scorpok Assay
+    8423: ([[8394, 10], [8396, 2]], 1, 2601),  # Cerebral Cortex Compound
+    8424: ([[8396, 10], [8391, 2]], 1, 2603),  # Gizzard Gum
 }
 
 

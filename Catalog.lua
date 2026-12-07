@@ -10,7 +10,7 @@ ns.Catalog = Catalog
 -- Picker order and labels of the kinds.
 Catalog.KINDS = {
 	{ key = "flask", label = L["Flasks"] },
-	{ key = "elixir", label = L["Elixirs"] },
+	{ key = "elixir", label = L["Elixirs & Jujus"] },
 	{ key = "food", label = L["Food"] },
 	{ key = "weapon", label = L["Weapon stones & oils"] },
 	{ key = "imbue", label = L["Poisons & weapon imbues"] },
@@ -522,10 +522,16 @@ local function PotionSection(c)
 	return "Other"
 end
 
-local SECTIONED = { elixir = true, scroll = true, food = true, potion = true }
+-- Blasted Lands' quest buffs (parts of the zone's beasts, handed in), unique:
+-- one of each on you.
+local BLASTED_LANDS = { [8410] = true, [8411] = true, [8412] = true, [8423] = true, [8424] = true }
+Catalog.BLASTED_LANDS = BLASTED_LANDS
+
+local SECTIONED = { elixir = true, scroll = true, food = true, potion = true, other = true }
 function Catalog.Section(c)
 	if not SECTIONED[c.k] then return nil end
 	if c.k == "potion" then return PotionSection(c) end
+	if c.k == "other" then return BLASTED_LANDS[c.id] and "Blasted Lands buffs (one of each)" or "Other" end
 	-- the rums, Dragonbreath Chili... apart from the Well Fed foods
 	if c.k == "food" and Catalog.Stacks(c.id) then return "Stacks with Well Fed" end
 	if c.gn then return c.gn end
@@ -545,7 +551,7 @@ function Catalog.Sections(c)
 	local first = Catalog.Section(c)
 	if not first then return nil end
 	-- by use, not by stat; the foods beside Well Fed in their section only
-	if c.k == "potion" or (c.k == "food" and Catalog.Stacks(c.id)) then return { first } end
+	if c.k == "potion" or c.k == "other" or (c.k == "food" and Catalog.Stacks(c.id)) then return { first } end
 	local out, seen = { first }, { [first:lower()] = true }
 	for _, label in ipairs(Catalog.StatLabels(c)) do
 		if MAIN_STAT[label:lower()] and not seen[label:lower()] then

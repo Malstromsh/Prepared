@@ -16,15 +16,16 @@ ns.CraftUI = CraftUI
 
 local MAX_REAGENTS = 8
 local GREEN, ORANGE, GREY, GOLD, RED = "66dd66", "ff9933", "999999", "ffd100", "ff5555"
--- buy against craft: the cheaper green with an arrow up, the dearer red with
--- an arrow down (ItemRackSmartQueue's arrows, tinted; their drawing sits low
--- for the up one, high for the down one: moved to the text's middle)
-local UP = "|TInterface\\Buttons\\Arrow-Up-Up:12:12:0:3:16:16:0:16:0:16:77:255:77|t"
-local DOWN = "|TInterface\\Buttons\\Arrow-Down-Up:12:12:0:-3:16:16:0:16:0:16:255:77:77|t"
+-- buy against craft, as prices: the cheaper green with an arrow down, the
+-- dearer red with an arrow up (ItemRackSmartQueue's arrows, tinted; their
+-- drawing sits low for the up one, high for the down one: moved to the
+-- text's middle)
+local UP = "|TInterface\\Buttons\\Arrow-Up-Up:12:12:0:3:16:16:0:16:0:16:255:77:77|t"
+local DOWN = "|TInterface\\Buttons\\Arrow-Down-Up:12:12:0:-3:16:16:0:16:0:16:77:255:77|t"
 local function Versus(which, cheaper, text)
 	if not cheaper then return text end
-	if cheaper == which then return UP .. W.Color(GREEN, text) end
-	return DOWN .. W.Color(RED, text)
+	if cheaper == which then return DOWN .. W.Color(GREEN, text) end
+	return UP .. W.Color(RED, text)
 end
 -- an item's icon before its name, cropped as the editor's
 local function Icon(id) return "|T" .. ns.Catalog.Icon(id) .. ":13:13:0:0:64:64:5:59:5:59|t " end

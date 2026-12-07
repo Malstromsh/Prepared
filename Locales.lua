@@ -15,7 +15,6 @@ ns.AddLocale("frFR", {
 	["Auctionator shopping list \"%s\": %d item%s%s (its Shopping tab, removed when you stop preparing)."] = "Liste d'achats Auctionator \"%s\" : %d objet%s%s (son onglet Shopping, supprimée à l'arrêt de la préparation).",
 	[", %d not loaded yet: try again"] = ", %d pas encore chargé(s) : réessayer",
 	["Flasks"] = "Flacons",
-	["Elixirs"] = "Élixirs",
 	["Food"] = "Nourriture",
 	["Weapon stones & oils"] = "Pierres et huiles d'arme",
 	["Poisons & weapon imbues"] = "Poisons et enchantements d'arme",
@@ -760,6 +759,8 @@ ns.AddLocale("frFR", {
 	["%s: on everywhere, whatever the conditions."] = "%s : actif partout, quelles que soient les conditions.",
 	["%s: before a raid, the list of what to bring, from your bank, the auction house or your other characters."] = "%s : avant un raid, la liste de ce qu'il faut emporter, depuis la banque, l'HV ou les autres personnages.",
 	["It does not turn on here, so the tracker stays hidden. To see it now, click %s."] = "Ici, il ne s'active pas : le tracker reste caché. Pour le voir maintenant, cliquer sur %s.",
+	["Elixirs & Jujus"] = "Élixirs et Jujus",
+	["Blasted Lands buffs (one of each)"] = "Buffs des Terres foudroyées (un de chaque)",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",

@@ -118,6 +118,14 @@ function RUN()
 	eq(A.CraftCost(JUJU).each, 1500, "a Juju: an E'ko")
 	C.Open(JUJU)
 	check(f.canMake.left.text:find("3 each time"), "the window says it")
+	-- Blasted Lands' buffs: hand-ins too, and a section of their own in Other
+	r = ns.RECIPES[8410]
+	check(r and r[1] == 0 and r[2][1] == 8391 and r[2][2] == 3 and r[3] == 1, "R.O.I.D.S.: 3 Snickerfang Jowls, 2 lungs, 1 pincer, for one")
+	eq(ns.Catalog.Section(ns.Catalog.Get(8410)), "Blasted Lands buffs (one of each)", "its section")
+	eq(#ns.Catalog.Sections(ns.Catalog.Get(8410)), 1, "in that section only")
+	local labels = {}
+	for _, s in ipairs(ns.ConfigUI.PickerSections(ns.Catalog.List("other", true, true))) do labels[#labels + 1] = s.label end
+	check(labels[1] == "Blasted Lands buffs (one of each)", "first in Other: " .. table.concat(labels, ", "))
 	-- all seven in the catalog (Power and Might from WoWSims, the others added)
 	for _, id in ipairs({ 12450, 12451, 12455, 12457, 12458, 12459, 12460 }) do
 		check(ns.Catalog.Get(id) and C.Has(id), "Juju in the catalog with its hand-in: " .. id)

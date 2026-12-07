@@ -116,6 +116,8 @@ function RUN()
 	local e = f.each.right.text
 	check(e:find("Arrow%-Up%-Up") and e:find("Arrow%-Down%-Up"), "both arrows on the price of one: " .. e)
 	check(e:find("66dd66") and e:find("ff5555"), "the cheaper green, the dearer red")
+	-- as prices: the cheaper down, green; the dearer up, red
+	check(e:find("Arrow%-Down%-Up[^|]*77:255:77|t|cff66dd66") and e:find("Arrow%-Up%-Up[^|]*255:77:77|t|cffff5555"), "down green, up red: " .. e)
 	local tb, tc = f.totals.buy.text, f.totals.craft.text
 	check((tb:find("Arrow%-Up") and tc:find("Arrow%-Down")) or (tb:find("Arrow%-Down") and tc:find("Arrow%-Up")), "the totals too: " .. tb .. " / " .. tc)
 	-- no longer preparing: no line, no tag
