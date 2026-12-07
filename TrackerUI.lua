@@ -17,6 +17,9 @@ local function Width()
 end
 local function Inner() return Width() - 2 * PAD end -- width of the lines
 local GOLD, GREY, ORANGE, RED, GREEN = "ffd100", "808080", "ff9933", "ff4040", "66dd66"
+-- Preparing's own color (none of the counts' green, orange or red): a line
+-- along the top, its tag under the title, its button's text
+local PREP_ACCENT, PREP_RGB = "6fa8ff", { 0.44, 0.66, 1 }
 -- the purse of the Prepare button (the editor), at the start of the bottom line
 local PREPARE_ICON = "|TInterface\\GossipFrame\\VendorGossipIcon:12:12:0:0|t "
 
@@ -162,6 +165,16 @@ local function BuildFrame(f)
 	if f.sub.SetWordWrap then f.sub:SetWordWrap(false) end
 	if f.sub.SetMaxLines then f.sub:SetMaxLines(1) end
 	f.sub:SetJustifyH("LEFT")
+	-- preparing: a line along the top, a tag behind "preparing"
+	f.accent = f:CreateTexture(nil, "OVERLAY")
+	f.accent:SetPoint("TOPLEFT", 1, -1)
+	f.accent:SetPoint("TOPRIGHT", -1, -1)
+	f.accent:SetHeight(2)
+	f.accent:SetColorTexture(PREP_RGB[1], PREP_RGB[2], PREP_RGB[3], 0.9)
+	f.accent:Hide()
+	f.tag = f:CreateTexture(nil, "BACKGROUND", nil, 2)
+	f.tag:SetColorTexture(PREP_RGB[1], PREP_RGB[2], PREP_RGB[3], 0.18)
+	f.tag:Hide()
 	f.gear = CreateFrame("Button", nil, f)
 	f.gear:SetSize(16, 16)
 	f.gear:SetPoint("TOPRIGHT", -PAD + 2, -PAD + 2)
@@ -382,6 +395,8 @@ function TrackerUI.Menu(_, root)
 			ns.Look().onlyDue = not ns.Look().onlyDue
 			C.LookChanged()
 		end)
+	root:CreateTitle(L["Lines while preparing"])
+	C.ChoiceMenu("prepLines", C.LOOK_CHOICES.prepLines)(_, root)
 	root:CreateTitle(L["Look"])
 	root:CreateCheckbox(L["Use the compact layout (icons and times only)"], function() return ns.Look().compact and true or false end,
 		function()
@@ -727,13 +742,14 @@ function TrackerUI.PrepMaxHeight(f)
 	return room / fs
 end
 
--- The lines that fit maxH (the header kept, a line saying how many are
--- shown), from TrackerUI.prepOffset; the mouse wheel scrolls them, a bar
--- on the right shows where. Returns the slots, and { offset, room, lines,
--- header } when scrolled.
-local function FitLines(f, slots, maxH, fixed)
-	local fits = math.floor((maxH - fixed) / ROW_HEIGHT)
+-- The lines that fit maxH and maxLines (the header kept, a line saying how
+-- many are shown), from TrackerUI.prepOffset; the mouse wheel scrolls them,
+-- a bar on the right shows where. Returns the slots, and { offset, room,
+-- lines, header } when scrolled.
+local function FitLines(f, slots, maxH, fixed, maxLines)
 	local header = slots[1] == "consheader" and 1 or 0
+	local fits = maxH and math.floor((maxH - fixed) / ROW_HEIGHT) or math.huge
+	if maxLines then fits = math.min(fits, header + maxLines + 1) end
 	local lines = #slots - header
 	local room = math.max(fits - header - 1, 4) -- one line for the count, at least 4 shown
 	if lines <= room + 1 then
@@ -800,11 +816,20 @@ local function FooterLineH(f)
 	return (btn and not ButtonFitsLow(f, btn)) and 22 or 16
 end
 
-local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon, action, maxH)
+local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon, action, maxH, maxLines)
 	f.title:SetText(title)
 	local titleH = PlaceContent(f, look, sub)
 	f.titleIcon:SetTexture(icon or ns.ICON)
 	f.sub:SetText(sub)
+	-- preparing: its color along the top and behind its tag
+	local preparing = action == "stop"
+	f.accent:SetShown(preparing)
+	f.tag:SetShown(preparing and f.sub:IsShown())
+	if preparing then
+		f.tag:ClearAllPoints()
+		f.tag:SetPoint("TOPLEFT", f.sub, "TOPLEFT", -3, 2)
+		f.tag:SetSize(math.min((tonumber(f.sub:GetStringWidth()) or 60) + 6, Inner()), (tonumber(f.sub:GetStringHeight()) or 10) + 3)
+	end
 	local slots = {}
 	for _, d in ipairs(rows) do
 		if not look.onlyDue or DUE_STATES[d.state] then
@@ -821,12 +846,13 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		for _, d in ipairs(raidShown) do slots[#slots + 1] = d end
 	end
 	if #slots == 0 then slots[1] = EMPTY[empty] and empty or "allup" end
-	-- preparing at the auction house, the Craft or buy window under it: the
-	-- lines that fit, the rest a mouse wheel away
+	-- preparing: so many lines at most (the setting), and at the auction
+	-- house with the Craft or buy window under it, the lines that fit; the
+	-- rest a mouse wheel away
 	local scrollInfo
-	if maxH and not look.compact then
+	if (maxH or maxLines) and not look.compact then
 		local footerH = action and ((action == "stop" and shopText) and FooterLineH(f) or 0) + 22 or 0
-		slots, scrollInfo = FitLines(f, slots, maxH, PAD + titleH + PAD - 2 + footerH)
+		slots, scrollInfo = FitLines(f, slots, maxH, PAD + titleH + PAD - 2 + footerH, maxLines)
 	end
 	if f.EnableMouseWheel and not ns.InCombat() then f:EnableMouseWheel(scrollInfo ~= nil) end
 	if scrollInfo and not f.wheel then
@@ -937,7 +963,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		f.listBtn:SetShown(btn == f.listBtn)
 		f.mailBtn:SetShown(btn == f.mailBtn)
 		-- the button: Prepare, or Stop preparing
-		f.prepBtn:SetText(PREPARE_ICON .. (action == "stop" and L["Stop preparing"] or L["Prepare"]))
+		f.prepBtn:SetText(PREPARE_ICON .. (action == "stop" and W.Color(PREP_ACCENT, L["Stop preparing"]) or L["Prepare"]))
 		f.prepBtn:ClearAllPoints()
 		f.prepBtn:SetPoint("TOPLEFT", f.footer, "TOPLEFT", 0, -lineH)
 		f.prepBtn:Show()
@@ -1017,6 +1043,7 @@ function TrackerUI.Refresh()
 	local look = ns.Look()
 	local prep = ns.Presets.Preparing()
 	if prep then return TrackerUI.DrawPreparing(f, prep, look) end
+	f.accent:Hide(); f.tag:Hide() -- preparing's color, also when nothing is drawn
 	if TrackerUI.minWidth then
 		TrackerUI.minWidth, TrackerUI.howWidth = nil, nil
 		f:SetWidth(Width())
@@ -1128,9 +1155,10 @@ function TrackerUI.DrawPreparing(f, p, look)
 	TrackerUI.footerAction = "stop"
 	local all = setmetatable({ onlyDue = false }, { __index = look })
 	local forName = forKey and (ns.db.chars[forKey].name or forKey)
-	local h = Draw(f, p.name, W.Color(GOLD, forName and L["preparing for %s"]:format(forName) or L["preparing"]), rows, {},
+	local h = Draw(f, p.name, W.Color(PREP_ACCENT, forName and L["preparing for %s"]:format(forName) or L["preparing"]), rows, {},
 		c.total > 0 and shopText or nil, all, GetTime(), "prepnone",
-		ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON, "stop", TrackerUI.PrepMaxHeight(f))
+		ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON, "stop", TrackerUI.PrepMaxHeight(f),
+		(tonumber(look.prepLines) or 0) > 0 and look.prepLines or nil)
 	if ns.RowClicks then ns.RowClicks.Update() end
 	if h ~= f.lastHeight then
 		f.lastHeight = h

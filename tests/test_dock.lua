@@ -26,7 +26,19 @@ function RUN()
 		end
 		return n, more
 	end
-	eq((Shown()), 20, "all 20 lines, no window")
+	-- preparing's own color: the line along the top, the tag, the button
+	check(t.accent:IsShown() and t.tag:IsShown(), "preparing: its line and its tag")
+	check(t.prepBtn:GetText():find("6fa8ff"), "its button's text in its color")
+	-- 15 lines at most by default, the rest scrolled, anywhere
+	local n0, more0 = Shown()
+	eq(n0, 15, "15 lines at most while preparing")
+	check(more0 and more0:find("1%-15 of 20"), "says which: " .. tostring(more0))
+	check(t.scrollBar and t.scrollBar:IsShown(), "the scroll bar")
+	ns.Look().prepLines = 0; ns.TrackerUI.Refresh()
+	eq((Shown()), 20, "All: all 20 lines, no window")
+	ns.Look().prepLines = 20; ns.TrackerUI.Refresh()
+	eq((Shown()), 20, "20: all of them")
+	ns.Look().prepLines = 0; ns.TrackerUI.Refresh()
 
 	-- the auction house: 500 high, the tracker at its top
 	AuctionHouseFrame = CreateFrame("Frame", "AuctionHouseFrame")
@@ -106,4 +118,7 @@ function RUN()
 	check(e:find("66dd66") and e:find("ff5555"), "the cheaper green, the dearer red")
 	local tb, tc = f.totals.buy.text, f.totals.craft.text
 	check((tb:find("Arrow%-Up") and tc:find("Arrow%-Down")) or (tb:find("Arrow%-Down") and tc:find("Arrow%-Up")), "the totals too: " .. tb .. " / " .. tc)
+	-- no longer preparing: no line, no tag
+	ns.Presets.SetPreparing(nil); WOW.Advance(1); ns.TrackerUI.Refresh()
+	check(not t.accent:IsShown() and not t.tag:IsShown(), "the buffs tracker: neither")
 end
