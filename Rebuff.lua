@@ -124,21 +124,35 @@ end
 local STILL = { [PHASE_WEAPON] = true, [PHASE_FOOD] = true }
 
 -- Every due consumable in the bags, in the order of the presses: { { row,
--- phase }, ... } (phase, then preset order); second value: something due is
--- missing from the bags.
+-- phase }, ... }; what is missing first, then what is about to fade (each
+-- by phase, then preset order); second value: something due is missing
+-- from the bags.
+local function ByPhase(a, b)
+	if a.phase ~= b.phase then return a.phase < b.phase end
+	return a.index < b.index
+end
 function Rebuff.Plan(p)
-	local plan, missingInBags = {}, false
+	local missing, low, missingInBags = {}, {}, false
 	for index, row in ipairs(ns.Tracker.Rows(p)) do
 		if row.c and DUE[row.state] then
 			if row.bags <= 0 then missingInBags = true
-			else plan[#plan + 1] = { row = row, phase = Phase(row), index = index } end
+			else table.insert(row.state == "low" and low or missing, { row = row, phase = Phase(row), index = index }) end
 		end
 	end
-	table.sort(plan, function(a, b)
-		if a.phase ~= b.phase then return a.phase < b.phase end
-		return a.index < b.index
-	end)
-	return Rebuff.Weave(plan), missingInBags
+	-- the Dragonbreath Chili missing and the meal about to fade: the meal
+	-- first all the same (eaten after the chili, it would remove it)
+	local afterMeal = false
+	for _, step in ipairs(missing) do if step.phase == PHASE_AFTER_MEAL then afterMeal = true end end
+	if afterMeal then
+		for i = #low, 1, -1 do
+			if low[i].phase == PHASE_FOOD then missing[#missing + 1] = table.remove(low, i) end
+		end
+	end
+	table.sort(missing, ByPhase)
+	table.sort(low, ByPhase)
+	local plan = Rebuff.Weave(missing)
+	for _, step in ipairs(Rebuff.Weave(low)) do plan[#plan + 1] = step end
+	return plan, missingInBags
 end
 
 -- Scrolls trigger the global cooldown, elixirs do not: with several
