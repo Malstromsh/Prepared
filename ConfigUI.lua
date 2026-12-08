@@ -2178,12 +2178,26 @@ end
 
 -- Vertical resizing from the bottom right corner (the width stays); a
 -- right-click on the grip goes back to the default height.
+-- The height follows the pointer by hand, not with the game's sizing: that
+-- one jumped at the button's press (grew or shrank, more each time) on a
+-- window not at 100% (the title bar's size), its pointer read in the
+-- screen's scale, the window in its own. Here the pointer is read in the
+-- window's scale: no jump, whatever its size.
 local MIN_HEIGHT = 440
 function ConfigUI.CreateResizeGrip(f)
-	f:SetResizable(true)
-	local function MaxHeight() return math.max(MIN_HEIGHT, (tonumber(UIParent:GetHeight()) or 1200) - 40) end
-	if f.SetResizeBounds then f:SetResizeBounds(WIDTH, MIN_HEIGHT, WIDTH, MaxHeight())
-	elseif f.SetMinResize then f:SetMinResize(WIDTH, MIN_HEIGHT); f:SetMaxResize(WIDTH, MaxHeight()) end
+	local function Scale() return (f.GetEffectiveScale and tonumber(f:GetEffectiveScale())) or 1 end
+	local function CursorY()
+		local _, y = GetCursorPosition()
+		return (tonumber(y) or 0) / Scale()
+	end
+	-- the screen's height in the window's scale, less a margin; and the
+	-- bottom kept on the screen
+	local function MaxHeight(top)
+		local screen = (tonumber(UIParent:GetHeight()) or 1200) * ((UIParent.GetEffectiveScale and tonumber(UIParent:GetEffectiveScale())) or 1) / Scale()
+		local max = screen - 40
+		if top then max = math.min(max, top - 4) end
+		return math.max(MIN_HEIGHT, max)
+	end
 	local grip = CreateFrame("Button", nil, f)
 	f.grip = grip
 	grip:SetSize(16, 16)
@@ -2193,29 +2207,39 @@ function ConfigUI.CreateResizeGrip(f)
 	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
 	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
 	grip:RegisterForClicks("RightButtonUp")
-	-- Sizing jumped: the window is anchored by its centre (it grew both
-	-- ways, then the game re-anchored it), and the drawer's clamp changed
-	-- under the pointer. It is held by its top left corner where it is
-	-- before sizing, and the clamp is left alone until the button is up.
+	local start -- { y = the pointer, h = the height, top = the top } at the press
+	local function Follow()
+		if not start then return end
+		local h = start.h + (start.y - CursorY())
+		h = math.max(MIN_HEIGHT, math.min(MaxHeight(start.top), h))
+		if math.abs(h - (tonumber(f:GetHeight()) or 0)) >= 0.5 then f:SetHeight(h) end
+	end
+	-- held by its top left corner where it is (it was anchored by its centre:
+	-- it would grow both ways)
 	grip:SetScript("OnMouseDown", function(_, button)
 		if button ~= "LeftButton" then return end
-		if f.SetResizeBounds then f:SetResizeBounds(WIDTH, MIN_HEIGHT, WIDTH, MaxHeight()) end
 		local left, top = f:GetLeft(), f:GetTop()
 		if left and top then
 			f:ClearAllPoints()
 			f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
 		end
+		start = { y = CursorY(), h = tonumber(f:GetHeight()) or HEIGHT, top = tonumber(top) }
 		f.isSizing = true
-		f:StartSizing("BOTTOMRIGHT")
+		grip:SetScript("OnUpdate", Follow)
 	end)
 	grip:SetScript("OnMouseUp", function()
 		if not f.isSizing then return end
-		f.isSizing = false
-		f:StopMovingOrSizing()
+		Follow()
+		grip:SetScript("OnUpdate", nil)
+		start, f.isSizing = nil, false
 		f:SetWidth(WIDTH)
 		ns.settings.configHeight = math.floor((tonumber(f:GetHeight()) or HEIGHT) + 0.5)
 		if ConfigUI.options and ConfigUI.options.drawer then ConfigUI.FitDrawer(ConfigUI.options.drawer) end
 		if ConfigUI.raidOptions and ConfigUI.raidOptions.drawer then ConfigUI.FitDrawer(ConfigUI.raidOptions.drawer) end
+	end)
+	-- hidden while sizing (Escape): stopped where it is
+	f:HookScript("OnHide", function()
+		if f.isSizing then grip:GetScript("OnMouseUp")(grip, "LeftButton") end
 	end)
 	grip:SetScript("OnClick", function()
 		ns.settings.configHeight = nil

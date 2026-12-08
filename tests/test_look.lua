@@ -305,9 +305,25 @@ function RUN()
 	check(ns.settings.hideNoPreset == nil, "option off")
 
 	-- vertical resize, right-click on the grip: default height
+	-- at 110%: no jump at the press, then the height follows the pointer
+	-- read in the window's scale
+	f:SetScale(1.1)
+	f.GetEffectiveScale = function(self) return self.scale end -- this window's alone (UIParent at 1)
+	f:SetHeight(540)
+	WOW.cursorX, WOW.cursorY = 500, 300
 	f.grip.scripts.OnMouseDown(f.grip, "LeftButton")
-	f:SetHeight(700)
+	f.grip.scripts.OnUpdate(f.grip, 0.01)
+	eq(f.height, 540, "no jump at the press")
+	WOW.cursorY = 300 - 160 * 1.1 -- 160 of the window's points lower
+	f.grip.scripts.OnUpdate(f.grip, 0.01)
+	check(math.abs(f.height - 700) < 0.01, "follows the pointer: " .. tostring(f.height))
+	WOW.cursorY = 300 + 1000 -- far up: the least height
+	f.grip.scripts.OnUpdate(f.grip, 0.01)
+	eq(f.height, 440, "not under the least height")
+	WOW.cursorY = 300 - 160 * 1.1
 	f.grip.scripts.OnMouseUp(f.grip, "LeftButton")
+	check(f.grip.scripts.OnUpdate == nil, "the pointer no longer followed")
+	f:SetScale(1); f.GetEffectiveScale = nil
 	eq(ns.settings.configHeight, 700, "height saved")
 	eq(f.width, 520, "width kept")
 	f.grip.scripts.OnClick(f.grip, "RightButton")

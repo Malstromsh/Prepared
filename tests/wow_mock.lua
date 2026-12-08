@@ -326,3 +326,4 @@ end
 NUM_CHAT_WINDOWS = 2
 -- free slots of the bags: WOW.freeSlots[bag] (ordinary bags)
 C_Container.GetContainerNumFreeSlots = function(bag) return (WOW.freeSlots and WOW.freeSlots[bag]) or 0, 0 end
+function GetCursorPosition() return WOW.cursorX or 0, WOW.cursorY or 0 end
