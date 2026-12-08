@@ -61,7 +61,7 @@ function RUN()
 	eq(#ns.Presets.Mine(), mine, "this character's presets untouched")
 	ns.ConfigUI.Show()
 	ShConsumsConfig.presetBtn:Click()
-	check(WOW.MenuEntry("Aelis") and WOW.MenuEntry("Molten Core"), "in the Prepare for menu")
+	check(WOW.MenuEntry("Abaddon") and WOW.MenuEntry("Molten Core"), "in the Prepare for menu")
 	ns.Commands.Run("demo off")
 	eq(#ns.ConfigUI.OthersPresets(), 0, "removed")
 end

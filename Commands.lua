@@ -91,14 +91,41 @@ local function Perf()
 	Next()
 end
 
--- /cons demo: made-up characters of the account with presets, to see the
--- Prepare for menu full (5 characters, 4 to 5 presets each); /cons demo
--- off removes them (a reload does too). Nothing of the real data changes.
+-- /prep demo: characters of the account with presets, to see the Prepare
+-- for menu and the counts as a raider would have them (level 60 names of
+-- the guild Heresy, WoWSims' setups, raid quantities, a stock partly in the
+-- bags, partly in the bank, one consumable in the mail); /prep demo off
+-- removes them (a reload does too). Nothing of the real data changes.
 local DEMO = {
-	{ "Aelis Demo", "WARRIOR", 1 }, { "Borin Demo", "MAGE", 8 }, { "Cyra Demo", "PRIEST", 5 },
-	{ "Dorn Demo", "ROGUE", 4 }, { "Elya Demo", "HUNTER", 3 },
+	{ "Abaddon Everchosen", "WARRIOR", 1, "Protection" }, { "Linnya Vanilla", "MAGE", 8, "DPS" },
+	{ "Syanna Healenmousse", "PRIEST", 5, "Healer" }, { "Shin Tonic", "ROGUE", 4, "DPS" },
+	{ "Spawkie Swiftarrow", "HUNTER", 3, "DPS" },
 }
-local DEMO_PRESETS = { "Raid", "Dungeons", "BRD farm", "Onyxia", "Molten Core" }
+local FIRE_PROTECTION = 13457 -- Greater Fire Protection Potion: Molten Core and Onyxia
+local RAID, DUNGEON = { instance = { raid = true } }, { instance = { dungeon = true } }
+-- how many a raider takes, by kind (a flask lasts two hours, a weapon stone
+-- one fight in four...)
+local DEMO_WANT = { flask = 2, elixir = 10, food = 20, weapon = 6, imbue = 20, scroll = 5, potion = 10, conjured = 10,
+	explosive = 10, other = 10, device = 1, herb = 10, bandage = 20 }
+local function DemoWant(id)
+	local c = ns.Catalog.Get(id)
+	if not c then return 5 end
+	local unique = ns.Catalog.UniqueCount(id)
+	if unique then return unique end -- a healthstone: one carried
+	if c.extra then return 3 end -- Free Action, Limited Invulnerability: a few, for some bosses
+	if ns.Catalog.Section(c) == "Blasted Lands buffs (one of each)" then return 3 end
+	if c.k == "food" and ns.Catalog.Stacks(id) then return 10 end -- rums, Dragonbreath Chili
+	return DEMO_WANT[c.k] or 5
+end
+-- a dungeon run: food, and the potions that heal or give mana
+local function ForDungeons(id)
+	local c = ns.Catalog.Get(id)
+	if not c then return false end
+	if c.k == "food" or c.k == "bandage" then return true end
+	local name = c.n or ""
+	return c.k == "potion" and not c.extra and (name:find("Healing Potion") or name:find("Mana Potion")) ~= nil
+end
+
 function Commands.DemoOff()
 	for key, c in pairs(ns.db.chars) do if c.demo then ns.db.chars[key] = nil end end
 	for i = #ns.db.presets, 1, -1 do if ns.db.presets[i].demo then table.remove(ns.db.presets, i) end end
@@ -107,29 +134,58 @@ end
 
 local function Demo()
 	Commands.DemoOff()
+	local seed = 7
+	local function Roll(n) -- the same draw every time: a stable demo
+		seed = (seed * 1103515245 + 12345) % 2147483648
+		return seed % n
+	end
 	for n, d in ipairs(DEMO) do
 		local first = d[1]:match("^(%S+)")
 		local key = first .. "-" .. (GetRealmName() or "")
-		local bags, bank = {}, {}
+		local bags, bank, mail = {}, {}, {}
 		ns.db.chars[key] = { demo = true, name = first, fullName = d[1], realm = GetRealmName(), faction = ns.char.faction,
-			class = d[2], classID = d[3], bags = bags, bank = bank, mail = {} }
-		-- its consumables: WoWSims' for its class, a few in its bags
+			class = d[2], classID = d[3], bags = bags, bank = bank, mail = mail, bankSeen = time and time() or nil }
+		-- its consumables: WoWSims' setup for its spec, at a raider's quantities
 		local items = {}
 		for _, sim in ipairs(ns.WOWSIMS_PRESETS or {}) do
-			if sim.cls == d[3] then
-				for i, pick in ipairs(sim.items) do
-					items[#items + 1] = { id = pick[1], slot = pick[2], want = 5 + i % 4 * 5 }
-					if i % 3 ~= 0 then bags[pick[1]] = (i * 7 + n) % 20 end
+			if sim.cls == d[3] and sim.spec == d[4] then
+				for _, pick in ipairs(sim.items) do
+					items[#items + 1] = { id = pick[1], slot = pick[2], want = DemoWant(pick[1]) }
 				end
 				break
 			end
 		end
-		for i = 1, 4 + n % 2 do
-			local copy = {}
-			for _, e in ipairs(items) do copy[#copy + 1] = { id = e.id, slot = e.slot, want = e.want } end
-			table.insert(ns.db.presets, { id = ns.db.nextId, name = DEMO_PRESETS[i], class = d[2], auto = true, cond = {},
-				items = copy, scope = "char", owner = key, creator = key, demo = true })
-			ns.db.nextId = ns.db.nextId + 1
+		-- its stock, as after a raid: some full, some short with the rest in
+		-- the bank, some only in the bank, a few to buy
+		for i, e in ipairs(items) do
+			local r = Roll(10)
+			if r < 4 then bags[e.id] = e.want
+			elseif r < 7 then bags[e.id] = math.floor(e.want / 2); bank[e.id] = e.want - bags[e.id] + Roll(e.want + 1)
+			elseif r < 9 then bank[e.id] = e.want + Roll(e.want + 1)
+			end
+			if n == 2 and i == 1 then mail[e.id] = e.want end -- sent by another character
+		end
+		local function Copy(keep, extra)
+			local out = {}
+			for _, e in ipairs(items) do
+				if not keep or keep(e.id) then out[#out + 1] = { id = e.id, slot = e.slot, want = e.want } end
+			end
+			if extra then out[#out + 1] = { id = extra, want = 5 } end
+			return out
+		end
+		local presets = {
+			{ "Molten Core", true, RAID, Copy(nil, FIRE_PROTECTION) },
+			{ "Blackwing Lair", false, RAID, Copy() },
+			{ "Onyxia", false, RAID, Copy(nil, FIRE_PROTECTION) },
+			{ "Dungeons", true, DUNGEON, Copy(ForDungeons) },
+		}
+		if n % 2 == 1 then presets[#presets + 1] = { "Farm", false, {}, Copy(function(id) return ns.Catalog.Get(id) and ns.Catalog.Get(id).k == "food" end) } end
+		for _, def in ipairs(presets) do
+			if #def[4] > 0 then
+				table.insert(ns.db.presets, { id = ns.db.nextId, name = def[1], class = d[2], auto = def[2], cond = def[3],
+					items = def[4], scope = "char", owner = key, creator = key, demo = true })
+				ns.db.nextId = ns.db.nextId + 1
+			end
 		end
 	end
 	ns.Presets.Changed()
