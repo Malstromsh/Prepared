@@ -41,6 +41,7 @@ function RUN()
 	-- the preset's name: a click opens the editor, a drag does not
 	local hit = t.titleHit
 	check(hit ~= nil, "the title is a button")
+	check(t.titleArrow and t.titleArrow:IsShown(), "an arrow after the name says so")
 	hit.scripts.OnMouseDown(hit)
 	hit.scripts.OnDragStart(hit)
 	hit.scripts.OnDragStop(hit)

@@ -171,7 +171,7 @@ local function BuildFrame(f)
 	f.titleIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	f.title = W.Text(f, "GameFontNormal")
 	f.title:SetPoint("TOPLEFT", PAD + 18, -PAD)
-	f.title:SetPoint("RIGHT", f, "RIGHT", -28, 0)
+	f.title:SetPoint("RIGHT", f, "RIGHT", -40, 0) -- room for its arrow and the cog
 	if f.title.SetWordWrap then f.title:SetWordWrap(false) end
 	f.title:SetJustifyH("LEFT")
 	f.sub = W.Text(f, "GameFontDisableSmall")
@@ -360,11 +360,22 @@ end
 -- The preset's name as a button: a click opens the editor on its Presets
 -- tab (closes it when it shows that already), a drag moves
 -- the tracker as anywhere on it (a click only when it was not dragged).
+-- the arrow right after the name, or at the title's edge when it is cut
+function TrackerUI.PlaceTitleArrow(f)
+	local arrow = f.titleArrow
+	if not arrow then return end
+	local w = tonumber(f.title:GetStringWidth()) or 0
+	local max = tonumber(f.title:GetWidth()) or 0
+	if max > 0 and w > max then w = max end
+	arrow:ClearAllPoints()
+	arrow:SetPoint("LEFT", f.title, "LEFT", w + 3, 0)
+end
+
 function TrackerUI.TitleButton(f)
 	local hit = CreateFrame("Button", nil, f)
 	f.titleHit = hit
 	hit:SetPoint("TOPLEFT", f.titleIcon, "TOPLEFT", -2, 2)
-	hit:SetPoint("BOTTOMRIGHT", f.title, "BOTTOMRIGHT", 0, -2)
+	hit:SetPoint("BOTTOMRIGHT", f.title, "BOTTOMRIGHT", 14, -2) -- the arrow too
 	hit:RegisterForDrag("LeftButton")
 	hit:SetScript("OnMouseDown", function(self) self.dragged = nil end)
 	hit:SetScript("OnDragStart", function(self)
@@ -380,15 +391,26 @@ function TrackerUI.TitleButton(f)
 		if self.dragged then self.dragged = nil; return end
 		ns.ConfigUI.OpenPresets()
 	end)
+	-- seen as a link at rest: an arrow after the name; on hover, the band lit
+	local arrow = f:CreateTexture(nil, "ARTWORK")
+	f.titleArrow = arrow
+	arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+	arrow:SetSize(10, 10)
+	arrow:SetVertexColor(0.6, 0.6, 0.6)
+	local band = hit:CreateTexture(nil, "HIGHLIGHT")
+	band:SetAllPoints()
+	band:SetColorTexture(1, 1, 1, 0.08)
 	hit:SetScript("OnEnter", function(self)
 		self.color = { f.title:GetTextColor() }
 		f.title:SetTextColor(1, 1, 1)
+		arrow:SetVertexColor(1, 1, 1)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText(L["Click: open %s"]:format(ns.DISPLAY_NAME))
 		GameTooltip:Show()
 	end)
 	hit:SetScript("OnLeave", function(self)
 		if self.color and self.color[1] then f.title:SetTextColor(unpack(self.color)) end
+		arrow:SetVertexColor(0.6, 0.6, 0.6)
 		GameTooltip:Hide()
 	end)
 end
@@ -563,6 +585,7 @@ local function ApplyFrameLook(f, look)
 	f.titleIcon:SetShown(look.showTitle)
 	f.gear:SetShown(look.showTitle)
 	if f.titleHit then f.titleHit:SetShown(look.showTitle) end
+	if f.titleArrow then f.titleArrow:SetShown(look.showTitle) end
 end
 
 -- The lines under the title block (the name, and "forced" when it is),
@@ -834,6 +857,7 @@ end
 
 local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon, action, maxH, maxLines)
 	f.title:SetText(title)
+	TrackerUI.PlaceTitleArrow(f)
 	local titleH = PlaceContent(f, look, sub)
 	f.titleIcon:SetTexture(icon or ns.ICON)
 	f.sub:SetText(sub)
