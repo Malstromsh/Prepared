@@ -150,7 +150,11 @@ local function Demo()
 		for _, sim in ipairs(ns.WOWSIMS_PRESETS or {}) do
 			if sim.cls == d[3] and sim.spec == d[4] then
 				for _, pick in ipairs(sim.items) do
-					items[#items + 1] = { id = pick[1], slot = pick[2], want = DemoWant(pick[1]) }
+					-- a healthstone comes from a warlock, not from the stock
+					local c = ns.Catalog.Get(pick[1])
+					if not (c and (c.n or ""):find("Healthstone")) then
+						items[#items + 1] = { id = pick[1], slot = pick[2], want = DemoWant(pick[1]) }
+					end
 				end
 				break
 			end
