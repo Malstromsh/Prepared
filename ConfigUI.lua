@@ -2301,17 +2301,17 @@ function ConfigUI.BagsTooltip(owner)
 	local room = ns.Stock.BagRoom(p)
 	GameTooltip:SetOwner(owner, "ANCHOR_TOP")
 	GameTooltip:SetText(L["Bag room"])
-	GameTooltip:AddLine(L["What you carry counts, not the bank or the mail."], 1, 1, 1, true)
 	if room.free then
 		local left = room.free - room.extra
 		if left < 0 then
-			GameTooltip:AddLine(L["%d slots short: put some items in the bank first."]:format(-left), 1, 0.3, 0.3, true)
+			GameTooltip:AddLine(L["%d slots short to carry every consumable in your bags."]:format(-left), 1, 0.3, 0.3, true)
 		elseif left == 0 then
-			GameTooltip:AddLine(L["Just fits: no slot left."], 1, 0.82, 0, true)
+			GameTooltip:AddLine(L["Every consumable fits in your bags, with no slot left."], 1, 0.82, 0, true)
 		else
-			GameTooltip:AddLine(L["%d slots left once all is taken."]:format(left), 0.4, 0.87, 0.4, true)
+			GameTooltip:AddLine(L["Every consumable fits in your bags, with %d slots left."]:format(left), 0.4, 0.87, 0.4, true)
 		end
 	end
+	GameTooltip:AddLine(L["The bank and the mail are not counted."], 0.7, 0.7, 0.7, true)
 	if #room.unknown > 0 then
 		local names = {}
 		for _, id in ipairs(room.unknown) do names[#names + 1] = ns.Catalog.Name(id) end

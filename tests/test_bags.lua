@@ -39,6 +39,6 @@ function RUN()
 	check(GameTooltip:IsShown(), "its tooltip")
 	-- short: no list of the consumables, the answer only
 	local text = table.concat(lines, "|")
-	check(text:find("3 slots left once all is taken"), "the answer: " .. text)
+	check(text:find("fits in your bags, with 3 slots left"), "the answer: " .. text)
 	check(not text:find("Flask of the Titans"), "no list: " .. text)
 end
