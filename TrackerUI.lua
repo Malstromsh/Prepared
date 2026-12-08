@@ -389,7 +389,9 @@ function TrackerUI.TitleButton(f)
 	end)
 	hit:SetScript("OnClick", function(self)
 		if self.dragged then self.dragged = nil; return end
-		ns.ConfigUI.OpenPresets()
+		-- the preset it shows: the one prepared, else the active one
+		local p = ns.Presets.Preparing() or ns.Presets.Active()
+		ns.ConfigUI.OpenPresets(p and p.id)
 	end)
 	-- seen as a link at rest: an arrow after the name; on hover, the band lit
 	local arrow = f:CreateTexture(nil, "ARTWORK")

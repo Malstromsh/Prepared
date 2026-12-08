@@ -3203,9 +3203,12 @@ end
 
 function ConfigUI.Show() ConfigUI.Create():Show() end
 -- The Presets tab, from the tracker's title (closed when already shown).
-function ConfigUI.OpenPresets()
+-- id: the preset to show selected (the tracker's, from its title); a
+-- second click on the same one closes the window.
+function ConfigUI.OpenPresets(id)
 	local f = ConfigUI.Create()
-	if f:IsShown() and ConfigUI.page == 1 then return f:Hide() end
+	if f:IsShown() and ConfigUI.page == 1 and (not id or id == ConfigUI.selected) then return f:Hide() end
+	if id then ConfigUI.selected = id end
 	f:Show()
 	ConfigUI.SelectPage(1)
 end

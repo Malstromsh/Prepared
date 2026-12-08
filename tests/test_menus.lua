@@ -54,6 +54,21 @@ function RUN()
 	check(GameTooltip:IsShown(), "it says so")
 	hit.scripts.OnLeave(hit)
 	C.frame:Hide()
+	-- preparing another preset: the click shows it selected, not the first
+	local other = P.New("Dungeon")
+	P.AddItem(other, 13452).want = 1
+	C.selected = p.id
+	P.SetPreparing(other.id)
+	ns.TrackerUI.Refresh(); WOW.Advance(1)
+	hit.scripts.OnMouseDown(hit)
+	hit.scripts.OnClick(hit)
+	check(C.frame:IsShown(), "opened while preparing")
+	eq(C.selected, other.id, "the preset prepared selected")
+	hit.scripts.OnMouseDown(hit)
+	hit.scripts.OnClick(hit)
+	check(not C.frame:IsShown(), "a second click closes it")
+	P.SetPreparing(nil)
+	ns.TrackerUI.Refresh(); WOW.Advance(1)
 	-- no title: no button either
 	ns.Look().showTitle = false; ns.TrackerUI.ApplyLook()
 	check(not hit:IsShown(), "hidden with the title")
