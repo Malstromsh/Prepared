@@ -671,6 +671,7 @@ end
 -- highest level first. Only what the character can use at its level and
 -- what suits its roles ("Show all": any role); `exclude` (a set of ids,
 -- the preset's) left out. { { label, items = { c, ... } }, ... }
+local ALSO_KIND = { scroll = "elixir" }
 function Catalog.Alternatives(id, exclude, per, showAll)
 	local c = byId[id]
 	if not c then return {} end
@@ -733,6 +734,28 @@ function Catalog.Alternatives(id, exclude, per, showAll)
 		local items = {}
 		for j = 1, math.min(per, #pool) do items[j] = pool[j]; shown[pool[j].id] = true end
 		if #items > 0 then out[#out + 1] = { label = label, items = items } end
+	end
+	-- a scroll of Strength or Agility: the elixirs and Jujus of its stat
+	-- too, in a section of their own (highest level first)
+	local also = ALSO_KIND[c.k]
+	if also and sections[1] then
+		local stat = sections[1]:lower()
+		local pool = {}
+		for _, o in pairs(byId) do
+			if o.k == also and Catalog.Equivalents(o.id)[1] == o.id and not (exclude and exclude[o.id]) and not shown[o.id]
+				and (o.lvl or 0) <= level and (o.lvl or 0) >= floor and (showAll or Catalog.Relevant(o, roles)) then
+				for _, l in ipairs(Catalog.Sections(o) or {}) do
+					if l:lower() == stat then pool[#pool + 1] = o break end
+				end
+			end
+		end
+		table.sort(pool, function(a, b)
+			if (a.lvl or 0) ~= (b.lvl or 0) then return (a.lvl or 0) > (b.lvl or 0) end
+			return a.n < b.n
+		end)
+		local items = {}
+		for j = 1, math.min(per, #pool) do items[j] = pool[j] end
+		if #items > 0 then out[#out + 1] = { label = Catalog.KIND_LABEL[also] or also, items = items } end
 	end
 	return out
 end
