@@ -2653,7 +2653,7 @@ end
 -- it. The key binding and the raid buffs (their tab) are left alone.
 local RESETS = {
 	tracker = {
-		look = { "bg", "border", "borderShown", "scale", "width", "side", "grow", "showTitle", "compact", "prepLines" },
+		look = { "bg", "prepBg", "border", "borderShown", "scale", "width", "side", "grow", "showTitle", "compact", "prepLines" },
 		options = { look = { "onlyDue", "hideInCombat", "shopCapitalOnly" },
 			settings = { "placement", "refreshShare", "refreshMin", "trackerLocked", "hideNoPreset" } },
 		pos = "trackerPos",
@@ -3010,6 +3010,13 @@ function ConfigUI.CreateSettingsPage(f)
 	o.warn = W.DropButton(s.panel, DROP_W, WarnMenu)
 	s:Row(L["Refresh a buff under"], o.warn)
 	o.showTitle = s:Check(Look(s.panel, L["Show the title (preset name, settings button)"], "showTitle"))
+	o.showTitle:HookScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(L["Show the title (preset name, settings button)"])
+		GameTooltip:AddLine(L["Always shown while preparing."], 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	o.showTitle:HookScript("OnLeave", function() GameTooltip:Hide() end)
 	-- the setting stays "in capital cities only" (on by default); the box
 	-- says what ticking it adds, the line outside them
 	o.shopCapital = s:Check(W.Check(s.panel, L["Show the Prepare button outside capital cities too"], function(checked)
@@ -3028,6 +3035,9 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Row(L["Width"], o.width)
 	o.bg = W.Swatch(s.panel, function() return ns.Look().bg end, function(c) ns.Look().bg = c; ns.TrackerUI.ApplyLook() end)
 	s:Row(L["Background color"], o.bg)
+	-- while preparing: its own, the usual one until set
+	o.prepBg = W.Swatch(s.panel, function() return ns.Look().prepBg or ns.Look().bg end, function(c) ns.Look().prepBg = c; ns.TrackerUI.ApplyLook() end)
+	s:Row(L["Background while preparing"], o.prepBg)
 	o.border = W.Swatch(s.panel, function() return ns.Look().border end, function(c) ns.Look().border = c; ns.TrackerUI.ApplyLook() end)
 	o.borderShown = Look(s.panel, L["shown"], "borderShown")
 	o.borderShown:SetPoint("LEFT", o.border, "RIGHT", 10, 0)
@@ -3167,11 +3177,13 @@ function ConfigUI.RefreshSettings()
 	o.warn:SetText((SHARE_LABEL[s.refreshShare or 12] or ("1/" .. (s.refreshShare or 12)))
 		.. (minimum > 0 and L[", min %d min"]:format(math.floor(minimum / 60)) or ""))
 	o.bg:Refresh()
+	o.prepBg:Refresh()
 	o.border:Refresh()
 	o.borderShown:SetChecked(look.borderShown)
 	-- EllesmereUI look: the tracker's panel comes from its theme
 	local skinned = ns.Skin.On()
 	o.bg:SetEnabled(not skinned)
+	o.prepBg:SetEnabled(not skinned)
 	o.border:SetEnabled(not skinned)
 	o.borderShown:SetEnabled(not skinned)
 	o.scale:Refresh()

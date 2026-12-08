@@ -770,6 +770,8 @@ ns.AddLocale("frFR", {
 	["Every consumable fits in your bags, with no slot left."] = "Toutes les consos tiennent dans les sacs, sans case libre.",
 	["Every consumable fits in your bags, with %d slots left."] = "Toutes les consos tiennent dans les sacs, avec %d cases libres.",
 	["Not counted yet (stack size not loaded): %s"] = "Pas encore compté (taille de pile pas chargée) : %s",
+	["Background while preparing"] = "Fond en préparation",
+	["Always shown while preparing."] = "Toujours affiché en préparation.",
 	-- stats of the catalog, sections of the item picker, icon themes
 	["Agility"] = "Agilité",
 	["Arcane resistance"] = "Résistance aux Arcanes",

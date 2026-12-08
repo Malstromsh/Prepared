@@ -569,13 +569,19 @@ end
 
 -- Colors, border, width and title from the Settings tab.
 local ConfigPreview = function() if ns.ConfigUI and ns.ConfigUI.RefreshPreviews then ns.ConfigUI.RefreshPreviews() end end
-local function ApplyFrameLook(f, look)
+-- prep: the tracker while preparing (its own background color, unset: the
+-- usual one; its title always shown, the Stop preparing way out)
+local function ShowTitle(look, prep) return look.showTitle or prep and true or false end
+local function Background(look, prep) return prep and look.prepBg or look.bg end
+local function ApplyFrameLook(f, look, prep)
+	prep = prep and true or false
+	f.lookPrep = prep
 	if f.SetBackdrop and f.skinBg then
 		-- EllesmereUI look: its panel behind, this backdrop transparent
 		f:SetBackdropColor(0, 0, 0, 0)
 		f:SetBackdropBorderColor(0, 0, 0, 0)
 	elseif f.SetBackdrop then
-		f:SetBackdropColor(unpack(look.bg))
+		f:SetBackdropColor(unpack(Background(look, prep)))
 		local b = look.border
 		f:SetBackdropBorderColor(b[1], b[2], b[3], look.borderShown and b[4] or 0)
 	end
@@ -583,21 +589,23 @@ local function ApplyFrameLook(f, look)
 	f.content:SetWidth(Inner())
 	f.footer:SetWidth(Inner())
 	for _, row in ipairs(f.rows) do row.compact = nil end -- laid out again
-	f.title:SetShown(look.showTitle)
-	f.titleIcon:SetShown(look.showTitle)
-	f.gear:SetShown(look.showTitle)
-	if f.titleHit then f.titleHit:SetShown(look.showTitle) end
-	if f.titleArrow then f.titleArrow:SetShown(look.showTitle) end
+	local title = ShowTitle(look, prep)
+	f.title:SetShown(title)
+	f.titleIcon:SetShown(title)
+	f.gear:SetShown(title)
+	if f.titleHit then f.titleHit:SetShown(title) end
+	if f.titleArrow then f.titleArrow:SetShown(title) end
 end
 
 -- The lines under the title block (the name, and "forced" when it is),
 -- from the frame's left edge: the title is indented by the preset's icon.
 -- Returns the title block's height.
-local function PlaceContent(f, look, sub)
-	local hasSub = look.showTitle and sub ~= nil and sub ~= ""
+local function PlaceContent(f, look, sub, prep)
+	local title = ShowTitle(look, prep)
+	local hasSub = title and sub ~= nil and sub ~= ""
 	f.sub:SetShown(hasSub)
 	f.content:ClearAllPoints()
-	if not look.showTitle then
+	if not title then
 		f.content:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -PAD)
 		return 0
 	end
@@ -615,7 +623,7 @@ function TrackerUI.PaintLike(f)
 		return
 	end
 	local look = ns.Look()
-	f:SetBackdropColor(unpack(look.bg))
+	f:SetBackdropColor(unpack(Background(look, ns.Presets.Preparing() ~= nil)))
 	local b = look.border
 	f:SetBackdropBorderColor(b[1], b[2], b[3], look.borderShown and b[4] or 0)
 end
@@ -624,7 +632,7 @@ function TrackerUI.ApplyLook()
 	local f = TrackerUI.frame
 	if not f then return end
 	local look = ns.Look()
-	ApplyFrameLook(f, look)
+	ApplyFrameLook(f, look, ns.Presets.Preparing() ~= nil)
 	f:SetScale(look.scale or 1)
 	TrackerUI.Refresh()
 	if ConfigPreview then ConfigPreview() end
@@ -860,11 +868,13 @@ end
 local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon, action, maxH, maxLines)
 	f.title:SetText(title)
 	TrackerUI.PlaceTitleArrow(f)
-	local titleH = PlaceContent(f, look, sub)
+	-- preparing: its background and title, its color along the top and
+	-- behind its tag
+	local preparing = action == "stop"
+	if f == TrackerUI.frame and f.lookPrep ~= preparing then ApplyFrameLook(f, look, preparing) end
+	local titleH = PlaceContent(f, look, sub, preparing)
 	f.titleIcon:SetTexture(icon or ns.ICON)
 	f.sub:SetText(sub)
-	-- preparing: its color along the top and behind its tag
-	local preparing = action == "stop"
 	f.accent:SetShown(preparing)
 	f.tag:SetShown(preparing and f.sub:IsShown())
 	if preparing then
@@ -1089,6 +1099,7 @@ function TrackerUI.Refresh()
 	local prep = ns.Presets.Preparing()
 	if prep then return TrackerUI.DrawPreparing(f, prep, look) end
 	f.accent:Hide(); f.tag:Hide() -- preparing's color, also when nothing is drawn
+	if f.lookPrep then ApplyFrameLook(f, look, false) end
 	if TrackerUI.minWidth then
 		TrackerUI.minWidth, TrackerUI.howWidth = nil, nil
 		f:SetWidth(Width())
