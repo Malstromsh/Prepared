@@ -19,10 +19,10 @@ ConfigUI.PAGE_RAID, ConfigUI.PAGE_SETTINGS = PAGE_RAID, PAGE_SETTINGS
 local ITEM_ROW_H = 30
 -- the Presets tab footer (costs, bag room): between the small and the normal font
 local FOOTER_SIZE, FOOTER_ICON = 11, 14
-local function FooterFont(fs)
+local function FooterFont(fs, size)
 	if fs.GetFont and fs.SetFont then
 		local font, _, flags = fs:GetFont()
-		if font then fs:SetFont(font, FOOTER_SIZE, flags) end
+		if font then fs:SetFont(font, size or FOOTER_SIZE, flags) end
 	end
 	return fs
 end
@@ -1825,6 +1825,9 @@ function ConfigUI.Create()
 	local function ApplyScale(v)
 		if math.abs(v - 1) < 0.001 then ns.settings.configScale = nil else ns.settings.configScale = v end
 		f:SetScale(v)
+		-- measured at once, and again once drawn at that scale
+		ConfigUI.FitFooter(f)
+		if C_Timer and C_Timer.After then C_Timer.After(0, function() ConfigUI.FitFooter(f) end) end
 	end
 	-- dragged: the window resized on release only (resized under the cursor,
 	-- it would move the slider, which would move the window...); the
@@ -2505,9 +2508,30 @@ function ConfigUI.Refresh()
 
 	f.cost.text:SetText(ConfigUI.CostText(p))
 	f.bags.text:SetText(ConfigUI.BagsText(p))
-	-- a frame without a width has no rect, and WoW draws none of its text
-	f.bags:SetWidth(math.max(1, f.bags.text:GetStringWidth() or 0))
 	f.bankSeen:SetText(ns.char.bankSeen and "" or W.Color(ORANGE, L["open your bank once to count it"]))
+	ConfigUI.FitFooter(f)
+end
+
+-- The costs and the bag room before the Prepare button, whatever the
+-- window's size: the game draws a font at a size of its own at each scale
+-- (105% wider than 110%), so the text is measured, and a point smaller, then
+-- the gap narrower, until it fits.
+local FOOTER_FITS = { { FOOTER_SIZE, 18 }, { FOOTER_SIZE - 1, 14 }, { FOOTER_SIZE - 2, 10 }, { FOOTER_SIZE - 3, 8 } }
+function ConfigUI.FitFooter(f)
+	f = f or ConfigUI.frame
+	if not (f and f.cost and f.bags) then return end
+	local seen = f.bankSeen and (tonumber(f.bankSeen:GetStringWidth()) or 0) or 0
+	local room = (tonumber(f.footer:GetWidth()) or WIDTH) - 10 - 24 - (tonumber(f.shopOpen:GetWidth()) or 132) - 10
+		- (seen > 0 and seen + 10 or 0)
+	for i, fit in ipairs(FOOTER_FITS) do
+		FooterFont(f.cost.text, fit[1]); FooterFont(f.bags.text, fit[1])
+		f.bags:ClearAllPoints()
+		f.bags:SetPoint("LEFT", f.cost.text, "RIGHT", fit[2], 0)
+		local used = (tonumber(f.cost.text:GetStringWidth()) or 0) + fit[2] + (tonumber(f.bags.text:GetStringWidth()) or 0)
+		if used <= room or i == #FOOTER_FITS then break end
+	end
+	-- a frame without a width has no rect, and WoW draws none of its text
+	f.bags:SetWidth(math.max(1, tonumber(f.bags.text:GetStringWidth()) or 0))
 end
 
 -------------------------------------------------------------------------------
