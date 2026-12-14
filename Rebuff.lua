@@ -41,8 +41,9 @@ Rebuff.PHASE_TEXT = { L["instant buff, before eating"], L["weapon (stand still)"
 local AFTER_MEAL = { [12217] = true }
 Rebuff.AFTER_MEAL = AFTER_MEAL
 -- Elixirs whose use stands the character up (a meal would stop): before
--- eating, with the instant buffs. Gift of Arthas.
-local STANDS_UP = { [9088] = true }
+-- eating, with the instant buffs. Gift of Arthas, the Jujus.
+local STANDS_UP = { [9088] = true, [12450] = true, [12451] = true, [12455] = true, [12457] = true,
+	[12458] = true, [12459] = true, [12460] = true }
 
 -- The consumable among those whose buff is on and that a meal would remove
 -- (its id), else nil: the meal is then the player's to choose (eaten by
