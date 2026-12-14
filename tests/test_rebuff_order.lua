@@ -1,8 +1,8 @@
 -- The rebuff button: what is missing first, then what is about to fade.
-local DENSE, MONGOOSE, STEW = 12643, 13452, 250068
+local DENSE, MONGOOSE, STEW, ARTHAS = 12643, 13452, 250068, 9088
 
 function SETUP()
-	for _, id in ipairs({ DENSE, MONGOOSE, STEW }) do WOW.state.bags[id] = 5 end
+	for _, id in ipairs({ DENSE, MONGOOSE, STEW, ARTHAS }) do WOW.state.bags[id] = 5 end
 end
 
 function RUN()
@@ -29,4 +29,12 @@ function RUN()
 	WOW.Fire("UNIT_INVENTORY_CHANGED", "player"); WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
 	a = ns.Rebuff.Next()
 	eq(a and a.id, DENSE, "both missing: the weapon first, as before")
+	-- Gift of Arthas stands the character up: before the meal, not with
+	-- the elixirs drunk while eating
+	local q = ns.Presets.New("Shadow")
+	for _, id in ipairs({ STEW, MONGOOSE, ARTHAS }) do ns.Presets.AddItem(q, id) end
+	local order = {}
+	for _, step in ipairs(ns.Rebuff.Plan(q)) do order[#order + 1] = step.row.id end
+	eq(order[1], ARTHAS, "Gift of Arthas first: " .. table.concat(order, ","))
+	check(ns.Rebuff.PhaseText(1) and order[2] == MONGOOSE, "then the elixir (the meal is up)")
 end
