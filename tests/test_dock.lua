@@ -3,6 +3,7 @@
 -- wheel), both within the auction house's height; dragged, the window
 -- stays where it is put; its size and position from its cog.
 function RUN()
+	WOW.state.bags[12384] = 1 -- the Cache of Mau'ari: no warning line for the Jujus
 	login()
 	local ns = ShConsums
 	local P = ns.Presets

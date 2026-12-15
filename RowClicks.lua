@@ -25,6 +25,12 @@ local function PreClick(self, button, down)
 		if not down then ns.ConfigUI.ModifiedItemClick(d.id) end
 		return
 	end
+	-- the Cache of Mau'ari the Jujus need: a click takes it out of the open bank
+	if d and d.cache then
+		self:SetAttribute("type1", nil)
+		if not down and (button or "LeftButton") == "LeftButton" then ns.Stock.TakeCache() end
+		return
+	end
 	-- preparing at the auction house: a click searches the item there
 	if d and d.prep and ns.Auction.IsOpen() then
 		self:SetAttribute("type1", nil)
@@ -73,7 +79,7 @@ local function CreateButton(i)
 			elseif ns.Rebuff.FoodBlocked(d) then
 				GameTooltip:AddLine(ns.Rebuff.WaitText(), 1, 0.6, 0.2, true)
 			elseif ns.Stock.JujuBlocked(d.id) then
-				GameTooltip:AddLine(L["%s must be in the bags to use the Jujus."]:format(ns.Catalog.CacheName()), 1, 0.6, 0.2, true)
+				GameTooltip:AddLine(L["%s must be in the bags to use the Jujus."]:format(ns.Catalog.Name(ns.Catalog.MAUARI_CACHE)), 1, 0.6, 0.2, true)
 			else
 				GameTooltip:AddLine(L["Click: use it"], 0.4, 0.87, 0.4)
 			end

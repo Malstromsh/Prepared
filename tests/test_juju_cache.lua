@@ -19,7 +19,7 @@ function RUN()
 
 	local function notice()
 		T.Refresh(); WOW.Advance(1)
-		for _, row in ipairs(T.rows) do if row:IsShown() and row.empty == "cache" and not row.data then return row end end
+		for _, row in ipairs(T.rows) do if row:IsShown() and row.data and row.data.cache then return row end end
 	end
 	local function cache(n)
 		WOW.state.bags[CACHE] = n
@@ -63,9 +63,46 @@ function RUN()
 	check(not notice(), "the Cache in the bags: no warning")
 	cache(0)
 	local row = notice()
-	check(row and row.name.text:find("Cache of Mau'ari", 1, true) and row.right.text:find("missing"), "no Cache: a warning line")
+	check(row and row.name.text:find("Cache of Mau'ari", 1, true) and row.right.text:find("0/1", 1, true), "no Cache: a warning line")
 	check(row and tooltip(row):find(REASON, 1, true), "its tooltip says why")
-	eq(row and row.data, nil, "not a consumable's line")
+	-- where it is: a bank never read, read without it, read with it
+	check(row.sub.text:find("bank?", 1, true) and tooltip(row):find("has not been read", 1, true), "a bank not read: said so")
+	ns.char.bankSeen = 1 -- read by an older version, that did not look for it
+	eq(ns.Stock.CacheWhere(), "unknown", "a bank read before: still unknown")
+	local function bank(open, n)
+		if n then WOW.state.bank[CACHE] = n end
+		WOW.bankOpen = open
+		WOW.Fire(open and "BANKFRAME_OPENED" or "BANKFRAME_CLOSED"); WOW.Advance(1)
+		return notice()
+	end
+	bank(true, 0); row = bank(false)
+	check(row.sub.text:find("to get", 1, true) and tooltip(row):find("Witch Doctor", 1, true), "read without it: to get again")
+	local function click(d)
+		for i, r in ipairs(T.rows) do if r.data == d then ns.RowClicks.PreClick({ index = i, SetAttribute = function() end }, "LeftButton", false) end end
+	end
+	-- bank slot 3 of the first container; an empty slot in the backpack
+	local moves, full = {}, false
+	local from = ns.Stock.BankIds()[1]
+	C_Container.GetContainerNumSlots = function(bag) return (bag == from or bag == 0) and 4 or 0 end
+	C_Container.GetContainerNumFreeSlots = function(bag) return bag == 0 and not full and 4 or 0, 0 end
+	C_Container.GetContainerItemInfo = function(bag, slot)
+		if bag == from and slot == 3 and (WOW.state.bank[CACHE] or 0) > 0 then return { itemID = CACHE, stackCount = 1 } end
+	end
+	C_Container.PickupContainerItem = function(bag, slot) moves[#moves + 1] = bag .. ":" .. slot end
+	row = bank(true, 1)
+	check(row.sub.text:find("1 bank", 1, true) and tooltip(row):find("Click: take it", 1, true), "in the open bank: a click takes it")
+	full = true
+	click(row.data)
+	eq(#moves, 0, "no room in the bags: not moved")
+	full = false
+	WOW.state.combat = true; click(row.data); WOW.state.combat = false
+	eq(#moves, 0, "nothing in combat")
+	click(row.data)
+	eq(table.concat(moves, " "), from .. ":3 0:1", "from its bank slot to a free bag slot")
+	row = bank(false)
+	check(row.sub.text:find("1 bank", 1, true) and tooltip(row):find("At the bank", 1, true), "the bank closed: remembered")
+	click(row.data)
+	eq(#moves, 2, "the bank closed: a click moves nothing")
 	local tall = T.frame:GetHeight()
 	cache(1)
 	check(not notice(), "the Cache looted: the warning gone")
@@ -74,7 +111,7 @@ function RUN()
 	-- compact
 	ns.Look().compact = true; T.ApplyLook()
 	row = notice()
-	check(row and row.right.text:find("!", 1, true), "compact: its icon and a !")
+	check(row and row.right.text:find("0/1", 1, true), "compact: its icon and the count")
 	ns.Look().compact = false; T.ApplyLook()
 	-- a list that scrolls: still there at its end
 	for _, id in ipairs({ 13510, 13454, 12404, 21151, 20452, 9088, 8412, 12217 }) do P.AddItem(p, id).want = 5 end

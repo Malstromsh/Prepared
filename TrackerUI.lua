@@ -64,14 +64,12 @@ local function CreateRow(parent, i)
 				GameTooltip:SetText(ns.DISPLAY_NAME)
 				GameTooltip:AddLine(L["Click: choose the consumables to keep up (/prep)."], 1, 1, 1, true)
 				GameTooltip:Show()
-			elseif self.empty == "cache" then
-				W.ItemTooltip(self, ns.Catalog.MAUARI_CACHE,
-					{ { L["%s must be in the bags to use the Jujus."]:format(ns.Catalog.CacheName()), 1, 0.6, 0.2 } }, TrackerUI.PastTracker(self))
 			end
 			return
 		end
 		if self.data.raid then return TrackerUI.RaidTooltip(self, self.data) end
 		-- a line being prepared: the item, the counts (where from is on the line)
+		if self.data.cache then return TrackerUI.CacheTooltip(self, self.data) end
 		if self.data.prep then
 			local d = self.data
 			local lines = { { string.format(L["In bags: %d (keep %d)"], d.bags, d.want), 0.7, 0.7, 0.7 } }
@@ -945,7 +943,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		if row.prepCols then row.sub:SetText(PrepHow(d)) end
 		if type(d) == "string" then
 			row.data, row.timed = nil, nil
-			row.empty = (EMPTY[d] or d == "cache") and d or nil
+			row.empty = EMPTY[d] and d or nil
 			row.icon:SetTexture(nil)
 			if row.icon.SetDesaturated then row.icon:SetDesaturated(false) end
 			row.icon:SetAlpha(1)
@@ -955,12 +953,6 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			row.rightText = ""
 			-- compact: no names, an icon tells it
 			if e and look.compact then row.icon:SetTexture(e[3]) end
-			if d == "cache" then
-				row.icon:SetTexture(ns.Catalog.Icon(ns.Catalog.MAUARI_CACHE))
-				row.name:SetText(W.Color(ORANGE, ns.Catalog.CacheName()))
-				row.rightText = W.Color(ORANGE, look.compact and "!" or L["missing"])
-				row.right:SetText(row.rightText)
-			end
 		elseif d.raid then
 			row.data = d
 			local fam = ns.RaidBuffs.FAMILIES[d.key]
@@ -989,7 +981,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			if d.coveredBy then name = d.coveredBy end
 			-- an auto enchant on both hands: which one, before the name (cut at its end)
 			if d.entry and d.entry.mark then name = (d.entry.slot == "oh" and L["OH"] or L["MH"]) .. " " .. name end
-			row.name:SetText(dim and W.Color(GREY, name) or ((d.via or d.coveredBy) and W.Color(GREEN, name) or name))
+			row.name:SetText(d.cache and W.Color(ORANGE, name) or dim and W.Color(GREY, name) or ((d.via or d.coveredBy) and W.Color(GREEN, name) or name))
 			row.timed = not d.prep and d.expires and d.expires > 0 and d.state ~= "other" and "item" or nil
 			local right = RowRight(d, now)
 			if look.compact and d.state == "other" then right = W.Color(ORANGE, "!") end
@@ -1204,11 +1196,30 @@ function TrackerUI.CacheMissing(p)
 	return false
 end
 
+-- Its line: as a consumable's, 0/1 and where it is.
+function TrackerUI.CacheRow(p)
+	if not TrackerUI.CacheMissing(p) then return nil end
+	local where, how = ns.Stock.CacheWhere(), nil
+	if where == "bank" then how = { L["%d from the bank"]:format(1), "bank", L["%d bank"]:format(1) }
+	elseif where == "unknown" then how = { L["Not in the bags; the bank has not been read: open it once."], "bank", L["bank?"] }
+	else how = { L["Neither in the bags nor in the bank: ask Witch Doctor Mau'ari, in Everlook (Winterspring)."], "get", L["to get"] } end
+	return { prep = true, cache = where, id = ns.Catalog.MAUARI_CACHE, bags = 0, want = 1, need = 1, how = { how }, state = "missing" }
+end
+
+function TrackerUI.CacheTooltip(owner, d)
+	local lines = { { L["%s must be in the bags to use the Jujus."]:format(ns.Catalog.Name(d.id)), 1, 1, 1 }, { d.how[1][1], 1, 0.6, 0.2 } }
+	if d.cache == "bank" then
+		lines[#lines + 1] = ns.Stock.bankOpen and { L["Click: take it out of the bank"], 0.4, 0.87, 0.4 }
+			or { L["At the bank, a click on this line takes it."], 0.7, 0.7, 0.7 }
+	end
+	W.ItemTooltip(owner, d.id, lines, TrackerUI.PastTracker(owner))
+end
+
 function TrackerUI.DrawPreparing(f, p, look)
 	TrackerUI.raidOnly, TrackerUI.allUp = false, false
 	if not TrackerUI.UpdateShown(p) or not f:IsVisible() then return end
 	local rows = TrackerUI.PrepRows(p)
-	f.notice = TrackerUI.CacheMissing(p) and "cache" or nil
+	f.notice = TrackerUI.CacheRow(p)
 	-- the where-from column as wide as its longest text
 	f.measure = f.measure or W.Text(f, "GameFontDisableSmall")
 	f.measure:Hide()
@@ -1216,6 +1227,10 @@ function TrackerUI.DrawPreparing(f, p, look)
 	if not look.compact then
 		for _, d in ipairs(rows) do
 			f.measure:SetText(PrepHow(d))
+			howW = math.max(howW, math.ceil(tonumber(f.measure:GetStringWidth()) or 0))
+		end
+		if f.notice then
+			f.measure:SetText(PrepHow(f.notice))
 			howW = math.max(howW, math.ceil(tonumber(f.measure:GetStringWidth()) or 0))
 		end
 	end

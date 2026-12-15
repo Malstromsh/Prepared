@@ -234,7 +234,7 @@ function Catalog.Name(id)
 	local name = Catalog.GameName(id)
 	if name then return name end
 	local c = byId[id]
-	return c and c.n or ("item:" .. id)
+	return c and c.n or (id == Catalog.MAUARI_CACHE and "Cache of Mau'ari") or ("item:" .. id)
 end
 
 function Catalog.Icon(id)
@@ -409,8 +409,6 @@ for id = 249865, 249876 do Catalog.DRINKS[id] = true end
 Catalog.JUJUS = { [12450] = true, [12451] = true, [12455] = true, [12457] = true, [12458] = true,
 	[12459] = true, [12460] = true }
 Catalog.MAUARI_CACHE = 12384
--- Its name, the English one until the game has loaded it.
-function Catalog.CacheName() return Catalog.GameName(Catalog.MAUARI_CACHE) or "Cache of Mau'ari" end
 
 -- Ids that are the same consumable as id (same kind and name), id included.
 function Catalog.Equivalents(id)

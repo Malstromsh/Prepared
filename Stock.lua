@@ -73,6 +73,18 @@ function Stock.JujuBlocked(id)
 	return ns.Catalog.JUJUS[id] == true and Stock.Bags(ns.Catalog.MAUARI_CACHE) == 0
 end
 
+-- Where the Cache of Mau'ari is (bound to the character: its bags or its
+-- bank, or thrown away): "bags", "bank", "unknown" (a bank never read, or not
+-- since the addon looks for the Cache in it) or "none".
+function Stock.CacheWhere()
+	local id = ns.Catalog.MAUARI_CACHE
+	if Stock.Bags(id) > 0 then return "bags" end
+	if Stock.Bank(id) > 0 then return "bank" end
+	local char = ns.char
+	if Stock.bankOpen or (char.bankSeen and char.bankCacheRead == char.bankSeen) then return "none" end
+	return "unknown"
+end
+
 function Stock.Bank(id)
 	local n = 0
 	for _, i in ipairs(ns.Catalog.Equivalents(id)) do
@@ -172,6 +184,7 @@ local function TrackedIds()
 	if tracked then return tracked end
 	tracked = {}
 	for id in pairs(ns.Catalog.byId) do tracked[id] = true end
+	tracked[ns.Catalog.MAUARI_CACHE] = true
 	for _, p in ipairs(ns.db.presets) do
 		for _, e in ipairs(p.items) do tracked[e.id] = true end
 	end
@@ -330,6 +343,7 @@ function Stock.ScanBank()
 	end
 	ns.char.bank = bank
 	ns.char.bankSeen = time and time() or nil
+	ns.char.bankCacheRead = ns.char.bankSeen -- this reading looked for the Cache of Mau'ari too
 	Stock.Changed()
 end
 
@@ -645,6 +659,27 @@ local function EmptySlot()
 		if (free or 0) > 0 and (kind or 0) == 0 then
 			for slot = 1, NumSlots(bag) do
 				if not SlotInfo(bag, slot) then return bag, slot end
+			end
+		end
+	end
+end
+
+-- The Cache of Mau'ari from the open bank to the bags (the tracker's line,
+-- while preparing). Out of combat, from the player's click.
+function Stock.TakeCache()
+	if not Stock.bankOpen or ns.InCombat() or Stock.CacheWhere() ~= "bank" then return end
+	for _, bag in ipairs(Stock.BankIds()) do
+		for slot = 1, NumSlots(bag) do
+			local id, _, locked = SlotInfo(bag, slot)
+			if id == ns.Catalog.MAUARI_CACHE then
+				if locked then return end -- on its way already
+				local toBag, toSlot = EmptySlot()
+				if not toBag then return ns.Print(L["no free bag slot for %s."], ns.Catalog.Name(id)) end
+				ClearCursor()
+				Pickup(bag, slot)
+				Pickup(toBag, toSlot)
+				if GetCursorInfo() then ClearCursor() end
+				return
 			end
 		end
 	end
