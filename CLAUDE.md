@@ -54,7 +54,9 @@ with `check`, `eq`, `login()`, `WOW.*` from `tests/wow_mock.lua`).
   that depend on a width override it.
 - Tooltip contents are tested by replacing `GameTooltip.AddLine` /
   `AddDoubleLine` in the test.
-- Food: any meal eaten removes Dragonbreath Chili (after the meal only);
+- Food: any meal eaten removes Dragonbreath Chili (after the meal only); a
+  drink (Sage's Tea, kind "food" too: `Tracker.IsDrink`) does not remove it,
+  but using the chili cancels a drink in progress;
   Gift of Arthas and the Jujus stand the character up (before the meal).
   Be very careful with anything that eats.
 

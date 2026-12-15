@@ -62,8 +62,12 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
 - **Rebuff button** (and key binding, set in the Settings tab or Key Bindings > AddOns > Consumables): one press per consumable,
   out of combat, in order: the instant buffs that would cancel a meal (scrolls, rums, Jujus),
   weapon stones and oils (standing), the Well Fed food, then elixirs while eating; after the meal,
-  Dragonbreath Chili (any food eaten removes its buff) and the flask. No food or drink is offered while eating or
-  drinking (any drink, a mage's water too), nor just after one was pressed: it would be wasted. A
+  Dragonbreath Chili and the flask. Any food eaten removes the chili's buff, a drink (Sage's Tea) does not: the
+  chili waits as long as a food of the preset is due, on the move too, but not for a drink still to take. While
+  eating or drinking (a mage's water too), only elixirs are offered, until the end of both, Well Fed already there
+  or not: the rest would cut them short, the chili included. What waits is shown greyed, with the reason in its
+  tooltip. During a mage's water the game refuses Sage's Tea: the button waits for the end of the drink. No food
+  or drink is offered just after one was pressed either, until its effect shows. A
   consumable is due when it is missing or has less than a share of its duration left. When the game
   asks to replace a weapon enchant, the next press confirms it. The button shows the item's cooldown,
   is shown only when something is due, hides in combat, follows the tracker (by default) or is

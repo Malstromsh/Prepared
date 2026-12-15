@@ -399,6 +399,12 @@ function Catalog.Stacks(id)
 	return c and c.k == "food" and c.g ~= nil or false
 end
 
+-- Drinks among the kind "food" (the data does not tell them apart): the teas,
+-- the smoothies, Blessed Sunfruit Juice. Used when the game does not say it
+-- (Tracker.IsDrink).
+Catalog.DRINKS = { [13813] = true }
+for id = 249865, 249876 do Catalog.DRINKS[id] = true end
+
 -- Ids that are the same consumable as id (same kind and name), id included.
 function Catalog.Equivalents(id)
 	local c = byId[id]

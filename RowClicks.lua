@@ -34,7 +34,7 @@ local function PreClick(self, button, down)
 	if d and d.c and d.c.k == "food" then ns.Tracker.ReadMeal() end -- a drink just begun
 	local usable = d and not d.raid and not d.prep and d.bags > 0
 		and not (ns.Rebuff.MealWouldRemove() and ns.Rebuff.IsMeal(d)) -- the chili: eaten by hand
-		and not ns.Rebuff.FoodBlocked(d) -- already eating or drinking: it would be wasted
+		and not ns.Rebuff.FoodBlocked(d) -- already eating or drinking: after it
 	self:SetAttribute("type1", usable and "macro" or nil)
 	self:SetAttribute("macrotext1", usable and ns.Rebuff.Macro(d) or nil)
 	if usable then
@@ -70,7 +70,7 @@ local function CreateButton(i)
 			if chili and ns.Rebuff.IsMeal(d) then
 				GameTooltip:AddLine(L["Eating would remove %s: eat it yourself if you want the food buff."]:format(ns.Catalog.Name(chili)), 1, 0.6, 0.2, true)
 			elseif ns.Rebuff.FoodBlocked(d) then
-				GameTooltip:AddLine(L["Already eating or drinking: another one would be wasted."], 1, 0.6, 0.2, true)
+				GameTooltip:AddLine(ns.Rebuff.WaitText(), 1, 0.6, 0.2, true)
 			else
 				GameTooltip:AddLine(L["Click: use it"], 0.4, 0.87, 0.4)
 			end

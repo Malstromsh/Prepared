@@ -4,13 +4,17 @@
 --   1. the instant buffs that would cancel a meal: scrolls, rums, Jujus
 --      and the like;
 --   2. weapon stones, oils and poisons (a cast, standing);
---   3. the Well Fed food;
+--   3. the Well Fed food, or the drink (Sage's Tea);
 --   4. while eating: elixirs (and flasks, if so set);
 --   5. after the meal: Dragonbreath Chili (any food eaten removes its
 --      buff), then the flask.
--- While eating or drinking, only flasks and elixirs are offered: a second
--- food or drink would be used up for nothing. The same from the press of a
--- food until its aura comes (the meal lock).
+-- A food has a meal's aura and removes the chili; a drink has a drink's aura
+-- and does not. The chili waits as long as a food of the preset is due, on
+-- the move too; with only a drink due, it does not wait for it.
+-- While eating or drinking, only flasks and elixirs are offered, until the
+-- end of both, Well Fed already there or not: the rest would cut the meal or
+-- the drink short (the chili cancels a drink too). The same from the press of
+-- a food until its aura comes (the meal lock).
 -- A consumable is due when it is missing, has less than a share of its
 -- duration left (Tracker.RefreshAt: 5 min of an hour by default), or
 -- (weapons) another enchant is on the hand. Items not in the bags are
@@ -80,8 +84,10 @@ local function Phase(row)
 	if c.k == "elixir" then return PHASE_DRINK end
 	return PHASE_INSTANT -- scrolls and the other buffs interrupt eating
 end
--- True for a line whose use is a meal (the Well Fed food).
-function Rebuff.IsMeal(row) return row.c ~= nil and Phase(row) == PHASE_FOOD end
+-- A line whose use is a drink (Sage's Tea), or a meal (the Well Fed food):
+-- only the meal removes Dragonbreath Chili.
+function Rebuff.IsDrink(row) return row.c ~= nil and Phase(row) == PHASE_FOOD and ns.Tracker.IsDrink(row.id) end
+function Rebuff.IsMeal(row) return row.c ~= nil and Phase(row) == PHASE_FOOD and not ns.Tracker.IsDrink(row.id) end
 
 -- Macro that uses a tracker row's item: on the weapon of its hand for
 -- stones, oils and poisons, else on the player.
@@ -116,12 +122,12 @@ end
 -- The meal lock: a food or a drink was pressed and the game has not shown
 -- its effect yet. Until then no other one is offered, or a second press
 -- would use a second one. Rebuff.mealLock = { id, entry, at, bags, due,
--- sits }; due: its buff was due at the press; sits: a meal, that another
--- use would cancel (not a rum, drunk at once).
+-- sits, drink }; due: its buff was due at the press; sits: a meal, that
+-- another use would cancel (not a rum, drunk at once); drink: a drink.
 function Rebuff.LockMeal(row)
 	if ns.InCombat() or not (row.c and row.c.k == "food") then return end
 	Rebuff.mealLock = { id = row.id, entry = row.entry, at = GetTime(), bags = ns.Stock.Bags(row.id),
-		due = DUE[row.state] or false, sits = Phase(row) ~= PHASE_INSTANT }
+		due = DUE[row.state] or false, sits = Phase(row) ~= PHASE_INSTANT, drink = Rebuff.IsDrink(row) }
 	C_Timer.After(MEAL_LOCK + 0.1, Rebuff.Refresh)
 end
 
@@ -145,10 +151,23 @@ function Rebuff.Eating()
 	return snap.eating == true or snap.drinking == true or (lock ~= nil and lock.sits)
 end
 
--- A drink and no food: what the button says it waits for.
+-- A drink and no food, on or just pressed: what the button says it waits for.
 function Rebuff.OnlyDrinking()
-	local snap = ns.Tracker.snapshot
+	local lock, snap = Rebuff.MealLocked(), ns.Tracker.snapshot
+	if lock then return lock.drink end
 	return snap.drinking == true and not snap.eating
+end
+
+-- The preset's item being eaten or drunk, or just pressed: its id, else nil.
+function Rebuff.MealId()
+	local lock = Rebuff.MealLocked()
+	if lock then return lock.id end
+	return ns.Tracker.snapshot.mealId
+end
+
+-- Why something waits while eating or drinking (tooltips).
+function Rebuff.WaitText()
+	return Rebuff.OnlyDrinking() and L["Waits for the end of the current drink."] or L["Waits for the end of the current meal."]
 end
 
 -- True for a food or a drink (rums too) that must not be used now: another
@@ -191,7 +210,7 @@ function Rebuff.Plan(p)
 	for _, step in ipairs(missing) do if step.phase == PHASE_AFTER_MEAL then afterMeal = true end end
 	if afterMeal then
 		for i = #low, 1, -1 do
-			if low[i].phase == PHASE_FOOD then missing[#missing + 1] = table.remove(low, i) end
+			if Rebuff.IsMeal(low[i].row) then missing[#missing + 1] = table.remove(low, i) end
 		end
 	end
 	table.sort(missing, ByPhase)
@@ -243,7 +262,9 @@ end
 -- Next action: { kind = "use", row = row, macro = ... }, { kind = "confirm",
 -- macro = ... } or nil when nothing is due; second value: why nothing
 -- ("combat", "preparing", "no preset", "done", "missing in bags", "eating",
--- "moving": then the row waiting for the character to stop, third).
+-- "moving", "chili"); third: the row that waits (for the end of the meal or
+-- the drink, for the character to stop, for the chili to fade), if any;
+-- fourth: the chili's row, when it waits for a meal still to eat.
 function Rebuff.Next()
 	if ns.InCombat() then return nil, "combat" end
 	-- shopping: nothing is drunk by mistake (the 40g flask before the raid)
@@ -258,12 +279,22 @@ function Rebuff.Next()
 	local eating = Rebuff.Eating()
 	local moving = not eating and Rebuff.Moving()
 	local chili = Rebuff.MealWouldRemove()
-	local best, bestPhase, waiting, held, kept
+	-- a food still to eat would remove the chili: not before it, even when
+	-- the food itself has to wait (on the move)
+	local mealDue = false
+	for _, step in ipairs(plan) do if Rebuff.IsMeal(step.row) then mealDue = true end end
+	local mealId = eating and Rebuff.MealId()
+	local best, bestPhase, waiting, waitingRow, held, kept, late
 	for _, step in ipairs(plan) do
-		if chili and step.phase == PHASE_FOOD then
+		if mealDue and step.phase == PHASE_AFTER_MEAL then late = step.row end
+		if chili and Rebuff.IsMeal(step.row) then
 			kept = kept or step.row -- a meal would remove the chili: the player's choice
 		elseif (eating and WaitsForMeal(step.phase)) or Rebuff.FoodBlocked(step.row) then
-			waiting = true -- would cancel the meal (or is the meal, or the flask): after it
+			-- would cancel the meal or the drink (or is it, or the flask): after
+			-- it; shown: what comes next, rather than what is being eaten
+			waiting = true
+			if not waitingRow or (waitingRow.id == mealId and step.row.id ~= mealId) then waitingRow = step.row end
+		elseif late == step.row then -- after the meal, still to eat: a later press
 		elseif moving and STILL[step.phase] then
 			held = held or step.row -- once the character stops
 		else
@@ -272,8 +303,8 @@ function Rebuff.Next()
 		end
 	end
 	if not best then
-		if waiting then return nil, "eating" end
-		if held then return nil, "moving", held end
+		if waiting then return nil, "eating", waitingRow, late end
+		if held then return nil, "moving", held, late end
 		if kept then return nil, "chili", kept end
 		return nil, missingInBags and "missing in bags" or "done"
 	end
@@ -643,24 +674,24 @@ function Rebuff.Create()
 	f.previewBorder:SetPoint("BOTTOMRIGHT", f.preview, "BOTTOMRIGHT", 1, -1)
 	b:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		local action, why, held = Rebuff.Next()
+		local action, why, held, late = Rebuff.Next()
 		if action and action.kind == "confirm" then
 			GameTooltip:SetText(L["Confirm the weapon enchant"])
 			GameTooltip:AddLine(L["Click to accept the replacement."], 1, 1, 1, true)
 		elseif action then
 			GameTooltip:SetText(L["Next: %s"]:format(ns.Catalog.Name(action.id)))
-			GameTooltip:AddLine(Rebuff.PhaseText(action.phase), 0.7, 0.7, 0.7)
+			GameTooltip:AddLine(Rebuff.IsDrink(action.row) and L["drink (sit and drink)"] or Rebuff.PhaseText(action.phase), 0.7, 0.7, 0.7)
 			local start, duration = ItemCooldown(action.id)
 			if start > 0 and duration > 1.5 then
 				GameTooltip:AddLine(string.format(L["Cooldown: %ds"], math.ceil(start + duration - GetTime())), 1, 0.6, 0.2)
 			end
 		elseif why == "eating" then
-			if Rebuff.OnlyDrinking() then
-				GameTooltip:SetText(L["Drinking"])
-				GameTooltip:AddLine(L["The rest would interrupt the drink, or be wasted: after it."], 1, 1, 1, true)
+			local drinking = Rebuff.OnlyDrinking()
+			GameTooltip:SetText(held and ns.Catalog.Name(held.id) or drinking and L["Drinking"] or L["Eating"])
+			if held and held.id == Rebuff.MealId() then
+				GameTooltip:AddLine(L["In progress: its buff comes in a moment."], 1, 1, 1, true)
 			else
-				GameTooltip:SetText(L["Eating"])
-				GameTooltip:AddLine(L["The rest would cancel the meal: after it."], 1, 1, 1, true)
+				GameTooltip:AddLine(Rebuff.WaitText(), 1, 1, 1, true)
 			end
 		elseif why == "moving" then
 			GameTooltip:SetText(L["Next: %s"]:format(ns.Catalog.Name(held.id)))
@@ -668,6 +699,9 @@ function Rebuff.Create()
 		elseif why == "chili" then
 			GameTooltip:SetText(ns.Catalog.Name(held.id))
 			GameTooltip:AddLine(L["Eating would remove %s: eat it yourself if you want the food buff."]:format(ns.Catalog.Name(12217)), 1, 0.6, 0.2, true)
+		end
+		if late then
+			GameTooltip:AddLine(L["%s: after the meal (eating removes it)"]:format(ns.Catalog.Name(late.id)), 0.7, 0.7, 0.7, true)
 		end
 		GameTooltip:AddLine(L["Click or key binding: use the next consumable."], 0.6, 0.6, 0.6, true)
 		GameTooltip:Show()
@@ -925,7 +959,7 @@ function Rebuff.Refresh()
 	local b = Rebuff.button
 	if not b or ns.InCombat() then return end
 	-- worked out once for both
-	local action, why, held = Rebuff.Next()
+	local action, why, held, late = Rebuff.Next()
 	Rebuff.UpdateVisibility(action, why)
 	local id
 	if action then
@@ -937,9 +971,11 @@ function Rebuff.Refresh()
 			or (Rebuff.Waiting() and W.Color("999999", L["wait"])) or (Rebuff.Asking() and W.Color("ff9933", L["again?"])) or ""
 		b.label:SetText(label)
 	elseif why == "eating" then
-		b.icon:SetTexture(WAIT_ICON)
+		-- what waits for the end of the meal or the drink, greyed (no id: the
+		-- swipe is the meal's, not the item's cooldown)
+		b.icon:SetTexture(held and ns.Catalog.Icon(held.id) or WAIT_ICON)
 		if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
-		b.count:SetText("")
+		b.count:SetText(held and held.bags or "")
 		b.label:SetText(W.Color("999999", Rebuff.OnlyDrinking() and L["drinking"] or L["eating"]))
 	elseif why == "moving" then
 		-- the food or the stone, greyed until the character stops
@@ -962,11 +998,16 @@ function Rebuff.Refresh()
 		b.count:SetText("")
 		b.label:SetText(W.Color("999999", why == "preparing" and L["preparing"] or L["nothing due"]))
 	end
-	local afterId = ns.Look().rebuffPreview and Rebuff.AfterNext(action)
+	-- the one after; the chili greyed while it waits for a meal
+	local greyed = not action and late and late ~= held
+	local afterId = ns.Look().rebuffPreview and (greyed and late.id or Rebuff.AfterNext(action))
 	local f = Rebuff.frame
 	f.preview:SetShown(afterId and true or false)
 	f.previewBorder:SetShown(afterId and true or false)
-	if afterId then f.preview:SetTexture(ns.Catalog.Icon(afterId)) end
+	if afterId then
+		f.preview:SetTexture(ns.Catalog.Icon(afterId))
+		if f.preview.SetDesaturated then f.preview:SetDesaturated(greyed and true or false) end
+	end
 	b.shownId, b.shownEating = id, why == "eating"
 	Rebuff.UpdateCallout(action)
 	Rebuff.UpdateCooldown()

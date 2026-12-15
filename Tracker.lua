@@ -108,6 +108,18 @@ function Tracker.ItemUseSpell(id)
 	return ok and tonumber(ns.Public(spellID)) or nil
 end
 
+-- True for a drink (Sage's Tea): its aura is a drink's, not a meal's, and it
+-- does not remove Dragonbreath Chili. By the name of the item's use spell,
+-- else the catalog's list. "Food & Drink" is a meal.
+function Tracker.IsDrink(id)
+	local fn = (C_Item and C_Item.GetItemSpell) or GetItemSpell
+	local ok, name = pcall(fn or function() end, id)
+	name = ok and ns.Public(name)
+	if name and EATING_NAMES[name] then return false end
+	if name and DRINKING_NAMES[name] then return true end
+	return ns.Catalog.DRINKS[id] == true
+end
+
 -- When an aura began: its end minus its length (nil when unknown).
 local function Since(expires, duration)
 	expires, duration = tonumber(ns.Public(expires)), tonumber(ns.Public(duration))
@@ -118,11 +130,12 @@ end
 -- Reads the meal into the snapshot, out of combat only: eating, drinking
 -- (any food or drink, the preset's or not), and when the meal began
 -- (eatingSince: Well Fed comes after a few seconds; nil for a plain water,
--- nothing to wait for). Also called right before a press: the snapshot
--- comes a moment after the auras.
+-- nothing to wait for; with a meal and a drink, the meal's). mealId: the
+-- preset's item being eaten or drunk. Also called right before a press: the
+-- snapshot comes a moment after the auras.
 function Tracker.ReadMeal()
 	if ns.InCombat() then return end
-	local eating, drinking, since = false, false, nil
+	local eating, drinking, ateSince, drankSince, mealId = false, false, nil, nil, nil
 	local api = C_UnitAuras or {}
 	if api.GetPlayerAuraBySpellID then
 		for _, e in ipairs(ns.Presets.Enabled(ns.Presets.Active())) do
@@ -133,9 +146,16 @@ function Tracker.ReadMeal()
 				if ok and aura ~= nil then
 					local known = not ns.IsSecret(aura)
 					local name = known and ns.Public(aura.name)
-					if name and DRINKING_NAMES[name] then drinking = true end
-					if not name or EATING_NAMES[name] or not DRINKING_NAMES[name] then eating = true end
-					since = since or (known and Since(aura.expirationTime, aura.duration)) or nil
+					local since = known and Since(aura.expirationTime, aura.duration) or nil
+					mealId = mealId or e.id
+					local food, drink = name and EATING_NAMES[name], name and DRINKING_NAMES[name]
+					-- another name, or hidden: what the item is
+					if not (food or drink) then
+						drink = Tracker.IsDrink(e.id)
+						food = not drink
+					end
+					if food then eating, ateSince = true, ateSince or since end
+					if drink then drinking, drankSince = true, drankSince or since end
 				end
 			end
 		end
@@ -149,14 +169,14 @@ function Tracker.ReadMeal()
 				local name = ns.Public(aura.name)
 				if name and EATING_NAMES[name] then
 					eating = true
-					since = since or Since(aura.expirationTime, aura.duration)
+					ateSince = ateSince or Since(aura.expirationTime, aura.duration)
 				end
 				if name and DRINKING_NAMES[name] then drinking = true end
 			end
 		end
 	end
 	local snap = Tracker.snapshot
-	snap.eating, snap.drinking, snap.eatingSince = eating, drinking, since
+	snap.eating, snap.drinking, snap.eatingSince, snap.mealId = eating, drinking, ateSince or drankSince, mealId
 end
 
 local function ReadWellFed()
