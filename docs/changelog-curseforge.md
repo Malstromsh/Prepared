@@ -1,17 +1,31 @@
-## 0.6.0-beta.6: Craft or buy, bag room
+## 0.6.0-beta.7: safer food, flasks and stones
 
-**Craft or buy**
-- Prices read at a glance: a red arrow up on the dearer side, a green arrow down on the cheaper one.
-- The Blasted Lands buffs (R.O.I.D.S., Lung Juice Cocktail, Ground Scorpok Assay, Cerebral Cortex Compound, Gizzard Gum) are quest hand-ins: Craft or buy shows what their parts cost, and they have their own section in the list, one of each.
-- The Elixirs category is now Elixirs & Jujus.
-- The starting quantity fits the item: one for a consumable carried one at a time (more can be planned for the next raids), a multiple of the hand-in for the rest (21 Jujus, not 20).
-- Fix: at the auction house while preparing, a click on a line gives Auctionator the right quantities, the consumables still missing and, for a craft, only the reagents you lack.
+**Rebuff button: food and drink**
+- A food or a drink is never used twice: after a press, the button waits for it to take effect, or to fail, before offering another.
+- Nothing to eat or drink while a meal or a drink is already running. Foods and drinks are told apart: Sage's Tea is a drink.
+- Dragonbreath Chili: held back while a food of the preset is still to eat, even on the move; offered once Well Fed is up; it waits for the end of a drink instead of cutting it.
+- Under the button, "eating" or "drinking"; what waits shows greyed, with why.
+- Gift of Arthas and the Jujus come before the meal (using them stands you up).
+- What is missing comes before what is about to fade.
 
-**Tracker**
-- While preparing, the line open in Craft or buy is highlighted in blue.
-- The preset's name in the header shows that it can be clicked to open the Presets tab: an arrow after it, and the header lights up under the mouse.
+**One or the other**
+- Two flasks, or two stones or oils for the same hand, in one preset: the first one in your bags is used, and the others count as covered once one is on. Flask of the Titans or Flask of Natural Precision, for example.
+- Stones follow the weapon in hand: sharpening stones on edged weapons, weightstones on blunt ones (fist weapons too), Elemental Sharpening Stone on any melee weapon. Switch weapons and the button switches stones.
+- A new "Auto" hand for stones and oils, the default for new ones: they go on each melee weapon you hold, one tracker line per hand. Existing presets keep their hands.
+- A stone or an oil set for a hand without a weapon (two-hander, shield) shows greyed and is never offered.
 
-**Presets tab**
-- New: the bag room, next to the costs. A red +N when N slots are missing to carry all of the preset's consumables in your bags, gold when it just fits, green with the slots left. The bank and the mail are not counted.
-- The costs count quest hand-ins (Blasted Lands buffs, Jujus) at what their parts cost. Their tooltip is shorter, the dearest first.
-- The footer's text is a little smaller.
+**Jujus**
+- They need the Cache of Mau'ari in your bags: without it, the button skips them, and while preparing a line says where the Cache is. With the bank open, a click on it moves it to your bags.
+
+**Data**
+- WoWSims Forever updated: setups refreshed (Natural flasks, oils), Zul'Gurub consumables removed until it opens.
+- Craft or buy recipes updated after the herb cut: flasks at 20 + 6 herbs, one herb less in about twenty elixirs and potions.
+
+**Window and tracker**
+- The layout follows the width of the text, whatever your font: names cut before the text on their right, Craft or buy columns measured, how a reagent is made on lines of its own.
+- While preparing: the Auctionator list or mail button always beside Stop preparing, the title always shown, and a background color of its own (Settings).
+- The version shows in the window's title bar and in the tracker title's tooltip.
+- A short beta note, shown once.
+- The Presets tab footer fits at every window size, and the resize grip no longer jumps.
+- Clicking the tracker's title opens the preset it shows.
+- Replace with, on a Strength or Agility scroll, also offers the elixirs and Jujus of that stat.
