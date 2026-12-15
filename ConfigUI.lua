@@ -3,6 +3,7 @@
 -- the class's presets, in priority order), its state, auto and force.
 -- Body: the consumables to keep up with the count to keep in the bags.
 -- Footer: shopping. Second tab: raid buffs (RaidUI.lua). Third: settings.
+-- Fourth: about (version, links).
 local _, ns = ...
 local L = ns.L -- the client's language (Locales.lua)
 local W = ns.Widgets
@@ -14,8 +15,8 @@ local WIDTH, HEIGHT = 520, 540
 local DRAWER_W = 240 -- the previews, beside the window on the Settings tab
 ConfigUI.DRAWER_W = DRAWER_W
 local HEADER_H, FOOTER_H = 58, 34 -- header band under the title bar, footer band
-local PAGE_RAID, PAGE_SETTINGS = 2, 3 -- the tabs: Presets, Raid buffs, Settings
-ConfigUI.PAGE_RAID, ConfigUI.PAGE_SETTINGS = PAGE_RAID, PAGE_SETTINGS
+local PAGE_RAID, PAGE_SETTINGS, PAGE_ABOUT = 2, 3, 4 -- the tabs: Presets, Raid buffs, Settings, About
+ConfigUI.PAGE_RAID, ConfigUI.PAGE_SETTINGS, ConfigUI.PAGE_ABOUT = PAGE_RAID, PAGE_SETTINGS, PAGE_ABOUT
 local ITEM_ROW_H = 30
 -- the Presets tab footer (costs, bag room): between the small and the normal font
 local FOOTER_SIZE, FOOTER_ICON = 11, 14
@@ -1964,9 +1965,10 @@ function ConfigUI.Create()
 	f.presetsPage = page
 	f.raidPage = ConfigUI.CreateRaidPage(f)
 	f.settingsPage = ConfigUI.CreateSettingsPage(f)
-	f.pages = { f.presetsPage, f.raidPage, f.settingsPage }
+	f.aboutPage = ConfigUI.CreateAboutPage(f)
+	f.pages = { f.presetsPage, f.raidPage, f.settingsPage, f.aboutPage }
 	f.tabs = {}
-	for i, label in ipairs({ L["Presets"], L["Raid buffs"], L["Settings"] }) do
+	for i, label in ipairs({ L["Presets"], L["Raid buffs"], L["Settings"], L["About"] }) do
 		local ok, tab = pcall(CreateFrame, "Button", "ShConsumsConfigTab" .. i, f, "PanelTabButtonTemplate")
 		if not ok then tab = CreateFrame("Button", "ShConsumsConfigTab" .. i, f, "UIPanelButtonTemplate"); tab:SetSize(100, 24) end
 		tab:SetText(label)
@@ -2480,6 +2482,7 @@ function ConfigUI.Refresh()
 	if not f or not f:IsShown() then return end
 	if ConfigUI.page == PAGE_SETTINGS then return ConfigUI.RefreshSettings() end
 	if ConfigUI.page == PAGE_RAID then return ConfigUI.RefreshRaid() end
+	if ConfigUI.page == PAGE_ABOUT then return end -- nothing on it changes
 	local mine = ns.Presets.Mine()
 	if not Selected() or not ns.Presets.Visible(Selected()) then
 		local active = ns.Presets.Active()
@@ -3340,6 +3343,65 @@ function ConfigUI.RefreshPreviews()
 	local rebuffH = ns.Rebuff.DrawPreview(o.rebuffPreview, o.rebuffRoom) or 0
 	local trackerH = (tonumber(o.trackerPreview:GetHeight()) or 0) * scale
 	ConfigUI.FitDrawer(o.drawer, 12 + HEADING_H + 10 + trackerH + 18 + HEADING_H + 10 + rebuffH + 16)
+end
+
+-------------------------------------------------------------------------------
+-- About page (fourth tab): version, what it does, links to copy (the game
+-- opens no browser)
+-------------------------------------------------------------------------------
+-- A link in a box, read-only: a click selects it all, what is typed is undone.
+local function LinkBox(page, url)
+	local box = ns.Skin.Track("editbox", CreateFrame("EditBox", nil, page, "InputBoxTemplate"))
+	box:SetSize(340, 20)
+	box:SetAutoFocus(false)
+	box:SetText(url)
+	box:SetCursorPosition(0)
+	local function SelectAll(self) self:HighlightText() end
+	box:SetScript("OnEditFocusGained", SelectAll)
+	box:SetScript("OnMouseUp", SelectAll) -- the click's own cursor unselected it
+	box:SetScript("OnEditFocusLost", function(self) self:HighlightText(0, 0) end)
+	box:SetScript("OnTextChanged", function(self)
+		if self:GetText() ~= url then self:SetText(url); SelectAll(self) end
+	end)
+	box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+	box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+	return box
+end
+
+function ConfigUI.CreateAboutPage(f)
+	local page = CreateFrame("Frame", nil, f)
+	page:SetAllPoints(f)
+	page:Hide()
+	local o = {}
+	ConfigUI.about = o
+	o.title = W.Text(page, "GameFontNormalLarge", ns.DISPLAY_NAME .. " v" .. ns.VERSION)
+	o.title:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -28)
+	o.author = W.Text(page, "GameFontHighlightSmall", L["Author: %s"]:format(ns.AUTHOR))
+	o.author:SetPoint("TOPLEFT", o.title, "BOTTOMLEFT", 0, -3)
+
+	local y = BODY_TOP - 8
+	local function Line(template, text, height)
+		local fs = W.Text(page, template, text)
+		fs:SetPoint("TOPLEFT", page, "TOPLEFT", 16, y)
+		fs:SetWidth(WIDTH - 32)
+		fs:SetJustifyH("LEFT")
+		y = y - height
+		return fs
+	end
+	o.desc = Line("GameFontHighlight", L["Consumables checklist & one-button rebuff"], 34)
+	local function Link(label, url)
+		if not url then return end
+		Line("GameFontNormal", label, 18)
+		local box = LinkBox(page, url)
+		box:SetPoint("TOPLEFT", page, "TOPLEFT", 22, y) -- the box's art sticks out on its left
+		y = y - 34
+		return box
+	end
+	o.discord = Link("Discord", ns.DISCORD)
+	o.github = Link("GitHub", ns.GITHUB)
+	o.copyHint = Line("GameFontDisableSmall", L["Click a link to select it, then Ctrl+C to copy."], 26)
+	o.feedback = Line("GameFontHighlightSmall", L["Bugs, ideas: Discord or GitHub issues"], 20)
+	return page
 end
 
 function ConfigUI.Show() ConfigUI.Create():Show() end

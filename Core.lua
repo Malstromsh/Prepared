@@ -46,6 +46,10 @@ end
 ns.DISPLAY_NAME = "Prepared"
 ns.ICON = "Interface\\Icons\\INV_Potion_62" -- the addon's icon (list of addons, windows, tracker)
 ns.VERSION = "0.6.0-beta.7"
+ns.AUTHOR = "Malström"
+-- the links of the About tab
+ns.GITHUB = "https://github.com/Malstromsh/Prepared"
+ns.DISCORD = nil -- the invite's address; its line is hidden while there is none
 ns.SCHEMA = 1
 
 ns.DEFAULT_SETTINGS = {

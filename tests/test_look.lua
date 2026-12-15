@@ -128,7 +128,7 @@ function RUN()
 	local f = ShConsumsConfig
 	f.tabs[3]:Click()
 	check(f.settingsPage:IsShown() and not f.presetsPage:IsShown(), "settings tab")
-	eq(#f.tabs, 3, "three tabs: presets, raid buffs, settings")
+	eq(#f.tabs, 4, "four tabs: presets, raid buffs, settings, about")
 	local o = ns.ConfigUI.look
 	o.width.slider:SetValue(180.6) -- snapped to its step
 	eq(look.width, 180, "width from the slider")
