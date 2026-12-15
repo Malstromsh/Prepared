@@ -36,6 +36,9 @@ function RUN()
 		ns.Commands.Run("demo")
 		ns.Commands.Run("")
 		local f = ShConsumsConfig
+		check(f.beta.title.text == "Prepared est en bêta" and f.beta.text.text:find("signaler le problème", 1, true), "the beta warning in French")
+		eq(f.beta.ok.text, "J'ai compris", "its button")
+		f.beta.ok:Click()
 		f.welcome.sims[1]:Click()
 		local p = ns.Presets.Mine()[1]
 		p.items[#p.items + 1] = { id = MONGOOSE, want = 4 }

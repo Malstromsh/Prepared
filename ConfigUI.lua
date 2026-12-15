@@ -594,6 +594,72 @@ function ConfigUI.StartFromWowSims(sim)
 	if first then ConfigUI.AskActivation(p) end
 end
 
+-- The beta warning, once per account (settings.betaSeen), the first time the
+-- window opens: over the welcome on a new install, over the editor for those
+-- who have presets already. It covers the pages (no preset is made, and so
+-- no activation asked, before it is read); the window can still be closed,
+-- the warning is then back at its next opening. Everything in Reset all
+-- brings it back too.
+local BETA_W = 360
+function ConfigUI.MaybeBeta()
+	local f = ConfigUI.frame
+	if not f or ns.settings.betaSeen then return end
+	local s = f.beta
+	if not s then
+		-- the shade: under the title bar, it takes the clicks and the wheel
+		s = CreateFrame("Frame", nil, f)
+		f.beta = s
+		s:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -22)
+		s:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -4, 4)
+		s:EnableMouse(true)
+		if s.EnableMouseWheel then s:EnableMouseWheel(true) end
+		local shade = s:CreateTexture(nil, "BACKGROUND")
+		shade:SetAllPoints()
+		shade:SetColorTexture(0, 0, 0, 0.7)
+		local b = CreateFrame("Frame", nil, s, "BackdropTemplate")
+		s.box = b
+		b:SetPoint("CENTER", s, "CENTER", 0, 20)
+		b:SetWidth(BETA_W)
+		if b.SetBackdrop then
+			b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+				edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+			b:SetBackdropColor(0.05, 0.05, 0.05, 0.97)
+			b:SetBackdropBorderColor(1, 0.82, 0, 0.9)
+		end
+		ns.Skin.Track("frame", b)
+		s.title = W.Text(b, "GameFontNormalLarge", L["%s is in beta"]:format(ns.DISPLAY_NAME))
+		s.title:SetPoint("TOPLEFT", b, "TOPLEFT", 16, -16)
+		s.text = W.Text(b, "GameFontHighlight",
+			L["The rebuff button uses the consumables in your bags: indirectly, it spends your gold."] .. "\n\n"
+			.. L["It can make mistakes: when in doubt, turn the consumable off in the preset and report the problem."])
+		s.text:SetPoint("TOPLEFT", s.title, "BOTTOMLEFT", 0, -10)
+		s.text:SetWidth(BETA_W - 32)
+		s.text:SetJustifyH("LEFT")
+		if s.text.SetWordWrap then s.text:SetWordWrap(true) end
+		s.ok = W.Button(b, L["I understand"], 110, 22)
+		s.ok:SetPoint("BOTTOM", b, "BOTTOM", 0, 14)
+		s.ok:SetScript("OnClick", function()
+			ns.settings.betaSeen = true
+			s:Hide()
+			ConfigUI.MaybeTips() -- they waited for it
+		end)
+	end
+	-- above the pages, their drop zone and the activation question
+	s:SetFrameLevel((tonumber(f:GetFrameLevel()) or 1) + 100)
+	-- as tall as its texts, measured again once drawn
+	local function Fit()
+		s.box:SetHeight(16 + (tonumber(s.title:GetStringHeight()) or 16) + 10
+			+ (tonumber(s.text:GetStringHeight()) or 80) + 16 + 22 + 14)
+	end
+	Fit()
+	s:Show()
+	C_Timer.After(0, Fit)
+end
+function ConfigUI.BetaShown()
+	local f = ConfigUI.frame
+	return f and f.beta and f.beta:IsShown() or false
+end
+
 -- Where a new preset turns on, asked as it is made (the first one, from the
 -- welcome): a few common answers, raids ticked; Escape leaves it Off, the
 -- Activation dropdown then asking (and pulsing).
@@ -683,6 +749,8 @@ end
 function ConfigUI.FirstTips(p)
 	local f = ConfigUI.frame
 	if not (f and p and ns.Tips) then return end
+	-- the beta warning first: the tips (/prep tips too) once it is closed
+	if ConfigUI.BetaShown() then ns.settings.tipsSeen = nil; return end
 	ns.settings.tipsSeen = true
 	local where = ns.Context.IsAny(p.cond) and L["Anywhere"] or (ns.Context.DescribeCond(p.cond):gsub(", ", " · "))
 	-- a button's name: in brackets, gold (a text cannot be bold in part)
@@ -708,7 +776,7 @@ end
 function ConfigUI.MaybeTips()
 	local f = ConfigUI.frame
 	if ns.settings.tipsSeen or not f or ConfigUI.page ~= 1 then return end
-	if f.ask and f.ask:IsShown() then return end
+	if ConfigUI.BetaShown() or (f.ask and f.ask:IsShown()) then return end
 	local p = ConfigUI.selected and ns.Presets.Get(ConfigUI.selected)
 	if p and not p.unset then ConfigUI.FirstTips(p) end
 end
@@ -1886,7 +1954,7 @@ function ConfigUI.Create()
 		for _, child in ipairs({ holder.slider, holder.minus, holder.plus }) do child:SetFrameLevel(level + 3) end
 	end
 	RaiseSlider()
-	f:SetScript("OnShow", function() RaiseSlider(); ConfigUI.Refresh(); ConfigUI.SettingsShownChanged(); ConfigUI.MaybeTips() end)
+	f:SetScript("OnShow", function() RaiseSlider(); ConfigUI.Refresh(); ConfigUI.SettingsShownChanged(); ConfigUI.MaybeBeta(); ConfigUI.MaybeTips() end)
 	f:SetScript("OnHide", function() ConfigUI.SettingsShownChanged() end)
 	f.header = CreateHeader(f)
 
@@ -2705,9 +2773,10 @@ function ConfigUI.ResetSection(which, all)
 	ns.Rebuff.Refresh()
 end
 -- All the sections at once (the General section, the rebuff key and the
--- raid buffs kept).
+-- raid buffs kept). Everything: the beta warning too, at the next opening.
 function ConfigUI.ResetAll(all)
 	for _, which in ipairs(RESET_ORDER) do ConfigUI.ResetSection(which, all) end
+	if all then ns.settings.betaSeen = nil end
 end
 local function ResetAllMenu(_, root)
 	root:CreateTitle(L["Reset all settings"])
