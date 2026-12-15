@@ -284,6 +284,12 @@ function Commands.Run(msg)
 		ns.Print(ns.Rebuff.measuring and "measure on: each press of the rebuff button writes what it set off (GCD, cast, cooldowns). /prep measure again to stop."
 			or "measure off.")
 	elseif cmd == "welcome" then Commands.Welcome()
+	elseif cmd == "beta" then
+		-- the beta note again, as on a first opening (to test it)
+		ns.settings.betaSeen = nil
+		ns.Tips.Hide()
+		ns.ConfigUI.Show()
+		ns.ConfigUI.MaybeBeta() -- the window already open
 	elseif cmd == "tips" then
 		-- the first preset's tips again, on the preset shown in the editor
 		ns.ConfigUI.Show()
