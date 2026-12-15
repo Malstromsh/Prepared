@@ -32,7 +32,7 @@ local function PreClick(self, button, down)
 		return
 	end
 	if d and d.c and d.c.k == "food" then ns.Tracker.ReadMeal() end -- a drink just begun
-	local usable = d and not d.raid and not d.prep and d.bags > 0
+	local usable = d and not d.raid and not d.prep and d.bags > 0 and d.state ~= "unfit"
 		and not (ns.Rebuff.MealWouldRemove() and ns.Rebuff.IsMeal(d)) -- the chili: eaten by hand
 		and not ns.Rebuff.FoodBlocked(d) -- already eating or drinking: after it
 	self:SetAttribute("type1", usable and "macro" or nil)
@@ -65,7 +65,7 @@ local function CreateButton(i)
 		local onEnter = row and row:GetScript("OnEnter")
 		if onEnter then onEnter(row) end
 		local d = row and row.data
-		if d and not d.raid and not d.prep and d.bags > 0 then
+		if d and not d.raid and not d.prep and d.bags > 0 and d.state ~= "unfit" then
 			local chili = ns.Rebuff.MealWouldRemove()
 			if chili and ns.Rebuff.IsMeal(d) then
 				GameTooltip:AddLine(L["Eating would remove %s: eat it yourself if you want the food buff."]:format(ns.Catalog.Name(chili)), 1, 0.6, 0.2, true)

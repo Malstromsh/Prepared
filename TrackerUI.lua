@@ -85,6 +85,9 @@ local function CreateRow(parent, i)
 		if d.coveredBy then lines[#lines + 1] = { L["Covered by %s, stronger: the scroll cannot go on"]:format(d.coveredBy), 0.4, 0.87, 0.4 } end
 		if d.state == "missing" then lines[#lines + 1] = { L["Not active"], 1, 0.25, 0.25 } end
 		if d.state == "other" then lines[#lines + 1] = { L["Another enchant is on this weapon"], 1, 0.6, 0.2 } end
+		if d.state == "unfit" then
+			lines[#lines + 1] = { d.unfit == "empty" and L["No weapon in this hand"] or L["Does not go on this weapon"], 1, 0.6, 0.2 }
+		end
 		if d.entry.slot then lines[#lines + 1] = { d.entry.slot == "oh" and L["Off hand"] or L["Main hand"], 0.7, 0.7, 0.7 } end
 		lines[#lines + 1] = { string.format(L["In bags: %d (keep %d), in bank: %d"], d.bags, d.entry.want or 0, ns.Stock.Bank(d.id)), 0.7, 0.7, 0.7 }
 		W.ItemTooltip(self, d.via or d.id, lines, TrackerUI.PastTracker(self))
@@ -756,6 +759,7 @@ local function RowRight(d, now)
 	end
 	if d.state == "missing" then return W.Color(d.bags > 0 and GREY or RED, "x" .. d.bags) end
 	if d.state == "other" then return W.Color(ORANGE, L["other"]) end
+	if d.state == "unfit" then return W.Color(GREY, d.unfit == "empty" and L["no weapon"] or L["not this weapon"]) end
 	local left = ns.Tracker.FormatLeft(d.expires, now)
 	if left == "" then left = d.expires == 0 and "on" or "?" end
 	return W.Color(d.state == "low" and ORANGE or "ffffff", left)
@@ -956,7 +960,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			row.data = d
 			local shownId = d.via or d.id
 			row.icon:SetTexture(ns.Catalog.Icon(shownId))
-			local dim = d.state == "missing" or d.state == "other" or (d.prep and d.bags == 0)
+			local dim = d.state == "missing" or d.state == "other" or d.state == "unfit" or (d.prep and d.bags == 0)
 			if row.icon.SetDesaturated then row.icon:SetDesaturated(dim) end
 			row.icon:SetAlpha(dim and 0.6 or 1)
 			local name = ns.Catalog.Name(shownId)
@@ -965,6 +969,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			row.timed = not d.prep and d.expires and d.expires > 0 and d.state ~= "other" and "item" or nil
 			local right = RowRight(d, now)
 			if look.compact and d.state == "other" then right = W.Color(ORANGE, "!") end
+			if look.compact and d.state == "unfit" then right = W.Color(GREY, "-") end
 			row.right:SetText(right)
 			row.rightText = right
 		end

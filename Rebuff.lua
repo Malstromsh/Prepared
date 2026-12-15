@@ -17,7 +17,10 @@
 -- a food until its aura comes (the meal lock).
 -- A consumable is due when it is missing, has less than a share of its
 -- duration left (Tracker.RefreshAt: 5 min of an hour by default), or
--- (weapons) another enchant is on the hand. Items not in the bags are
+-- (weapons) another enchant is on the hand. Consumables that do not stack
+-- (two flasks, two stones for one hand) are one or the other: the first of
+-- the preset in the bags, the others covered once it is on. A stone that does
+-- not go on the weapon in hand is never offered. Items not in the bags are
 -- skipped. When the game asks to replace a weapon enchant, the next press
 -- confirms it.
 --
@@ -250,12 +253,14 @@ function Rebuff.Weave(plan)
 	return woven
 end
 
--- The consumable after the next one, for the small preview icon.
+-- The consumable after the next one, for the small preview icon: not one
+-- that does not stack with it (the second flask of the preset).
 function Rebuff.AfterNext(action)
 	local p = ns.Presets.Active()
 	if not p or not action or action.kind ~= "use" then return nil end
 	for _, step in ipairs(Rebuff.Plan(p)) do
-		if step.row.id ~= action.id or (step.row.entry.slot ~= action.row.entry.slot) then return step.row.id end
+		local e, next = step.row.entry, action.row.entry
+		if (e.id ~= next.id or e.slot ~= next.slot) and not ns.Presets.Clash(e, next) then return e.id end
 	end
 end
 

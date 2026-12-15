@@ -465,6 +465,48 @@ function Catalog.UniqueCount(id)
 	return n
 end
 
+-- The weapons a stone goes on, by item id, never by its name: the Elemental
+-- Sharpening Stone goes on any melee weapon. "blade", "blunt", "any" (any
+-- melee weapon), false: no restriction (the oils).
+Catalog.STONES = {
+	[2862] = "blade", [2863] = "blade", [2871] = "blade", [7964] = "blade", [12404] = "blade",
+	[3239] = "blunt", [3240] = "blunt", [3241] = "blunt", [7965] = "blunt", [12643] = "blunt",
+	[18262] = "any",
+	[3824] = false, [3829] = false, [20744] = false, [20745] = false, [20746] = false, [20747] = false,
+	[20748] = false, [20749] = false, [20750] = false,
+}
+
+-- The same for any item (false for what is no weapon stone). One missing from
+-- the table: told by its tooltip (English or French), read once, out of
+-- combat; no restriction when it says nothing known, or until it is loaded.
+local stoneKind = {}
+function Catalog.StoneKind(id)
+	if Catalog.STONES[id] ~= nil then return Catalog.STONES[id] end
+	if stoneKind[id] ~= nil then return stoneKind[id] end
+	local c = byId[id]
+	if not (c and c.k == "weapon") or ns.InCombat() or not (C_TooltipInfo and C_TooltipInfo.GetItemByID) then return false end
+	local ok, data = pcall(C_TooltipInfo.GetItemByID, id)
+	local lines = ok and data and data.lines
+	if not lines or #lines == 0 then
+		if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+		return false
+	end
+	local blade, blunt, melee
+	for i = 2, #lines do -- not the name: "Sharpening" has "sharp" in it
+		local text = ns.Public(lines[i].leftText)
+		text = type(text) == "string" and text:lower() or ""
+		if text:find("sharp") or text:find("bladed") or text:find("tranchant") then blade = true end
+		if text:find("blunt") or text:find("contondant") then blunt = true end
+		if text:find("melee") or text:find("mêlée") or text:find("corps à corps") then melee = true end
+	end
+	local kind = false
+	if blade and not blunt then kind = "blade"
+	elseif blunt and not blade then kind = "blunt"
+	elseif blade or melee then kind = "any" end
+	stoneKind[id] = kind
+	return kind
+end
+
 function Catalog.Source(id)
 	local c = byId[id]
 	if c and c.k == "conjured" and c.n:find("Healthstone") then
@@ -766,12 +808,17 @@ function Catalog.Alternatives(id, exclude, per, showAll)
 	return out
 end
 
+-- Two consumables of one exclusive group: the data's group, or two flasks.
+function Catalog.SameGroup(a, b)
+	return (a.g ~= nil and a.g == b.g) or (a.k == "flask" and b.k == "flask")
+end
+
 -- Every consumable of the same exclusive group (they do not stack).
 function Catalog.GroupMembers(c)
 	local out = {}
-	if not c or not c.g then return out end
+	if not c or not (c.g or c.k == "flask") then return out end
 	for _, o in pairs(byId) do
-		if o.g == c.g then out[#out + 1] = o end
+		if Catalog.SameGroup(o, c) then out[#out + 1] = o end
 	end
 	return out
 end

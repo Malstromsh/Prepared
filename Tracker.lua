@@ -223,6 +223,33 @@ function Tracker.ReadWeapons()
 	return out
 end
 
+-- The weapon in each hand (Presets.WeaponKind, "none" without one), for the
+-- stones. Read out of combat, when the equipment changes; a hand not read is
+-- nil: nothing is refused on it.
+Tracker.hands = {}
+function Tracker.ReadHands()
+	if ns.InCombat() or not GetInventoryItemID then return end
+	for _, slot in ipairs({ "mh", "oh" }) do Tracker.hands[slot] = ns.Presets.WeaponKind(slot) or "none" end
+end
+
+-- Why a stone cannot go on the weapon of its hand: "empty" (no weapon in
+-- it), "weapon" (not this kind of weapon); nil when it can.
+local function StoneRefused(e)
+	local stone, hand = ns.Catalog.StoneKind(e.id), Tracker.hands[e.slot or "mh"]
+	if not stone or hand == nil or hand == "other" then return nil end
+	if hand == "none" then return "empty" end
+	if hand == "ranged" or (stone ~= "any" and stone ~= hand) then return "weapon" end
+end
+
+-- The preset's other consumable whose enchant is on that hand, and that e
+-- does not stack with: its id.
+local function EnchantFrom(p, e, enchantID)
+	for _, o in ipairs(ns.Presets.Enabled(p)) do
+		local c = ns.Catalog.Get(o.id)
+		if c and c.e == enchantID and ns.Presets.Clash(e, o) then return o.id end
+	end
+end
+
 -- Buff spells worth reading for a preset: each item's and those of the items
 -- it does not stack with (another elixir of the group counts as done).
 local function SpellsOf(p)
@@ -314,11 +341,15 @@ end
 
 -- Row of one preset item:
 --   state   : "active", "low" (time to refresh: Tracker.RefreshAt), "missing",
---             "other" (another enchant on that weapon), "stock" (no buff,
---             carried only) or "unknown" (no buff known for the item)
+--             "other" (another enchant on that weapon), "unfit" (a stone that
+--             cannot go on that weapon), "stock" (no buff, carried only) or
+--             "unknown" (no buff known for the item)
+--   unfit   : why ("weapon" or "empty": StoneRefused)
 --   expires : absolute end time, 0 = no end, nil = unknown
---   via     : item whose buff covers this one (same exclusive group)
-function Tracker.Row(e, now)
+--   via     : item whose buff covers this one (same exclusive group, or the
+--             preset's other enchant for that hand)
+-- p: the entry's preset (the active one by default).
+function Tracker.Row(e, now, p)
 	now = now or Now()
 	local snap, c = Tracker.snapshot, ns.Catalog.Get(e.id)
 	local row = { entry = e, id = e.id, c = c, bags = ns.Stock.Bags(e.id) }
@@ -328,9 +359,17 @@ function Tracker.Row(e, now)
 	if ns.Catalog.WEAPON_KINDS[kind] then
 		local w = snap.weapons[e.slot or "mh"] or {}
 		rec = Alive(kind == "imbue" and (w.imbue or w.temp) or w.temp, now)
-		if rec and rec.id and c.e and rec.id ~= c.e then
-			row.state, row.expires = "other", rec.expires
-			return row
+		-- its own enchant on the weapon: it goes on it, whatever its kind
+		if not (rec and rec.id and rec.id == c.e) then
+			row.unfit = StoneRefused(e)
+			if row.unfit then row.state = "unfit" return row end
+			if rec and rec.id and c.e then
+				row.via = EnchantFrom(p or ns.Presets.Active(), e, rec.id)
+				if not row.via then
+					row.state, row.expires = "other", rec.expires
+					return row
+				end
+			end
 		end
 	elseif c and c.b then
 		rec = Alive(snap.auras[c.b], now)
@@ -365,7 +404,7 @@ end
 
 function Tracker.Rows(p)
 	local now, rows = Now(), {}
-	for _, e in ipairs(ns.Presets.Enabled(p)) do rows[#rows + 1] = Tracker.Row(e, now) end
+	for _, e in ipairs(ns.Presets.Enabled(p)) do rows[#rows + 1] = Tracker.Row(e, now, p) end
 	return rows
 end
 
@@ -385,9 +424,13 @@ function Tracker.OnLogin()
 	local snapshot = ns.Debounce(0.2, Tracker.Snapshot, "buffs read")
 	ns.On("UNIT_AURA", function(_, unit) if unit == "player" and not ns.InCombat() then snapshot() end end)
 	ns.On("UNIT_INVENTORY_CHANGED", function(_, unit) if unit == "player" then snapshot() end end)
-	ns.On("PLAYER_REGEN_ENABLED", snapshot)
-	ns.On("PLAYER_ENTERING_WORLD", snapshot)
+	-- the weapons in hand: when they change, and after a fight (changed in it)
+	local hands = ns.Debounce(0.2, function() Tracker.ReadHands(); Tracker.Snapshot() end, "weapons read")
+	ns.On("PLAYER_EQUIPMENT_CHANGED", function(_, slot) if slot == 16 or slot == 17 then hands() end end)
+	ns.On("PLAYER_REGEN_ENABLED", hands)
+	ns.On("PLAYER_ENTERING_WORLD", hands)
 	ns.Presets.Listen(snapshot)
+	Tracker.ReadHands()
 	Tracker.Snapshot()
 end
 ns.RegisterModule(Tracker)

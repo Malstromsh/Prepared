@@ -41,7 +41,11 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   LibDataBroker-1.1, LibDBIcon-1.0.
 - **Tracker**: the active preset's consumables with the time left, floating (by default) or beside
   the character sheet. A missing consumable stays in the list, greyed, with the count in the bags. An elixir
-  of the same exclusive group (they do not stack) counts as done. Auras are hidden from addons in
+  of the same exclusive group (they do not stack) counts as done. Two flasks, or two enchants for the same hand, are one or the
+  other too: the rebuff button uses the first of the preset that is in the bags, the others are then
+  covered. A sharpening stone needs a bladed weapon in its hand, a weightstone a blunt one (the Elemental
+  Sharpening Stone any melee weapon): one that does not fit is greyed with the reason and never offered;
+  the weapon is read when the equipment changes. Auras are hidden from addons in
   combat: the tracker reads them out of combat and counts down in combat.
 - **Shopping list**: what is missing in the bags and where to find it: the bank, the mailbox, the
   other characters of the account (same realm and faction: their bags, bank and mailbox), then what

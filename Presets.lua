@@ -236,20 +236,14 @@ Presets.DEFAULT_WANT = { flask = 2, elixir = 4, food = 4, weapon = 4, imbue = 4,
 -- weapon) or by a potion are one, its stones chosen for the weapons.
 -------------------------------------------------------------------------------
 local BLADE = { [0] = true, [1] = true, [6] = true, [7] = true, [8] = true, [15] = true } -- axes, polearms, swords, daggers
-local BLUNT = { [4] = true, [5] = true, [10] = true } -- maces, staves
+-- maces, staves, fist weapons (13: assumed blunt, to be checked in game)
+local BLUNT = { [4] = true, [5] = true, [10] = true, [13] = true }
+local RANGED = { [2] = true, [3] = true, [16] = true, [18] = true, [19] = true } -- bows, guns, thrown, crossbows, wands
 
-local function StoneKind(id)
-	local c = ns.Catalog.Get(id)
-	local n = c and c.k == "weapon" and type(c.n) == "string" and c.n or nil
-	if not n then return nil end
-	if n:find("Elemental Sharpening Stone") then return "any" end
-	if n:find("Sharpening Stone") then return "blade" end
-	if n:find("Weightstone") then return "blunt" end
-end
 local function IsPotion(id) local c = ns.Catalog.Get(id); return c ~= nil and c.k == "potion" end
 
--- "blade", "blunt", "other" (a melee weapon of another kind, or not known
--- yet) or nil (no weapon in that hand: a shield, an off-hand item, empty).
+-- "blade", "blunt", "ranged", "other" (a weapon of another kind, or not
+-- known yet) or nil (no weapon in that hand: a shield, an off-hand item, empty).
 function Presets.WeaponKind(slot)
 	local itemID = GetInventoryItemID and GetInventoryItemID("player", slot == "oh" and 17 or 16)
 	if not itemID then return nil end
@@ -259,7 +253,7 @@ function Presets.WeaponKind(slot)
 	if classID == nil then return "other" end
 	if classID ~= 2 then return nil end
 	if BLADE[subclassID] then return "blade" elseif BLUNT[subclassID] then return "blunt" end
-	return "other"
+	return RANGED[subclassID] and "ranged" or "other"
 end
 
 -- The stone of the other family and the same tier (Dense Sharpening Stone /
@@ -281,15 +275,15 @@ end
 function Presets.FitStone(slot, candidates)
 	if not candidates or #candidates == 0 then return nil end
 	local kind = Presets.WeaponKind(slot)
-	if kind == nil then return nil end -- no weapon in that hand
+	if kind == nil or kind == "ranged" then return nil end -- no melee weapon in that hand
 	if kind == "other" then return candidates[1] end
 	for _, id in ipairs(candidates) do
-		local k = StoneKind(id)
+		local k = ns.Catalog.StoneKind(id)
 		if k == "any" or k == kind then return id end
 	end
 	for _, id in ipairs(candidates) do
 		local s = Sibling(id)
-		if s and StoneKind(s) == kind then return s end
+		if s and ns.Catalog.StoneKind(s) == kind then return s end
 	end
 end
 
@@ -300,7 +294,7 @@ local function Merge(members)
 	for _, m in ipairs(members) do
 		for _, pick in ipairs(m.items) do
 			local id, slot = pick[1], pick[2]
-			if slot and StoneKind(id) then
+			if slot and ns.Catalog.StoneKind(id) then
 				local key = slot .. id
 				if not stoneSeen[key] then stoneSeen[key] = true; table.insert(sim.stones[slot], id) end
 			else
@@ -347,7 +341,7 @@ function Presets.WowSimsForClass(classID)
 		if sim.cls == classID then
 			local core = {}
 			for _, pick in ipairs(sim.items) do
-				if not (pick[2] and StoneKind(pick[1])) and not IsPotion(pick[1]) then
+				if not (pick[2] and ns.Catalog.StoneKind(pick[1])) and not IsPotion(pick[1]) then
 					core[#core + 1] = pick[1] .. ":" .. (pick[2] or "")
 				end
 			end
@@ -414,22 +408,25 @@ function Presets.MoveItem(p, from, to)
 	Presets.Changed()
 end
 
+-- Two entries of a preset that do not stack, one or the other: the same
+-- exclusive group, two flasks, two Well Fed foods, two enchants of one kind
+-- on the same hand.
+function Presets.Clash(a, b)
+	local ca, cb = ns.Catalog.Get(a.id), ns.Catalog.Get(b.id)
+	if a == b or not (ca and cb) then return false end
+	return ns.Catalog.SameGroup(ca, cb)
+		or (ca.k == "food" and cb.k == "food" and not (ns.Catalog.Stacks(a.id) or ns.Catalog.Stacks(b.id)))
+		or (ns.Catalog.WEAPON_KINDS[ca.k] and ca.k == cb.k and (a.slot or "mh") == (b.slot or "mh")) or false
+end
+
 -- [index] = { names of the other items of the preset it does not stack with }
 function Presets.Conflicts(p)
 	local out = {}
 	for i, a in ipairs(p.items) do
-		local ca = not a.off and ns.Catalog.Get(a.id)
-		for j, b in ipairs(p.items) do
-			local cb = not b.off and ns.Catalog.Get(b.id)
-			if i ~= j and ca and cb then
-				local clash = (ca.g and ca.g == cb.g)
-					or (ca.k == "flask" and cb.k == "flask")
-					or (ca.k == "food" and cb.k == "food" and not (ns.Catalog.Stacks(a.id) or ns.Catalog.Stacks(b.id)))
-					or (ns.Catalog.WEAPON_KINDS[ca.k] and ca.k == cb.k and (a.slot or "mh") == (b.slot or "mh"))
-				if clash then
-					out[i] = out[i] or {}
-					table.insert(out[i], ns.Catalog.Name(b.id))
-				end
+		for _, b in ipairs(p.items) do
+			if not a.off and not b.off and Presets.Clash(a, b) then
+				out[i] = out[i] or {}
+				table.insert(out[i], ns.Catalog.Name(b.id))
 			end
 		end
 	end
