@@ -144,7 +144,8 @@ function ConfigUI.ShowImport(data, from)
 		row.count:SetText(e.want and e.want > 0 and ("x" .. e.want) or (fixed and ("x" .. fixed))
 			or (e.want == nil and W.Color(GREY, L["a stack"]) or ""))
 		local notes = {}
-		if e.slot == "mh" then notes[#notes + 1] = L["main hand"] elseif e.slot == "oh" then notes[#notes + 1] = L["off hand"] end
+		if e.slot == "mh" then notes[#notes + 1] = L["main hand"] elseif e.slot == "oh" then notes[#notes + 1] = L["off hand"]
+		elseif e.slot == "auto" then notes[#notes + 1] = L["Auto"] end
 		if e.off then notes[#notes + 1] = L["disabled"] end
 		if not ns.Presets.ForMyClass(e.id) then notes[#notes + 1] = W.Color(ORANGE, L["not for your class"]) end
 		row.note:SetText(table.concat(notes, ", "))

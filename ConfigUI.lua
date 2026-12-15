@@ -1322,9 +1322,11 @@ function ConfigUI.ReplaceItem(p, index, newId)
 	local e = p and p.items[index]
 	if not e or e.id == newId then return end
 	for _, o in ipairs(p.items) do if o.id == newId then return end end
+	local old = ns.Catalog.Get(e.id)
 	e.id = newId
-	local c = ns.Catalog.Get(newId)
-	if not (c and ns.Catalog.WEAPON_KINDS[c.k]) then e.slot = nil end
+	local c, weapons = ns.Catalog.Get(newId), ns.Catalog.WEAPON_KINDS
+	if not (c and weapons[c.k]) then e.slot = nil
+	elseif c.k == "weapon" and not (old and weapons[old.k]) then e.slot = "auto" end
 	ns.Presets.Changed()
 end
 
@@ -1348,7 +1350,14 @@ local function ItemMenu(owner, root)
 		end)
 	end
 	if c and ns.Catalog.WEAPON_KINDS[c.k] then
-		root:CreateRadio(L["Main hand"], function() return e.slot ~= "oh" end, function() e.slot = "mh"; ns.Presets.Changed() end)
+		local auto = root:CreateRadio(L["Auto"], function() return e.slot == "auto" end, function() e.slot = "auto"; ns.Presets.Changed() end)
+		if auto and auto.SetTooltip then
+			auto:SetTooltip(function(tooltip)
+				tooltip:SetText(L["Auto"])
+				tooltip:AddLine(L["On each melee weapon in hand it goes on. The count to keep is the total, for both hands."], 1, 1, 1, true)
+			end)
+		end
+		root:CreateRadio(L["Main hand"], function() return e.slot ~= "oh" and e.slot ~= "auto" end, function() e.slot = "mh"; ns.Presets.Changed() end)
 		root:CreateRadio(L["Off hand"], function() return e.slot == "oh" end, function() e.slot = "oh"; ns.Presets.Changed() end)
 	end
 	local stack = ns.Presets.StackSize(e.id)
@@ -2486,7 +2495,7 @@ function ConfigUI.Refresh()
 		row.stackLines = lines
 		-- weapon stones and oils: the hand, set from the right-click menu
 		if c and ns.Catalog.WEAPON_KINDS[c.k] then
-			info = W.Color(GOLD, e.slot == "oh" and L["Off hand"] or L["Main hand"]) .. "  " .. info
+			info = W.Color(GOLD, e.slot == "auto" and L["Auto"] or e.slot == "oh" and L["Off hand"] or L["Main hand"]) .. "  " .. info
 		end
 		if e.off then info = W.Color(GREY, L["disabled (right-click to enable)"])
 		elseif not ns.Presets.ForMyClass(e.id) then info = W.Color(GREY, L["not for your class: left out here"]) end

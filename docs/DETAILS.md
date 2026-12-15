@@ -45,7 +45,9 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   other too: the rebuff button uses the first of the preset that is in the bags, the others are then
   covered. A sharpening stone needs a bladed weapon in its hand, a weightstone a blunt one (the Elemental
   Sharpening Stone any melee weapon): one that does not fit is greyed with the reason and never offered,
-  as is any enchant for a hand without a melee weapon;
+  as is any enchant for a hand without a melee weapon. A stone or an oil added to a preset is on Auto:
+  each melee weapon in hand it goes on, a line for each hand (MH / OH) when both have one; the count to
+  keep stays the total. Main hand and Off hand can be chosen instead (right-click on its line);
   the weapon is read when the equipment changes. Auras are hidden from addons in
   combat: the tracker reads them out of combat and counts down in combat.
 - **Shopping list**: what is missing in the bags and where to find it: the bank, the mailbox, the

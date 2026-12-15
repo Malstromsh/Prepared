@@ -9,7 +9,7 @@ function RUN()
 	p.icon = "Interface\\Icons\\INV_Potion_62"
 	p.cond = { instance = { raid = true }, size = { [20] = true, [40] = true }, places = { ["inst:409"] = true } }
 	P.AddItem(p, MONGOOSE).want = 7
-	local stone = P.AddItem(p, STONE); stone.want = 3
+	local stone = P.AddItem(p, STONE); stone.want, stone.slot = 3, "mh"
 	local off = P.AddItem(p, TRINKET); off.want = 1; off.off = true
 	local line = S.Encode(p)
 	check(line:sub(1, 5) == "SHC1;" and not line:find("|", 1, true), "a line without pipes: " .. line)

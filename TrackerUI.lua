@@ -86,10 +86,17 @@ local function CreateRow(parent, i)
 		if d.state == "missing" then lines[#lines + 1] = { L["Not active"], 1, 0.25, 0.25 } end
 		if d.state == "other" then lines[#lines + 1] = { L["Another enchant is on this weapon"], 1, 0.6, 0.2 } end
 		if d.state == "unfit" then
-			lines[#lines + 1] = { d.unfit ~= "empty" and L["Does not go on this weapon"]
-				or d.entry.slot == "oh" and L["No weapon in the off hand"] or L["No weapon in the main hand"], 1, 0.6, 0.2 }
+			local why
+			if d.entry.slot == "auto" then
+				why = d.unfit == "empty" and L["No melee weapon in hand"] or L["Does not go on the weapons in hand"]
+			elseif d.unfit ~= "empty" then why = L["Does not go on this weapon"]
+			else why = d.entry.slot == "oh" and L["No weapon in the off hand"] or L["No weapon in the main hand"] end
+			lines[#lines + 1] = { why, 1, 0.6, 0.2 }
 		end
-		if d.entry.slot then lines[#lines + 1] = { d.entry.slot == "oh" and L["Off hand"] or L["Main hand"], 0.7, 0.7, 0.7 } end
+		if d.entry.slot then
+			local hand = d.entry.slot == "auto" and L["Auto"] or d.entry.slot == "oh" and L["Off hand"] or L["Main hand"]
+			lines[#lines + 1] = { d.entry.auto and L["%s (auto)"]:format(hand) or hand, 0.7, 0.7, 0.7 }
+		end
 		lines[#lines + 1] = { string.format(L["In bags: %d (keep %d), in bank: %d"], d.bags, d.entry.want or 0, ns.Stock.Bank(d.id)), 0.7, 0.7, 0.7 }
 		W.ItemTooltip(self, d.via or d.id, lines, TrackerUI.PastTracker(self))
 	end)
@@ -966,6 +973,8 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			row.icon:SetAlpha(dim and 0.6 or 1)
 			local name = ns.Catalog.Name(shownId)
 			if d.coveredBy then name = d.coveredBy end
+			-- an auto enchant on both hands: which one, before the name (cut at its end)
+			if d.entry and d.entry.mark then name = (d.entry.slot == "oh" and L["OH"] or L["MH"]) .. " " .. name end
 			row.name:SetText(dim and W.Color(GREY, name) or ((d.via or d.coveredBy) and W.Color(GREEN, name) or name))
 			row.timed = not d.prep and d.expires and d.expires > 0 and d.state ~= "other" and "item" or nil
 			local right = RowRight(d, now)

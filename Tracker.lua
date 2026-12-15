@@ -236,6 +236,9 @@ end
 -- "empty" (no weapon in it: a two-handed weapon in the other, a shield),
 -- "weapon" (a ranged one, or not the stone's kind); nil when it can.
 local function EnchantRefused(e)
+	if e.slot == "auto" then -- left as it is by Entries: no hand suits it
+		return Tracker.hands.mh == "none" and Tracker.hands.oh == "none" and "empty" or "weapon"
+	end
 	local hand = Tracker.hands[e.slot or "mh"]
 	if hand == nil or hand == "other" then return nil end
 	if hand == "none" then return "empty" end
@@ -244,10 +247,38 @@ local function EnchantRefused(e)
 	if stone and stone ~= "any" and stone ~= hand then return "weapon" end
 end
 
+-- The enabled entries of a preset, an "auto" weapon enchant as one entry for
+-- each hand it goes on (auto = true; mark = true when both hands have one:
+-- the tracker's lines then say which), or itself when no hand suits it. The
+-- hands not read yet: the main one.
+function Tracker.Entries(p)
+	local out, on = {}, {}
+	for _, e in ipairs(ns.Presets.Enabled(p)) do
+		if e.slot ~= "auto" then
+			out[#out + 1] = e
+		else
+			local c, any = ns.Catalog.Get(e.id), false
+			for _, slot in ipairs({ "mh", "oh" }) do
+				local one = { id = e.id, want = e.want, slot = slot, auto = true }
+				local rec = (Tracker.snapshot.weapons[slot] or {}).temp
+				local own = rec and rec.id and c and rec.id == c.e -- on it already: it goes on it
+				if (slot == "mh" or Tracker.hands.oh) and (own or not EnchantRefused(one)) then
+					out[#out + 1], any, on[slot] = one, true, true
+				end
+			end
+			if not any then out[#out + 1] = e end
+		end
+	end
+	if on.mh and on.oh then
+		for _, e in ipairs(out) do if e.auto then e.mark = true end end
+	end
+	return out
+end
+
 -- The preset's other consumable whose enchant is on that hand, and that e
 -- does not stack with: its id.
-local function EnchantFrom(p, e, enchantID)
-	for _, o in ipairs(ns.Presets.Enabled(p)) do
+local function EnchantFrom(entries, e, enchantID)
+	for _, o in ipairs(entries) do
 		local c = ns.Catalog.Get(o.id)
 		if c and c.e == enchantID and ns.Presets.Clash(e, o) then return o.id end
 	end
@@ -351,8 +382,8 @@ end
 --   expires : absolute end time, 0 = no end, nil = unknown
 --   via     : item whose buff covers this one (same exclusive group, or the
 --             preset's other enchant for that hand)
--- p: the entry's preset (the active one by default).
-function Tracker.Row(e, now, p)
+-- entries: the preset's (Tracker.Entries; the active one's by default).
+function Tracker.Row(e, now, entries)
 	now = now or Now()
 	local snap, c = Tracker.snapshot, ns.Catalog.Get(e.id)
 	local row = { entry = e, id = e.id, c = c, bags = ns.Stock.Bags(e.id) }
@@ -367,7 +398,7 @@ function Tracker.Row(e, now, p)
 			row.unfit = EnchantRefused(e)
 			if row.unfit then row.state = "unfit" return row end
 			if rec and rec.id and c.e then
-				row.via = EnchantFrom(p or ns.Presets.Active(), e, rec.id)
+				row.via = EnchantFrom(entries or Tracker.Entries(ns.Presets.Active()), e, rec.id)
 				if not row.via then
 					row.state, row.expires = "other", rec.expires
 					return row
@@ -406,8 +437,8 @@ function Tracker.Row(e, now, p)
 end
 
 function Tracker.Rows(p)
-	local now, rows = Now(), {}
-	for _, e in ipairs(ns.Presets.Enabled(p)) do rows[#rows + 1] = Tracker.Row(e, now, p) end
+	local now, rows, entries = Now(), {}, Tracker.Entries(p)
+	for _, e in ipairs(entries) do rows[#rows + 1] = Tracker.Row(e, now, entries) end
 	return rows
 end
 

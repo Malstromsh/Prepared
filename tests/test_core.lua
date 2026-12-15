@@ -181,7 +181,8 @@ function RUN()
 	local second = ns.Presets.AddItem(default, DENSE_WEIGHT)
 	eq(#default.items, 4, "an item is added once")
 	local stone2 = ns.Presets.AddItem(default, 12404) -- Dense Sharpening Stone
-	eq(stone2.slot, "oh", "second weapon stone goes to the off hand")
+	eq(stone2.slot, "auto", "a stone: on the weapons it goes on")
+	default.items[4].slot, stone2.slot = "mh", "oh" -- by hand, for what follows
 	local conflicts = ns.Presets.Conflicts(default)
 	check(conflicts[1] and conflicts[2], "mongoose and grizzly do not stack")
 	check(not conflicts[3], "food alone is fine")

@@ -1,10 +1,12 @@
 -- ShConsums - Presets
 -- A preset is a list of consumables for an activity:
---   { id, name, class, auto, cond, items = { { id = itemID, want = n, slot = "mh"|"oh" }, ... } }
+--   { id, name, class, auto, cond, items = { { id = itemID, want = n, slot = "mh"|"oh"|"auto" }, ... } }
 -- class    : class file name of the characters it applies to
 -- auto     : activates by itself when cond matches (Context.Matches)
 -- want     : how many to carry (shopping list)
--- slot     : weapon hand for stones, oils and imbues
+-- slot     : weapon hand for stones, oils and imbues (none: the main hand);
+--            "auto": each melee weapon in hand it goes on (Tracker.Entries),
+--            want still the total to carry
 -- The active preset is the one the character forced, else the first
 -- automatic preset of its class (list order = priority) whose condition
 -- matches.
@@ -148,9 +150,10 @@ function Presets.AddItem(p, itemID)
 	local e = { id = itemID }
 	Presets.SetDefaultWant(e)
 	if c and ns.Catalog.WEAPON_KINDS[c.k] then
-		-- second stone of the same kind goes to the off hand
-		e.slot = "mh"
-		for _, o in ipairs(p.items) do
+		-- a stone or an oil: the weapons in hand decide. The others (poisons):
+		-- a hand each, the second on the off hand (the first would take both).
+		e.slot = c.k == "weapon" and "auto" or "mh"
+		for _, o in ipairs(c.k ~= "weapon" and p.items or {}) do
 			local oc = ns.Catalog.Get(o.id)
 			if oc and oc.k == c.k and o.slot == "mh" then e.slot = "oh" end
 		end
@@ -319,7 +322,7 @@ function Presets.ImportWowSims(p, sim)
 		local id, slot = pick[1], pick[2]
 		local exists = ns.Catalog.IsHealthstone(id) -- the Raid buffs tab's
 		for _, e in ipairs(p.items) do
-			if e.id == id and (e.slot or "mh") == (slot or e.slot or "mh") then exists = true end
+			if e.id == id and (e.slot == "auto" or (e.slot or "mh") == (slot or e.slot or "mh")) then exists = true end
 		end
 		if not exists then
 			local e = { id = id, slot = slot }
@@ -408,6 +411,14 @@ function Presets.MoveItem(p, from, to)
 	Presets.Changed()
 end
 
+-- Two enchants of one kind that can meet on a hand: "auto" is on both, but a
+-- stone for blades and one for blunt weapons never go on the same weapon.
+local function SameHand(a, b)
+	if a.slot ~= "auto" and b.slot ~= "auto" then return (a.slot or "mh") == (b.slot or "mh") end
+	local ka, kb = ns.Catalog.StoneKind(a.id), ns.Catalog.StoneKind(b.id)
+	return not ((ka == "blade" and kb == "blunt") or (ka == "blunt" and kb == "blade"))
+end
+
 -- Two entries of a preset that do not stack, one or the other: the same
 -- exclusive group, two flasks, two Well Fed foods, two enchants of one kind
 -- on the same hand.
@@ -416,7 +427,7 @@ function Presets.Clash(a, b)
 	if a == b or not (ca and cb) then return false end
 	return ns.Catalog.SameGroup(ca, cb)
 		or (ca.k == "food" and cb.k == "food" and not (ns.Catalog.Stacks(a.id) or ns.Catalog.Stacks(b.id)))
-		or (ns.Catalog.WEAPON_KINDS[ca.k] and ca.k == cb.k and (a.slot or "mh") == (b.slot or "mh")) or false
+		or (ns.Catalog.WEAPON_KINDS[ca.k] and ca.k == cb.k and SameHand(a, b)) or false
 end
 
 -- [index] = { names of the other items of the preset it does not stack with }

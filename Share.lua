@@ -3,8 +3,8 @@
 --   SHC1;<name>;<class>;<icon>;<auto>;<conditions>;<items>
 -- conditions "g:solo+party/i:raid/s:20+40" (group, instance type, raid
 -- size; never the places, whose names depend on the client's language),
--- items "id.want[.flags]" by commas, flags m / o (main / off hand) and x
--- (disabled). Text fields are %-escaped for ; , / ~ % and the pipe (the
+-- items "id.want[.flags]" by commas, flags m / o / a (main / off hand, auto)
+-- and x (disabled). Text fields are %-escaped for ; , / ~ % and the pipe (the
 -- game reads a pipe as an escape code), so the line pastes as it is.
 -- An import is always a new preset of this character's class, made by it.
 local _, ns = ...
@@ -37,6 +37,7 @@ local function SortedKeys(set)
 	return keys
 end
 
+local SLOT_FLAG = { mh = "m", oh = "o", auto = "a" }
 function Share.Encode(p)
 	local cond = {}
 	for _, c in ipairs(CONDS) do
@@ -45,7 +46,7 @@ function Share.Encode(p)
 	end
 	local items = {}
 	for _, e in ipairs(p.items or {}) do
-		local flags = (e.slot == "mh" and "m" or (e.slot == "oh" and "o" or "")) .. (e.off and "x" or "")
+		local flags = (SLOT_FLAG[e.slot] or "") .. (e.off and "x" or "")
 		items[#items + 1] = e.id .. "." .. (e.want or 0) .. (flags ~= "" and ("." .. flags) or "")
 	end
 	return table.concat({ PREFIX, Escape(p.name), p.class or "", Escape(p.icon or ""), p.auto and "1" or "0",
@@ -151,7 +152,7 @@ function Share.Decode(text)
 			if ns.Catalog.IsHealthstone(id) then -- not in presets: the Raid buffs tab's
 			elseif Known(id) then
 				data.items[#data.items + 1] = { id = id, want = want,
-					slot = flags:find("m") and "mh" or (flags:find("o") and "oh" or nil), off = flags:find("x") and true or nil }
+					slot = flags:find("m") and "mh" or (flags:find("o") and "oh") or (flags:find("a") and "auto") or nil, off = flags:find("x") and true or nil }
 			else
 				data.unknown[#data.unknown + 1] = id
 			end
