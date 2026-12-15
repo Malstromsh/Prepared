@@ -1,4 +1,4 @@
--- The version panel: opened from the version in the title bar or /prep about.
+-- The version panel: opened from the title (name and version) or /prep about.
 local function Special(name)
 	for _, n in ipairs(UISpecialFrames) do if n == name then return true end end
 	return false
@@ -12,6 +12,13 @@ function RUN()
 	local btn = f.versionBtn
 	eq(#f.tabs, 3, "no tab for it")
 	check(f.about == nil, "made when first opened")
+
+	eq(btn.points.TOPLEFT[2], f.titleIcon, "from the icon and the name")
+	eq(btn.points.BOTTOMRIGHT[2], f.version, "to the version")
+	local moved
+	f.StartMoving = function() moved = true end
+	btn.scripts.OnDragStart(btn)
+	check(moved, "the window still drags from its title")
 
 	-- under the mouse: lit, and what it opens
 	btn.scripts.OnEnter(btn)

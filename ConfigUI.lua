@@ -1897,16 +1897,30 @@ function ConfigUI.Create()
 	f.version = W.Text(f.titleBar, "GameFontDisableSmall", "v" .. ns.VERSION)
 	f.version:SetPoint("LEFT", titleText or f.titleIcon, "RIGHT", 6, 0)
 	f.titleDesc:SetPoint("LEFT", f.version, "RIGHT", 10, 0)
-	-- a click on it: the version panel; lit under the mouse and while open
+	-- a click on the title (icon, name, version): the version panel; lit
+	-- under the mouse and while open
 	local vb = CreateFrame("Button", nil, f.titleBar)
 	f.versionBtn = vb
-	vb:SetPoint("TOPLEFT", f.version, "TOPLEFT", -3, 4)
+	vb:SetPoint("TOPLEFT", f.titleIcon, "TOPLEFT", -3, 2)
 	vb:SetPoint("BOTTOMRIGHT", f.version, "BOTTOMRIGHT", 3, -4)
 	function vb:Light()
-		if self.over or (f.about and f.about:IsShown()) then f.version:SetTextColor(1, 0.82, 0)
-		else f.version:SetTextColor(0.5, 0.5, 0.5) end
+		local lit = (self.over or (f.about and f.about:IsShown())) and true or false
+		if lit == self.lit then return end
+		self.lit = lit
+		if lit then
+			-- the name's own color (the skin's may differ), for after
+			if titleText then self.titleColor = { titleText:GetTextColor() }; titleText:SetTextColor(1, 1, 1) end
+			f.version:SetTextColor(1, 1, 1)
+		else
+			if titleText and self.titleColor then titleText:SetTextColor(unpack(self.titleColor)) end
+			f.version:SetTextColor(0.5, 0.5, 0.5)
+		end
 	end
 	vb:Light()
+	-- it takes the mouse: the window still drags from there
+	vb:RegisterForDrag("LeftButton")
+	vb:SetScript("OnDragStart", function() f:StartMoving() end)
+	vb:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
 	vb:SetScript("OnEnter", function(self)
 		self.over = true
 		self:Light()
@@ -3367,10 +3381,10 @@ function ConfigUI.RefreshPreviews()
 end
 
 -------------------------------------------------------------------------------
--- The version panel: a click on the version in the title bar (or /prep
+-- The version panel: a click on the title or its version (or /prep
 -- about) opens it under the bar. What the addon is, and the contacts to copy
 -- (the game opens no browser). Closed by a click elsewhere, Escape, or the
--- version again.
+-- title again.
 -------------------------------------------------------------------------------
 local ABOUT_W, ABOUT_PAD, ABOUT_ICON = 340, 14, 18
 
@@ -3482,7 +3496,7 @@ local function CreateAbout(f)
 		f.versionBtn:Light()
 	end)
 	-- a click elsewhere, which still does what it does there; on the
-	-- version, its own click closes
+	-- title, its own click closes
 	a:SetScript("OnEvent", function(self)
 		if not self:IsMouseOver() and not f.versionBtn:IsMouseOver() then self:Hide() end
 	end)
