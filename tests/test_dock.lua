@@ -98,6 +98,78 @@ function RUN()
 	t.scripts.OnMouseWheel(t, 1); t.scripts.OnMouseWheel(t, 1)
 	check(select(2, Shown()):find("^.-1%-"), "back at the top, not beyond")
 
+	-- moved by the player: its height no longer follows its place
+	local natural = f:GetHeight()
+	AuctionHouseFrame.GetRight = function() return 800 end
+	AuctionHouseFrame.GetTop = function() return 900 end
+	t.GetLeft = function() return 804 end
+	local function MoveTo(top)
+		t.GetTop = function() return top end
+		t.scripts.OnDragStart(t); t.scripts.OnDragStop(t) -- dropped: redrawn
+		eq(f:GetHeight(), natural, "Craft or buy keeps its height, at " .. top)
+		return (Shown())
+	end
+	ns.Look().prepLines = 12
+	eq(MoveTo(1000), 12, "high on the screen: the lines set")
+	check(ns.settings.dockOffsets.auction, "its place kept")
+	eq(MoveTo(800), 12, "lower: the same lines, whatever the auction house's bottom")
+	local whole = t:GetHeight()
+	eq(MoveTo(whole + 4 + natural + 14), 12, "just fitting above the margin: the same still")
+	local low = whole + natural - 60
+	local fewer = MoveTo(low)
+	check(fewer < 12 and fewer >= 4, "near the bottom of the screen: fewer lines, " .. fewer)
+	check(low - t:GetHeight() - 4 - natural >= 10 - 0.5, "10 left under the two")
+	check(low - t:GetHeight() - 4 - natural < 10 + 20 + 6, "no more lines lost than needed")
+	-- without the window: the tracker alone, the same limit
+	f:Hide()
+	eq(MoveTo(low), 12, "the window closed: all the lines back")
+	fewer = MoveTo(whole - 40)
+	check(fewer < 12 and t:GetHeight() <= whole - 50 + 0.5, "alone near the bottom: fewer")
+	-- its default place again: the auction house's bottom counts again
+	ns.settings.dockOffsets = nil
+	ns.Look().prepLines = 0
+	t.GetTop = function() return 900 end
+	ns.TrackerUI.Place()
+	C.Open(ids[1], nil, true)
+	check((Shown()) < 20, "at its default place: within the auction house")
+
+	-- the layer: both over the bars and the frames, only while preparing at
+	-- the auction house; never changed in combat
+	local function Layers(want, msg)
+		eq(t:GetFrameStrata(), want, msg .. ": the tracker"); eq(f:GetFrameStrata(), want, msg .. ": Craft or buy")
+		eq(t.toplevel or false, want ~= "MEDIUM", msg .. ": raised by a click")
+	end
+	local level = t:GetFrameLevel()
+	Layers("HIGH", "at the auction house")
+	t:SetFrameLevel(level + 30) -- clicks raised it
+	AuctionHouseFrame:SetFrameStrata("DIALOG"); ns.TrackerUI.Refresh()
+	Layers("DIALOG", "an auction house higher")
+	AuctionHouseFrame:SetFrameStrata("FULLSCREEN_DIALOG"); ns.TrackerUI.Refresh()
+	Layers("DIALOG", "never over the menus")
+	AuctionHouseFrame:SetFrameStrata("MEDIUM"); ns.TrackerUI.Refresh()
+	Layers("HIGH", "a low auction house")
+	P.SetPreparing(nil); WOW.Advance(1)
+	Layers("MEDIUM", "no longer preparing")
+	eq(t:GetFrameLevel(), level, "its level back")
+	P.SetPreparing(p.id); WOW.Advance(1)
+	C.Open(ids[1], nil, false) -- not closed with the auction house
+	Layers("HIGH", "preparing again")
+	WOW.state.combat = true
+	AuctionHouseFrame:Hide(); WOW.Fire("AUCTION_HOUSE_CLOSED"); WOW.Advance(1)
+	Layers("HIGH", "closed in combat: unchanged")
+	WOW.state.combat = false
+	WOW.Fire("PLAYER_REGEN_ENABLED"); WOW.Advance(1)
+	Layers("MEDIUM", "after the fight")
+	MailFrame = CreateFrame("Frame", "MailFrame")
+	WOW.Fire("MAIL_SHOW"); WOW.Advance(1)
+	check(ns.TrackerUI.docked == MailFrame, "beside the mailbox")
+	Layers("MEDIUM", "at the mailbox")
+	MailFrame:Hide(); WOW.Fire("MAIL_CLOSED"); WOW.Advance(1)
+	Layers("MEDIUM", "anywhere else")
+	AuctionHouseFrame:Show(); WOW.Fire("AUCTION_HOUSE_SHOW"); WOW.Advance(1)
+	Layers("HIGH", "the auction house again")
+	C.Open(ids[1], nil, true)
+
 	-- dragged: where it is put, the tracker whole again
 	f.GetLeft = function() return 1300 end
 	f.GetTop = function() return 700 end

@@ -315,6 +315,7 @@ function TrackerUI.Create()
 		self:StopMovingOrSizing()
 		self.dragging = false
 		if TrackerUI.docked then TrackerUI.SaveDockOffset() else TrackerUI.SavePosition() end
+		TrackerUI.Refresh() -- near the bottom of the screen: fewer lines while preparing
 		if ns.RowClicks then ns.RowClicks.Update() end
 		if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
 	end)
@@ -525,6 +526,39 @@ function TrackerUI.SaveDockOffset()
 	TrackerUI.Place()
 end
 
+-- The layer of the tracker and of the Craft or buy window. Preparing at the
+-- auction house: at least its window's, over the other addons' bars and
+-- frames, under the menus and the tooltips; a click brings either to the
+-- front. Else their usual one. Never changed in combat (after it, then).
+local function SetLayer(frame, high, usual)
+	local want = high or usual
+	if frame:GetFrameStrata() ~= want then frame:SetFrameStrata(want) end
+	if high and not frame.raised then
+		frame.raised = { level = frame:GetFrameLevel(), parent = frame:GetParent() }
+		frame:SetToplevel(true)
+	elseif not high and frame.raised then
+		-- the clicks raised its level: back (another parent has set its own)
+		frame:SetToplevel(false)
+		if frame:GetParent() == frame.raised.parent then frame:SetFrameLevel(frame.raised.level) end
+		frame.raised = nil
+	end
+end
+
+function TrackerUI.SyncStrata()
+	local f = TrackerUI.frame
+	if not f or ns.InCombat() then return end
+	local dock, high = TrackerUI.docked, nil
+	local usual = (dock and dock:GetFrameStrata())
+		or (ns.settings.placement == "sheet" and CharacterFrame and CharacterFrame:GetFrameStrata()) or "MEDIUM"
+	if TrackerUI.auctionOpen and ns.Presets.Preparing() then
+		local over = dock == nil or usual == "BACKGROUND" or usual == "LOW" or usual == "MEDIUM" or usual == "HIGH"
+		high = over and "HIGH" or "DIALOG"
+	end
+	SetLayer(f, high, usual)
+	local craft = ns.CraftUI and ns.CraftUI.frame
+	if craft then SetLayer(craft, high, "MEDIUM") end
+end
+
 function TrackerUI.Place()
 	local f = TrackerUI.frame
 	if not f then return end
@@ -533,14 +567,12 @@ function TrackerUI.Place()
 	TrackerUI.docked = dock
 	if dock then
 		f:SetParent(UIParent)
-		f:SetFrameStrata(dock:GetFrameStrata() or "MEDIUM")
 		-- where it was dragged last beside this kind of window, else on its right
 		local off = (ns.settings.dockOffsets or {})[TrackerUI.DockKind(dock)]
 		f:SetPoint("TOPLEFT", dock, "TOPRIGHT", off and off[1] or 4, off and off[2] or 0)
 		TrackerUI.UpdateShown()
 	elseif ns.settings.placement == "sheet" and CharacterFrame then
 		f:SetParent(CharacterFrame)
-		f:SetFrameStrata(CharacterFrame:GetFrameStrata() or "MEDIUM")
 		if ns.Look().side == "left" then
 			f:SetPoint("TOPRIGHT", CharacterFrame, "TOPLEFT", -4, -2)
 		else
@@ -550,12 +582,12 @@ function TrackerUI.Place()
 		TrackerUI.UpdateShown()
 	else
 		f:SetParent(UIParent)
-		f:SetFrameStrata("MEDIUM")
 		local pos = ns.settings.trackerPos
 		if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
 		else f:SetPoint("CENTER", UIParent, "CENTER", 0, 0) end -- a new install: in sight, to move
 		TrackerUI.UpdateShown()
 	end
+	TrackerUI.SyncStrata()
 	if ns.RowClicks and not ns.InCombat() then ns.RowClicks.Update() end
 	if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
 end
@@ -801,24 +833,33 @@ local EMPTY = {
 	prepnone = { L["Nothing to keep: set the counts in the preset"], GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
 }
 
--- Preparing at the auction house with the Craft or buy window under the
--- tracker: the tracker's height left above the window, both going down a
--- little under the auction house, never off the screen (nil: no limit).
+-- Preparing at the auction house: the tracker's height left, above the Craft
+-- or buy window when it is under it (nil: no limit, the lines set in the
+-- settings). Moved by the player: whatever its place, only the bottom of the
+-- screen counts. At its default place, with that window: the two go down a
+-- little under the auction house at most.
 local AH_TABS = 30 -- the auction house's tabs, under its frame
 local AH_BELOW = 60 -- how far under those tabs the two may go
 local SCREEN_MARGIN = 10 -- kept free at the bottom of the screen
 function TrackerUI.PrepMaxHeight(f)
-	local craft = ns.CraftUI and ns.CraftUI.Docked()
-	if not craft or not ns.Auction.IsOpen() then return nil end
-	local ah = (AuctionHouseFrame and AuctionHouseFrame:IsShown() and AuctionHouseFrame)
-		or (AuctionFrame and AuctionFrame:IsShown() and AuctionFrame)
-	local top, bottom = tonumber(f:GetTop()), ah and tonumber(ah:GetBottom())
-	if not (top and bottom) then return nil end
-	local fs, cs = tonumber(f:GetEffectiveScale()) or 1, tonumber(craft:GetEffectiveScale()) or 1
-	local lowest = math.max((bottom - AH_TABS - AH_BELOW) * (tonumber(ah:GetEffectiveScale()) or 1),
-		SCREEN_MARGIN * (tonumber(UIParent:GetEffectiveScale()) or 1))
-	local room = top * fs - lowest - ((tonumber(craft:GetHeight()) or 0) + 6) * cs
-	return room / fs
+	if not ns.Auction.IsOpen() then return nil end
+	local craft, ah = ns.CraftUI and ns.CraftUI.Docked(), TrackerUI.docked
+	local moved = not ah or (ns.settings.dockOffsets or {}).auction ~= nil
+	if not moved and not craft then return nil end
+	-- held by its bottom (no auction house window to sit beside): its top
+	-- follows its height, nothing to measure from
+	if not ah and ns.Look().grow == "up" then return nil end
+	local top = tonumber(f:GetTop())
+	if not top then return nil end
+	local fs = tonumber(f:GetEffectiveScale()) or 1
+	local lowest = SCREEN_MARGIN * (tonumber(UIParent:GetEffectiveScale()) or 1)
+	if not moved then
+		local bottom = tonumber(ah:GetBottom())
+		if not bottom then return nil end
+		lowest = math.max(lowest, (bottom - AH_TABS - AH_BELOW) * (tonumber(ah:GetEffectiveScale()) or 1))
+	end
+	local under = craft and ((tonumber(craft:GetHeight()) or 0) + 6) * (tonumber(craft:GetEffectiveScale()) or 1) or 0
+	return (top * fs - lowest - under) / fs
 end
 
 -- The lines that fit maxH and maxLines (the header kept, a line saying how
@@ -1128,6 +1169,7 @@ function TrackerUI.Refresh()
 	if not f then return end
 	-- preparing started or stopped at the auction house
 	if (TrackerUI.Dock() or false) ~= (TrackerUI.docked or false) then TrackerUI.Place() end
+	TrackerUI.SyncStrata()
 	local p, how = ns.Presets.Active()
 	-- docked to a closed character sheet: nothing to draw
 	local parent = f:GetParent()
@@ -1383,6 +1425,7 @@ function TrackerUI.OnLogin()
 		if ns.Look().hideInCombat and ns.settings.placement == "float" then TrackerUI.frame:Hide() end
 	end)
 	ns.On("PLAYER_REGEN_ENABLED", function()
+		TrackerUI.SyncStrata() -- the auction house closed in the fight
 		if ns.settings.placement == "float" then TrackerUI.Refresh() end
 	end)
 	-- the auction house's window is shown once the event is handled

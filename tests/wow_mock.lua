@@ -198,6 +198,7 @@ local function NewObject(kind, name, parent)
 	function f:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
 	function f:SetFrameStrata(v) self.strata = v end
 	function f:GetFrameStrata() return self.strata or "MEDIUM" end
+	function f:SetToplevel(v) self.toplevel = v end
 	function f:SetFrameLevel(v) self.level = v end
 	function f:GetFrameLevel() return self.level or 1 end
 	function f:SetPoint(...) self.point = { ... }; self.points = self.points or {}; self.points[(...)] = self.point end

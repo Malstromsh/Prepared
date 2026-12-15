@@ -597,7 +597,8 @@ local function Create()
 			edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
 	end
 	f:SetSize(FREE_W, 100)
-	-- with the tracker, under the game's own windows
+	-- with the tracker, under the game's own windows; higher while preparing
+	-- at the auction house (TrackerUI.SyncStrata)
 	f:SetFrameStrata("MEDIUM")
 	f:SetClampedToScreen(true)
 	f:SetMovable(true)
