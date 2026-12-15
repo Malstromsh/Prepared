@@ -78,8 +78,17 @@ function RUN()
 	local n, more = Shown()
 	check(n < 20 and n >= 4, "the tracker keeps to the room left: " .. n .. " lines")
 	check(more and more:find("^.-1%-"), "says which are shown: " .. tostring(more))
-	check(t:GetHeight() + 4 + f:GetHeight() <= 500 + 30 + 0.5, "both within the auction house's height, its tabs under it")
-	check(t:GetHeight() + 4 + f:GetHeight() > 500 - 20 - 30, "using that room")
+	check(t:GetHeight() + 4 + f:GetHeight() <= 500 + 30 + 60 + 0.5, "both at most 60 under the auction house's tabs")
+	check(t:GetHeight() + 4 + f:GetHeight() > 500 + 30 + 60 - 20 - 6, "using that room")
+	-- near the bottom of the screen: 10 left free, whatever the house's place
+	AuctionHouseFrame.GetBottom = function() return 60 end
+	t.GetTop = function() return 560 end
+	ns.TrackerUI.Refresh()
+	check(t:GetHeight() + 4 + f:GetHeight() <= 550 + 0.5, "never off the screen, 10 left")
+	check(t:GetHeight() + 4 + f:GetHeight() > 550 - 20 - 6, "down to there")
+	AuctionHouseFrame.GetBottom = function() return 400 end
+	t.GetTop = function() return 900 end
+	ns.TrackerUI.Refresh()
 	check(t.scrollBar and t.scrollBar:IsShown(), "a scroll bar")
 	eq(t.scrollBar.point[4], t:GetWidth() - 10 - 2, "at the right edge, in the margin")
 	-- the mouse wheel: a line a notch
@@ -132,15 +141,17 @@ function RUN()
 	IsShiftKeyDown = function() return false end
 	-- totals rounded, a price of one to the copper
 	check(not f.totals.buy.text:find("Copper"), "a total without copper: " .. f.totals.buy.text)
-	check(f.each.right.text:find("Silver"), "a price of one to the silver at least")
+	check(f.buyPrice.text.text:find("Silver"), "a price of one to the silver at least")
 	-- buy against craft: one up and green, the other down and red
-	local e = f.each.right.text
+	for _, fs in ipairs({ f.buyPrice.text, f.craftPrice.text, f.totals[1], f.totals[2], f.totals[3] }) do
+		fs.GetStringWidth = function() return 60 end -- the coins as drawn
+	end
+	C.Refresh()
+	local e = f.buyPrice.text.text .. f.craftPrice.text.text
 	check(e:find("Arrow%-Up%-Up") and e:find("Arrow%-Down%-Up"), "both arrows on the price of one: " .. e)
 	check(e:find("66dd66") and e:find("ff5555"), "the cheaper green, the dearer red")
 	-- as prices: the cheaper down, green; the dearer up, red
 	check(e:find("Arrow%-Down%-Up[^|]*77:255:77|t|cff66dd66") and e:find("Arrow%-Up%-Up[^|]*255:77:77|t|cffff5555"), "down green, up red: " .. e)
-	for _, t in ipairs(f.totals) do t.GetStringWidth = function() return 60 end end -- the coins as drawn
-	C.Refresh()
 	local tb, tc = f.totals.buy.text, f.totals.craft.text
 	check((tb:find("Arrow%-Up") and tc:find("Arrow%-Down")) or (tb:find("Arrow%-Down") and tc:find("Arrow%-Up")), "the totals too: " .. tb .. " / " .. tc)
 	-- no longer preparing: no line, no tag

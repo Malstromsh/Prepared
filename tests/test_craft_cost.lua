@@ -124,11 +124,10 @@ function RUN()
 	---------------------------------------------------------------------------
 	C_Item.GetItemNameByID = function(id) return "Item " .. id end
 	Set({ [STONESCALE] = 600, [EEL] = 1000, [THORIUM_ORE] = 500 })
-	A.SetCraftMode(STONESHIELD, "all")
 	C.Open(STONESHIELD, 1)
 	local line = C.frame.reagents[1]
 	check(line.right.text:find("1 to buy"), "the odd oil: " .. line.right.text)
-	check(line.note.text:find("2 to make from bought Item " .. EEL), "the others: " .. line.note.text)
+	check(line.note.text:find("2 to make from bought |T.-|t Item " .. EEL), "the others: " .. line.note.text)
 
 	Set({ [TITANS] = 1000000, [GROMSBLOOD] = 1000, [STONESCALE] = 3000, [EEL] = 1000, [LOTUS] = 300000 })
 	local p = ns.Presets.New("Raid")
@@ -136,16 +135,12 @@ function RUN()
 	ns.Presets.Changed(); WOW.Advance(1)
 	local cost = A.PresetCost(p)
 	eq(cost.buff, 1000000, "the footer: the buying price")
-	eq(cost.lines[1].craft, 20 * 1000 + 6 * 3000 + 300000 + 500, "the craft, its oils bought")
-	A.SetCraftMode(TITANS, "all")
-	cost = A.PresetCost(p)
-	eq(cost.buff, 1000000, "the footer does not follow the way chosen")
-	eq(cost.lines[1].craft, C.Plan(TITANS, 1, "all").each, "the craft as in the window")
+	eq(cost.lines[1].craft, C.Plan(TITANS, 1).each, "the craft as in the window")
 	ns.ConfigUI.selected = p.id
 	local right
 	local add = GameTooltip.AddDoubleLine
 	GameTooltip.AddDoubleLine = function(_, l, r) if l:find(ns.Catalog.Name(TITANS), 1, true) then right = r end end
 	ns.ConfigUI.CostTooltip(WOW.Stub)
 	GameTooltip.AddDoubleLine = add
-	check(right and right:find("craft all " .. A.Money(323620), 1, true), "the tooltip says it: " .. tostring(right))
+	check(right and right:find("craft " .. A.Money(323620), 1, true), "the tooltip says it: " .. tostring(right))
 end

@@ -75,7 +75,7 @@ local function CreateRow(parent, i)
 			local lines = { { string.format(L["In bags: %d (keep %d)"], d.bags, d.want), 0.7, 0.7, 0.7 } }
 			for _, h in ipairs(d.how) do lines[#lines + 1] = { h[1], 1, 0.6, 0.2 } end
 			if ns.Auction.IsOpen() then
-				lines[#lines + 1] = { ns.CraftUI.Has(d.id) and ns.Auction.CraftMode(d.id) ~= "buy" and L["Click: search it and its reagents at the auction house, craft or buy"]
+				lines[#lines + 1] = { ns.CraftUI.Has(d.id) and not ns.Auction.Buying(d.id) and L["Click: search it and its reagents at the auction house, craft or buy"]
 					or L["Click: search it at the auction house"], 0.4, 0.87, 0.4 }
 			end
 			for _, l in ipairs(ns.Auction.CraftLines(d.id)) do lines[#lines + 1] = l end
@@ -802,9 +802,11 @@ local EMPTY = {
 }
 
 -- Preparing at the auction house with the Craft or buy window under the
--- tracker: the tracker's height left above the window, within the auction
--- house's height (nil: no limit).
+-- tracker: the tracker's height left above the window, both going down a
+-- little under the auction house, never off the screen (nil: no limit).
 local AH_TABS = 30 -- the auction house's tabs, under its frame
+local AH_BELOW = 60 -- how far under those tabs the two may go
+local SCREEN_MARGIN = 10 -- kept free at the bottom of the screen
 function TrackerUI.PrepMaxHeight(f)
 	local craft = ns.CraftUI and ns.CraftUI.Docked()
 	if not craft or not ns.Auction.IsOpen() then return nil end
@@ -813,8 +815,9 @@ function TrackerUI.PrepMaxHeight(f)
 	local top, bottom = tonumber(f:GetTop()), ah and tonumber(ah:GetBottom())
 	if not (top and bottom) then return nil end
 	local fs, cs = tonumber(f:GetEffectiveScale()) or 1, tonumber(craft:GetEffectiveScale()) or 1
-	-- down to the bottom of its tabs, under it
-	local room = top * fs - (bottom - AH_TABS) * (tonumber(ah:GetEffectiveScale()) or 1) - ((tonumber(craft:GetHeight()) or 0) + 6) * cs
+	local lowest = math.max((bottom - AH_TABS - AH_BELOW) * (tonumber(ah:GetEffectiveScale()) or 1),
+		SCREEN_MARGIN * (tonumber(UIParent:GetEffectiveScale()) or 1))
+	local room = top * fs - lowest - ((tonumber(craft:GetHeight()) or 0) + 6) * cs
 	return room / fs
 end
 

@@ -283,9 +283,9 @@ local function BuffLength(c)
 end
 
 -- { buff, death, hour (copper), lines = { { id, price, source, length,
--- staysOnDeath, craft, craftMode } }, unknown = { ids }, untradable = { ids }
--- }: what buying costs; craft: what crafting one would the way chosen for it
--- (nil when it is bought), for the tooltip only
+-- staysOnDeath, craft } }, unknown = { ids }, untradable = { ids } }: what
+-- buying costs; craft: what crafting one would (nil when the player buys
+-- it), for the tooltip only
 function Auction.PresetCost(p)
 	local out = { buff = 0, death = 0, hour = 0, lines = {}, unknown = {}, untradable = {} }
 	for _, e in ipairs(ns.Presets.Enabled(p)) do
@@ -307,10 +307,9 @@ function Auction.PresetCost(p)
 					out.buff = out.buff + price
 					if not stays then out.death = out.death + price end
 					out.hour = out.hour + price * 3600 / length
-					local mode = Auction.CraftMode(e.id)
-					local craft = source ~= "handin" and mode ~= "buy" and Auction.CraftCost(e.id, mode) or nil
+					local craft = source ~= "handin" and not Auction.Buying(e.id) and Auction.CraftCost(e.id) or nil
 					table.insert(out.lines, { id = e.id, price = price, source = source, length = length, stays = stays,
-						craft = craft and craft.each, craftMode = mode })
+						craft = craft and craft.each })
 				end
 			end
 		end
@@ -337,58 +336,41 @@ function Auction.FromVendor(id)
 end
 
 -- What the player does for a consumable, kept for each one (all characters):
--- "buy" (ready made), "craft" (its reagents bought ready made: the oil, not
--- the fish) or "all" (the cheaper of buying and making, at every level).
--- Until chosen: "craft" when one of its reagents is made itself (fewer
--- crafts), else "all" (the same thing then).
-function Auction.Layered(id)
-	local r = ns.RECIPES and ns.RECIPES[id]
-	for i = 1, r and #r[2] or 0, 2 do
-		if ns.RECIPES[r[2][i]] and not Auction.FromVendor(r[2][i]) then return true end
-	end
-	return false
-end
-
-local function DefaultMode(id) return Auction.Layered(id) and "craft" or "all" end
-
--- False: never sold (bound, conjured).
+-- crafts it unless told to buy it. False when it is never sold (bound).
 function Auction.CanBuy(id) return ns.Catalog.Tradable(id) ~= false end
-
-function Auction.CraftMode(id)
-	local mode = ns.settings.craftModes and ns.settings.craftModes[id]
-	if mode == "buy" and not Auction.CanBuy(id) then mode = nil end
-	return mode or DefaultMode(id)
+function Auction.Buying(id)
+	return ns.settings.craftBuy ~= nil and ns.settings.craftBuy[id] == true and Auction.CanBuy(id)
+end
+function Auction.SetBuying(id, buy)
+	local set = ns.settings.craftBuy or {}
+	set[id] = buy and true or nil
+	ns.settings.craftBuy = next(set) and set or nil
 end
 
-function Auction.SetCraftMode(id, mode)
-	local modes = ns.settings.craftModes or {}
-	modes[id] = mode ~= DefaultMode(id) and mode or nil
-	ns.settings.craftModes = next(modes) and modes or nil
+-- A reagent the player may make or buy ready made (the vendors' are bought).
+function Auction.Makeable(id)
+	return ns.RECIPES ~= nil and ns.RECIPES[id] ~= nil and not Auction.FromVendor(id)
 end
-
--- The way of crafting to compare with buying: the one chosen, the default
--- one when it is bought.
-function Auction.ReagentMode(id)
-	local mode = Auction.CraftMode(id)
-	return mode ~= "buy" and mode or DefaultMode(id)
-end
-
--- "craft 9s", "craft all 6s" (said only when it is not the same as craft).
-function Auction.CraftText(id, mode, money)
-	return (mode == "all" and Auction.Layered(id) and L["craft all %s"] or L["craft %s"]):format(money)
+-- The choice for such a reagent, kept for it in every recipe: "make", "buy",
+-- or nil (the cheaper).
+function Auction.ReagentWay(id) return ns.settings.reagentWays and ns.settings.reagentWays[id] or nil end
+function Auction.SetReagentWay(id, way)
+	local set = ns.settings.reagentWays or {}
+	set[id] = way
+	ns.settings.reagentWays = next(set) and set or nil
 end
 
 -- A reagent that is made itself (Blackmouth Oil from Oily Blackmouth): what
 -- making one costs, each of its own reagents bought or made in turn (the
 -- bomb's casing from bars, the bars from ore), or nil. path: the recipes
 -- being followed, so that none is followed twice; MAX_DEPTH recipes at most
--- (the deepest chain of Recipes.lua has 4), or path.max.
+-- (the deepest chain of Recipes.lua has 4).
 Auction.MAX_DEPTH = 6
 local ReagentPrice
 
 local function MadeCost(id, path)
 	local r = ns.RECIPES and ns.RECIPES[id]
-	if not r or path[id] or path.n >= (path.max or Auction.MAX_DEPTH) then return nil end
+	if not r or path[id] or path.n >= Auction.MAX_DEPTH then return nil end
 	path[id], path.n = true, path.n + 1
 	local total = 0
 	for i = 1, #r[2], 2 do
@@ -401,11 +383,14 @@ local function MadeCost(id, path)
 end
 function Auction.MadeCost(id) return MadeCost(id, { n = 0 }) end
 
--- A reagent's price: bought, or made when that is cheaper (the player
--- knows whether someone can make it); second value: true when made.
+-- A reagent's price: bought, or made when that is cheaper, unless the player
+-- chose; second value: true when made.
 function ReagentPrice(id, path)
-	local buy = Auction.UnitPrice(id)
+	local buy, way = Auction.UnitPrice(id), Auction.ReagentWay(id)
+	if way == "buy" then return buy, false end
 	local made = MadeCost(id, path)
+	-- (a recipe already being followed cannot be: bought)
+	if way == "make" and ns.RECIPES[id] and not path[id] and path.n < Auction.MAX_DEPTH then return made, true end
 	if made and (not buy or made < buy) then return made, true end
 	return buy, false
 end
@@ -413,14 +398,13 @@ function Auction.ReagentPrice(id) return ReagentPrice(id, { n = 0 }) end
 
 -- { each = copper for one (nil when a reagent has no price), made = made
 -- per craft, reagents = { { id, count, price, viaCraft } }, missing = {
--- ids without a price } }, or nil when no profession makes it. mode "craft":
--- the reagents bought ready made; else the cheaper at every level.
-function Auction.CraftCost(id, mode)
+-- ids without a price } }, or nil when no profession makes it.
+function Auction.CraftCost(id)
 	local r = ns.RECIPES and ns.RECIPES[id]
 	if not r then return nil end
 	local out = { made = r[3] or 1, reagents = {}, missing = {} }
 	local total = 0
-	local path = { n = 1, max = mode == "craft" and 1 or nil, [id] = true }
+	local path = { n = 1, [id] = true }
 	for i = 1, #r[2], 2 do
 		local reagent, count = r[2][i], r[2][i + 1]
 		local price, viaCraft = ReagentPrice(reagent, path)
@@ -432,11 +416,9 @@ function Auction.CraftCost(id, mode)
 end
 
 -- The tooltip lines of craft or buy ({ text, r, g, b, right }), empty when
--- no profession makes it or no price is known at all. Crafted the way
--- chosen for it.
+-- no profession makes it or no price is known at all.
 function Auction.CraftLines(id)
-	local mode = Auction.ReagentMode(id)
-	local craft = Auction.CraftCost(id, mode)
+	local craft = Auction.CraftCost(id)
 	if not craft then return {} end
 	local buy = Auction.UnitPrice(id)
 	local known = buy ~= nil
@@ -452,9 +434,7 @@ function Auction.CraftLines(id)
 		lines[#lines + 1] = { label, c[1], c[2], c[3], copper and Auction.Money(copper) or "?" }
 	end
 	Line(L["Buy"], buy, "buy")
-	local all = mode == "all" and Auction.Layered(id)
-	Line(craft.made > 1 and (all and L["Craft all (%d per craft)"] or L["Craft (%d per craft)"]):format(craft.made)
-		or (all and L["Craft all"] or L["Craft"]), craft.each, "craft")
+	Line(craft.made > 1 and L["Craft (%d per craft)"]:format(craft.made) or L["Craft"], craft.each, "craft")
 	if ns.RECIPES[id][4] then
 		lines[#lines + 1] = { L["Not crafted: a quest's hand-in, %d each time."]:format(craft.made), 0.6, 0.6, 0.6 }
 	end
@@ -474,7 +454,7 @@ function Auction.CraftLines(id)
 	local mine = math.min(buy or math.huge, craft.each or math.huge)
 	local bestId, bestPrice, bestCraft
 	for _, o in ipairs(ns.Catalog.SameBuff(id)) do
-		local oBuy, oCraft = Auction.UnitPrice(o), Auction.CraftCost(o, Auction.ReagentMode(o))
+		local oBuy, oCraft = Auction.UnitPrice(o), Auction.CraftCost(o)
 		oCraft = oCraft and oCraft.each
 		local price = math.min(oBuy or math.huge, oCraft or math.huge)
 		if price < mine and (not bestPrice or price < bestPrice) then
@@ -482,9 +462,8 @@ function Auction.CraftLines(id)
 		end
 	end
 	if bestId then
-		local money = Auction.Money(bestPrice)
-		local how = bestCraft and Auction.CraftText(bestId, Auction.ReagentMode(bestId), money) or L["buy %s"]:format(money)
-		lines[#lines + 1] = { L["Cheaper, same buff: %s (%s)"]:format(ns.Catalog.Name(bestId), how),
+		local how = bestCraft and L["craft %s"] or L["buy %s"]
+		lines[#lines + 1] = { L["Cheaper, same buff: %s (%s)"]:format(ns.Catalog.Name(bestId), how:format(Auction.Money(bestPrice))),
 			GREEN[1], GREEN[2], GREEN[3] }
 	end
 	return lines

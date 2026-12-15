@@ -1,10 +1,11 @@
 -- ShConsums - CraftUI
 -- "Craft or buy" for one consumable, in a window that stays open: its price
 -- against its reagents', how many the reagents you have make, and for a
--- count of your choosing (crafting in bulk) what buying it, crafting it and
--- crafting its reagents too cost at market prices, with how many crafts; the
--- way chosen (kept for each consumable: Auction.CraftMode) sets the reagents
--- listed, the searches and what you spend (only what you lack).
+-- count of your choosing (crafting in bulk) what buying costs, what crafting
+-- costs at market prices and what it costs you (only the reagents you lack).
+-- The player buys it or crafts it (Auction.Buying: a click on its price), and
+-- makes or buys each reagent that is made itself (Auction.ReagentWay: the
+-- hammer or the coin on its line); the rest follows.
 -- Your reagents: every character's bags, bank and mail through Syndicator
 -- (Baganator's), else this character's. Opened by a click on a line being
 -- prepared at the auction house (the item and its reagents searched), or
@@ -24,17 +25,10 @@ local GREEN, ORANGE, GREY, GOLD, RED = "66dd66", "ff9933", "999999", "ffd100", "
 -- text's middle)
 local UP = "|TInterface\\Buttons\\Arrow-Up-Up:12:12:0:3:16:16:0:16:0:16:255:77:77|t"
 local DOWN = "|TInterface\\Buttons\\Arrow-Down-Up:12:12:0:-3:16:16:0:16:0:16:77:255:77|t"
-local function Versus(which, cheaper, text)
+local function Versus(which, cheaper, text, plain)
 	if not cheaper then return text end
-	if cheaper == which then return DOWN .. W.Color(GREEN, text) end
-	return UP .. W.Color(RED, text)
-end
--- One price among several: the cheapest, the dearest, or between (as is).
-local function Ranked(price, low, high, text, plain)
-	if not price or low == high or (price > low and price < high) then return text end
-	local arrow, color = DOWN, GREEN
-	if price == high then arrow, color = UP, RED end
-	return (plain and "" or arrow) .. W.Color(color, text)
+	if cheaper == which then return (plain and "" or DOWN) .. W.Color(GREEN, text) end
+	return (plain and "" or UP) .. W.Color(RED, text)
 end
 -- One at a time: a flask, a unique one (R.O.I.D.S.), the Blasted Lands' buffs
 -- (more may be typed, for the next raids).
@@ -204,11 +198,13 @@ local function Buy(s, id, n)
 	return BuyCost(s, id, n)
 end
 
--- The recipe to follow for an item, unless already being followed (path) or
--- too deep (as Auction.MadeCost; path.max 1: no reagent made).
+-- The recipe to follow for an item, unless already being followed (path),
+-- too deep (as Auction.MadeCost) or a reagent the player buys ready made (not
+-- the consumable itself, where the path starts).
 local function Recipe(id, path)
 	local r = ns.RECIPES and ns.RECIPES[id]
-	if r and not path[id] and path.n < (path.max or ns.Auction.MAX_DEPTH) then return r, r[3] or 1 end
+	if path.n > 0 and ns.Auction.ReagentWay(id) == "buy" then return nil end
+	if r and not path[id] and path.n < ns.Auction.MAX_DEPTH then return r, r[3] or 1 end
 end
 
 -- What a recipe's crafts still need once the reagents you have are taken:
@@ -255,13 +251,14 @@ local Craft
 
 -- Gets n of an item the cheapest way: from the store, made from what it
 -- holds, then bought, made from bought reagents, or both (whole crafts, the
--- rest bought). Returns the cost and how: { fromRaw, rawCost, crafted,
+-- rest bought); only made when the player chose so. Returns the cost and how: { fromRaw, rawCost, crafted,
 -- craftCost, bought, buyCost, from = { ids bought to make it } }.
 local function Obtain(s, id, n, path)
 	local how = { fromRaw = 0, rawCost = 0, crafted = 0, craftCost = 0, bought = 0, buyCost = 0, from = {} }
 	n = Take(s, id, n)
 	if n <= 0 then return 0, how end
 	local r, made = Recipe(id, path)
+	local make = r and ns.Auction.ReagentWay(id) == "make"
 	if r then
 		-- from what you have: only the vendor's part is paid
 		local crafts = MostCrafts(s, id, math.ceil(n / made), path)
@@ -269,7 +266,7 @@ local function Obtain(s, id, n, path)
 			local got = math.min(n, crafts * made)
 			local trial = CopyStore(s)
 			local cost = Craft(trial, id, crafts, got, path)
-			if cost <= BuyCost(s, id, got) then
+			if make or cost <= BuyCost(s, id, got) then
 				Adopt(s, trial)
 				how.fromRaw, how.rawCost = got, cost
 				n = n - got
@@ -279,13 +276,13 @@ local function Obtain(s, id, n, path)
 	if n > 0 then
 		local best, bestCost, bestMade, bestCraft = nil, BuyCost(s, id, n), 0, 0
 		local full, whole = r and math.ceil(n / made) or 0, r and math.floor(n / made) or 0
-		for _, crafts in ipairs(full == whole and { full } or { full, whole }) do
+		for _, crafts in ipairs((make or full == whole) and { full } or { full, whole }) do
 			if crafts > 0 then
 				local got = math.min(n, crafts * made)
 				local trial = CopyStore(s)
 				local cost = Craft(trial, id, crafts, got, path)
 				local total = cost + BuyCost(s, id, n - got)
-				if total < bestCost then best, bestCost, bestMade, bestCraft = trial, total, got, cost end
+				if make or total < bestCost then best, bestCost, bestMade, bestCraft = trial, total, got, cost end
 			end
 		end
 		if best then
@@ -320,13 +317,11 @@ end
 
 -- How many of an item what you have makes (the vendors' reagents never run
 -- out), and the reagent that runs out first; nil when all come from vendors.
--- mode "craft": from its own reagents only, none of them made.
 local MOST = 65536
-local function NewPath(mode) return { n = 0, max = mode == "craft" and 1 or nil } end
-function CraftUI.CanMake(id, mode)
+function CraftUI.CanMake(id)
 	local r = ns.RECIPES and ns.RECIPES[id]
 	if not r then return nil end
-	local s, path = NewStore(true), NewPath(mode)
+	local s, path = NewStore(true), { n = 0 }
 	local high = 1
 	while high < MOST and CanCraft(CopyStore(s), id, high, path) do high = high * 2 end
 	if high >= MOST then return nil end
@@ -335,43 +330,43 @@ function CraftUI.CanMake(id, mode)
 	return crafts * (r[3] or 1), limit
 end
 
--- For count of a consumable, in whole crafts, the way given (mode "craft":
--- its reagents bought ready made; "buy": bought itself; else the cheaper at
--- every level): { crafts (of it), allCrafts (its reagents' too, with what
--- you have), buy, market (all the reagents paid), pocket (only what you lack: the sum of the lines' spend;
+-- For count of a consumable, in whole crafts: { crafts (of it), allCrafts
+-- (its reagents' too, with what you have), buy, market (all the
+-- reagents paid), pocket (only what you lack: the sum of the lines' spend;
 -- copper, nil when a price is missing), reagents = { { id, need, have,
 -- fromRaw (made from what you have), rawCost, crafted (made from bought
 -- ones: from), craftCost, bought, buyCost, toBuy (crafted + bought), spend,
--- price (of one), vendor } }, shopping = { { id, quantity, vendor } } (what
+-- price (of one), vendor, way ("make" or "buy", a reagent made itself
+-- only) } }, shopping = { { id, quantity, vendor } } (what
 -- is really bought, the fish rather than the oil), canMake, limit
 -- (CraftUI.CanMake), all (counts from every character) }, or nil without a
 -- recipe.
-function CraftUI.Plan(id, count, mode)
-	local craft = ns.Auction.CraftCost(id, mode)
+function CraftUI.Plan(id, count)
+	local craft = ns.Auction.CraftCost(id)
 	if not craft then return nil end
-	if mode == "buy" then
-		local price = ns.Auction.UnitPrice(id)
-		local cost = price and price * count
-		return { count = count, made = craft.made, crafts = 0, allCrafts = 0, buy = cost, pocket = cost, buyEach = price,
-			reagents = {}, shopping = { { id = id, quantity = count } }, all = false }
-	end
 	local function Known(cost) return cost < NONE and cost or nil end
 	local out = { count = count, made = craft.made, crafts = math.ceil(count / craft.made), reagents = {}, shopping = {}, all = false }
 	local buy = ns.Auction.UnitPrice(id)
 	out.buy = buy and buy * count
 	out.each, out.buyEach = craft.each, buy
-	out.canMake, out.limit = CraftUI.CanMake(id, mode)
+	out.canMake, out.limit = CraftUI.CanMake(id)
 	local wanted = out.crafts * out.made
-	out.market = Known(Craft(NewStore(false), id, out.crafts, wanted, NewPath(mode)))
+	out.market = Known(Craft(NewStore(false), id, out.crafts, wanted, { n = 0 }))
 	local s, lines = NewStore(true), {}
-	out.pocket = Known(Craft(s, id, out.crafts, wanted, NewPath(mode), lines))
+	out.pocket = Known(Craft(s, id, out.crafts, wanted, { n = 0 }, lines))
 	out.allCrafts = s.crafts
 	for i, r in ipairs(craft.reagents) do
 		local have, all = CraftUI.Owned(r.id)
 		out.all = out.all or all
 		local how = lines[i].how
+		local way
+		if ns.Auction.Makeable(r.id) then
+			-- chosen, else as it goes: made at least in part; all there: the cheaper
+			way = ns.Auction.ReagentWay(r.id) or (how.fromRaw + how.crafted > 0 and "make") or (how.bought > 0 and "buy")
+				or (r.viaCraft and "make" or "buy")
+		end
 		table.insert(out.reagents, { id = r.id, per = r.count, need = r.count * out.crafts, have = have, price = r.price,
-			vendor = ns.Auction.FromVendor(r.id), spend = Known(lines[i].cost),
+			vendor = ns.Auction.FromVendor(r.id), way = way, spend = Known(lines[i].cost),
 			fromRaw = how.fromRaw, rawCost = Known(how.rawCost), crafted = how.crafted, craftCost = Known(how.craftCost),
 			bought = how.bought, buyCost = Known(how.buyCost), toBuy = how.crafted + how.bought, from = how.from })
 	end
@@ -379,6 +374,16 @@ function CraftUI.Plan(id, count, mode)
 		table.insert(out.shopping, { id = b, quantity = s.buy[b], vendor = ns.Auction.FromVendor(b) })
 	end
 	return out
+end
+
+-- The same plan, had the player chosen that way for a reagent.
+function CraftUI.PlanWith(id, count, reagent, way)
+	local chosen = ns.Auction.ReagentWay(reagent)
+	ns.Auction.SetReagentWay(reagent, way)
+	local ok, plan = pcall(CraftUI.Plan, id, count)
+	ns.Auction.SetReagentWay(reagent, chosen)
+	if not ok then error(plan, 0) end
+	return plan
 end
 
 -------------------------------------------------------------------------------
@@ -395,13 +400,11 @@ local function Total(copper) return copper and ns.Auction.ShortMoney(copper) or 
 local PAD, LH, FREE_W, MIN_W = 10, 15, 330, 300
 local COL_GAP, NOTE_INDENT = 12, 18 -- between two columns; a note under its reagent
 
--- What one consumable costs each way, and what you can make (crafted the way
--- chosen for it): the lines of "Same buff". { id, buy, craft, canMake } (nil
--- when unknown).
+-- What one consumable costs each way, and what you can make: the lines of
+-- "Same buff". { id, buy, craft, canMake } (nil when unknown).
 function CraftUI.Compare(id)
-	local mode = ns.Auction.ReagentMode(id)
-	local craft = ns.Auction.CraftCost(id, mode)
-	return { id = id, buy = ns.Auction.UnitPrice(id), craft = craft and craft.each, canMake = (CraftUI.CanMake(id, mode)) }
+	local craft = ns.Auction.CraftCost(id)
+	return { id = id, buy = ns.Auction.UnitPrice(id), craft = craft and craft.each, canMake = (CraftUI.CanMake(id)) }
 end
 
 -- The consumable and the foods giving the same, by name.
@@ -433,9 +436,10 @@ local function SetLine(line, left, right)
 	line.right:SetShown(right ~= nil)
 end
 
-local function Place(f, line, y)
+-- inset: room kept on the right (the reagents' hammers and coins)
+local function Place(f, line, y, inset)
 	line.right:ClearAllPoints()
-	line.right:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, y)
+	line.right:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD - (inset or 0), y)
 	line.left:ClearAllPoints()
 	line.left:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y)
 	-- a long left text cut short rather than under the right one
@@ -491,54 +495,97 @@ local function SameRow(f, i)
 	return b
 end
 
-local function SmallFonts(b)
+local function SmallButton(f, text, width)
+	local b = W.Button(f, text, width, 18)
 	if b.SetNormalFontObject then b:SetNormalFontObject("GameFontNormalSmall") end
 	if b.SetHighlightFontObject then b:SetHighlightFontObject("GameFontHighlightSmall") end
 	if b.SetDisabledFontObject then b:SetDisabledFontObject("GameFontDisableSmall") end
 	return b
 end
 
-local function SmallButton(f, text, width) return SmallFonts(W.Button(f, text, width, 18)) end
-
-local COUNT_W = 44
+local COUNT_W, WAY_W = 44, 18 -- the quantity's box; a hammer or a coin with its gap
 local function CraftsText(n) return n == 1 and L["1 craft"] or L["%d crafts"]:format(n) end
 
--- Over the selector: the three ways, their price, their crafts.
-local function ChoiceTooltip(owner)
-	local f = CraftUI.frame
-	local plans = f.plans
-	if not plans then return end
-	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-	GameTooltip:SetText(L["Buy or craft it"])
-	local function Way(label, price, plan, text)
-		GameTooltip:AddLine(" ")
-		local right = Total(price)
-		if plan ~= plans.buy then right = right .. "  ·  " .. CraftsText(plan.allCrafts) end
-		GameTooltip:AddDoubleLine(label, right, 1, 0.82, 0, 1, 1, 1)
-		GameTooltip:AddLine(text, 0.7, 0.7, 0.7, true)
-		if plan ~= plans.buy then GameTooltip:AddLine(L["you spend %s"]:format(Total(plan.pocket)), 1, 1, 1) end
+-- A price of the top line, clicked to choose it: lit when chosen, dim else.
+local function PriceButton(f, buying)
+	local b = CreateFrame("Button", nil, f)
+	b:SetHeight(LH + 2)
+	b.glow = b:CreateTexture(nil, "BACKGROUND")
+	b.glow:SetAllPoints()
+	b.glow:SetColorTexture(1, 0.82, 0, 0.18)
+	b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	b.text = Text(b)
+	b.text:SetPoint("LEFT", b, "LEFT", 4, 0)
+	b:SetScript("OnClick", function()
+		if buying and not ns.Auction.CanBuy(f.id) then return end
+		ns.Auction.SetBuying(f.id, buying)
+		CraftUI.Refresh()
+	end)
+	b:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText(buying and L["Buy it ready made"] or L["Craft it"])
+		if buying and not ns.Auction.CanBuy(f.id) then
+			GameTooltip:AddLine(L["Never sold: it cannot be bought."], 1, 0.6, 0.2, true)
+		elseif ns.Auction.Buying(f.id) == buying then
+			GameTooltip:AddLine(L["Chosen for this consumable."], 1, 0.82, 0, true)
+		else
+			GameTooltip:AddLine(L["Click: choose it. Kept for this consumable."], 0.4, 0.87, 0.4, true)
+		end
+		if not buying then
+			GameTooltip:AddLine(L["The crafts: its own and its reagents', for the quantity, with what you have."], 0.7, 0.7, 0.7, true)
+		end
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	return b
+end
+
+-- The end of a reagent's line, when it is made itself: the hammer (made) or
+-- the coin (bought ready made).
+local WAY_ICON = { make = "Interface\\Icons\\INV_Hammer_20", buy = "Interface\\Icons\\INV_Misc_Coin_01" }
+local function WayTooltip(self)
+	local f, id = CraftUI.frame, self.id
+	local count = tonumber(f.count:GetText()) or 0
+	local made, bought = CraftUI.PlanWith(f.id, count, id, "make"), CraftUI.PlanWith(f.id, count, id, "buy")
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	GameTooltip:SetText(ns.Catalog.Name(id))
+	local function Way(way, label, price)
+		local c = self.way == way and { 1, 0.82, 0 } or { 0.6, 0.6, 0.6 }
+		GameTooltip:AddDoubleLine(label, L["%s each"]:format(Money(price)), c[1], c[2], c[3], 1, 1, 1)
 	end
-	Way(L["Buy"], plans.buy.buy, plans.buy, ns.Auction.CanBuy(f.id) and L["Bought ready made."] or L["Never sold: it cannot be bought."])
-	Way(L["Craft"], plans.craft.market, plans.craft, L["Crafted, its reagents bought ready made."])
-	Way(L["Craft all"], plans.all.market, plans.all, ns.Auction.Layered(f.id)
-		and L["Crafted, its reagents made too when that is cheaper, at every level."] or L["None of its reagents is made itself: the same as Craft."])
+	Way("make", L["Made (the hammer)"], ns.Auction.MadeCost(id))
+	Way("buy", L["Bought ready made (the coin)"], ns.Auction.UnitPrice(id))
+	local saved = made.allCrafts - bought.allCrafts
+	if saved > 0 then
+		GameTooltip:AddLine(saved == 1 and L["Bought: 1 craft less"] or L["Bought: %d crafts less"]:format(saved), 1, 1, 1)
+	end
 	GameTooltip:AddLine(" ")
-	GameTooltip:AddLine(L["Prices: all the reagents bought. Crafts and what you spend: with what you have."], 0.6, 0.6, 0.6, true)
-	GameTooltip:AddLine(L["Kept for this consumable."], 0.6, 0.6, 0.6)
+	local chosen = ns.Auction.ReagentWay(id)
+	GameTooltip:AddLine(chosen and L["Your choice, in every recipe."] or L["The cheaper, until you choose."], 0.7, 0.7, 0.7, true)
+	GameTooltip:AddLine(self.way == "make" and L["Click: buy it ready made."] or L["Click: make it."], 0.4, 0.87, 0.4)
+	if chosen then GameTooltip:AddLine(L["Right-click: the cheaper again."], 0.4, 0.87, 0.4) end
 	GameTooltip:Show()
 end
 
--- The quantity's right-click: all that what you have makes (crafting only).
-function CraftUI.CountMenu(_, root)
-	local f = CraftUI.frame
-	local plan = f.plans and f.plans[ns.Auction.CraftMode(f.id)]
-	local most = plan and plan.canMake or 0
-	local b = root:CreateButton(L["All I can make (%d)"]:format(most), function()
-		if most <= 0 then return end
-		f.count:SetText(tostring(most))
+local function WayButton(f)
+	local b = CreateFrame("Button", nil, f)
+	b:SetSize(14, 14)
+	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	b.icon = b:CreateTexture(nil, "ARTWORK")
+	b.icon:SetAllPoints()
+	b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	b:SetScript("OnClick", function(self, button)
+		local way = self.way == "make" and "buy" or "make"
+		if button == "RightButton" then way = nil end
+		ns.Auction.SetReagentWay(self.id, way)
 		CraftUI.Refresh()
+		if self:IsShown() then WayTooltip(self) end
 	end)
-	if b and b.SetEnabled then b:SetEnabled(most > 0) end
+	b:SetScript("OnEnter", WayTooltip)
+	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	b:Hide()
+	return b
 end
 
 local function Create()
@@ -598,8 +645,10 @@ local function Create()
 	end)
 	f.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-	-- one of it: bought, crafted; what you can make
-	f.each = Line(f)
+	-- one of it: bought, crafted (a click chooses); what you can make
+	f.each = Text(f)
+	f.each:SetText(L["Each"])
+	f.buyPrice, f.craftPrice = PriceButton(f, true), PriceButton(f, false)
 	f.canMake = Line(f, "GameFontDisableSmall")
 
 	-- the foods giving the same: which one to buy or craft
@@ -617,6 +666,7 @@ local function Create()
 	f.countLabel:SetText(L["Quantity"])
 	f.count = ns.Skin.Track("editbox", CreateFrame("EditBox", nil, f, "InputBoxTemplate"))
 	f.count:SetSize(COUNT_W, 18)
+	f.count:SetPoint("LEFT", f.countLabel, "RIGHT", 10, 0)
 	f.count:SetJustifyH("CENTER")
 	f.count:SetAutoFocus(false)
 	f.count:SetNumeric(true)
@@ -637,40 +687,36 @@ local function Create()
 		self:SetText(tostring(math.max(1, now + delta * crafts) * made))
 		CraftUI.Refresh()
 	end)
-	f.count:SetScript("OnMouseUp", function(self, button)
-		if button == "RightButton" and ns.Auction.CraftMode(f.id) ~= "buy" then W.OpenMenu(self, CraftUI.CountMenu) end
-	end)
 	f.count:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(L["Quantity"])
 		GameTooltip:AddLine(L["Mouse wheel: a craft more or less, 10 with Shift."], 1, 1, 1, true)
-		if ns.Auction.CraftMode(f.id) ~= "buy" then GameTooltip:AddLine(L["Right-click: all I can make."], 1, 1, 1, true) end
 		GameTooltip:Show()
 	end)
 	f.count:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	-- what the player does: all that is under it follows
-	f.choice = W.Segmented(f, { { key = "buy", label = L["Buy"] }, { key = "craft", label = L["Craft"] }, { key = "all", label = L["Craft all"] } },
-		180, 18, function(mode)
-			ns.Auction.SetCraftMode(f.id, mode)
+	f.max = SmallButton(f, L["All I can make"], 50)
+	f.max:SetPoint("LEFT", f.count, "RIGHT", 8, 0)
+	f.max:SetScript("OnClick", function()
+		local most = f.id and CraftUI.CanMake(f.id)
+		if most and most > 0 then
+			f.count:SetText(tostring(most))
 			CraftUI.Refresh()
-		end)
-	for _, b in ipairs(f.choice.buttons) do
-		SmallFonts(b)
-		if b.SetMotionScriptsWhileDisabled then b:SetMotionScriptsWhileDisabled(true) end
-		b:SetScript("OnEnter", ChoiceTooltip)
-		b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	end
-	-- for that count, each way: its price on the market, its crafts
-	f.totHead, f.totals, f.crafts = {}, {}, {}
-	for j, text in ipairs({ L["Buy"], L["Craft"], L["Craft all"] }) do
+		end
+	end)
+	f.max:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(L["All I can make (%d)"]:format(f.id and CraftUI.CanMake(f.id) or 0))
+		GameTooltip:Show()
+	end)
+	f.max:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- for that count: buying, crafting at market prices, what you spend
+	f.totHead, f.totals = {}, {}
+	for j, text in ipairs({ L["Buy"], L["Craft"], L["You spend"] }) do
 		f.totHead[j] = Text(f, "GameFontDisableSmall", "RIGHT")
-		f.totHead[j]:SetText(text)
+		f.totHead[j]:SetText(j == 3 and W.Color(GOLD, text) or text)
 		f.totals[j] = Text(f, "GameFontHighlightSmall", "RIGHT")
-		f.crafts[j] = Text(f, "GameFontDisableSmall", "RIGHT")
 	end
-	-- the way chosen: what you spend
-	f.spend = Line(f, "GameFontNormalSmall")
-	f.totals.buy, f.totals.craft, f.totals.all, f.totals.pocket = f.totals[1], f.totals[2], f.totals[3], f.spend.right
+	f.totals.buy, f.totals.craft, f.totals.pocket = f.totals[1], f.totals[2], f.totals[3]
 
 	f.reagents = {}
 	for i = 1, MAX_REAGENTS do
@@ -685,6 +731,7 @@ local function Create()
 		line.hit:EnableMouse(true)
 		line.hit:SetScript("OnEnter", function(self) if self.id then CraftUI.WhereTooltip(self, self.id) end end)
 		line.hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		line.way = WayButton(f)
 		f.reagents[i] = line
 	end
 
@@ -806,85 +853,58 @@ local function DrawSameBuff(f, y, width)
 	return y - 6
 end
 
--- Where the three ways' columns end: a third of the width each, or as wide
--- as their texts ask; nil when they do not fit.
-local function WaysColumns(f, width)
+-- Each   [buy 13s] [craft 9s · 60 crafts]: the one chosen lit. Rounded, then
+-- without its label, then without the arrows when the width runs out.
+local function DrawPrices(f, y, width, plan, buying)
+	local cheaper = Cheaper(plan.buyEach, plan.each)
+	local function Fits(money, label, plain)
+		f.buyPrice.text:SetText(Versus("buy", cheaper, L["buy %s"]:format(money(plan.buyEach)), plain))
+		f.craftPrice.text:SetText(Versus("craft", cheaper, L["craft %s"]:format(money(plan.each)), plain)
+			.. " · " .. CraftsText(plan.allCrafts))
+		local w = 4
+		for _, b in ipairs({ f.buyPrice, f.craftPrice }) do
+			b:SetWidth(W.TextWidth(b.text) + 8)
+			w = w + b:GetWidth()
+		end
+		f.each:SetShown(label)
+		return (label and W.TextWidth(f.each) + 8 or 0) + w <= width - 2 * PAD
+	end
+	local _ = Fits(Money, true) or Fits(Total, true) or Fits(Total, false) or Fits(Total, false, true)
+	f.each:ClearAllPoints()
+	f.each:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y)
+	f.craftPrice:ClearAllPoints()
+	f.craftPrice:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, y + 2)
+	f.buyPrice:ClearAllPoints()
+	f.buyPrice:SetPoint("TOPRIGHT", f.craftPrice, "TOPLEFT", -4, 0)
+	for b, on in pairs({ [f.buyPrice] = buying, [f.craftPrice] = not buying }) do
+		b.glow:SetShown(on)
+		b.text:SetAlpha(on and 1 or 0.45)
+	end
+	return y - LH - 2
+end
+
+-- Where the three totals' columns end: a third of the width each, or as wide
+-- as their texts ask.
+local function TotalColumns(f, width)
 	local room, w, sum, fits = width - 2 * PAD, {}, 0, true
 	for j = 1, 3 do
-		w[j] = math.max(W.TextWidth(f.totHead[j]), W.TextWidth(f.totals[j]), W.TextWidth(f.crafts[j]))
+		w[j] = math.max(W.TextWidth(f.totHead[j]), W.TextWidth(f.totals[j]))
 		sum = sum + w[j]
 		fits = fits and w[j] <= room / 3 - COL_GAP
 	end
-	if fits then return PAD + room / 3, PAD + 2 * room / 3, width - PAD end
 	local free = (room - sum - 2 * COL_GAP) / 3
-	if free < 0 then return nil end
+	if fits or free < 0 then return free >= 0, PAD + room / 3, PAD + 2 * room / 3, width - PAD end
 	local first = PAD + w[1] + free
-	return first, first + COL_GAP + w[2] + free, width - PAD
-end
-
--- The three ways for the count, from y down: prices, crafts; returns the y
--- under them.
-local function DrawWays(f, y, width)
-	local plans = f.plans
-	local prices = { plans.buy.buy or false, plans.craft.market or false, plans.all.market or false }
-	local low, high
-	for _, p in ipairs(prices) do
-		if p then low, high = math.min(low or p, p), math.max(high or p, p) end
-	end
-	local function Prices(plain)
-		for j, p in ipairs(prices) do f.totals[j]:SetText(Ranked(p, low, high, Total(p or nil), plain)) end
-	end
-	Prices(false)
-	f.crafts[1]:SetText("")
-	f.crafts[2]:SetText(CraftsText(plans.craft.allCrafts))
-	f.crafts[3]:SetText(CraftsText(plans.all.allCrafts))
-	local x1, x2, x3 = WaysColumns(f, width)
-	if not x1 then
-		-- too narrow: the colors alone say which is the cheapest
-		Prices(true)
-		x1, x2, x3 = WaysColumns(f, width)
-		if not x1 then x1, x2, x3 = PAD + (width - 2 * PAD) / 3, PAD + 2 * (width - 2 * PAD) / 3, width - PAD end
-	end
-	PlaceColumns(f, f.totHead, y, x1, x2, x3)
-	PlaceColumns(f, f.totals, y - LH + 2, x1, x2, x3)
-	PlaceColumns(f, f.crafts, y - 2 * LH + 2, x1, x2, x3)
-	return y - 3 * LH
-end
-
--- Quantity [n] [Buy | Craft | Craft all], on one line whatever the font:
--- without its label when the three do not fit beside it.
-local function DrawChoice(f, y, width, mode)
-	f.choice:SetValue(mode)
-	local canBuy = ns.Auction.CanBuy(f.id)
-	f.choice.buy:SetEnabled(canBuy)
-	f.choice.buy:SetAlpha(canBuy and 1 or 0.5)
-	local x = PAD + W.TextWidth(f.countLabel) + 10
-	local labelled = f.choice:Fit(width - PAD - (x + COUNT_W + 8))
-	if not labelled then
-		x = PAD + 6 -- the box's art starts a little before it
-		f.choice:Fit(width - PAD - (x + COUNT_W + 8), true)
-	end
-	f.countLabel:SetShown(labelled)
-	f.countLabel:ClearAllPoints()
-	f.countLabel:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y - 3)
-	f.count:ClearAllPoints()
-	f.count:SetPoint("TOPLEFT", f, "TOPLEFT", x, y)
-	f.choice:ClearAllPoints()
-	f.choice:SetPoint("TOPLEFT", f, "TOPLEFT", x + COUNT_W + 8, y)
-	return y - 22
+	return true, first, first + COL_GAP + w[2] + free, width - PAD
 end
 
 function CraftUI.Draw(f)
 	local n = tonumber(f.count:GetText()) or 0
-	if not CraftUI.Has(f.id) then return end
-	local mode, craftMode = ns.Auction.CraftMode(f.id), ns.Auction.ReagentMode(f.id)
-	local buying = mode == "buy"
-	-- the three ways, compared; the same plan twice when no reagent is made
-	local all = CraftUI.Plan(f.id, n, "all")
-	f.plans = { buy = CraftUI.Plan(f.id, n, "buy"), all = all, craft = ns.Auction.Layered(f.id) and CraftUI.Plan(f.id, n, "craft") or all }
-	local plan, crafted = f.plans[mode], f.plans[craftMode]
+	local plan = CraftUI.Plan(f.id, n)
+	if not plan then return end
 	local recipe = ns.RECIPES[f.id]
 	local width = f:GetWidth() or FREE_W
+	local buying = ns.Auction.Buying(f.id)
 	ns.TrackerUI.PaintLike(f)
 
 	-- the title: the consumable; Prepared, the feature, the prices' age
@@ -895,46 +915,51 @@ function CraftUI.Draw(f)
 	local y = -PAD - 14 - 14 - 6
 
 	-- one: bought, crafted (the cheaper green, the dearer red)
-	local cheaper = Cheaper(crafted.buyEach, crafted.each)
-	local function Each(money, way)
-		SetLine(f.each, L["Each"], Versus("buy", cheaper, L["buy %s"]:format(money(crafted.buyEach))) .. W.Color(GREY, "  ·  ")
-			.. Versus("craft", cheaper, ns.Auction.CraftText(f.id, way, money(crafted.each))))
-	end
-	local function TooLong() return W.TextWidth(f.each.left) + 8 + W.TextWidth(f.each.right) > width - 2 * PAD end
-	Each(Money, craftMode)
-	-- too long with the copper: rounded, then "craft" for both ways
-	if TooLong() then Each(Total, craftMode) end
-	if TooLong() then Each(Total, "craft") end
-	Place(f, f.each, y)
-	y = y - LH
+	y = DrawPrices(f, y, width, plan, buying)
 	-- what you can make with what you have; a quest's hand-in, several a craft
-	if buying then
-		SetLine(f.canMake, nil, nil)
-	else
-		local can = plan.canMake and L["You can make %d (%s runs out first)"]:format(plan.canMake, ns.Catalog.Name(plan.limit))
-			or L["Its reagents are sold by vendors."]
-		if recipe[4] then
-			can = can .. " · " .. L["a quest's hand-in, %d each time"]:format(plan.made)
-		elseif plan.made > 1 then
-			can = can .. " · " .. L["%d per craft"]:format(plan.made)
-		end
-		SetLine(f.canMake, can)
+	local can = plan.canMake and L["You can make %d (%s runs out first)"]:format(plan.canMake, ns.Catalog.Name(plan.limit))
+		or L["Its reagents are sold by vendors."]
+	if recipe[4] then
+		can = can .. " · " .. L["a quest's hand-in, %d each time"]:format(plan.made)
+	elseif plan.made > 1 then
+		can = can .. " · " .. L["%d per craft"]:format(plan.made)
+	end
+	SetLine(f.canMake, not buying and can or nil)
+	if not buying then
 		Place(f, f.canMake, y)
 		y = y - LH
 	end
 	y = DrawSameBuff(f, y - 6, width)
 
-	-- the count and what the player does; each way's price and crafts; what
-	-- the one chosen costs
-	y = DrawChoice(f, y, width, mode)
-	y = DrawWays(f, y, width)
-	SetLine(f.spend, L["You spend"], W.Color(GOLD, Total(plan.pocket)))
-	Place(f, f.spend, y)
+	-- the count: Quantity [n] [All I can make], shorter when the width runs out
+	f.max:SetShown(not buying)
+	f.max:SetText(L["All I can make"])
+	if f.max:GetWidth() > width - 2 * PAD - W.TextWidth(f.countLabel) - 10 - COUNT_W - 8 then f.max:SetText(L["Max"]) end
+	f.countLabel:ClearAllPoints()
+	f.countLabel:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y - 3)
+	y = y - 22
+	-- for it: buy, craft, what you spend (three columns)
+	local cheaperAll = Cheaper(plan.buy, plan.market)
+	f.totals.pocket:SetText(W.Color(GOLD, Total(buying and plan.buy or not buying and plan.pocket or nil)))
+	local function Columns(plain)
+		f.totals.buy:SetText(Versus("buy", cheaperAll, Total(plan.buy), plain))
+		f.totals.craft:SetText(Versus("craft", cheaperAll, Total(plan.market), plain))
+		return TotalColumns(f, width)
+	end
+	local fits, x1, x2, x3 = Columns()
+	if not fits then fits, x1, x2, x3 = Columns(true) end -- the colors alone
+	PlaceColumns(f, f.totHead, y, x1, x2, x3)
+	y = y - LH + 2
+	PlaceColumns(f, f.totals, y, x1, x2, x3)
 	y = y - LH - 4
 
-	-- the reagents for that count (none when it is bought)
+	-- the reagents for that count (none when it is bought); the ones made
+	-- themselves end with a hammer or a coin, the others' texts in line
+	local inset = 0
+	for _, r in ipairs(plan.reagents) do if r.way then inset = WAY_W end end
 	for i, line in ipairs(f.reagents) do
-		local r = plan.reagents[i]
+		local r = not buying and plan.reagents[i] or nil
+		line.way:SetShown(r ~= nil and r.way ~= nil)
 		if r then
 			local right
 			local note = {} -- made itself: how many from what
@@ -951,15 +976,21 @@ function CraftUI.Draw(f)
 				end
 				if r.crafted > 0 then
 					local names = {}
-					for _, b in ipairs(r.from) do names[#names + 1] = ns.Catalog.Name(b) end
+					for _, b in ipairs(r.from) do names[#names + 1] = Icon(b) .. ns.Catalog.Name(b) end
 					note[#note + 1] = L["%d to make from bought %s (%s)"]:format(r.crafted,
-						#names > 0 and table.concat(names, ", ") or ns.Catalog.Name(r.id), Total(r.craftCost))
+						#names > 0 and table.concat(names, ", ") or Icon(r.id) .. ns.Catalog.Name(r.id), Total(r.craftCost))
 				end
 				if r.bought > 0 then right = right .. L[", %d to buy (%s)"]:format(r.bought, Total(r.buyCost)) end
 				right = W.Color(r.toBuy > 0 and ORANGE or GREEN, right)
 			end
 			SetLine(line, r.need .. " " .. Icon(r.id) .. ns.Catalog.Name(r.id), right)
-			Place(f, line, y)
+			Place(f, line, y, inset)
+			if r.way then
+				line.way.id, line.way.way = r.id, r.way
+				line.way.icon:SetTexture(WAY_ICON[r.way])
+				line.way:ClearAllPoints()
+				line.way:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, y + 1)
+			end
 			local h = LH
 			line.note:SetShown(#note > 0)
 			if #note > 0 then
@@ -974,7 +1005,7 @@ function CraftUI.Draw(f)
 			line.hit.id = r.id
 			line.hit:ClearAllPoints()
 			line.hit:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y + 1)
-			line.hit:SetPoint("RIGHT", f, "RIGHT", -PAD, 0)
+			line.hit:SetPoint("RIGHT", f, "RIGHT", -PAD - inset, 0)
 			line.hit:Show()
 			y = y - h
 		else
@@ -1003,6 +1034,7 @@ function CraftUI.Draw(f)
 		f.searchReagents:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, y)
 		y = y - 18
 	end
+	f.max:SetEnabled(plan.canMake ~= nil and plan.canMake > 0)
 	f:SetHeight(-y + PAD)
 	-- under the tracker: the tracker's room follows this height
 	if f.underTracker and f.drawnHeight ~= f:GetHeight() then
@@ -1017,7 +1049,7 @@ function CraftUI.SearchItem(id, quantity)
 	local f = CraftUI.frame
 	id = id or (f and f.id)
 	if not id then return end
-	if not quantity and f and id == f.id and ns.Auction.CraftMode(id) == "buy" then quantity = tonumber(f.count:GetText()) end
+	if not quantity and f and id == f.id and ns.Auction.Buying(id) then quantity = tonumber(f.count:GetText()) end
 	if quantity == 0 then quantity = nil end
 	local list = { { id = id, quantity = quantity } }
 	for _, o in ipairs(ns.Catalog.SameBuff(id)) do list[#list + 1] = { id = o } end
@@ -1027,13 +1059,11 @@ end
 
 -- Searches the reagents at the auction house, with what is left to buy
 -- for the count (all of them when none is missing); the vendors' left out.
--- The way chosen: the oil, or its fish when making it is cheaper.
 function CraftUI.SearchReagents()
 	local f = CraftUI.frame
 	if not (f and f.id) then return end
-	local mode = ns.Auction.CraftMode(f.id)
-	if mode == "buy" then return CraftUI.SearchItem() end
-	local plan = CraftUI.Plan(f.id, tonumber(f.count:GetText()) or 0, mode)
+	if ns.Auction.Buying(f.id) then return CraftUI.SearchItem() end
+	local plan = CraftUI.Plan(f.id, tonumber(f.count:GetText()) or 0)
 	if not plan then return end
 	local list = {}
 	-- an oil cheaper made: its raw ones (the fish), for what is left
@@ -1161,14 +1191,12 @@ end
 function CraftUI.Has(id) return ns.RECIPES ~= nil and ns.RECIPES[id] ~= nil end
 
 -- A click on a line being prepared, at the auction house: the consumable
--- and its reagents searched at once (what the way chosen for it needs: it
--- alone when bought, its own reagents, or theirs too), the window opened on
--- it.
+-- and its reagents searched at once (it alone when the player buys it), the
+-- window opened on it.
 function CraftUI.SearchAndOpen(id)
 	if not CraftUI.Has(id) then return ns.Auction.Search(id) end
-	local mode = ns.Auction.CraftMode(id)
 	local count = CraftUI.DefaultCount(id) -- the window's
-	if mode == "buy" then
+	if ns.Auction.Buying(id) then
 		CraftUI.SearchItem(id, count)
 		return CraftUI.Open(id, count, true)
 	end
@@ -1178,17 +1206,19 @@ function CraftUI.SearchAndOpen(id)
 	for _, o in ipairs(ns.Catalog.SameBuff(id)) do list[#list + 1] = { id = o } end
 	-- the reagents, with what crafting the missing ones would need beyond
 	-- what you have
-	local plan = missing > 0 and CraftUI.Plan(id, count, mode) or nil
+	local plan = missing > 0 and CraftUI.Plan(id, count) or nil
 	local toBuy, seen = {}, {}
 	for _, b in ipairs(plan and plan.shopping or {}) do toBuy[b.id] = b.quantity end
 	-- a reagent made itself: its raw ones too, at every level (the fish of
-	-- the oil; the bars of the bolts, their ore)
+	-- the oil; the bars of the bolts, their ore), or only one of the two when
+	-- the player chose to make it or to buy it
 	local function AddRaw(item)
 		for _, raw in ipairs(CraftUI.Made(item).raw) do
 			if not seen[raw.id] then
 				seen[raw.id] = true
-				list[#list + 1] = { id = raw.id, quantity = toBuy[raw.id] }
-				if mode == "all" and CraftUI.Has(raw.id) then AddRaw(raw.id) end
+				local way = CraftUI.Has(raw.id) and ns.Auction.ReagentWay(raw.id)
+				if way ~= "make" then list[#list + 1] = { id = raw.id, quantity = toBuy[raw.id] } end
+				if CraftUI.Has(raw.id) and way ~= "buy" then AddRaw(raw.id) end
 			end
 		end
 	end
