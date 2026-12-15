@@ -1,8 +1,8 @@
 name: Announce release on Discord
 
 on:
-  release:
-    types: [published]
+  # posted by hand (Actions > Announce release on Discord > Run workflow),
+  # once the version shows on CurseForge
   workflow_dispatch:
 
 jobs:
