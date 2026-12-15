@@ -15,9 +15,10 @@ function RUN()
 	eq(#war, 2, "warriors: 2 setups")
 	eq(labels(1), "Arms / Fury | Protection", "warriors' names (by their trees, in order)")
 	check(war[1].stones and #war[1].stones.mh == 2 and #war[1].stones.oh == 1, "its stones: two for the main hand, one for the off hand")
-	-- hunters: the ranged builds (a mana oil), the melee one (stones)
+	-- hunters: the ranged builds (a mana oil), the melee one (stones), the
+	-- sim's default (a stone, the ranged builds' flask)
 	eq(labels(4), "DPS", "a class's only setup: its role (every rogue)")
-	eq(labels(3), "Beast Mastery / Marksmanship / Survival | Survival melee", "hunters' names: the trees, the build's own name when two setups share a tree")
+	eq(labels(3), "Beast Mastery / Marksmanship / Survival | Survival melee | Survival", "hunters' names: the trees, the build's own name when two setups share a tree")
 	-- warlocks: by their stone; Demonology in both, so by build
 	eq(labels(9), "Affliction / Demonology shadow / SM/Ruin | Demonology fire / Destruction", "warlocks' names")
 
@@ -43,8 +44,8 @@ function RUN()
 	local mh
 	for _, e in ipairs(p.items) do if e.slot == "mh" then mh = e.id end end
 	eq(mh, SHARP, "imported: the stone for the sword")
-	ns.Commands.Run("sims list hunter")
-	check(chatContains("HUNTER") and chatContains("MH: "), "/prep sims shows the merged setups and their stones")
+	ns.Commands.Run("sims list warrior")
+	check(chatContains("WARRIOR") and chatContains("MH: "), "/prep sims shows the merged setups and their stones")
 end
 
 -- /prep sims: the welcome shows another class's setups (preview)

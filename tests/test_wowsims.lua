@@ -39,7 +39,7 @@ function RUN()
 		end
 	end
 	for _, m in ipairs(missing) do print("not offered: " .. m) end
-	check(total > 300, "every WoWSims setup checked (" .. total .. " items)")
+	check(total > 280, "every WoWSims setup checked (" .. total .. " items)")
 	eq(#missing, 0, "every WoWSims pick offered to its spec")
 	-- a pick of another class is not pushed: a warrior is not offered the
 	-- warlock's spell power food for its own sake

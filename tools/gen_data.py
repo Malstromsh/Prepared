@@ -80,6 +80,7 @@ def main():
     db = json.load(open(sys.argv[1], encoding="utf-8"))
     out = []
     for c in sorted(db["consumables"], key=lambda x: x["id"]):
+        if c["id"] in OURS: continue
         kind = KINDS.get(c.get("type"), "other")
         if c.get("countsWithElixirs") and kind == "other":
             kind = "elixir"
@@ -167,6 +168,11 @@ EXTRA = [
     (12450, "Juju Flurry", 16322, 60, "Attack speed +3% for 20 sec"),
     (12459, "Juju Escape", 16321, 60, "Dodge +5% for 10 sec"),
 ]
+
+# Of those, the ones whose entry here wins over WoWSims': it lists Juju Flurry
+# as a buff (kind "other", Haste +3%), which the tracker and the rebuff button
+# would keep up, when it lasts 20 sec.
+OURS = {12450, 12459}
 
 # The other Jujus (Wowhead Forever: 30 min for Guile, 10 min for the
 # resistances), Power and Might coming from WoWSims:

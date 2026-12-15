@@ -1,10 +1,10 @@
 -- Consumables that do not stack are one or the other (two flasks, two stones
 -- for one hand), and a stone goes only on the weapons it is made for.
 local SUPREME, TITANS, WISDOM = 13512, 13510, 13511
-local SHARP, WEIGHT, SOLID_SHARP, ELEMENTAL, OIL = 12404, 12643, 7964, 18262, 20749
+local SHARP, WEIGHT, SOLID_SHARP, ELEMENTAL, OIL = 12404, 12643, 7964, 18262, 20750
 local POISON = 20844
 local UNKNOWN, MUTE, LATE = 99001, 99002, 99003 -- stones the table does not know
-local E_SHARP, E_WEIGHT, E_OIL = 1643, 1703, 2628
+local E_SHARP, E_WEIGHT, E_OIL = 1643, 1703, 2627
 
 local SWORD, MACE, POLEARM, SHIELD, FIST, BOW, FISHING, TWOHANDER, ORB = 1, 2, 3, 4, 5, 6, 7, 8, 9
 local KINDS = { [SWORD] = { 2, 7 }, [MACE] = { 2, 4 }, [POLEARM] = { 2, 6 }, [SHIELD] = { 4, 6 }, [FIST] = { 2, 13 },

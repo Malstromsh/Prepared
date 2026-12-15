@@ -46,9 +46,10 @@ class Ids:
         for m in re.finditer(r"export const (\w+) = \{ id: (\d+) \}", open(os.path.join(root,
                 "ui/features/settings/model/consumables_auto_gen.ts"), encoding="utf-8").read()):
             self.ts[m.group(1)] = int(m.group(2))
-        self.snake = {}
+        self.snake, self.known = {}, set()
         db = json.load(open(os.path.join(root, "assets/database/db.json"), encoding="utf-8"))
         for c in db["consumables"]:
+            self.known.add(c["id"])
             s = slug(c["name"])
             self.snake.setdefault(s, c["id"])
             self.snake[s + "_" + str(c["id"])] = c["id"]
@@ -123,7 +124,12 @@ def parse_json(path, ids, missing):
     c = (d.get("player") or {}).get("consumables") or {}
     picks = []
     for field, value in c.items():
-        add(picks, snake(field), value if isinstance(value, list) else [value], missing)
+        found = []
+        for i in value if isinstance(value, list) else [value]:
+            # a build may still name a consumable the database dropped
+            if i and i not in ids.known: missing.add("json %s %s" % (field, i))
+            else: found.append(i)
+        add(picks, snake(field), found, missing)
     return [("build", picks)]
 
 def default_tree(spec_dir):
@@ -167,6 +173,7 @@ def main():
     root = sys.argv[1]
     ids, missing, presets = Ids(root), set(), []
     for spec_dir in sorted(glob.glob(os.path.join(root, "ui/specs/*/*/"))):
+        spec_dir = spec_dir.replace(os.sep, "/")  # Windows: glob answers with backslashes
         cls_name, spec = spec_dir.rstrip("/").split("/")[-2:]
         if cls_name not in CLASSES or spec == "shared": continue
         found = []

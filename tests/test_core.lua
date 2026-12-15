@@ -1,5 +1,5 @@
 -- Presets, conditions, catalog filtering, stock and tracking.
-local MONGOOSE, GRIZZLY, SQUID, TITANS, DENSE_WEIGHT, WIZARD_OIL, MAJOR_HEAL = 13452, 250351, 13928, 13510, 12643, 20749, 13446
+local MONGOOSE, GRIZZLY, SQUID, TITANS, DENSE_WEIGHT, WIZARD_OIL, MAJOR_HEAL = 13452, 250351, 13928, 13510, 12643, 20750, 13446
 
 function SETUP()
 	WOW.items[MONGOOSE] = { name = "Elixir of the Mongoose" }

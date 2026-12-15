@@ -1,5 +1,5 @@
 -- A weapon enchant on "auto": on each melee weapon in hand it goes on.
-local SHARP, SOLID_SHARP, WEIGHT, OIL, RUM = 12404, 7964, 12643, 20749, 21151
+local SHARP, SOLID_SHARP, WEIGHT, OIL, RUM = 12404, 7964, 12643, 20750, 21151
 local DEADLY, INSTANT = 20844, 8928
 local E_SHARP, E_SOLID, E_WEIGHT = 1643, 483, 1703
 local SWORD, MACE, TWOHANDER, SHIELD, BOW = 1, 2, 3, 4, 5

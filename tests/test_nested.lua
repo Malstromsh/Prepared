@@ -132,6 +132,8 @@ function RUN()
 	end
 	eq(ns.Catalog.Get(12458).st["Intellect"], 30, "Juju Guile: Intellect +30")
 	eq(ns.Catalog.Get(12450).k, "potion", "Juju Flurry: used on a pull, as a potion")
+	eq(ns.Catalog.Get(12459).k, "potion", "Juju Escape too")
+	check(not ns.Tracker.BUFF_KINDS[ns.Catalog.Get(12450).k], "Juju Flurry: not a buff to keep up")
 	eq(ns.StatText("Attack speed +3% for 20 sec"), "Attack speed +3% for 20 sec", "its text")
 	-- the quantity's mouse wheel: 3 at a time, on the multiples of 3
 	f.count:SetText("20")

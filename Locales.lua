@@ -843,6 +843,7 @@ ns.AddLocale("frFR", {
 	["Stamina"] = "Endurance",
 	["Strength"] = "Force",
 	["Weapon damage"] = "Dégâts de l'arme",
+	["Defense"] = "Défense",
 	["Dodge"] = "Esquive",
 	["Parry"] = "Parade",
 	["Block"] = "Blocage",
