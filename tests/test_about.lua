@@ -1,36 +1,93 @@
--- The About tab: version, author, contacts in read-only boxes to copy from.
+-- The version panel: opened from the version in the title bar or /prep about.
+local function Special(name)
+	for _, n in ipairs(UISpecialFrames) do if n == name then return true end end
+	return false
+end
 
 function RUN()
 	login()
 	local ns = ShConsums
-	local C = ns.ConfigUI
-
-	C.Show()
+	ns.ConfigUI.Show()
 	local f = ShConsumsConfig
-	eq(f.tabs[C.PAGE_ABOUT].text, "About", "the tab after Settings")
-	eq(C.PAGE_ABOUT, C.PAGE_SETTINGS + 1, "its place")
-	f.tabs[C.PAGE_ABOUT]:Click()
-	check(f.aboutPage:IsShown() and not f.settingsPage:IsShown() and not f.presetsPage:IsShown(), "its page alone")
-	C.Refresh()
-	local o = C.about
-	eq(o.title.text, "Prepared v" .. ns.VERSION, "name and version")
-	eq(o.author.text, "Author: Malström", "author")
-	eq(o.desc.text, "Consumables checklist & one-button rebuff", "description")
-	eq(o.feedback.text, "Bugs, ideas: Discord or GitHub issues", "where to report")
-	eq(o.discord:GetText(), "malstrm", "the Discord name")
-	eq(o.github:GetText(), "https://github.com/Malstromsh/Prepared", "the GitHub link")
+	local btn = f.versionBtn
+	eq(#f.tabs, 3, "no tab for it")
+	check(f.about == nil, "made when first opened")
+
+	-- under the mouse: lit, and what it opens
+	btn.scripts.OnEnter(btn)
+	eq(GameTooltip.text, "Version, Discord, GitHub", "its tooltip")
+	eq(f.version.color[1], 1, "lit")
+	btn.scripts.OnLeave(btn)
+	eq(f.version.color[1], 0.5, "grey again")
+
+	btn:Click()
+	local a = f.about
+	check(a:IsShown() and f.presetsPage:IsShown(), "a panel over the page")
+	eq(f.version.color[1], 1, "lit while open")
+	eq(a.icon.texture, ns.ICON, "the addon's icon")
+	check(a.title.text:find("Prepared", 1, true) and a.title.text:find("v" .. ns.VERSION, 1, true), "name and version")
+	eq(a.author.text, "Author: Malström", "author")
+	eq(a.desc.text, "Consumables checklist & one-button rebuff", "description")
+	check(a.copyHint.text:find("Ctrl+C", 1, true), "how to copy")
+	eq(a.feedback.text, "Bugs, ideas: Discord or GitHub issues", "where to report")
+	check(type(a:GetHeight()) == "number", "a height of its own")
+
+	-- each contact: its logo, named by its tooltip, and its box
+	for _, c in ipairs({ { a.discord, "Discord", "discord", "malstrm" },
+		{ a.github, "GitHub", "github", "https://github.com/Malstromsh/Prepared" } }) do
+		local box, name, file, value = c[1], c[2], c[3], c[4]
+		eq(box:GetText(), value, name .. ": its text")
+		eq(box.icon.texture.texture, "Interface\\AddOns\\Prepared\\Media\\" .. file .. ".tga", name .. ": its logo")
+		box.icon.scripts.OnEnter(box.icon)
+		eq(GameTooltip.text, name, name .. ": the logo's tooltip")
+	end
 
 	-- selected on a click, and what is typed is undone
-	local box, selected = o.github, 0
+	local box, selected = a.github, 0
 	box.HighlightText = function(_, from) if not from then selected = selected + 1 end end
-	box:GetScript("OnEditFocusGained")(box)
-	box:GetScript("OnMouseUp")(box)
+	box.scripts.OnEditFocusGained(box)
+	box.scripts.OnMouseUp(box)
 	eq(selected, 2, "selected whole")
 	box:SetText("typed over")
-	box:GetScript("OnTextChanged")(box)
+	box.scripts.OnTextChanged(box)
 	eq(box:GetText(), ns.GITHUB, "read-only")
-	eq(selected, 3, "still selected")
 
-	f.tabs[1]:Click()
-	check(f.presetsPage:IsShown() and not f.aboutPage:IsShown(), "back to the presets")
+	-- a second click on the version
+	btn:Click()
+	check(not a:IsShown() and f:IsShown(), "closed, the window stays")
+	eq(f.version.color[1], 0.5, "no longer lit")
+
+	-- a click elsewhere; not one in the panel, nor the version's (its own click closes)
+	local overPanel, overVersion = true, false
+	a.IsMouseOver = function() return overPanel end
+	btn.IsMouseOver = function() return overVersion end
+	btn:Click()
+	check(a.events.GLOBAL_MOUSE_DOWN, "clicks watched while open")
+	a.scripts.OnEvent(a, "GLOBAL_MOUSE_DOWN", "LeftButton")
+	check(a:IsShown(), "a click in the panel: stays")
+	overPanel, overVersion = false, true
+	a.scripts.OnEvent(a, "GLOBAL_MOUSE_DOWN", "LeftButton")
+	check(a:IsShown(), "on the version: left to its click")
+	overVersion = false
+	a.scripts.OnEvent(a, "GLOBAL_MOUSE_DOWN", "LeftButton")
+	check(not a:IsShown() and not a.events.GLOBAL_MOUSE_DOWN, "elsewhere: closed, clicks no longer watched")
+
+	-- Escape: the panel first, then the window; from a box too
+	btn:Click()
+	check(Special("PreparedAbout") and not Special("ShConsumsConfig"), "Escape closes the panel")
+	a:Hide()
+	check(Special("ShConsumsConfig") and not Special("PreparedAbout"), "then the window")
+	btn:Click()
+	a.discord:SetFocus()
+	a.discord.scripts.OnEscapePressed(a.discord)
+	check(not a:IsShown() and not a.discord:HasFocus(), "Escape in a box")
+
+	-- closed with the window; /prep about opens both
+	btn:Click()
+	f:Hide()
+	check(not a:IsShown() and Special("ShConsumsConfig"), "closed with the window")
+	ns.Commands.Run("about")
+	check(f:IsShown() and a:IsShown(), "/prep about")
+	ns.Commands.Run("about")
+	check(f:IsShown() and a:IsShown(), "again: still open")
 end

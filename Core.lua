@@ -47,7 +47,7 @@ ns.DISPLAY_NAME = "Prepared"
 ns.ICON = "Interface\\Icons\\INV_Potion_62" -- the addon's icon (list of addons, windows, tracker)
 ns.VERSION = "0.6.0-beta.7"
 ns.AUTHOR = "Malström"
--- where to reach the author (About tab)
+-- where to reach the author (the version panel)
 ns.GITHUB = "https://github.com/Malstromsh/Prepared"
 ns.DISCORD = "malstrm" -- a user name, not a server
 ns.SCHEMA = 1

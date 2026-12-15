@@ -284,6 +284,7 @@ function Commands.Run(msg)
 		ns.Print(ns.Rebuff.measuring and "measure on: each press of the rebuff button writes what it set off (GCD, cast, cooldowns). /prep measure again to stop."
 			or "measure off.")
 	elseif cmd == "welcome" then Commands.Welcome()
+	elseif cmd == "about" then ns.ConfigUI.ShowAbout()
 	elseif cmd == "beta" then
 		-- the beta note again, as on a first opening (to test it)
 		ns.settings.betaSeen = nil
@@ -322,7 +323,7 @@ function Commands.Run(msg)
 		local p, how = ns.Presets.Active()
 		ns.Print(L["preset: %s (%s); here: %s"], p and p.name or L["none"], how and (how == "forced" and L["always"] or L[how]) or "-", ns.Context.Describe())
 	else
-		ns.Print(L["/prep, /prep shop, /prep list, /prep hide, /prep show, /prep button, /prep reset, /prep auto, /prep force <name>, /prep status, /prep check, /prep perf, /prep rename <old name>, /prep forget <name>"])
+		ns.Print(L["/prep, /prep shop, /prep list, /prep hide, /prep show, /prep button, /prep reset, /prep auto, /prep force <name>, /prep status, /prep check, /prep perf, /prep rename <old name>, /prep forget <name>, /prep about"])
 	end
 end
 

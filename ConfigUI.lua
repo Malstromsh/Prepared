@@ -3,7 +3,6 @@
 -- the class's presets, in priority order), its state, auto and force.
 -- Body: the consumables to keep up with the count to keep in the bags.
 -- Footer: shopping. Second tab: raid buffs (RaidUI.lua). Third: settings.
--- Fourth: about (version, links).
 local _, ns = ...
 local L = ns.L -- the client's language (Locales.lua)
 local W = ns.Widgets
@@ -15,8 +14,8 @@ local WIDTH, HEIGHT = 520, 540
 local DRAWER_W = 240 -- the previews, beside the window on the Settings tab
 ConfigUI.DRAWER_W = DRAWER_W
 local HEADER_H, FOOTER_H = 58, 34 -- header band under the title bar, footer band
-local PAGE_RAID, PAGE_SETTINGS, PAGE_ABOUT = 2, 3, 4 -- the tabs: Presets, Raid buffs, Settings, About
-ConfigUI.PAGE_RAID, ConfigUI.PAGE_SETTINGS, ConfigUI.PAGE_ABOUT = PAGE_RAID, PAGE_SETTINGS, PAGE_ABOUT
+local PAGE_RAID, PAGE_SETTINGS = 2, 3 -- the tabs: Presets, Raid buffs, Settings
+ConfigUI.PAGE_RAID, ConfigUI.PAGE_SETTINGS = PAGE_RAID, PAGE_SETTINGS
 local ITEM_ROW_H = 30
 -- the Presets tab footer (costs, bag room): between the small and the normal font
 local FOOTER_SIZE, FOOTER_ICON = 11, 14
@@ -1898,6 +1897,29 @@ function ConfigUI.Create()
 	f.version = W.Text(f.titleBar, "GameFontDisableSmall", "v" .. ns.VERSION)
 	f.version:SetPoint("LEFT", titleText or f.titleIcon, "RIGHT", 6, 0)
 	f.titleDesc:SetPoint("LEFT", f.version, "RIGHT", 10, 0)
+	-- a click on it: the version panel; lit under the mouse and while open
+	local vb = CreateFrame("Button", nil, f.titleBar)
+	f.versionBtn = vb
+	vb:SetPoint("TOPLEFT", f.version, "TOPLEFT", -3, 4)
+	vb:SetPoint("BOTTOMRIGHT", f.version, "BOTTOMRIGHT", 3, -4)
+	function vb:Light()
+		if self.over or (f.about and f.about:IsShown()) then f.version:SetTextColor(1, 0.82, 0)
+		else f.version:SetTextColor(0.5, 0.5, 0.5) end
+	end
+	vb:Light()
+	vb:SetScript("OnEnter", function(self)
+		self.over = true
+		self:Light()
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+		GameTooltip:SetText(L["Version, Discord, GitHub"])
+		GameTooltip:Show()
+	end)
+	vb:SetScript("OnLeave", function(self)
+		self.over = nil
+		self:Light()
+		GameTooltip:Hide()
+	end)
+	vb:SetScript("OnClick", function() GameTooltip:Hide(); ConfigUI.ToggleAbout() end)
 	f.titleDesc:SetJustifyH("LEFT")
 	if f.titleDesc.SetWordWrap then f.titleDesc:SetWordWrap(false) end
 	-- the window's size, for tired eyes: in the title bar, left of the close
@@ -1950,13 +1972,14 @@ function ConfigUI.Create()
 			if type(part) == "table" and part.GetFrameLevel then level = math.max(level, tonumber(part:GetFrameLevel()) or 0) end
 		end
 		f.titleBar:SetFrameLevel(level + 1)
+		f.versionBtn:SetFrameLevel(level + 2)
 		local holder = f.sizeSlider
 		holder:SetFrameLevel(level + 2)
 		for _, child in ipairs({ holder.slider, holder.minus, holder.plus }) do child:SetFrameLevel(level + 3) end
 	end
 	RaiseSlider()
 	f:SetScript("OnShow", function() RaiseSlider(); ConfigUI.Refresh(); ConfigUI.SettingsShownChanged(); ConfigUI.MaybeBeta(); ConfigUI.MaybeTips() end)
-	f:SetScript("OnHide", function() ConfigUI.SettingsShownChanged() end)
+	f:SetScript("OnHide", function() ConfigUI.HideAbout(); ConfigUI.SettingsShownChanged() end)
 	f.header = CreateHeader(f)
 
 	-- pages, switched by the tabs under the window
@@ -1965,10 +1988,9 @@ function ConfigUI.Create()
 	f.presetsPage = page
 	f.raidPage = ConfigUI.CreateRaidPage(f)
 	f.settingsPage = ConfigUI.CreateSettingsPage(f)
-	f.aboutPage = ConfigUI.CreateAboutPage(f)
-	f.pages = { f.presetsPage, f.raidPage, f.settingsPage, f.aboutPage }
+	f.pages = { f.presetsPage, f.raidPage, f.settingsPage }
 	f.tabs = {}
-	for i, label in ipairs({ L["Presets"], L["Raid buffs"], L["Settings"], L["About"] }) do
+	for i, label in ipairs({ L["Presets"], L["Raid buffs"], L["Settings"] }) do
 		local ok, tab = pcall(CreateFrame, "Button", "ShConsumsConfigTab" .. i, f, "PanelTabButtonTemplate")
 		if not ok then tab = CreateFrame("Button", "ShConsumsConfigTab" .. i, f, "UIPanelButtonTemplate"); tab:SetSize(100, 24) end
 		tab:SetText(label)
@@ -2482,7 +2504,6 @@ function ConfigUI.Refresh()
 	if not f or not f:IsShown() then return end
 	if ConfigUI.page == PAGE_SETTINGS then return ConfigUI.RefreshSettings() end
 	if ConfigUI.page == PAGE_RAID then return ConfigUI.RefreshRaid() end
-	if ConfigUI.page == PAGE_ABOUT then return end -- nothing on it changes
 	local mine = ns.Presets.Mine()
 	if not Selected() or not ns.Presets.Visible(Selected()) then
 		local active = ns.Presets.Active()
@@ -3346,13 +3367,17 @@ function ConfigUI.RefreshPreviews()
 end
 
 -------------------------------------------------------------------------------
--- About page (fourth tab): version, what it does, contacts to copy (the game
--- opens no browser)
+-- The version panel: a click on the version in the title bar (or /prep
+-- about) opens it under the bar. What the addon is, and the contacts to copy
+-- (the game opens no browser). Closed by a click elsewhere, Escape, or the
+-- version again.
 -------------------------------------------------------------------------------
+local ABOUT_W, ABOUT_PAD, ABOUT_ICON = 340, 14, 18
+
 -- A text in a box, read-only: a click selects it all, what is typed is undone.
-local function ReadOnlyBox(page, value)
-	local box = ns.Skin.Track("editbox", CreateFrame("EditBox", nil, page, "InputBoxTemplate"))
-	box:SetSize(340, 20)
+local function ReadOnlyBox(parent, value)
+	local box = ns.Skin.Track("editbox", CreateFrame("EditBox", nil, parent, "InputBoxTemplate"))
+	box:SetHeight(20)
 	box:SetAutoFocus(false)
 	box:SetText(value)
 	box:SetCursorPosition(0)
@@ -3364,43 +3389,122 @@ local function ReadOnlyBox(page, value)
 		if self:GetText() ~= value then self:SetText(value); SelectAll(self) end
 	end)
 	box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-	box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+	box:SetScript("OnEscapePressed", function() ConfigUI.HideAbout() end)
 	return box
 end
 
-function ConfigUI.CreateAboutPage(f)
-	local page = CreateFrame("Frame", nil, f)
-	page:SetAllPoints(f)
-	page:Hide()
-	local o = {}
-	ConfigUI.about = o
-	o.title = W.Text(page, "GameFontNormalLarge", ns.DISPLAY_NAME .. " v" .. ns.VERSION)
-	o.title:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -28)
-	o.author = W.Text(page, "GameFontHighlightSmall", L["Author: %s"]:format(ns.AUTHOR))
-	o.author:SetPoint("TOPLEFT", o.title, "BOTTOMLEFT", 0, -3)
+-- Escape closes the panel alone: it takes the window's place in the game's
+-- list while it is open (no keyboard capture, which combat restricts).
+local function SwapSpecial(from, to)
+	for i, name in ipairs(UISpecialFrames) do
+		if name == from then UISpecialFrames[i] = to; return end
+	end
+end
 
-	local y = BODY_TOP - 8
-	local function Line(template, text, height)
-		local fs = W.Text(page, template, text)
-		fs:SetPoint("TOPLEFT", page, "TOPLEFT", 16, y)
-		fs:SetWidth(WIDTH - 32)
+local function CreateAbout(f)
+	local a = CreateFrame("Frame", "PreparedAbout", f, "BackdropTemplate")
+	f.about = a
+	a:Hide()
+	a:SetFrameStrata("DIALOG")
+	a:SetWidth(ABOUT_W)
+	a:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -24)
+	a:EnableMouse(true)
+	if a.SetBackdrop then
+		a:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+			edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+		a:SetBackdropColor(0.05, 0.05, 0.05, 0.97)
+		a:SetBackdropBorderColor(1, 0.82, 0, 0.9)
+	end
+	ns.Skin.Track("frame", a)
+
+	a.icon = a:CreateTexture(nil, "ARTWORK")
+	a.icon:SetSize(36, 36)
+	a.icon:SetPoint("TOPLEFT", a, "TOPLEFT", ABOUT_PAD, -ABOUT_PAD)
+	a.icon:SetTexture(ns.ICON)
+	a.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	a.title = W.Text(a, "GameFontNormalLarge", ns.DISPLAY_NAME .. " " .. W.Color("ffffff", "v" .. ns.VERSION))
+	a.title:SetPoint("TOPLEFT", a.icon, "TOPRIGHT", 10, -2)
+	a.author = W.Text(a, "GameFontDisableSmall", L["Author: %s"]:format(ns.AUTHOR))
+	a.author:SetPoint("TOPLEFT", a.title, "BOTTOMLEFT", 0, -3)
+
+	local function Line(template, text, above, gap)
+		local fs = W.Text(a, template, text)
+		fs:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -gap)
+		fs:SetWidth(ABOUT_W - 2 * ABOUT_PAD)
 		fs:SetJustifyH("LEFT")
-		y = y - height
 		return fs
 	end
-	o.desc = Line("GameFontHighlight", L["Consumables checklist & one-button rebuff"], 34)
-	local function Contact(label, value)
-		Line("GameFontNormal", label, 18)
-		local box = ReadOnlyBox(page, value)
-		box:SetPoint("TOPLEFT", page, "TOPLEFT", 22, y) -- the box's art sticks out on its left
-		y = y - 34
+	-- a contact on one line: its logo (named by its tooltip), its box
+	local function Contact(name, logo, value, above, gap)
+		local icon = CreateFrame("Frame", nil, a)
+		icon:SetSize(ABOUT_ICON, ABOUT_ICON)
+		icon:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -gap)
+		icon:EnableMouse(true)
+		icon.texture = icon:CreateTexture(nil, "ARTWORK")
+		icon.texture:SetAllPoints()
+		icon.texture:SetTexture("Interface\\AddOns\\Prepared\\Media\\" .. logo)
+		icon:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetText(name)
+			GameTooltip:Show()
+		end)
+		icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		local box = ReadOnlyBox(a, value)
+		box:SetPoint("LEFT", icon, "RIGHT", 12, 0) -- the box's art sticks out on its left
+		box:SetWidth(ABOUT_W - 2 * ABOUT_PAD - ABOUT_ICON - 12)
+		box.icon = icon
 		return box
 	end
-	o.discord = Contact("Discord", ns.DISCORD)
-	o.github = Contact("GitHub", ns.GITHUB)
-	o.copyHint = Line("GameFontDisableSmall", L["Click a box to select its text, then Ctrl+C to copy."], 26)
-	o.feedback = Line("GameFontHighlightSmall", L["Bugs, ideas: Discord or GitHub issues"], 20)
-	return page
+	a.desc = Line("GameFontHighlight", L["Consumables checklist & one-button rebuff"], a.icon, 10)
+	a.discord = Contact("Discord", "discord.tga", ns.DISCORD, a.desc, 12)
+	a.github = Contact("GitHub", "github.tga", ns.GITHUB, a.discord.icon, 8)
+	a.copyHint = Line("GameFontDisableSmall", L["Click a box to select its text, then Ctrl+C to copy."], a.github.icon, 10)
+	a.feedback = Line("GameFontNormalSmall", L["Bugs, ideas: Discord or GitHub issues"], a.copyHint, 8)
+
+	-- as tall as its texts, measured again once drawn
+	local function TextHeight(fs, default) return tonumber(fs:GetStringHeight()) or default end
+	function a:Fit()
+		self:SetHeight(ABOUT_PAD + 36 + 10 + TextHeight(self.desc, 14) + 12 + ABOUT_ICON + 8 + ABOUT_ICON
+			+ 10 + TextHeight(self.copyHint, 12) + 8 + TextHeight(self.feedback, 12) + ABOUT_PAD)
+	end
+	a:SetScript("OnShow", function(self)
+		SwapSpecial("ShConsumsConfig", "PreparedAbout")
+		self:RegisterEvent("GLOBAL_MOUSE_DOWN")
+		self:Fit()
+		C_Timer.After(0, function() self:Fit() end)
+		f.versionBtn:Light()
+	end)
+	a:SetScript("OnHide", function(self)
+		self:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+		SwapSpecial("PreparedAbout", "ShConsumsConfig")
+		self.discord:ClearFocus()
+		self.github:ClearFocus()
+		f.versionBtn:Light()
+	end)
+	-- a click elsewhere, which still does what it does there; on the
+	-- version, its own click closes
+	a:SetScript("OnEvent", function(self)
+		if not self:IsMouseOver() and not f.versionBtn:IsMouseOver() then self:Hide() end
+	end)
+	return a
+end
+
+function ConfigUI.HideAbout()
+	local a = ConfigUI.frame and ConfigUI.frame.about
+	if a then a:Hide() end
+end
+
+function ConfigUI.ShowAbout()
+	local f = ConfigUI.Create()
+	f:Show()
+	GameTooltip:Hide()
+	local a = f.about or CreateAbout(f)
+	a:Show()
+end
+
+function ConfigUI.ToggleAbout()
+	local a = ConfigUI.frame and ConfigUI.frame.about
+	if a and a:IsShown() then a:Hide() else ConfigUI.ShowAbout() end
 end
 
 function ConfigUI.Show() ConfigUI.Create():Show() end

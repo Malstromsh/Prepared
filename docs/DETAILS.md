@@ -99,7 +99,9 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   character sheet when docked, title, "only what needs a refresh", hidden in combat when
   floating, compact mode (icons and times in a grid), shopping line in capital cities only; rebuff button size, side of the tracker it sits on, header, and a small icon of the
   consumable after the next one.
-- **About** (fourth tab): the version, the author's Discord name and the GitHub link in read-only boxes to copy from.
+- **Version panel** (a click on the version in the window's title bar, or `/prep about`): the version, the author's
+  Discord name and the GitHub link in read-only boxes to copy from. Its logos: `Media/`, drawn by `tools/gen_media.py`
+  from the official SVGs in `tools/logos/`.
 - While the Settings tab is open, the tracker and the rebuff button show even when they would hide
   (no preset, nothing due), the button with a placeholder, to see where they sit.
 - **Style** (Settings tab): classic by default; with EllesmereUI installed, its look can dress the

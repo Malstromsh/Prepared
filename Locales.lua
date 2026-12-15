@@ -190,7 +190,7 @@ ns.AddLocale("frFR", {
 	["this item"] = "cet objet",
 	["Raid buffs"] = "Buffs de raid",
 	["Settings"] = "Réglages",
-	["About"] = "À propos",
+	["Version, Discord, GitHub"] = "Version, Discord, GitHub",
 	["Author: %s"] = "Auteur : %s",
 	["Click a box to select its text, then Ctrl+C to copy."] = "Un clic dans un cadre sélectionne son texte, puis Ctrl+C pour le copier.",
 	["Bugs, ideas: Discord or GitHub issues"] = "Bugs, idées : Discord ou les issues GitHub",

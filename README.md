@@ -70,6 +70,7 @@ EllesmereUI (its look for the windows), BugSack + BugGrabber (to report errors).
 | `/prep forget <name>` | Forgets a deleted character |
 | `/prep check` | Compares what the addon knows of your bags, bank and mail with the game |
 | `/prep status` | The active preset, and where you are |
+| `/prep about` | The version, and where to report bugs and ideas |
 
 ## Reporting a bug
 
