@@ -83,11 +83,25 @@ end
 -- spell is already active"): [itemID] = time to try again.
 Tracker.blocked = {}
 
--- The eating aura: the food's own use spell, or one of these names.
+-- The eating and drinking auras: the item's own use spell, or one of these
+-- names ("Food & Drink": both at once).
 local EATING_NAMES = { ["Food"] = true, ["Food & Drink"] = true, ["Nourriture"] = true,
 	["Nourriture et boisson"] = true, ["Nourriture & boisson"] = true }
+local DRINKING_NAMES = { ["Drink"] = true, ["Food & Drink"] = true, ["Boisson"] = true,
+	["Nourriture et boisson"] = true, ["Nourriture & boisson"] = true }
 
-local function ItemUseSpell(id)
+-- The same in the client's language, whatever it is: the names of the
+-- game's basic Food and Drink spells.
+local function AddClientNames()
+	if not (C_Spell and C_Spell.GetSpellName) then return end
+	for id, names in pairs({ [433] = EATING_NAMES, [430] = DRINKING_NAMES }) do
+		local ok, name = pcall(C_Spell.GetSpellName, id)
+		name = ok and ns.Public(name)
+		if name then names[name] = true end
+	end
+end
+
+function Tracker.ItemUseSpell(id)
 	local fn = (C_Item and C_Item.GetItemSpell) or GetItemSpell
 	if not fn then return nil end
 	local ok, _, spellID = pcall(fn, id)
@@ -101,25 +115,48 @@ local function Since(expires, duration)
 	return nil
 end
 
--- True while the player eats one of the active preset's foods, and when
--- the meal began (Well Fed comes after a few seconds of eating).
-local function ReadEating(p)
-	for _, e in ipairs(ns.Presets.Enabled(p)) do
-		local c = ns.Catalog.Get(e.id)
-		if c and c.k == "food" then
-			local spellID = ItemUseSpell(e.id)
-			local rec = spellID and spellID ~= c.b and ReadAura(spellID)
-			if rec then return true, Since(rec.expires, rec.duration) end
+-- Reads the meal into the snapshot, out of combat only: eating, drinking
+-- (any food or drink, the preset's or not), and when the meal began
+-- (eatingSince: Well Fed comes after a few seconds; nil for a plain water,
+-- nothing to wait for). Also called right before a press: the snapshot
+-- comes a moment after the auras.
+function Tracker.ReadMeal()
+	if ns.InCombat() then return end
+	local eating, drinking, since = false, false, nil
+	local api = C_UnitAuras or {}
+	if api.GetPlayerAuraBySpellID then
+		for _, e in ipairs(ns.Presets.Enabled(ns.Presets.Active())) do
+			local c = ns.Catalog.Get(e.id)
+			local spellID = c and c.k == "food" and Tracker.ItemUseSpell(e.id)
+			if spellID and spellID ~= c.b then
+				local ok, aura = pcall(api.GetPlayerAuraBySpellID, spellID)
+				if ok and aura ~= nil then
+					local known = not ns.IsSecret(aura)
+					local name = known and ns.Public(aura.name)
+					if name and DRINKING_NAMES[name] then drinking = true end
+					if not name or EATING_NAMES[name] or not DRINKING_NAMES[name] then eating = true end
+					since = since or (known and Since(aura.expirationTime, aura.duration)) or nil
+				end
+			end
 		end
 	end
-	if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return false end
-	for i = 1, 40 do
-		local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
-		if not ok or not aura or ns.IsSecret(aura) then return false end
-		local name = ns.Public(aura.name)
-		if name and EATING_NAMES[name] then return true, Since(aura.expirationTime, aura.duration) end
+	if api.GetAuraDataByIndex then
+		for i = 1, 40 do
+			local ok, aura = pcall(api.GetAuraDataByIndex, "player", i, "HELPFUL")
+			if not ok then break end
+			if not ns.IsSecret(aura) then
+				if not aura then break end
+				local name = ns.Public(aura.name)
+				if name and EATING_NAMES[name] then
+					eating = true
+					since = since or Since(aura.expirationTime, aura.duration)
+				end
+				if name and DRINKING_NAMES[name] then drinking = true end
+			end
+		end
 	end
-	return false
+	local snap = Tracker.snapshot
+	snap.eating, snap.drinking, snap.eatingSince = eating, drinking, since
 end
 
 local function ReadWellFed()
@@ -221,7 +258,7 @@ function Tracker.Snapshot()
 		end
 	end
 	snap.covers = covers
-	snap.eating, snap.eatingSince = ReadEating(ns.Presets.Active())
+	Tracker.ReadMeal()
 	local wellFed = ReadWellFed()
 	if not wellFed and restricted then wellFed = snap.wellFed end
 	snap.auras, snap.wellFed, snap.at, snap.restricted = auras, wellFed, GetTime(), restricted
@@ -324,6 +361,7 @@ function Tracker.FormatLeft(expires, now)
 end
 
 function Tracker.OnLogin()
+	AddClientNames()
 	local snapshot = ns.Debounce(0.2, Tracker.Snapshot, "buffs read")
 	ns.On("UNIT_AURA", function(_, unit) if unit == "player" and not ns.InCombat() then snapshot() end end)
 	ns.On("UNIT_INVENTORY_CHANGED", function(_, unit) if unit == "player" then snapshot() end end)

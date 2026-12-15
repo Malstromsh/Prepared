@@ -92,7 +92,7 @@ function RUN()
 	eq(id, STEW, "then the food")
 	b.scripts.PreClick(b); b.scripts.PostClick(b)
 	check(ns.Rebuff.Eating(), "pressed: eating on its way")
-	WOW.Advance(2)
+	WOW.Advance(9)
 	check(not ns.Rebuff.Eating(), "no eating aura: not eating (moved, interrupted)")
 	eq(nextId(), STEW, "the food again")
 	WOW.state.auras[433] = { expirationTime = WOW.now + 30, name = "Food" } -- the eating aura

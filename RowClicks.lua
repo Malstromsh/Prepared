@@ -13,7 +13,8 @@ ns.RowClicks = RowClicks
 
 local function Row(button) return ns.TrackerUI.rows[button.index] end
 
-local function PreClick(self, _, down)
+local function PreClick(self, button, down)
+	self.used = nil
 	if ns.InCombat() then return end
 	local row = Row(self)
 	local d = row and row:IsVisible() and row.data
@@ -30,14 +31,26 @@ local function PreClick(self, _, down)
 		if not down then ns.CraftUI.SearchAndOpen(d.id) end
 		return
 	end
+	if d and d.c and d.c.k == "food" then ns.Tracker.ReadMeal() end -- a drink just begun
 	local usable = d and not d.raid and not d.prep and d.bags > 0
 		and not (ns.Rebuff.MealWouldRemove() and ns.Rebuff.IsMeal(d)) -- the chili: eaten by hand
+		and not ns.Rebuff.FoodBlocked(d) -- already eating or drinking: it would be wasted
 	self:SetAttribute("type1", usable and "macro" or nil)
 	self:SetAttribute("macrotext1", usable and ns.Rebuff.Macro(d) or nil)
-	if usable then ns.Rebuff.lastId, ns.Rebuff.lastAt = d.id, GetTime() end
+	if usable then
+		ns.Rebuff.lastId, ns.Rebuff.lastAt = d.id, GetTime()
+		-- a press is two clicks, the game acts on one: only that one eats
+		if ns.Rebuff.ActingClick(down) and (button or "LeftButton") == "LeftButton" then self.used = d end
+	end
 end
 
-RowClicks.PreClick = PreClick
+local function PostClick(self)
+	if self.used then ns.Rebuff.LockMeal(self.used) end
+	self.used = nil
+	C_Timer.After(0.5, function() ns.Rebuff.Refresh() end)
+end
+
+RowClicks.PreClick, RowClicks.PostClick = PreClick, PostClick
 
 local function CreateButton(i)
 	local b = CreateFrame("Button", "ShConsumsRowClick" .. i, RowClicks.frame, "SecureActionButtonTemplate")
@@ -45,7 +58,7 @@ local function CreateButton(i)
 	b:RegisterForClicks("AnyUp", "AnyDown")
 	b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
 	b:SetScript("PreClick", PreClick)
-	b:SetScript("PostClick", function() C_Timer.After(0.5, function() ns.Rebuff.Refresh() end) end)
+	b:SetScript("PostClick", PostClick)
 	-- the line's tooltip, plus what a click does
 	b:SetScript("OnEnter", function(self)
 		local row = Row(self)
@@ -56,6 +69,8 @@ local function CreateButton(i)
 			local chili = ns.Rebuff.MealWouldRemove()
 			if chili and ns.Rebuff.IsMeal(d) then
 				GameTooltip:AddLine(L["Eating would remove %s: eat it yourself if you want the food buff."]:format(ns.Catalog.Name(chili)), 1, 0.6, 0.2, true)
+			elseif ns.Rebuff.FoodBlocked(d) then
+				GameTooltip:AddLine(L["Already eating or drinking: another one would be wasted."], 1, 0.6, 0.2, true)
 			else
 				GameTooltip:AddLine(L["Click: use it"], 0.4, 0.87, 0.4)
 			end
