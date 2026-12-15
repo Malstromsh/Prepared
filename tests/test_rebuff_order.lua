@@ -39,6 +39,7 @@ function RUN()
 	check(ns.Rebuff.PhaseText(1) and order[2] == MONGOOSE, "then the elixir (the meal is up)")
 	-- a Juju too (Juju Power)
 	WOW.state.bags[12451] = 5
+	WOW.state.bags[12384] = 1 -- the Cache of Mau'ari, needed to use it
 	ns.Presets.AddItem(q, 12451)
 	order = {}
 	for _, step in ipairs(ns.Rebuff.Plan(q)) do order[#order + 1] = step.row.id end

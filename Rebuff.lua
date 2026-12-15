@@ -22,8 +22,8 @@
 -- the preset in the bags, the others covered once it is on. A stone that does
 -- not go on the weapon in hand, or an enchant for a hand without a weapon,
 -- is never offered. Items not in the bags are
--- skipped. When the game asks to replace a weapon enchant, the next press
--- confirms it.
+-- skipped, the Jujus too without the Cache of Mau'ari they need. When the
+-- game asks to replace a weapon enchant, the next press confirms it.
 --
 -- Addons may use items only from a click or a key press of the player, and
 -- never in combat: the button is a secure action button whose macro is set
@@ -195,7 +195,7 @@ local STILL = { [PHASE_WEAPON] = true, [PHASE_FOOD] = true }
 -- Every due consumable in the bags, in the order of the presses: { { row,
 -- phase }, ... }; what is missing first, then what is about to fade (each
 -- by phase, then preset order); second value: something due is missing
--- from the bags.
+-- from the bags (or the Cache of Mau'ari, for a Juju).
 local function ByPhase(a, b)
 	if a.phase ~= b.phase then return a.phase < b.phase end
 	return a.index < b.index
@@ -204,7 +204,7 @@ function Rebuff.Plan(p)
 	local missing, low, missingInBags = {}, {}, false
 	for index, row in ipairs(ns.Tracker.Rows(p)) do
 		if row.c and DUE[row.state] then
-			if row.bags <= 0 then missingInBags = true
+			if row.bags <= 0 or ns.Stock.JujuBlocked(row.id) then missingInBags = true
 			else table.insert(row.state == "low" and low or missing, { row = row, phase = Phase(row), index = index }) end
 		end
 	end

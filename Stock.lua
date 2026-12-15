@@ -68,6 +68,11 @@ function Stock.Bags(id)
 	return n
 end
 
+-- A Juju that cannot be used: the Cache of Mau'ari is not in the bags.
+function Stock.JujuBlocked(id)
+	return ns.Catalog.JUJUS[id] == true and Stock.Bags(ns.Catalog.MAUARI_CACHE) == 0
+end
+
 function Stock.Bank(id)
 	local n = 0
 	for _, i in ipairs(ns.Catalog.Equivalents(id)) do

@@ -453,6 +453,7 @@ ns.AddLocale("frFR", {
 	["preparing"] = "préparation",
 	["nothing due"] = "rien à rebuff",
 	["Use the next consumable"] = "Utiliser le prochain consommable",
+	["%s must be in the bags to use the Jujus."] = "%s : requis dans les sacs pour utiliser les Jujus.",
 	["Click: use it"] = "Clic : l'utiliser",
 	["no consumables in this WoWSims export (tick Consumables when exporting)"] = "aucun consommable dans cet export WoWSims (cocher Consumables à l'export)",
 	["this WoWSims export has no consumables set"] = "cet export WoWSims n'a aucun consommable défini",

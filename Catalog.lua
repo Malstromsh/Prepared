@@ -405,6 +405,13 @@ end
 Catalog.DRINKS = { [13813] = true }
 for id = 249865, 249876 do Catalog.DRINKS[id] = true end
 
+-- The Jujus: used only with the Cache of Mau'ari (a quest item) in the bags.
+Catalog.JUJUS = { [12450] = true, [12451] = true, [12455] = true, [12457] = true, [12458] = true,
+	[12459] = true, [12460] = true }
+Catalog.MAUARI_CACHE = 12384
+-- Its name, the English one until the game has loaded it.
+function Catalog.CacheName() return Catalog.GameName(Catalog.MAUARI_CACHE) or "Cache of Mau'ari" end
+
 -- Ids that are the same consumable as id (same kind and name), id included.
 function Catalog.Equivalents(id)
 	local c = byId[id]

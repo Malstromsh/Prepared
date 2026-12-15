@@ -64,6 +64,9 @@ local function CreateRow(parent, i)
 				GameTooltip:SetText(ns.DISPLAY_NAME)
 				GameTooltip:AddLine(L["Click: choose the consumables to keep up (/prep)."], 1, 1, 1, true)
 				GameTooltip:Show()
+			elseif self.empty == "cache" then
+				W.ItemTooltip(self, ns.Catalog.MAUARI_CACHE,
+					{ { L["%s must be in the bags to use the Jujus."]:format(ns.Catalog.CacheName()), 1, 0.6, 0.2 } }, TrackerUI.PastTracker(self))
 			end
 			return
 		end
@@ -913,10 +916,15 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 	-- preparing: so many lines at most (the setting), and at the auction
 	-- house with the Craft or buy window under it, the lines that fit; the
 	-- rest a mouse wheel away
+	local notice = preparing and f.notice -- a warning line, always in sight
 	local scrollInfo
 	if (maxH or maxLines) and not look.compact then
 		local footerH = action and ((action == "stop" and shopText) and FooterLineH(f) or 0) + 22 or 0
-		slots, scrollInfo = FitLines(f, slots, maxH, PAD + titleH + PAD - 2 + footerH, maxLines)
+		slots, scrollInfo = FitLines(f, slots, maxH, PAD + titleH + PAD - 2 + footerH + (notice and ROW_HEIGHT or 0), maxLines)
+	end
+	if notice then
+		table.insert(slots, slots[1] == "consheader" and 2 or 1, notice)
+		if scrollInfo then scrollInfo.header = scrollInfo.header + 1 end -- the bar starts under it
 	end
 	if f.EnableMouseWheel and not ns.InCombat() then f:EnableMouseWheel(scrollInfo ~= nil) end
 	if scrollInfo and not f.wheel then
@@ -937,7 +945,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		if row.prepCols then row.sub:SetText(PrepHow(d)) end
 		if type(d) == "string" then
 			row.data, row.timed = nil, nil
-			row.empty = EMPTY[d] and d or nil
+			row.empty = (EMPTY[d] or d == "cache") and d or nil
 			row.icon:SetTexture(nil)
 			if row.icon.SetDesaturated then row.icon:SetDesaturated(false) end
 			row.icon:SetAlpha(1)
@@ -947,6 +955,12 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			row.rightText = ""
 			-- compact: no names, an icon tells it
 			if e and look.compact then row.icon:SetTexture(e[3]) end
+			if d == "cache" then
+				row.icon:SetTexture(ns.Catalog.Icon(ns.Catalog.MAUARI_CACHE))
+				row.name:SetText(W.Color(ORANGE, ns.Catalog.CacheName()))
+				row.rightText = W.Color(ORANGE, look.compact and "!" or L["missing"])
+				row.right:SetText(row.rightText)
+			end
 		elseif d.raid then
 			row.data = d
 			local fam = ns.RaidBuffs.FAMILIES[d.key]
@@ -1180,10 +1194,21 @@ function TrackerUI.PrepRows(p)
 	return rows
 end
 
+-- A Juju in the preset and no Cache of Mau'ari in the bags: it could not be
+-- used. Not for another character: its bags are not known to hold one or not.
+function TrackerUI.CacheMissing(p)
+	if ns.Presets.PreparingFor() then return false end
+	for _, e in ipairs(ns.Presets.Enabled(p)) do
+		if ns.Stock.JujuBlocked(e.id) then return true end
+	end
+	return false
+end
+
 function TrackerUI.DrawPreparing(f, p, look)
 	TrackerUI.raidOnly, TrackerUI.allUp = false, false
 	if not TrackerUI.UpdateShown(p) or not f:IsVisible() then return end
 	local rows = TrackerUI.PrepRows(p)
+	f.notice = TrackerUI.CacheMissing(p) and "cache" or nil
 	-- the where-from column as wide as its longest text
 	f.measure = f.measure or W.Text(f, "GameFontDisableSmall")
 	f.measure:Hide()

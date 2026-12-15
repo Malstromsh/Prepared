@@ -74,7 +74,9 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   eating or drinking (a mage's water too), only elixirs are offered, until the end of both, Well Fed already there
   or not: the rest would cut them short, the chili included. What waits is shown greyed, with the reason in its
   tooltip. During a mage's water the game refuses Sage's Tea: the button waits for the end of the drink. No food
-  or drink is offered just after one was pressed either, until its effect shows. A
+  or drink is offered just after one was pressed either, until its effect shows.
+  The Jujus need the Cache of Mau'ari in the bags: without it they are skipped, and the tracker says so while
+  preparing. A
   consumable is due when it is missing or has less than a share of its duration left. When the game
   asks to replace a weapon enchant, the next press confirms it. The button shows the item's cooldown,
   is shown only when something is due, hides in combat, follows the tracker (by default) or is

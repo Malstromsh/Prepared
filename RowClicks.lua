@@ -35,6 +35,7 @@ local function PreClick(self, button, down)
 	local usable = d and not d.raid and not d.prep and d.bags > 0 and d.state ~= "unfit"
 		and not (ns.Rebuff.MealWouldRemove() and ns.Rebuff.IsMeal(d)) -- the chili: eaten by hand
 		and not ns.Rebuff.FoodBlocked(d) -- already eating or drinking: after it
+		and not ns.Stock.JujuBlocked(d.id) -- no Cache of Mau'ari: the game refuses it
 	self:SetAttribute("type1", usable and "macro" or nil)
 	self:SetAttribute("macrotext1", usable and ns.Rebuff.Macro(d) or nil)
 	if usable then
@@ -71,6 +72,8 @@ local function CreateButton(i)
 				GameTooltip:AddLine(L["Eating would remove %s: eat it yourself if you want the food buff."]:format(ns.Catalog.Name(chili)), 1, 0.6, 0.2, true)
 			elseif ns.Rebuff.FoodBlocked(d) then
 				GameTooltip:AddLine(ns.Rebuff.WaitText(), 1, 0.6, 0.2, true)
+			elseif ns.Stock.JujuBlocked(d.id) then
+				GameTooltip:AddLine(L["%s must be in the bags to use the Jujus."]:format(ns.Catalog.CacheName()), 1, 0.6, 0.2, true)
 			else
 				GameTooltip:AddLine(L["Click: use it"], 0.4, 0.87, 0.4)
 			end

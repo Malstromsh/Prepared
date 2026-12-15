@@ -6,6 +6,7 @@ local STEW_USE, TEA_USE, WATER = 900001, 900002, 430
 
 function SETUP()
 	for _, id in ipairs({ STEW, TEA, CHILI, SCROLL, JUJU }) do WOW.state.bags[id] = 5 end
+	WOW.state.bags[12384] = 1 -- the Cache of Mau'ari, for the Juju
 	WOW.items[STEW] = { name = "Savory Turtle Stew", spell = "Food", spellID = STEW_USE }
 	WOW.items[TEA] = { name = "Sage's Tea", spell = "Drink", spellID = TEA_USE }
 end
