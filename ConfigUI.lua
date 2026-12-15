@@ -594,11 +594,11 @@ function ConfigUI.StartFromWowSims(sim)
 	if first then ConfigUI.AskActivation(p) end
 end
 
--- The beta warning, once per account (settings.betaSeen), the first time the
+-- The beta note, once per account (settings.betaSeen), the first time the
 -- window opens: over the welcome on a new install, over the editor for those
 -- who have presets already. It covers the pages (no preset is made, and so
 -- no activation asked, before it is read); the window can still be closed,
--- the warning is then back at its next opening. Everything in Reset all
+-- the note is then back at its next opening. Everything in Reset all
 -- brings it back too.
 local BETA_W = 360
 function ConfigUI.MaybeBeta()
@@ -630,13 +630,13 @@ function ConfigUI.MaybeBeta()
 		s.title = W.Text(b, "GameFontNormalLarge", L["%s is in beta"]:format(ns.DISPLAY_NAME))
 		s.title:SetPoint("TOPLEFT", b, "TOPLEFT", 16, -16)
 		s.text = W.Text(b, "GameFontHighlight",
-			L["The rebuff button uses the consumables in your bags: indirectly, it spends your gold."] .. "\n\n"
-			.. L["It can make mistakes: when in doubt, turn the consumable off in the preset and report the problem."])
+			L["The rebuff button only uses consumables from your presets, taken from your bags."] .. "\n\n"
+			.. L["If something looks off, turn that consumable off in the preset and let us know."])
 		s.text:SetPoint("TOPLEFT", s.title, "BOTTOMLEFT", 0, -10)
 		s.text:SetWidth(BETA_W - 32)
 		s.text:SetJustifyH("LEFT")
 		if s.text.SetWordWrap then s.text:SetWordWrap(true) end
-		s.ok = W.Button(b, L["I understand"], 110, 22)
+		s.ok = W.Button(b, L["Got it"], 110, 22)
 		s.ok:SetPoint("BOTTOM", b, "BOTTOM", 0, 14)
 		s.ok:SetScript("OnClick", function()
 			ns.settings.betaSeen = true
@@ -749,7 +749,7 @@ end
 function ConfigUI.FirstTips(p)
 	local f = ConfigUI.frame
 	if not (f and p and ns.Tips) then return end
-	-- the beta warning first: the tips (/prep tips too) once it is closed
+	-- the beta note first: the tips (/prep tips too) once it is closed
 	if ConfigUI.BetaShown() then ns.settings.tipsSeen = nil; return end
 	ns.settings.tipsSeen = true
 	local where = ns.Context.IsAny(p.cond) and L["Anywhere"] or (ns.Context.DescribeCond(p.cond):gsub(", ", " · "))
@@ -2773,7 +2773,7 @@ function ConfigUI.ResetSection(which, all)
 	ns.Rebuff.Refresh()
 end
 -- All the sections at once (the General section, the rebuff key and the
--- raid buffs kept). Everything: the beta warning too, at the next opening.
+-- raid buffs kept). Everything: the beta note too, at the next opening.
 function ConfigUI.ResetAll(all)
 	for _, which in ipairs(RESET_ORDER) do ConfigUI.ResetSection(which, all) end
 	if all then ns.settings.betaSeen = nil end

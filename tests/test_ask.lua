@@ -8,7 +8,7 @@ function RUN()
 	check(f.none:IsShown() and f.welcome.custom:IsShown(), "the welcome: WoWSims and the custom preset")
 	check(f.welcome.other.text == "Custom preset", "its heading")
 	check(f.welcome.hints.text:find("drag them from your bags"), "how its consumables come in")
-	f.beta.ok:Click() -- the beta warning first (test_beta.lua)
+	f.beta.ok:Click() -- the beta note first (test_beta.lua)
 	-- a custom preset: named, then asked
 	f.new:Click()
 	local p = ns.Presets.Mine()[1]

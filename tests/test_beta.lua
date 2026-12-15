@@ -1,4 +1,4 @@
--- The beta warning: once per account, the first time the window opens, over
+-- The beta note: once per account, the first time the window opens, over
 -- the welcome or over the editor; back after Reset all, Everything.
 function RUN()
 	login()
@@ -8,7 +8,7 @@ function RUN()
 	-- a new install: over the welcome, before any preset
 	check(f.welcome:IsShown() and f.beta and f.beta:IsShown(), "over the welcome")
 	check(f.beta.title.text:find("Prepared is in beta", 1, true), "its title")
-	check(f.beta.text.text:find("gold") and f.beta.text.text:find("report the problem"), "its text")
+	check(f.beta.text.text:find("only uses consumables from your presets", 1, true) and f.beta.text.text:find("let us know"), "its text")
 	-- the activation question comes under it
 	f.welcome.sims[1]:Click()
 	local p = ns.Presets.Mine()[1]
@@ -27,7 +27,7 @@ function RUN()
 	ns.Commands.Run("tips")
 	check(not (ns.Tips.box and ns.Tips.box:IsShown()), "/prep tips waits too")
 	f.beta.ok:Click()
-	check(not f.beta:IsShown() and ShConsumsDB.settings.betaSeen == true, "I understand: closed, saved for the account")
+	check(not f.beta:IsShown() and ShConsumsDB.settings.betaSeen == true, "Got it: closed, saved for the account")
 	check(ns.Tips.box and ns.Tips.box:IsShown(), "then the tips")
 	ns.Tips.Hide()
 	f:Hide(); f:Show()
