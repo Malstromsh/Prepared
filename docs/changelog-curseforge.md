@@ -9,7 +9,7 @@
 - What is missing comes before what is about to fade.
 
 **One or the other**
-- Two flasks, or two stones or oils for the same hand, in one preset: the first one in your bags is used, and the others count as covered once one is on. Flask of the Titans or Flask of Natural Precision, for example.
+- Two flasks, or two stones or oils for the same hand, in one preset: the highest one in the list that you have in your bags is used, and the others count as covered once one is on. Flask of the Titans or Flask of Natural Precision, for example.
 - Stones follow the weapon in hand: sharpening stones on edged weapons, weightstones on blunt ones (fist weapons too), Elemental Sharpening Stone on any melee weapon. Switch weapons and the button switches stones.
 - A new "Auto" hand for stones and oils, the default for new ones: they go on each melee weapon you hold, one tracker line per hand. Existing presets keep their hands.
 - A stone or an oil set for a hand without a weapon (two-hander, shield) shows greyed and is never offered.
