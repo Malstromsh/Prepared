@@ -192,7 +192,7 @@ ns.AddLocale("frFR", {
 	["Settings"] = "Réglages",
 	["About"] = "À propos",
 	["Author: %s"] = "Auteur : %s",
-	["Click a link to select it, then Ctrl+C to copy."] = "Un clic sur un lien le sélectionne, puis Ctrl+C pour le copier.",
+	["Click a box to select its text, then Ctrl+C to copy."] = "Un clic dans un cadre sélectionne son texte, puis Ctrl+C pour le copier.",
 	["Bugs, ideas: Discord or GitHub issues"] = "Bugs, idées : Discord ou les issues GitHub",
 	["Preset icon"] = "Icône du preset",
 	["Click to choose it. Shown here, in the presets menu and on the tracker."] = "Un clic pour la choisir. Affichée ici, dans le menu des presets et sur le tracker.",

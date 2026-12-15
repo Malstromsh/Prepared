@@ -1,17 +1,10 @@
--- The About tab: version, author, links in read-only boxes to copy from.
-local INVITE = "https://discord.example/invite"
+-- The About tab: version, author, contacts in read-only boxes to copy from.
 
 function RUN()
 	login()
 	local ns = ShConsums
 	local C = ns.ConfigUI
 
-	-- without an invite: no Discord box
-	ns.DISCORD = nil
-	C.CreateAboutPage(CreateFrame("Frame"))
-	check(C.about.discord == nil and C.about.github ~= nil, "no Discord line without its address")
-
-	ns.DISCORD = INVITE
 	C.Show()
 	local f = ShConsumsConfig
 	eq(f.tabs[C.PAGE_ABOUT].text, "About", "the tab after Settings")
@@ -24,7 +17,7 @@ function RUN()
 	eq(o.author.text, "Author: Malström", "author")
 	eq(o.desc.text, "Consumables checklist & one-button rebuff", "description")
 	eq(o.feedback.text, "Bugs, ideas: Discord or GitHub issues", "where to report")
-	eq(o.discord:GetText(), INVITE, "the Discord link")
+	eq(o.discord:GetText(), "malstrm", "the Discord name")
 	eq(o.github:GetText(), "https://github.com/Malstromsh/Prepared", "the GitHub link")
 
 	-- selected on a click, and what is typed is undone

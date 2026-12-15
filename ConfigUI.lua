@@ -3346,22 +3346,22 @@ function ConfigUI.RefreshPreviews()
 end
 
 -------------------------------------------------------------------------------
--- About page (fourth tab): version, what it does, links to copy (the game
+-- About page (fourth tab): version, what it does, contacts to copy (the game
 -- opens no browser)
 -------------------------------------------------------------------------------
--- A link in a box, read-only: a click selects it all, what is typed is undone.
-local function LinkBox(page, url)
+-- A text in a box, read-only: a click selects it all, what is typed is undone.
+local function ReadOnlyBox(page, value)
 	local box = ns.Skin.Track("editbox", CreateFrame("EditBox", nil, page, "InputBoxTemplate"))
 	box:SetSize(340, 20)
 	box:SetAutoFocus(false)
-	box:SetText(url)
+	box:SetText(value)
 	box:SetCursorPosition(0)
 	local function SelectAll(self) self:HighlightText() end
 	box:SetScript("OnEditFocusGained", SelectAll)
 	box:SetScript("OnMouseUp", SelectAll) -- the click's own cursor unselected it
 	box:SetScript("OnEditFocusLost", function(self) self:HighlightText(0, 0) end)
 	box:SetScript("OnTextChanged", function(self)
-		if self:GetText() ~= url then self:SetText(url); SelectAll(self) end
+		if self:GetText() ~= value then self:SetText(value); SelectAll(self) end
 	end)
 	box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 	box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
@@ -3389,17 +3389,16 @@ function ConfigUI.CreateAboutPage(f)
 		return fs
 	end
 	o.desc = Line("GameFontHighlight", L["Consumables checklist & one-button rebuff"], 34)
-	local function Link(label, url)
-		if not url then return end
+	local function Contact(label, value)
 		Line("GameFontNormal", label, 18)
-		local box = LinkBox(page, url)
+		local box = ReadOnlyBox(page, value)
 		box:SetPoint("TOPLEFT", page, "TOPLEFT", 22, y) -- the box's art sticks out on its left
 		y = y - 34
 		return box
 	end
-	o.discord = Link("Discord", ns.DISCORD)
-	o.github = Link("GitHub", ns.GITHUB)
-	o.copyHint = Line("GameFontDisableSmall", L["Click a link to select it, then Ctrl+C to copy."], 26)
+	o.discord = Contact("Discord", ns.DISCORD)
+	o.github = Contact("GitHub", ns.GITHUB)
+	o.copyHint = Line("GameFontDisableSmall", L["Click a box to select its text, then Ctrl+C to copy."], 26)
 	o.feedback = Line("GameFontHighlightSmall", L["Bugs, ideas: Discord or GitHub issues"], 20)
 	return page
 end
