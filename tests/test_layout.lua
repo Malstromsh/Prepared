@@ -42,6 +42,7 @@ function RUN()
 	end
 
 	-- a reagent made itself: its note on its own lines, the window taller
+	ns.Auction.SetCraftMode(FREE_ACTION, "all")
 	C.Open(FREE_ACTION, 20)
 	local f = C.frame
 	local line = f.reagents[1]
@@ -56,6 +57,57 @@ function RUN()
 	check(f.reagents[2].left.points.TOPLEFT[5] <= line.note.points.TOPLEFT[5] - 36, "the next reagent under the note")
 	C.Open(DUMPLINGS)
 	check(not line.note:IsShown(), "no note left on another consumable")
+
+	-- the quantity and the three ways on one line, their prices and crafts
+	-- in three columns, at the narrowest: both languages, every font
+	local function Drawn(fs) -- as the game draws it: an icon is 12 wide
+		fs.GetStringWidth = function(self)
+			local icons
+			local text = (self.text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+			text, icons = text:gsub("|T.-|t", "")
+			return #text * WOW.charWidth + icons * 12
+		end
+	end
+	for j = 1, 3 do Drawn(f.totals[j]); Drawn(f.crafts[j]); Drawn(f.totHead[j]) end
+	Drawn(f.each.left); Drawn(f.each.right); Drawn(f.spend.left); Drawn(f.spend.right)
+	prices[FREE_ACTION], prices[OIL], prices[FISH] = 12345, 3000, 900
+	local place = C.Place
+	C.Place = function() f:SetWidth(300); C.Refresh() end
+	for _, words in ipairs({ { "Quantity", "Buy", "Craft", "Craft all" }, { "Quantite", "Achat", "Craft", "Tout crafter" } }) do
+		f.countLabel:SetText(words[1])
+		for j = 1, 3 do f.choice.buttons[j]:SetText(words[j + 1]); f.totHead[j]:SetText(words[j + 1]) end
+		for _, char in ipairs({ NARROW, 6, WIDE, 8 }) do
+			WOW.charWidth = char
+			for _, count in ipairs({ 1, 20, 9999 }) do
+				local at = words[4] .. ", " .. count .. " at " .. char
+				C.Open(FREE_ACTION, count)
+				local label = f.countLabel:IsShown() and 10 + f.countLabel:GetStringWidth() or 0
+				local box = f.count.points.TOPLEFT[4]
+				check(box >= label + 6, "the box after its label: " .. at)
+				check(f.choice.points.TOPLEFT[4] >= box + f.count:GetWidth() + 6, "the ways after the box: " .. at)
+				eq(f.choice.points.TOPLEFT[5], f.count.points.TOPLEFT[5], "the same line: " .. at)
+				local stop = 0
+				for _, b in ipairs(f.choice.buttons) do
+					check(b.points.LEFT[4] >= stop - 2.01, "a button after the other: " .. at)
+					check(b:GetWidth() >= b:GetStringWidth() + 2, "its text in it: " .. at)
+					stop = b.points.LEFT[4] + b:GetWidth()
+				end
+				check(f.choice.points.TOPLEFT[4] + stop <= 290.01, "within the window: " .. at)
+				local x = 10
+				for j = 1, 3 do
+					local right = f.totals[j].points.TOPRIGHT[4]
+					for _, t in ipairs({ f.totHead[j], f.totals[j], f.crafts[j] }) do
+						eq(t.points.TOPRIGHT[4], right, "one column: " .. at)
+						check(right - t:GetStringWidth() >= x, "column " .. j .. " clear: " .. at)
+					end
+					x = right + 6
+				end
+				check(x - 6 <= 290.01, "the last one within the window: " .. at)
+				check(f.each.left:GetStringWidth() + f.each.right:GetStringWidth() <= 280, "the price of one on its line: " .. at .. " " .. f.each.right:GetStringWidth())
+			end
+		end
+	end
+	C.Place = place
 	f:Hide()
 
 	-- the tracker: each name stopped before the text on its right

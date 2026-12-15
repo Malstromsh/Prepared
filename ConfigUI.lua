@@ -2489,7 +2489,7 @@ function ConfigUI.CostTooltip(owner)
 		for _, line in ipairs(lines) do
 			local where = (line.source == "vendor" and L["vendor"]) or (line.source == "handin" and L["its parts"]) or L["auction"]
 			GameTooltip:AddDoubleLine(ns.Catalog.Name(line.id) .. W.Color(GREY, " (" .. where .. ", " .. math.floor(line.length / 60 + 0.5) .. " min)"),
-				m(line.price) .. (line.craft and W.Color(line.craft < line.price and GREEN or GREY, "  " .. L["craft %s"]:format(m(line.craft))) or ""),
+				m(line.price) .. (line.craft and W.Color(line.craft < line.price and GREEN or GREY, "  " .. ns.Auction.CraftText(line.id, line.craftMode, m(line.craft))) or ""),
 				1, 1, 1, 1, 1, 1)
 			crafted = crafted or line.craft ~= nil
 		end
@@ -3219,6 +3219,7 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Row(L["Size"], o.craftScale)
 	o.craftReset = s:Reset(ResetMenu("craft", L["Craft or buy"], L["Size and placement (under the tracker)."]))
 	o.craftHelp = s:Help(L["Buy a consumable or craft it: what each costs, what you can make with what you have, the reagents to buy."],
+		L["Buy, Craft (its reagents bought ready made) or Craft all (the cheaper of buying and making, at every level): kept for each consumable, with how many crafts each one takes."],
 		L["Opened by a click on a line of the tracker while preparing at the auction house, or from a consumable's menu in the Presets tab."],
 		L["Under the tracker, it takes its width and the tracker scrolls to leave it room; dragged, it stays where you put it."])
 	y = s:Done()

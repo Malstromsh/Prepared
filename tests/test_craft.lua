@@ -141,13 +141,14 @@ function RUN()
 	eq(plan.reagents[1].toBuy, 0, "60: the Silversage is there")
 	eq(plan.pocket, 0 * 1300 + 0 * 2500 + 57 * 450, "60: only the vials")
 
-	-- opened from the editor's menu, at what you can make
+	-- opened from the editor's menu, at what the preset being prepared lacks
 	local row = ns.ConfigUI.itemRows[1]
 	row.hover.scripts.OnMouseUp(row.hover, "RightButton")
 	WOW.MenuClick("Craft or buy...")
 	local f = C.frame
 	check(f and f:IsShown(), "the window open")
-	eq(f.count:GetText(), "65", "starts at what you can make")
+	eq(f.count:GetText(), "3", "starts at what is missing: 4 to keep, one in the bags")
+	f.count:SetText("65"); f.count.scripts.OnTextChanged(f.count, true)
 	check(f.canMake.left.text:find("65"), "says it: " .. tostring(f.canMake.left.text))
 	check(f.totals.pocket.text:find("|T"), "an out of pocket price")
 	check(f.reagents[1].left.text:find("^130 "), "130 Silversage for 65: " .. f.reagents[1].left.text)
@@ -161,7 +162,8 @@ function RUN()
 	f.searchItem.scripts.OnEnter(f.searchItem)
 	f.searchReagents.scripts.OnEnter(f.searchReagents)
 	check(GameTooltip:IsShown(), "the searches' tooltips")
-	f.max:Click()
+	f.count.scripts.OnMouseUp(f.count, "RightButton")
+	WOW.MenuClick("All I can make (65)")
 	eq(f.count:GetText(), "65", "All I can make")
 	-- left open in a fight: frozen until it ends (a potion drunk changes the bags)
 	local draws = 0

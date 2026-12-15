@@ -75,7 +75,7 @@ local function CreateRow(parent, i)
 			local lines = { { string.format(L["In bags: %d (keep %d)"], d.bags, d.want), 0.7, 0.7, 0.7 } }
 			for _, h in ipairs(d.how) do lines[#lines + 1] = { h[1], 1, 0.6, 0.2 } end
 			if ns.Auction.IsOpen() then
-				lines[#lines + 1] = { ns.CraftUI.Has(d.id) and L["Click: search it and its reagents at the auction house, craft or buy"]
+				lines[#lines + 1] = { ns.CraftUI.Has(d.id) and ns.Auction.CraftMode(d.id) ~= "buy" and L["Click: search it and its reagents at the auction house, craft or buy"]
 					or L["Click: search it at the auction house"], 0.4, 0.87, 0.4 }
 			end
 			for _, l in ipairs(ns.Auction.CraftLines(d.id)) do lines[#lines + 1] = l end

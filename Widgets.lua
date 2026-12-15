@@ -22,12 +22,12 @@ end
 function W.Button(parent, text, width, height)
 	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
 	-- never narrower than its text (a longer translation): the width given
-	-- is a minimum
+	-- is a minimum (padding: the room around the text)
 	local setText, setWidth = b.SetText, b.SetWidth
 	local function Fit(self)
 		local fs = self.GetFontString and self:GetFontString()
 		local w = fs and tonumber(fs:GetStringWidth())
-		setWidth(self, math.max(self.minWidth, w and (w + 20) or 0))
+		setWidth(self, math.max(self.minWidth, w and (w + (self.padding or 20)) or 0))
 	end
 	function b:SetText(t) setText(self, t); Fit(self) end
 	function b:SetWidth(w) self.minWidth = w; Fit(self) end
@@ -366,6 +366,29 @@ function W.Segmented(parent, options, width, height, onSelect)
 		end
 		seg.buttons[i] = b
 		seg[o.key] = b
+	end
+	-- The whole width shared by the buttons, each as wide as its text asks,
+	-- the room around the texts smaller when needed. False when the texts do
+	-- not fit (force: as close as they go).
+	function seg:Fit(room, force)
+		local n, widths, sum = #self.buttons, {}, 0
+		for i, b in ipairs(self.buttons) do
+			widths[i] = W.TextWidth(b:GetFontString())
+			sum = sum + widths[i]
+		end
+		local each = (room + 2 * (n - 1) - sum) / n -- their edges overlap
+		if each < 8 and not force then return false end
+		each = math.max(2, each)
+		local x = 0
+		for i, b in ipairs(self.buttons) do
+			b.padding = math.min(20, each)
+			b:SetWidth(widths[i] + each)
+			b:ClearAllPoints()
+			b:SetPoint("LEFT", self, "LEFT", x, 0)
+			x = x + widths[i] + each - 2
+		end
+		self:SetWidth(x + 2)
+		return true
 	end
 	function seg:SetValue(key)
 		self.value = key

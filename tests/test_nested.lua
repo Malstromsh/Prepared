@@ -52,6 +52,7 @@ function RUN()
 
 	-- the window says it; the search asks for the fish
 	C_Item.GetItemNameByID = function(id) return "Item " .. id end
+	A.SetCraftMode(FREE_ACTION, "all") -- its oils made too
 	C.Open(FREE_ACTION, 30)
 	local f = C.frame
 	local right, note = f.reagents[1].right.text, f.reagents[1].note
@@ -149,9 +150,9 @@ function RUN()
 	-- unique: the quantity at one, and kept there
 	C.Open(8411)
 	eq(f.count:GetText(), "1", "Lung Juice Cocktail: one, not 20")
-	have[12431] = 0
+	WOW.items[12451] = { name = "Juju Power", stack = 20 }
 	C.Open(12451)
-	eq(f.count:GetText(), "21", "a Juju, nothing to make it with: 21, not 20 (3 a hand-in)")
+	eq(f.count:GetText(), "21", "a Juju: a stack, 21, not 20 (3 a hand-in)")
 	C.Open(8411)
 	f.count.scripts.OnMouseWheel(f.count, 1)
 	eq(f.count:GetText(), "2", "the mouse wheel: more, for the next raids")
