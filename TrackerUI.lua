@@ -86,7 +86,8 @@ local function CreateRow(parent, i)
 		if d.state == "missing" then lines[#lines + 1] = { L["Not active"], 1, 0.25, 0.25 } end
 		if d.state == "other" then lines[#lines + 1] = { L["Another enchant is on this weapon"], 1, 0.6, 0.2 } end
 		if d.state == "unfit" then
-			lines[#lines + 1] = { d.unfit == "empty" and L["No weapon in this hand"] or L["Does not go on this weapon"], 1, 0.6, 0.2 }
+			lines[#lines + 1] = { d.unfit ~= "empty" and L["Does not go on this weapon"]
+				or d.entry.slot == "oh" and L["No weapon in the off hand"] or L["No weapon in the main hand"], 1, 0.6, 0.2 }
 		end
 		if d.entry.slot then lines[#lines + 1] = { d.entry.slot == "oh" and L["Off hand"] or L["Main hand"], 0.7, 0.7, 0.7 } end
 		lines[#lines + 1] = { string.format(L["In bags: %d (keep %d), in bank: %d"], d.bags, d.entry.want or 0, ns.Stock.Bank(d.id)), 0.7, 0.7, 0.7 }

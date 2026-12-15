@@ -44,7 +44,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   of the same exclusive group (they do not stack) counts as done. Two flasks, or two enchants for the same hand, are one or the
   other too: the rebuff button uses the first of the preset that is in the bags, the others are then
   covered. A sharpening stone needs a bladed weapon in its hand, a weightstone a blunt one (the Elemental
-  Sharpening Stone any melee weapon): one that does not fit is greyed with the reason and never offered;
+  Sharpening Stone any melee weapon): one that does not fit is greyed with the reason and never offered,
+  as is any enchant for a hand without a melee weapon;
   the weapon is read when the equipment changes. Auras are hidden from addons in
   combat: the tracker reads them out of combat and counts down in combat.
 - **Shopping list**: what is missing in the bags and where to find it: the bank, the mailbox, the

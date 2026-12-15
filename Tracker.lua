@@ -224,7 +224,7 @@ function Tracker.ReadWeapons()
 end
 
 -- The weapon in each hand (Presets.WeaponKind, "none" without one), for the
--- stones. Read out of combat, when the equipment changes; a hand not read is
+-- stones, oils and poisons. Read out of combat, when the equipment changes; a hand not read is
 -- nil: nothing is refused on it.
 Tracker.hands = {}
 function Tracker.ReadHands()
@@ -232,13 +232,16 @@ function Tracker.ReadHands()
 	for _, slot in ipairs({ "mh", "oh" }) do Tracker.hands[slot] = ns.Presets.WeaponKind(slot) or "none" end
 end
 
--- Why a stone cannot go on the weapon of its hand: "empty" (no weapon in
--- it), "weapon" (not this kind of weapon); nil when it can.
-local function StoneRefused(e)
-	local stone, hand = ns.Catalog.StoneKind(e.id), Tracker.hands[e.slot or "mh"]
-	if not stone or hand == nil or hand == "other" then return nil end
+-- Why a weapon enchant (a stone, an oil, a poison) cannot go on its hand:
+-- "empty" (no weapon in it: a two-handed weapon in the other, a shield),
+-- "weapon" (a ranged one, or not the stone's kind); nil when it can.
+local function EnchantRefused(e)
+	local hand = Tracker.hands[e.slot or "mh"]
+	if hand == nil or hand == "other" then return nil end
 	if hand == "none" then return "empty" end
-	if hand == "ranged" or (stone ~= "any" and stone ~= hand) then return "weapon" end
+	if hand == "ranged" then return "weapon" end
+	local stone = ns.Catalog.StoneKind(e.id)
+	if stone and stone ~= "any" and stone ~= hand then return "weapon" end
 end
 
 -- The preset's other consumable whose enchant is on that hand, and that e
@@ -341,10 +344,10 @@ end
 
 -- Row of one preset item:
 --   state   : "active", "low" (time to refresh: Tracker.RefreshAt), "missing",
---             "other" (another enchant on that weapon), "unfit" (a stone that
---             cannot go on that weapon), "stock" (no buff, carried only) or
+--             "other" (another enchant on that weapon), "unfit" (cannot go
+--             on that weapon, or no weapon in that hand), "stock" (no buff, carried only) or
 --             "unknown" (no buff known for the item)
---   unfit   : why ("weapon" or "empty": StoneRefused)
+--   unfit   : why ("weapon" or "empty": EnchantRefused)
 --   expires : absolute end time, 0 = no end, nil = unknown
 --   via     : item whose buff covers this one (same exclusive group, or the
 --             preset's other enchant for that hand)
@@ -361,7 +364,7 @@ function Tracker.Row(e, now, p)
 		rec = Alive(kind == "imbue" and (w.imbue or w.temp) or w.temp, now)
 		-- its own enchant on the weapon: it goes on it, whatever its kind
 		if not (rec and rec.id and rec.id == c.e) then
-			row.unfit = StoneRefused(e)
+			row.unfit = EnchantRefused(e)
 			if row.unfit then row.state = "unfit" return row end
 			if rec and rec.id and c.e then
 				row.via = EnchantFrom(p or ns.Presets.Active(), e, rec.id)

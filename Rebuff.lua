@@ -20,7 +20,8 @@
 -- (weapons) another enchant is on the hand. Consumables that do not stack
 -- (two flasks, two stones for one hand) are one or the other: the first of
 -- the preset in the bags, the others covered once it is on. A stone that does
--- not go on the weapon in hand is never offered. Items not in the bags are
+-- not go on the weapon in hand, or an enchant for a hand without a weapon,
+-- is never offered. Items not in the bags are
 -- skipped. When the game asks to replace a weapon enchant, the next press
 -- confirms it.
 --

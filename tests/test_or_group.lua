@@ -6,9 +6,9 @@ local POISON = 20844
 local UNKNOWN, MUTE, LATE = 99001, 99002, 99003 -- stones the table does not know
 local E_SHARP, E_WEIGHT, E_OIL = 1643, 1703, 2628
 
-local SWORD, MACE, POLEARM, SHIELD, FIST, BOW, FISHING = 1, 2, 3, 4, 5, 6, 7
+local SWORD, MACE, POLEARM, SHIELD, FIST, BOW, FISHING, TWOHANDER, ORB = 1, 2, 3, 4, 5, 6, 7, 8, 9
 local KINDS = { [SWORD] = { 2, 7 }, [MACE] = { 2, 4 }, [POLEARM] = { 2, 6 }, [SHIELD] = { 4, 6 }, [FIST] = { 2, 13 },
-	[BOW] = { 2, 2 }, [FISHING] = { 2, 20 } }
+	[BOW] = { 2, 2 }, [FISHING] = { 2, 20 }, [TWOHANDER] = { 2, 8 }, [ORB] = { 4, 0 } }
 local worn, reads = {}, {}
 local lateLines = {}
 
@@ -156,8 +156,7 @@ function RUN()
 	Preset({ OIL, "mh" })
 	eq(Next(), OIL, "an oil on a polearm")
 	eq(ns.Catalog.StoneKind(OIL), false, "an oil: no restriction")
-	ns.Tracker.hands.mh = "none"
-	eq(ns.Tracker.Row({ id = POISON, slot = "mh" }).state, "missing", "a poison is not concerned")
+	eq(ns.Tracker.Row({ id = POISON, slot = "mh" }).state, "missing", "a poison on a polearm")
 
 	-- both kinds for the same hand: the one for the weapon in hand
 	Wear(SWORD)
@@ -209,6 +208,37 @@ function RUN()
 	WOW.state.weapon.mh = { left = 60 * 1000, id = E_SHARP }
 	Read()
 	eq(Row(1).state, "low", "its enchant is on the weapon: it fits")
+
+	-- a two-handed weapon and enchants for the off hand: never offered, greyed
+	Wear(TWOHANDER)
+	Preset({ SHARP, "mh" }, { SOLID_SHARP, "oh" })
+	eq(Next(), SHARP, "two-handed: the main hand's stone")
+	WOW.state.weapon.mh = { left = 1800 * 1000, id = E_SHARP }
+	Read()
+	id, why = Next()
+	check(id == nil and why == "done", "the off hand's never offered: " .. tostring(why))
+	eq(Row(2).state, "unfit", "greyed, not missing")
+	WOW.state.bags[SOLID_SHARP] = nil
+	WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
+	eq(select(2, Next()), "done", "not counted as missing from the bags either")
+	ns.TrackerUI.Refresh()
+	tip = {}
+	GameTooltip.AddLine = function(_, text) tip[#tip + 1] = tostring(text) end
+	for _, r in ipairs(ns.TrackerUI.rows) do
+		if r:IsShown() and r.data and r.data.id == SOLID_SHARP then r.scripts.OnEnter(r) end
+	end
+	GameTooltip.AddLine = add
+	check(table.concat(tip, "|"):find("No weapon in the off hand"), "the reason in its tooltip")
+	-- oils and poisons too; an item held in the off hand, no main hand weapon
+	for _, it in ipairs({ OIL, POISON }) do
+		for _, off in ipairs({ false, SHIELD, ORB }) do
+			Wear(TWOHANDER, off or nil)
+			eq(ns.Tracker.Row({ id = it, slot = "oh" }).unfit, "empty", "no weapon in the off hand: " .. it)
+		end
+		Wear(nil, SWORD)
+		eq(ns.Tracker.Row({ id = it, slot = "mh" }).unfit, "empty", "no weapon in the main hand: " .. it)
+		eq(ns.Tracker.Row({ id = it, slot = "oh" }).state, "missing", "the off hand has one: " .. it)
+	end
 
 	-- stones the table does not know: their tooltip, read once
 	for _, u in ipairs({ UNKNOWN, MUTE, LATE }) do
