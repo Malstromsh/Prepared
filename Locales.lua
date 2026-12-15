@@ -714,6 +714,8 @@ ns.AddLocale("frFR", {
 	["Warband bank"] = "Banque de bataillon",
 	[", made"] = ", à crafter",
 	["%d to make"] = "%d à faire",
+	["%d to make (%s)"] = "%d à faire (%s)",
+	["The totals count the buying prices, not the crafts'."] = "Les totaux comptent les prix d'achat, pas ceux du craft.",
 	["%d to make from bought %s (%s)"] = "%d à faire avec des %s achetés (%s)",
 	[", %d to buy (%s)"] = ", %d à acheter (%s)",
 	["Made, each"] = "Fait, l'unité",

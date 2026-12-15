@@ -283,7 +283,8 @@ local function BuffLength(c)
 end
 
 -- { buff, death, hour (copper), lines = { { id, price, source, length,
--- staysOnDeath } }, unknown = { ids }, untradable = { ids } }
+-- staysOnDeath, craft } }, unknown = { ids }, untradable = { ids } }: what
+-- buying costs; craft: what crafting one would, for the tooltip only
 function Auction.PresetCost(p)
 	local out = { buff = 0, death = 0, hour = 0, lines = {}, unknown = {}, untradable = {} }
 	for _, e in ipairs(ns.Presets.Enabled(p)) do
@@ -305,7 +306,9 @@ function Auction.PresetCost(p)
 					out.buff = out.buff + price
 					if not stays then out.death = out.death + price end
 					out.hour = out.hour + price * 3600 / length
-					table.insert(out.lines, { id = e.id, price = price, source = source, length = length, stays = stays })
+					local craft = source ~= "handin" and Auction.CraftCost(e.id) or nil
+					table.insert(out.lines, { id = e.id, price = price, source = source, length = length, stays = stays,
+						craft = craft and craft.each })
 				end
 			end
 		end
@@ -331,29 +334,38 @@ function Auction.FromVendor(id)
 	return source == "vendor" or VENDOR_SOLD[id] ~= nil
 end
 
--- A reagent that is made itself (Blackmouth Oil from Oily Blackmouth):
--- what making one costs from its own reagents' prices (one level, no
--- deeper), or nil.
-function Auction.MadeCost(id)
+-- A reagent that is made itself (Blackmouth Oil from Oily Blackmouth): what
+-- making one costs, each of its own reagents bought or made in turn (the
+-- bomb's casing from bars, the bars from ore), or nil. path: the recipes
+-- being followed, so that none is followed twice; MAX_DEPTH recipes at most
+-- (the deepest chain of Recipes.lua has 4).
+Auction.MAX_DEPTH = 6
+local ReagentPrice
+
+local function MadeCost(id, path)
 	local r = ns.RECIPES and ns.RECIPES[id]
-	if not r then return nil end
+	if not r or path[id] or path.n >= Auction.MAX_DEPTH then return nil end
+	path[id], path.n = true, path.n + 1
 	local total = 0
 	for i = 1, #r[2], 2 do
-		local price = Auction.UnitPrice(r[2][i])
-		if not price then return nil end
+		local price = ReagentPrice(r[2][i], path)
+		if not price then total = nil break end
 		total = total + price * r[2][i + 1]
 	end
-	return total / (r[3] or 1)
+	path[id], path.n = nil, path.n - 1
+	return total and total / (r[3] or 1)
 end
+function Auction.MadeCost(id) return MadeCost(id, { n = 0 }) end
 
 -- A reagent's price: bought, or made when that is cheaper (the player
 -- knows whether someone can make it); second value: true when made.
-function Auction.ReagentPrice(id)
+function ReagentPrice(id, path)
 	local buy = Auction.UnitPrice(id)
-	local made = Auction.MadeCost(id)
+	local made = MadeCost(id, path)
 	if made and (not buy or made < buy) then return made, true end
 	return buy, false
 end
+function Auction.ReagentPrice(id) return ReagentPrice(id, { n = 0 }) end
 
 -- { each = copper for one (nil when a reagent has no price), made = made
 -- per craft, reagents = { { id, count, price, viaCraft } }, missing = {
@@ -363,9 +375,10 @@ function Auction.CraftCost(id)
 	if not r then return nil end
 	local out = { made = r[3] or 1, reagents = {}, missing = {} }
 	local total = 0
+	local path = { n = 1, [id] = true }
 	for i = 1, #r[2], 2 do
 		local reagent, count = r[2][i], r[2][i + 1]
-		local price, viaCraft = Auction.ReagentPrice(reagent)
+		local price, viaCraft = ReagentPrice(reagent, path)
 		table.insert(out.reagents, { id = reagent, count = count, price = price, viaCraft = viaCraft })
 		if price then total = total + price * count else table.insert(out.missing, reagent) end
 	end
