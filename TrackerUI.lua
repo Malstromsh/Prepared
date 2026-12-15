@@ -219,6 +219,7 @@ local function BuildFrame(f)
 	f.footer.text:SetPoint("LEFT", f.footer, "LEFT", 0, 0)
 	f.footer.text:SetPoint("RIGHT", f.footer, "RIGHT", 0, 0)
 	f.footer.text:SetJustifyH("LEFT")
+	if f.footer.text.SetWordWrap then f.footer.text:SetWordWrap(false) end
 	-- the editor's Prepare button, here too: Prepare (where the shopping
 	-- shows), Stop preparing (while preparing)
 	f.prepBtn = W.Button(f.footer, PREPARE_ICON .. L["Prepare"], 90, 20)
@@ -226,14 +227,14 @@ local function BuildFrame(f)
 	if f.prepBtn.SetHighlightFontObject then f.prepBtn:SetHighlightFontObject("GameFontHighlightSmall") end
 	f.prepBtn:Hide()
 	-- preparing, with Auctionator and something to buy: the shopping list
-	-- as a button on the footer's right
-	f.listBtn = W.Button(f.footer, L["Auctionator list"], 100, 18)
+	-- as a button at the bottom right
+	f.listBtn = W.Button(f.footer, L["Auctionator list"], 80, 18)
 	if f.listBtn.SetNormalFontObject then f.listBtn:SetNormalFontObject("GameFontNormalSmall") end
 	if f.listBtn.SetHighlightFontObject then f.listBtn:SetHighlightFontObject("GameFontHighlightSmall") end
 	f.listBtn:SetPoint("RIGHT", f.footer, "RIGHT", 0, 0)
 	f.listBtn:Hide()
 	-- preparing for another character, at the mailbox: the mail to it
-	f.mailBtn = W.Button(f.footer, "", 120, 18)
+	f.mailBtn = W.Button(f.footer, L["Fill mail"], 80, 18)
 	if f.mailBtn.SetNormalFontObject then f.mailBtn:SetNormalFontObject("GameFontNormalSmall") end
 	if f.mailBtn.SetHighlightFontObject then f.mailBtn:SetHighlightFontObject("GameFontHighlightSmall") end
 	f.mailBtn:SetPoint("RIGHT", f.footer, "RIGHT", 0, 0)
@@ -420,6 +421,7 @@ function TrackerUI.TitleButton(f)
 		arrow:SetVertexColor(1, 1, 1)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText(L["Click: open %s"]:format(ns.DISPLAY_NAME))
+		GameTooltip:AddLine(ns.DISPLAY_NAME .. " v" .. ns.VERSION, 0.5, 0.5, 0.5)
 		GameTooltip:Show()
 	end)
 	hit:SetScript("OnLeave", function(self)
@@ -658,14 +660,26 @@ local DUE_STATES = { missing = true, low = true, other = true, notwanted = true,
 -- Preparing: one line per consumable in three columns: name, "12/20",
 -- where the rest comes from; the tracker widened by that last column only,
 -- as wide as its longest text (TrackerUI.howWidth, TrackerUI.minWidth).
-local COUNT_W, HOW_GAP = 40, 8
+-- The count's column too fits its longest one (TrackerUI.countWidth).
+local COUNT_W, HOW_GAP, NAME_GAP = 40, 8, 6
+
+-- A line's name stops before the text on its right, as wide as that one is
+-- written (cut with "..."); no text there: the whole line. grow: only when
+-- the text needs more room than it has (the timers, each second).
+local function FitName(row, grow)
+	local w = W.TextWidth(row.right)
+	if w > 0 then w = w + NAME_GAP end
+	if row.rightRoom and (row.rightRoom == w or grow and w < row.rightRoom) then return end
+	row.rightRoom = w
+	row.name:SetPoint("RIGHT", row, "RIGHT", -w, 0)
+end
 
 local function LayoutRow(row, compact)
-	local howW = TrackerUI.howWidth or 0
-	local key = compact and "compact" or (row.prepCols and ("prep" .. howW) or "list")
+	local howW, countW = TrackerUI.howWidth or 0, TrackerUI.countWidth or COUNT_W
+	local key = compact and "compact" or (row.prepCols and ("prep" .. howW .. "/" .. countW) or "list")
 	row.sub:SetShown(row.prepCols and not compact and true or false)
 	if row.layoutKey == key then return end
-	row.layoutKey = key
+	row.layoutKey, row.rightRoom = key, nil
 	row.icon:ClearAllPoints()
 	row.right:ClearAllPoints()
 	row.name:ClearAllPoints()
@@ -688,10 +702,9 @@ local function LayoutRow(row, compact)
 			row.sub:SetPoint("LEFT", row, "RIGHT", -howW, 0)
 			row.sub:SetPoint("RIGHT", row, "RIGHT", 0, 0)
 			row.right:SetPoint("RIGHT", row, "RIGHT", -howW - (howW > 0 and HOW_GAP or 0), 0)
-			row.name:SetPoint("RIGHT", row, "RIGHT", -howW - (howW > 0 and HOW_GAP or 0) - COUNT_W, 0)
+			row.name:SetPoint("RIGHT", row, "RIGHT", -howW - (howW > 0 and HOW_GAP or 0) - countW, 0)
 		else
-			row.right:SetPoint("RIGHT", row, "RIGHT", 0, 0)
-			row.name:SetPoint("RIGHT", row, "RIGHT", -52, 0)
+			row.right:SetPoint("RIGHT", row, "RIGHT", 0, 0) -- the name: FitName
 		end
 		row.name:Show()
 	end
@@ -704,6 +717,7 @@ local function Layout(f, slots, compact)
 	for i, d in ipairs(slots) do
 		local row = f.rows[i]
 		LayoutRow(row, compact)
+		if not compact and not row.prepCols then FitName(row) end
 		row:ClearAllPoints()
 		if not compact then
 			row:SetWidth(Inner())
@@ -868,14 +882,15 @@ local function DrawScrollBar(f, info)
 	bar:Show()
 end
 
--- The list or the mail button beside Stop preparing when both fit, else
--- on the summary's line (6 px taller).
-local function ButtonFitsLow(f, btn)
-	return (tonumber(btn:GetWidth()) or 0) <= Inner() - (tonumber(f.prepBtn:GetWidth()) or 90) - 6
+-- Preparing: the summary's line, over the whole width; under it Stop
+-- preparing and, at the bottom right, the list or the mail. The tracker is
+-- widened to hold them (DrawPreparing).
+local SUMMARY_H, BUTTON_GAP = 16, 6
+local function FooterButton(f)
+	return (TrackerUI.footerButton == "list" and f.listBtn) or (TrackerUI.footerButton == "mail" and f.mailBtn) or nil
 end
-local function FooterLineH(f)
-	local btn = (TrackerUI.footerButton == "list" and f.listBtn) or (TrackerUI.footerButton == "mail" and f.mailBtn) or nil
-	return (btn and not ButtonFitsLow(f, btn)) and 22 or 16
+local function PrepText(action)
+	return PREPARE_ICON .. (action == "stop" and W.Color(PREP_ACCENT, L["Stop preparing"]) or L["Prepare"])
 end
 
 local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon, action, maxH, maxLines)
@@ -917,7 +932,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 	local notice = preparing and f.notice -- a warning line, always in sight
 	local scrollInfo
 	if (maxH or maxLines) and not look.compact then
-		local footerH = action and ((action == "stop" and shopText) and FooterLineH(f) or 0) + 22 or 0
+		local footerH = action and ((action == "stop" and shopText) and SUMMARY_H or 0) + 22 or 0
 		slots, scrollInfo = FitLines(f, slots, maxH, PAD + titleH + PAD - 2 + footerH + (notice and ROW_HEIGHT or 0), maxLines)
 	end
 	if notice then
@@ -1015,21 +1030,18 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		f.footer:SetWidth(Inner()) -- as wide as the tracker now (preparing widens it)
 		-- preparing: what is ready, the list or the mail on its right
 		local lineH = 0
-		local btn = (TrackerUI.footerButton == "list" and f.listBtn) or (TrackerUI.footerButton == "mail" and f.mailBtn) or nil
+		local btn = FooterButton(f)
 		if action == "stop" and shopText then
 			f.footer.text:SetText(W.Color(ORANGE, shopText))
 			f.footer.text:ClearAllPoints()
-			-- the list or the mail at the bottom right, beside Stop preparing
-			-- (on the line above when both do not fit)
-			local low = btn and ButtonFitsLow(f, btn)
-			local up = btn and not low
-			f.footer.text:SetPoint("TOPLEFT", f.footer, "TOPLEFT", 0, up and -4 or 0)
-			f.footer.text:SetPoint("RIGHT", up and btn or f.footer, up and "LEFT" or "RIGHT", up and -6 or 0, 0)
+			f.footer.text:SetPoint("TOPLEFT", f.footer, "TOPLEFT", 0, 0)
+			f.footer.text:SetPoint("RIGHT", f.footer, "RIGHT", 0, 0)
 			f.footer.text:Show()
-			lineH = up and 22 or 16
+			lineH = SUMMARY_H
+			-- the list or the mail at the bottom right, beside Stop preparing
 			if btn then
 				btn:ClearAllPoints()
-				btn:SetPoint("TOPRIGHT", f.footer, "TOPRIGHT", 0, low and -lineH - 1 or 0)
+				btn:SetPoint("TOPRIGHT", f.footer, "TOPRIGHT", 0, -lineH - 1)
 			end
 		else
 			f.footer.text:SetText("")
@@ -1039,7 +1051,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		f.listBtn:SetShown(btn == f.listBtn)
 		f.mailBtn:SetShown(btn == f.mailBtn)
 		-- the button: Prepare, or Stop preparing
-		f.prepBtn:SetText(PREPARE_ICON .. (action == "stop" and W.Color(PREP_ACCENT, L["Stop preparing"]) or L["Prepare"]))
+		f.prepBtn:SetText(PrepText(action))
 		f.prepBtn:ClearAllPoints()
 		f.prepBtn:SetPoint("TOPLEFT", f.footer, "TOPLEFT", 0, -lineH)
 		f.prepBtn:Show()
@@ -1091,6 +1103,7 @@ function TrackerUI.Tick()
 			if text ~= row.rightText then
 				row.rightText = text
 				row.right:SetText(text)
+				if row.layoutKey == "list" then FitName(row, true) end
 			end
 		end
 	end
@@ -1122,7 +1135,7 @@ function TrackerUI.Refresh()
 	f.accent:Hide(); f.tag:Hide() -- preparing's color, also when nothing is drawn
 	if f.lookPrep then ApplyFrameLook(f, look, false) end
 	if TrackerUI.minWidth then
-		TrackerUI.minWidth, TrackerUI.howWidth = nil, nil
+		TrackerUI.minWidth, TrackerUI.howWidth, TrackerUI.countWidth = nil, nil, nil
 		f:SetWidth(Width())
 	end
 	local rows = ns.Tracker.Rows(p)
@@ -1220,24 +1233,23 @@ function TrackerUI.DrawPreparing(f, p, look)
 	if not TrackerUI.UpdateShown(p) or not f:IsVisible() then return end
 	local rows = TrackerUI.PrepRows(p)
 	f.notice = TrackerUI.CacheRow(p)
-	-- the where-from column as wide as its longest text
-	f.measure = f.measure or W.Text(f, "GameFontDisableSmall")
-	f.measure:Hide()
-	local howW = 0
-	if not look.compact then
-		for _, d in ipairs(rows) do
-			f.measure:SetText(PrepHow(d))
-			howW = math.max(howW, math.ceil(tonumber(f.measure:GetStringWidth()) or 0))
-		end
-		if f.notice then
-			f.measure:SetText(PrepHow(f.notice))
-			howW = math.max(howW, math.ceil(tonumber(f.measure:GetStringWidth()) or 0))
-		end
+	-- the where-from column and the counts' as wide as their longest text
+	if not f.measure then
+		f.measure = W.Text(f, "GameFontDisableSmall")
+		f.measureCount = W.Text(f, "GameFontHighlightSmall")
+		f.measureSummary = W.Text(f, "GameFontNormalSmall")
+		for _, m in ipairs({ f.measure, f.measureCount, f.measureSummary }) do m:Hide() end
 	end
-	local minWidth = ((look and look.width) or 214) + (howW > 0 and howW + HOW_GAP or 0)
-	if TrackerUI.howWidth ~= howW or TrackerUI.minWidth ~= minWidth then
-		TrackerUI.howWidth, TrackerUI.minWidth = howW, minWidth
-		f:SetWidth(Width())
+	local howW, countW = 0, COUNT_W
+	local function Measure(d)
+		f.measure:SetText(PrepHow(d))
+		howW = math.max(howW, W.TextWidth(f.measure))
+		f.measureCount:SetText(RowRight(d))
+		countW = math.max(countW, W.TextWidth(f.measureCount) + NAME_GAP)
+	end
+	if not look.compact then
+		for _, d in ipairs(rows) do Measure(d) end
+		if f.notice then Measure(f.notice) end
 	end
 	local forKey = ns.Presets.PreparingFor()
 	local c = ns.Presets.ShoppingCounts(p, forKey)
@@ -1256,14 +1268,29 @@ function TrackerUI.DrawPreparing(f, p, look)
 		local plan, inMail = ns.MailPrep.Plan()
 		if plan and (#plan > 0 or inMail > 0) then
 			TrackerUI.footerButton = "mail"
-			local name = ns.db.chars[forKey] and ns.db.chars[forKey].name or forKey
-			f.mailBtn:SetText(L["Fill mail to %s"]:format(name))
-			local textW = f.mailBtn.GetTextWidth and tonumber(f.mailBtn:GetTextWidth()) or 90
-			f.mailBtn:SetWidth(textW + 24)
 		end
 	end
 	if not TrackerUI.footerButton and c.get > 0 and ns.Auction.Available() then TrackerUI.footerButton = "list" end
 	TrackerUI.footerAction = "stop"
+	-- wide enough for the where-from column, the two buttons side by side
+	-- and the summary on one line (the width set is back once stopped)
+	local minWidth = ((look and look.width) or 214) + (howW > 0 and howW + HOW_GAP or 0)
+	if c.total > 0 then
+		f.prepBtn:SetText(PrepText("stop"))
+		local buttons, btn = tonumber(f.prepBtn:GetWidth()) or 90, FooterButton(f)
+		if btn then
+			btn:SetText(btn:GetText()) -- fitted again, in its own font and at today's scale
+			buttons = buttons + BUTTON_GAP + (tonumber(btn:GetWidth()) or 80)
+		end
+		f.measureSummary:SetText(shopText)
+		minWidth = math.max(minWidth, 2 * PAD + math.ceil(buttons), 2 * PAD + W.TextWidth(f.measureSummary))
+	end
+	TrackerUI.howWidth, TrackerUI.countWidth = howW, countW
+	if TrackerUI.minWidth ~= minWidth then
+		TrackerUI.minWidth = minWidth
+		f:SetWidth(Width())
+		f.content:SetWidth(Inner())
+	end
 	local all = setmetatable({ onlyDue = false }, { __index = look })
 	local forName = forKey and (ns.db.chars[forKey].name or forKey)
 	local h = Draw(f, p.name, W.Color(PREP_ACCENT, forName and L["preparing for %s"]:format(forName) or L["preparing"]), rows, {},

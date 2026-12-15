@@ -29,8 +29,10 @@ function RUN()
 	eq(f.statePill.text.text, "Preparing", "the state says so")
 
 	-- the tracker: every line, the count against the count to keep, where from
-	ns.TrackerUI.Refresh()
 	local t = ShConsumsTracker
+	-- (the mock measures the purse's texture code as text: its real width)
+	t.prepBtn.GetWidth = function() return 104 end
+	ns.TrackerUI.Refresh()
 	check(t:IsShown(), "the tracker shows, the preset inactive here")
 	check(t.sub.text:find("preparing"), "its title says preparing")
 	local lines = {}
@@ -73,16 +75,14 @@ function RUN()
 	eq(ns.Auction.Cost(p), 3 * 18300 + 10 * 500, "cost in copper")
 	check(t.listBtn:IsShown(), "an Auctionator list button on the footer")
 	-- at the bottom right, beside Stop preparing; the summary over the whole width
-	-- (the mock measures the purse's texture code as text: its real width)
-	t.prepBtn.GetWidth = function() return 104 end
-	ns.TrackerUI.Refresh()
 	local pt = t.listBtn.point
 	check(pt[1] == "TOPRIGHT" and pt[2] == t.footer and pt[5] < 0, "the list at the bottom right: " .. tostring(pt[5]))
 	eq(t.footer:GetHeight(), 16 + 20, "one line, then the buttons")
-	-- both do not fit on one line: the list beside the summary, as before
+	-- wider buttons: the tracker widened, the list still at the bottom right
 	t.prepBtn.GetWidth = function() return 300 end
 	ns.TrackerUI.Refresh()
-	eq(t.listBtn.point[5], 0, "too narrow: the list on the summary's line")
+	check(t.listBtn.point[1] == "TOPRIGHT" and t.listBtn.point[5] < 0, "the list still at the bottom right")
+	check(t:GetWidth() >= 20 + 300 + t.listBtn:GetWidth(), "wide enough for both: " .. tostring(t:GetWidth()))
 	t.prepBtn.GetWidth = function() return 104 end
 	ns.TrackerUI.Refresh()
 	t.listBtn:Click()

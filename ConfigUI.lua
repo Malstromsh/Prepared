@@ -1825,7 +1825,10 @@ function ConfigUI.Create()
 		titleText:SetJustifyH("LEFT")
 	end
 	f.titleDesc = W.Text(f.titleBar, "GameFontDisableSmall", L["Consumables checklist & one-button rebuff"])
-	f.titleDesc:SetPoint("LEFT", titleText or f.titleIcon, "RIGHT", 8, 0)
+	-- its version: testers say which one they have
+	f.version = W.Text(f.titleBar, "GameFontDisableSmall", "v" .. ns.VERSION)
+	f.version:SetPoint("LEFT", titleText or f.titleIcon, "RIGHT", 6, 0)
+	f.titleDesc:SetPoint("LEFT", f.version, "RIGHT", 10, 0)
 	f.titleDesc:SetJustifyH("LEFT")
 	if f.titleDesc.SetWordWrap then f.titleDesc:SetWordWrap(false) end
 	-- the window's size, for tired eyes: in the title bar, left of the close

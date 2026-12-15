@@ -183,7 +183,7 @@ local function NewObject(kind, name, parent)
 	function f:ClearFocus() self.focus = false end
 	function f:SetFocus() self.focus = true end
 	function f:GetFontString() return self end
-	function f:GetStringWidth() return #((self.text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) * 6 end
+	function f:GetStringWidth() return #((self.text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) * (WOW.charWidth or 6) end
 	function f:SetSize(w, h)
 		if type(w) ~= "number" or type(h) ~= "number" then error("Usage: self:SetSize(x, y)", 2) end
 		self.width, self.height = w, h
@@ -200,8 +200,8 @@ local function NewObject(kind, name, parent)
 	function f:GetFrameStrata() return self.strata or "MEDIUM" end
 	function f:SetFrameLevel(v) self.level = v end
 	function f:GetFrameLevel() return self.level or 1 end
-	function f:SetPoint(...) self.point = { ... } end
-	function f:ClearAllPoints() self.point = nil end
+	function f:SetPoint(...) self.point = { ... }; self.points = self.points or {}; self.points[(...)] = self.point end
+	function f:ClearAllPoints() self.point, self.points = nil, nil end
 	function f:SetScale(v) self.scale = v end
 	function f:GetScale() return self.scale or 1 end
 	function f:SetCooldown(start, duration) self.cd = { start, duration } end

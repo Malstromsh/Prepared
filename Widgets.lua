@@ -60,6 +60,14 @@ function W.Text(parent, template, text)
 	return fs
 end
 
+-- The width a text takes as drawn (the font and the UI scale change it),
+-- rounded up with a pixel to spare: cut at its exact width, the game may
+-- write "..." at some scales. Only for a text whose width is free (one anchor).
+function W.TextWidth(fs)
+	local w = tonumber(fs:GetStringWidth()) or 0
+	return w > 0 and math.ceil(w) + 1 or 0
+end
+
 -- x: moved right from the owner (past a frame's edge)
 function W.ItemTooltip(owner, itemID, extra, x)
 	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT", x or 0, 0)

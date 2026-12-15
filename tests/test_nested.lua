@@ -54,8 +54,10 @@ function RUN()
 	C_Item.GetItemNameByID = function(id) return "Item " .. id end
 	C.Open(FREE_ACTION, 30)
 	local f = C.frame
-	local right = f.reagents[1].right.text
-	check(right:find("53 to make") and right:find("7 to make from bought Item " .. FISH), "the oil line: " .. right)
+	local right, note = f.reagents[1].right.text, f.reagents[1].note
+	check(right:find("have 0|r$"), "the oil line as any other: " .. right)
+	check(note:IsShown() and note.text:find("53 to make, 7 to make from bought Item " .. FISH), "how it is made, under it: " .. note.text)
+	check(not f.reagents[2].note:IsShown(), "no note for the kelp")
 	f.reagents[1].hit.scripts.OnEnter(f.reagents[1].hit)
 	check(GameTooltip:IsShown(), "the oil's tooltip: where the fish are")
 	local searched

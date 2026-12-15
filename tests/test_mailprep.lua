@@ -79,7 +79,7 @@ function RUN()
 	WOW.Advance(0.5)
 	ns.TrackerUI.Refresh()
 	check(t.point[1] == "TOPLEFT" and t.point[2] == MailFrame, "the tracker beside the mailbox")
-	check(b:IsShown() and b.text:find("Fill mail to Garrosh"), "the footer button: " .. tostring(b.text))
+	check(b:IsShown() and b.text == "Fill mail" and t.sub.text:find("Garrosh"), "the footer button, the name under the title: " .. tostring(b.text))
 	-- dragged elsewhere beside the mailbox (another addon's panel there):
 	-- kept, relative to it, the next time
 	function MailFrame:GetRight() return 400 end

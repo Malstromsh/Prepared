@@ -216,6 +216,7 @@ local function Money(copper) return copper and ns.Auction.Money(copper) or "?" e
 local function Total(copper) return copper and ns.Auction.ShortMoney(copper) or "?" end
 
 local PAD, LH, FREE_W, MIN_W = 10, 15, 330, 300
+local COL_GAP, NOTE_INDENT = 12, 18 -- between two columns; a note under its reagent
 
 -- What one consumable costs each way, and what you can make: the lines of
 -- "Same buff". { id, buy, craft, canMake } (nil when unknown).
@@ -444,6 +445,10 @@ local function Create()
 	f.reagents = {}
 	for i = 1, MAX_REAGENTS do
 		local line = Line(f)
+		-- made itself: how, on lines of its own under it
+		line.note = Text(f, "GameFontDisableSmall")
+		if line.note.SetWordWrap then line.note:SetWordWrap(true) end
+		if line.note.SetNonSpaceWrap then line.note:SetNonSpaceWrap(false) end
 		-- hovered: on which character it is
 		line.hit = CreateFrame("Frame", nil, f)
 		line.hit:SetHeight(LH)
@@ -518,11 +523,6 @@ local function DrawSameBuff(f, y, width)
 	for _, t in ipairs(f.sameHead) do t:SetShown(shown) end
 	for i, b in ipairs(f.same) do if i > #list then b:Hide() end end
 	if not shown then return y end
-	local x1, x2, x3 = width - PAD - 118, width - PAD - 58, width - PAD
-	f.sameTitle:ClearAllPoints()
-	f.sameTitle:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y)
-	PlaceColumns(f, f.sameHead, y, x1, x2, x3)
-	y = y - LH
 	-- the best of each column green: the cheapest buy, the cheapest craft,
 	-- the most you can make
 	local rows, best = {}, {}
@@ -540,19 +540,36 @@ local function DrawSameBuff(f, y, width)
 	for i, r in ipairs(rows) do
 		local b = f.same[i] or SameRow(f, i)
 		b.id = r.id
-		b:ClearAllPoints()
-		b:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y)
-		b:SetPoint("RIGHT", f, "RIGHT", -PAD, 0)
-		b.name:SetPoint("RIGHT", b, "LEFT", x1 - PAD - 62, 0)
-		for j, x in ipairs({ x1, x2, x3 }) do
-			b.cols[j]:ClearAllPoints()
-			b.cols[j]:SetPoint("RIGHT", b, "LEFT", x - PAD, 0)
-		end
-		local name = ns.Catalog.Name(r.id)
-		b.name:SetText(Icon(r.id) .. (r.id == f.id and W.Color(GOLD, name) or name))
 		b.cols[1]:SetText(Cell(r.buy, r.buy == best.buy and #rows > 1, Money(r.buy)))
 		b.cols[2]:SetText(Cell(r.craft, r.craft == best.craft and #rows > 1, Money(r.craft)))
 		b.cols[3]:SetText(Cell(r.canMake, r.canMake == best.make, tostring(r.canMake)))
+	end
+	-- each column as wide as its header and its numbers, from the right; the
+	-- name gets what is left, cut short (the numbers never are)
+	local ends, x = {}, width - PAD
+	for j = 3, 1, -1 do
+		ends[j] = x
+		local w = W.TextWidth(f.sameHead[j])
+		for i = 1, #rows do w = math.max(w, W.TextWidth(f.same[i].cols[j])) end
+		x = x - w - COL_GAP
+	end
+	PlaceColumns(f, f.sameHead, y, ends[1], ends[2], ends[3])
+	f.sameTitle:ClearAllPoints()
+	f.sameTitle:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y)
+	f.sameTitle:SetPoint("TOPRIGHT", f, "TOPLEFT", x, y)
+	y = y - LH
+	for i, r in ipairs(rows) do
+		local b = f.same[i]
+		b:ClearAllPoints()
+		b:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y)
+		b:SetPoint("RIGHT", f, "RIGHT", -PAD, 0)
+		b.name:SetPoint("RIGHT", b, "LEFT", x - PAD, 0)
+		for j = 1, 3 do
+			b.cols[j]:ClearAllPoints()
+			b.cols[j]:SetPoint("RIGHT", b, "LEFT", ends[j] - PAD, 0)
+		end
+		local name = ns.Catalog.Name(r.id)
+		b.name:SetText(Icon(r.id) .. (r.id == f.id and W.Color(GOLD, name) or name))
 		b:Show()
 		y = y - LH
 	end
@@ -613,30 +630,47 @@ function CraftUI.Draw(f)
 		local r = plan.reagents[i]
 		if r then
 			local right
+			local note = {} -- made itself: how many from what
 			if r.vendor and r.toBuy > 0 then
 				right = W.Color(GREY, L["%d at a vendor (%s)"]:format(r.toBuy, Total(r.price and r.price * r.toBuy)))
 			else
-				-- what you have, what your raw ones make (the oil from the
-				-- fish), what is left to buy (or to make from bought ones)
+				-- what you have, what is left to buy; under it, what your raw
+				-- ones make (the oil from the fish), what bought ones would
 				right = L["have %d"]:format(r.have)
-				if r.fromRaw > 0 then right = right .. L[", %d to make"]:format(r.fromRaw) end
+				if r.fromRaw > 0 then note[1] = L["%d to make"]:format(r.fromRaw) end
 				if r.toBuy > 0 then
 					local cost = Total(r.price and r.price * r.toBuy)
-					right = right .. (r.viaCraft and L[", %d to make from bought %s (%s)"]:format(r.toBuy,
-						ns.Catalog.Name(r.sub.raw[1] and r.sub.raw[1].id or r.id), cost) or L[", %d to buy (%s)"]:format(r.toBuy, cost))
+					if r.viaCraft then
+						note[#note + 1] = L["%d to make from bought %s (%s)"]:format(r.toBuy,
+							ns.Catalog.Name(r.sub.raw[1] and r.sub.raw[1].id or r.id), cost)
+					else
+						right = right .. L[", %d to buy (%s)"]:format(r.toBuy, cost)
+					end
 				end
 				right = W.Color(r.toBuy > 0 and ORANGE or GREEN, right)
 			end
 			SetLine(line, r.need .. " " .. Icon(r.id) .. ns.Catalog.Name(r.id), right)
 			Place(f, line, y)
+			local h = LH
+			line.note:SetShown(#note > 0)
+			if #note > 0 then
+				line.note:ClearAllPoints()
+				line.note:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + NOTE_INDENT, y - LH)
+				-- a width of its own: wrapped in it, its height then known
+				line.note:SetWidth(width - 2 * PAD - NOTE_INDENT)
+				line.note:SetText(W.Color(r.toBuy > 0 and ORANGE or GREEN, table.concat(note, ", ")))
+				h = h + math.max(LH, math.ceil(tonumber(line.note:GetStringHeight()) or 0) + 4)
+			end
+			line.hit:SetHeight(h)
 			line.hit.id = r.id
 			line.hit:ClearAllPoints()
 			line.hit:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y + 1)
 			line.hit:SetPoint("RIGHT", f, "RIGHT", -PAD, 0)
 			line.hit:Show()
-			y = y - LH
+			y = y - h
 		else
 			SetLine(line, nil, nil)
+			line.note:Hide()
 			line.hit:Hide()
 		end
 	end
@@ -649,9 +683,11 @@ function CraftUI.Draw(f)
 	f.searchReagents:SetEnabled(open)
 	if open then
 		y = y - 4
-		local half = (width - 2 * PAD - 6) / 2
-		f.searchItem:SetWidth(half)
-		f.searchReagents:SetWidth(half)
+		-- half each, unless a text needs more: the other one gets the rest
+		-- (W.Button: never narrower than its text)
+		local room = width - 2 * PAD - 6
+		f.searchReagents:SetWidth(room / 2)
+		f.searchItem:SetWidth(room - math.max(room / 2, tonumber(f.searchReagents:GetWidth()) or 0))
 		f.searchItem:ClearAllPoints()
 		f.searchItem:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y)
 		f.searchReagents:ClearAllPoints()
