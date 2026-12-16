@@ -2602,15 +2602,11 @@ function ConfigUI.CostTooltip(owner)
 			if a.price ~= b.price then return a.price > b.price end
 			return a.id < b.id
 		end)
-		local crafted = false
 		for _, line in ipairs(lines) do
 			local where = (line.source == "vendor" and L["vendor"]) or (line.source == "handin" and L["its parts"]) or L["auction"]
 			GameTooltip:AddDoubleLine(ns.Catalog.Name(line.id) .. W.Color(GREY, " (" .. where .. ", " .. math.floor(line.length / 60 + 0.5) .. " min)"),
-				m(line.price) .. (line.craft and W.Color(line.craft < line.price and GREEN or GREY, "  " .. L["craft %s"]:format(m(line.craft))) or ""),
-				1, 1, 1, 1, 1, 1)
-			crafted = crafted or line.craft ~= nil
+				m(line.price), 1, 1, 1, 1, 1, 1)
 		end
-		if crafted then GameTooltip:AddLine(L["The totals count the buying prices, not the crafts'."], 0.7, 0.7, 0.7, true) end
 	end
 	if #cost.unknown > 0 then
 		GameTooltip:AddLine(" ")

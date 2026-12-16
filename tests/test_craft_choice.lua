@@ -278,9 +278,9 @@ function RUN()
 		GameTooltip.AddDoubleLine = double
 		return right
 	end
-	check(Cost():find("craft " .. A.Money(323620), 1, true), "its oils made")
+	eq(Cost(), A.Money(1000000), "its tooltip: the buying price only")
+	eq(A.CraftCost(TITANS).each, 323620, "its oils made")
 	A.SetReagentWay(13423, "buy")
-	check(Cost():find("craft " .. A.Money(338500), 1, true), "its oils bought")
-	A.SetBuying(TITANS, true)
-	check(not Cost():find("craft"), "bought: no craft price")
+	eq(A.CraftCost(TITANS).each, 338500, "its oils bought")
+	eq(Cost(), A.Money(1000000), "the tooltip the same")
 end

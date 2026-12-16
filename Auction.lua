@@ -320,9 +320,8 @@ function Auction.BuyPrice(id)
 end
 
 -- { buff, death, hour (copper), lines = { { id, price, source, length,
--- staysOnDeath, craft } }, unknown = { ids }, untradable = { ids } }: what
--- buying costs; craft: what crafting one would (nil when the player buys
--- it), for the tooltip only
+-- staysOnDeath } }, unknown = { ids }, untradable = { ids } }: what buying
+-- costs (crafting: the Craft or buy window)
 function Auction.PresetCost(p)
 	local out = { buff = 0, death = 0, hour = 0, lines = {}, unknown = {}, untradable = {} }
 	for _, e in ipairs(ns.Presets.Enabled(p)) do
@@ -339,9 +338,7 @@ function Auction.PresetCost(p)
 					out.buff = out.buff + price
 					if not stays then out.death = out.death + price end
 					out.hour = out.hour + price * 3600 / length
-					local craft = source ~= "handin" and not Auction.Buying(e.id) and Auction.CraftCost(e.id) or nil
-					table.insert(out.lines, { id = e.id, price = price, source = source, length = length, stays = stays,
-						craft = craft and craft.each })
+					table.insert(out.lines, { id = e.id, price = price, source = source, length = length, stays = stays })
 				end
 			end
 		end

@@ -135,12 +135,11 @@ function RUN()
 	ns.Presets.Changed(); WOW.Advance(1)
 	local cost = A.PresetCost(p)
 	eq(cost.buff, 1000000, "the footer: the buying price")
-	eq(cost.lines[1].craft, C.Plan(TITANS, 1).each, "the craft as in the window")
 	ns.ConfigUI.selected = p.id
 	local right
 	local add = GameTooltip.AddDoubleLine
 	GameTooltip.AddDoubleLine = function(_, l, r) if l:find(ns.Catalog.Name(TITANS), 1, true) then right = r end end
 	ns.ConfigUI.CostTooltip(WOW.Stub)
 	GameTooltip.AddDoubleLine = add
-	check(right and right:find("craft " .. A.Money(323620), 1, true), "the tooltip says it: " .. tostring(right))
+	eq(right, A.Money(1000000), "its tooltip: the buying price only")
 end
