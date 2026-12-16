@@ -185,13 +185,14 @@ end
 function TrackerUI.OutTooltip(owner, d)
 	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT", PastTracker(owner), 0)
 	GameTooltip:SetText(L["%d out of stock"]:format(#d.ids))
+	local others = ns.Stock.OtherChars()
 	for _, id in ipairs(d.ids) do
 		local parts = {}
 		local bank, mail = ns.Stock.Bank(id), ns.Stock.Mail(id)
 		if bank > 0 then parts[#parts + 1] = L["%d bank"]:format(bank)
 		elseif not ns.Stock.bankOpen and not ns.char.bankSeen then parts[#parts + 1] = L["bank?"] end
 		if mail > 0 then parts[#parts + 1] = L["%d mail"]:format(mail) end
-		for _, a in ipairs(ns.Stock.Alts(id)) do parts[#parts + 1] = ("%d %s"):format(a.n, a.name) end
+		for _, a in ipairs(ns.Stock.Alts(id, nil, others)) do parts[#parts + 1] = ("%d %s"):format(a.n, a.name) end
 		local found = #parts > 0
 		local shade = found and 1 or 0.5
 		GameTooltip:AddDoubleLine(W.IconName(id), found and table.concat(parts, ", ") or L["none elsewhere"],
@@ -936,7 +937,8 @@ end
 -- In light mode, the consumables not marked Light: out of the list too, in
 -- one line under it (grey lines passed for those out of stock). Returns the
 -- lines left, and that line's data or nil.
-local function GroupOthers(rows)
+local function GroupOthers(rows, light)
+	if not light then return rows, nil end
 	local kept, others, seen = {}, {}, {}
 	for _, d in ipairs(rows) do
 		if not d.notLight then
@@ -1421,7 +1423,7 @@ function TrackerUI.Refresh()
 	TrackerUI.footerAction = (shopText and p) and "prepare" or nil
 	TrackerUI.footerTip = shopText -- what is missing and where, in the button's tooltip
 	local lines
-	lines, f.notInMode = GroupOthers(rows)
+	lines, f.notInMode = GroupOthers(rows, f.light == "on")
 	lines, f.outOfStock = GroupOut(lines, TrackerUI.outKeys)
 	local h = Draw(f, title, sub, lines, raid, nil, look, GetTime(), empty, icon, TrackerUI.footerAction)
 	if ns.RowClicks then ns.RowClicks.Update() end

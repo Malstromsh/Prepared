@@ -81,4 +81,15 @@ function RUN()
 	local line
 	for _, row in ipairs(T.rows) do if row:IsShown() and row.data and row.data.id == MONGOOSE then line = row end end
 	check(line and line.right.text:find("7/10"), "preparing: the count followed in a fight: " .. tostring(line and line.right.text))
+	Combat(false)
+
+	-- the shopping: the other characters listed once for all its consumables
+	local listed, OtherChars = 0, ns.Stock.OtherChars
+	ns.Stock.OtherChars = function(...) listed = listed + 1 return OtherChars(...) end
+	ns.db.chars["Mule-" .. GetRealmName()] = { name = "Mule", realm = GetRealmName(), bags = { [MONGOOSE] = 1, [STEW] = 2 }, bank = {}, mail = {} }
+	local found = 0
+	for _, r in ipairs(P.Shopping(p)) do found = found + r.fromAlts end
+	eq(found, 3, "what Mule has of both")
+	eq(listed, 1, "the characters listed once")
+	ns.Stock.OtherChars = OtherChars
 end

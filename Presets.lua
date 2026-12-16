@@ -450,7 +450,10 @@ Presets.MANUAL_COLOR, Presets.MANUAL_RGB = "f5bd70", { 0.96, 0.74, 0.44 }
 Presets.MANUAL_TEXT = L["The rebuff button skips it. Use it yourself, or click its line in the tracker."]
 
 function Presets.HasLight(p)
-	for _, e in ipairs(Presets.Enabled(p)) do if e.light then return true end end
+	-- one of Presets.Enabled, without its list: asked at each redraw
+	for _, e in ipairs(p and p.items or {}) do
+		if e.light and not e.off and Presets.ForMyClass(e.id) then return true end
+	end
 	return false
 end
 
@@ -574,6 +577,7 @@ end
 function Presets.Shopping(p, forKey)
 	if forKey and forKey ~= ns.CharKey() then return Presets.ShoppingFor(p, forKey) end
 	local rows, wants, order = {}, {}, {}
+	local others -- the other characters, once for the whole list
 	for _, e in ipairs(Presets.Enabled(p)) do
 		if not wants[e.id] then order[#order + 1] = e.id end
 		wants[e.id] = (wants[e.id] or 0) + (e.want or 0)
@@ -597,7 +601,9 @@ function Presets.Shopping(p, forKey)
 			-- bound or conjured: no other character can send it, no shop sells it
 			local canMove, why = ns.Catalog.Tradable(e.id)
 			local alts, fromAlts = {}, 0
-			for _, a in ipairs(left > 0 and canMove ~= false and ns.Stock.Alts(e.id) or {}) do
+			local ask = left > 0 and canMove ~= false
+			others = others or ask and ns.Stock.OtherChars() or nil
+			for _, a in ipairs(ask and ns.Stock.Alts(e.id, nil, others) or {}) do
 				local take = math.min(left - fromAlts, a.n)
 				if take > 0 then
 					alts[#alts + 1] = { name = a.name, n = take, where = a.mail > 0 and "mail" or (a.bags > 0 and "bags" or "bank") }
@@ -615,6 +621,7 @@ end
 function Presets.ShoppingFor(p, forKey)
 	local target = ns.db.chars[forKey] or {}
 	local rows, wants, order = {}, {}, {}
+	local others
 	for _, e in ipairs(Presets.Enabled(p, target.classID)) do
 		if not wants[e.id] then order[#order + 1] = e.id end
 		wants[e.id] = (wants[e.id] or 0) + (e.want or 0)
@@ -646,7 +653,9 @@ function Presets.ShoppingFor(p, forKey)
 			local fromHereMail = moves and math.min(left, ns.Stock.Mail(id)) or 0
 			left = left - fromHereMail
 			local alts, fromAlts = {}, 0
-			for _, a in ipairs(left > 0 and moves and ns.Stock.Alts(id, forKey) or {}) do
+			local ask = left > 0 and moves
+			others = others or ask and ns.Stock.OtherChars() or nil
+			for _, a in ipairs(ask and ns.Stock.Alts(id, forKey, others) or {}) do
 				local take = math.min(left - fromAlts, a.n)
 				if take > 0 then
 					alts[#alts + 1] = { name = a.name, n = take, where = a.mail > 0 and "mail" or (a.bags > 0 and "bags" or "bank") }

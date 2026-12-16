@@ -157,10 +157,11 @@ end
 
 -- What the other characters have of an item: { { name, n, bags, bank, mail } },
 -- the most first. exclude: a character key left out (the one prepared for).
-function Stock.Alts(id, exclude)
+-- others: Stock.OtherChars, worked out once for several items.
+function Stock.Alts(id, exclude, others)
 	local out = {}
 	local ids = ns.Catalog.Equivalents(id)
-	for _, o in ipairs(Stock.OtherChars()) do
+	for _, o in ipairs(others or Stock.OtherChars()) do
 		if o.key ~= exclude then
 			local bags, bank, mail = 0, 0, 0
 			for _, i in ipairs(ids) do
