@@ -13,8 +13,8 @@ local W = ns.Widgets
 local OrderUI = { name = "OrderUI" }
 ns.OrderUI = OrderUI
 
-local ICON, GAP, LINE_H = 24, 2, 30 -- an icon, between two of them, a line of them
-local PAD = 8 -- inside the drawer's edge
+local ICON, GAP, LINE_H = 28, 2, 34 -- an icon, between two of them, a line of them
+local PAD_X, PAD = 16, 8 -- inside the drawer's edges: left and right, top and bottom
 local STEP_W, STEP_GAP, MANUAL_W, MANUAL_GAP = 1, 5, 2, 8 -- the separators, the room on each side
 local BAR_W = 22 -- the scroll bar, when there is one
 local PALE, MUTED = 0.35, 0.45
@@ -71,7 +71,7 @@ local function CreateIcon(parent)
 	b.border:SetAllPoints()
 	if b.border.SetBackdrop then
 		local c = ns.Presets.LIGHT_RGB
-		b.border:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 2 })
+		b.border:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
 		b.border:SetBackdropBorderColor(c[1], c[2], c[3], 1)
 	end
 	if b.border.SetIgnoreParentAlpha then b.border:SetIgnoreParentAlpha(true) end
@@ -251,7 +251,7 @@ end
 function OrderUI.Layout()
 	local d = OrderUI.drawer
 	if not (d and d.runs) then return end
-	local room = (tonumber(ns.ConfigUI.frame.footer:GetWidth()) or ns.ConfigUI.WIDTH - 8) - 2 * PAD
+	local room = (tonumber(ns.ConfigUI.frame.footer:GetWidth()) or ns.ConfigUI.WIDTH - 8) - 2 * PAD_X
 	local max = math.floor(ns.ConfigUI.ListHeight() / 2)
 	local function Height(lines) return lines * LINE_H - (LINE_H - ICON) end
 	local height = Height(Flow(d, room))
@@ -264,8 +264,8 @@ function OrderUI.Layout()
 	d.max = max
 	d:SetHeight(math.min(height + 2 * PAD, max))
 	d.scroll:ClearAllPoints()
-	d.scroll:SetPoint("TOPLEFT", d, "TOPLEFT", PAD, -PAD)
-	d.scroll:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -PAD - (d.scrolls and BAR_W or 0), PAD)
+	d.scroll:SetPoint("TOPLEFT", d, "TOPLEFT", PAD_X, -PAD)
+	d.scroll:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -PAD_X - (d.scrolls and BAR_W or 0), PAD)
 	d.content:SetSize(math.max(1, room), height)
 	local bar = d.scroll.ScrollBar
 	if bar then bar:SetShown(d.scrolls) end
