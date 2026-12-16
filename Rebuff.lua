@@ -259,7 +259,7 @@ local function UpcomingLines(p)
 		local price, source = ns.Auction.BuyPrice(row.id)
 		total = total + (price or 0)
 		unknown = unknown or (not price and source ~= "untradable")
-		GameTooltip:AddDoubleLine(ns.Catalog.Name(row.id), price and ns.Auction.ShortMoney(price) or "", 1, 1, 1, 1, 1, 1)
+		GameTooltip:AddDoubleLine(W.IconName(row.id), price and ns.Auction.ShortMoney(price) or "", 1, 1, 1, 1, 1, 1)
 	end
 	local text = #rows == 1 and L["1 consumable"] or L["%d consumables"]:format(#rows)
 	if total > 0 then text = L["%s, about %s"]:format(text, ns.Auction.ShortMoney(total) .. (unknown and "+" or "")) end

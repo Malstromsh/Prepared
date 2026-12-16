@@ -57,8 +57,8 @@ function RUN()
 	row.scripts.OnEnter(row)
 	GameTooltip.AddDoubleLine = AddDoubleLine
 	eq(#double, 2, "a line for each")
-	eq(double[1], ns.Catalog.Name(RUM) .. "=3 bank, 2 mail, 4 Mule", "where the rum is")
-	eq(double[2], ns.Catalog.Name(DENSE) .. "=none elsewhere", "no weightstone anywhere")
+	eq(double[1], ns.Widgets.IconName(RUM) .. "=3 bank, 2 mail, 4 Mule", "where the rum is")
+	eq(double[2], ns.Widgets.IconName(DENSE) .. "=none elsewhere", "no weightstone anywhere")
 
 	-- the rebuff button skips them
 	for _, step in ipairs(ns.Rebuff.Plan(p)) do check(step.row.id ~= RUM and step.row.id ~= DENSE, "not offered") end

@@ -293,7 +293,7 @@ function RUN()
 	text, lines = Tooltip(button)
 	local names = {}
 	for _, l in ipairs(lines) do names[#names + 1] = l:match("^(.-) = ") end
-	eq(table.concat(names, ", "), table.concat({ ns.Catalog.Name(RUM), ns.Catalog.Name(MONGOOSE), ns.Catalog.Name(SUPREME) }, ", "),
+	eq(table.concat(names, ", "), table.concat({ ns.Widgets.IconName(RUM), ns.Widgets.IconName(MONGOOSE), ns.Widgets.IconName(SUPREME) }, ", "),
 		"in order, the second flask left out")
 	check(text:find("3 consumables, about " .. ns.Auction.ShortMoney(125000), 1, true), "the total: " .. text)
 	ns.db.vendorPrices[MONGOOSE] = nil

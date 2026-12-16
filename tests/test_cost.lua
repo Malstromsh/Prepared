@@ -61,6 +61,7 @@ function RUN()
 	local order = table.concat(names, "|")
 	local flask, stew = order:find(ns.Catalog.Name(TITANS), 1, true), order:find(ns.Catalog.Name(STEW), 1, true)
 	check(flask and stew and flask < stew, "the flask (10g) before the stew (50s): " .. order)
+	check(order:find(ns.Widgets.IconName(TITANS), 1, true) and ns.Widgets.IconName(TITANS):find("^|T.+|t "), "each with its icon")
 
 	-- a disabled item is not counted
 	p.items[1].off = true

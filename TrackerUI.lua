@@ -194,7 +194,7 @@ function TrackerUI.OutTooltip(owner, d)
 		for _, a in ipairs(ns.Stock.Alts(id)) do parts[#parts + 1] = ("%d %s"):format(a.n, a.name) end
 		local found = #parts > 0
 		local shade = found and 1 or 0.5
-		GameTooltip:AddDoubleLine(ns.Catalog.Name(id), found and table.concat(parts, ", ") or L["none elsewhere"],
+		GameTooltip:AddDoubleLine(W.IconName(id), found and table.concat(parts, ", ") or L["none elsewhere"],
 			1, 1, 1, shade, found and 0.6 or shade, found and 0.2 or shade)
 	end
 	GameTooltip:Show()
@@ -992,7 +992,7 @@ function TrackerUI.OthersTooltip(owner, d)
 	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT", PastTracker(owner), 0)
 	GameTooltip:SetText(L["%d not in light mode"]:format(#d.others))
 	for _, o in ipairs(d.others) do
-		GameTooltip:AddDoubleLine(ns.Catalog.Name(o.id), RowRight(o, GetTime(), TrackerUI.fighting), 1, 1, 1, 1, 1, 1)
+		GameTooltip:AddDoubleLine(W.IconName(o.id), RowRight(o, GetTime(), TrackerUI.fighting), 1, 1, 1, 1, 1, 1)
 	end
 	GameTooltip:AddLine(L["The rebuff button leaves them until you are back in normal mode."], 0.7, 0.7, 0.7, true)
 	GameTooltip:Show()

@@ -68,6 +68,11 @@ function W.TextWidth(fs)
 	return w > 0 and math.ceil(w) + 1 or 0
 end
 
+-- An item in a list of a tooltip: its icon, then its name.
+function W.IconName(id)
+	return "|T" .. ns.Catalog.Icon(id) .. ":14:14:0:0:64:64:5:59:5:59|t " .. ns.Catalog.Name(id)
+end
+
 -- x: moved right from the owner (past a frame's edge)
 function W.ItemTooltip(owner, itemID, extra, x)
 	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT", x or 0, 0)

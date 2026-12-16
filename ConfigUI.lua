@@ -364,7 +364,7 @@ end
 function ConfigUI.SimTooltip(tooltip, sim, note)
 	tooltip:SetText(ConfigUI.SimLabel(sim))
 	for _, pick in ipairs(sim.items) do
-		tooltip:AddLine(ns.Catalog.Name(pick[1]) .. (pick[2] and (" (" .. pick[2]:upper() .. ")") or ""), 1, 1, 1)
+		tooltip:AddLine(W.IconName(pick[1]) .. (pick[2] and (" (" .. pick[2]:upper() .. ")") or ""), 1, 1, 1)
 	end
 	if sim.stones and (#sim.stones.mh > 0 or #sim.stones.oh > 0) then
 		tooltip:AddLine(L["Weapon stones: chosen for the weapons in your hands."], 0.4, 0.87, 0.4, true)
@@ -2604,7 +2604,7 @@ function ConfigUI.CostTooltip(owner)
 		end)
 		for _, line in ipairs(lines) do
 			local where = (line.source == "vendor" and L["vendor"]) or (line.source == "handin" and L["its parts"]) or L["auction"]
-			GameTooltip:AddDoubleLine(ns.Catalog.Name(line.id) .. W.Color(GREY, " (" .. where .. ", " .. math.floor(line.length / 60 + 0.5) .. " min)"),
+			GameTooltip:AddDoubleLine(W.IconName(line.id) .. W.Color(GREY, " (" .. where .. ", " .. math.floor(line.length / 60 + 0.5) .. " min)"),
 				m(line.price), 1, 1, 1, 1, 1, 1)
 		end
 	end

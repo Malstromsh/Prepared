@@ -758,7 +758,7 @@ function MailPrep.Tooltip(owner)
 	GameTooltip:SetText(L["Fill the mail"])
 	GameTooltip:AddLine(L["To the character you prepare %s for: its name, a subject, and what your bags hold of what it needs. You check, then click Send."]:format(p and p.name or ""), 1, 1, 1, true)
 	for _, item in ipairs(plan or {}) do
-		GameTooltip:AddLine(item.n .. " " .. ns.Catalog.Name(item.id), 0.8, 0.8, 0.8)
+		GameTooltip:AddLine(item.n .. " " .. ns.Widgets.IconName(item.id), 0.8, 0.8, 0.8)
 	end
 	if (inMail or 0) > 0 then
 		GameTooltip:AddLine(L["%d in your mailbox: take them first."]:format(inMail), 1, 0.6, 0.2, true)
