@@ -2,7 +2,7 @@
 -- The editor's Order drawer: the consumables of the selected preset from left
 -- to right, as the rebuff button would use them for a full rebuff with no
 -- buff on (Rebuff.Order), those its mode skips muted (light mode, set on the
--- tracker). On the active preset, those it skips on the move are pale. Opened
+-- tracker) and those it uses with a teal border. On the active preset, those it skips on the move are pale. Opened
 -- by a small button on its upper edge, it goes up from the footer over the
 -- bottom of the list, which keeps its size. Worked out only when the preset
 -- changed, never in combat; the pale ones follow the button's own refresh.
@@ -13,7 +13,7 @@ local W = ns.Widgets
 local OrderUI = { name = "OrderUI" }
 ns.OrderUI = OrderUI
 
-local ICON, GAP, LINE_H = 20, 2, 26 -- an icon, between two of them, a line of them
+local ICON, GAP, LINE_H = 24, 2, 30 -- an icon, between two of them, a line of them
 local PAD = 8 -- inside the drawer's edge
 local STEP_W, STEP_GAP, MANUAL_W, MANUAL_GAP = 1, 5, 2, 8 -- the separators, the room on each side
 local BAR_W = 22 -- the scroll bar, when there is one
@@ -65,6 +65,16 @@ local function CreateIcon(parent)
 	b.icon = b:CreateTexture(nil, "ARTWORK")
 	b.icon:SetAllPoints()
 	b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	-- marked Light, in light mode: a border over its edge (outside, the scroll
+	-- frame cuts it), bright on a pale icon too
+	b.border = CreateFrame("Frame", nil, b, "BackdropTemplate")
+	b.border:SetAllPoints()
+	if b.border.SetBackdrop then
+		local c = ns.Presets.LIGHT_RGB
+		b.border:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 2 })
+		b.border:SetBackdropBorderColor(c[1], c[2], c[3], 1)
+	end
+	if b.border.SetIgnoreParentAlpha then b.border:SetIgnoreParentAlpha(true) end
 	b:SetScript("OnEnter", IconTooltip)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	return b
@@ -227,6 +237,7 @@ local function Flow(d, room)
 				b.insteadOf, b.manual, b.notLight = icon.insteadOf, icon.manual, icon.notLight
 				b.icon:SetTexture(ns.Catalog.Icon(icon.row.id))
 				if b.icon.SetDesaturated then b.icon:SetDesaturated(icon.notLight and true or false) end
+				b.border:SetShown(d.light and icon.row.entry.light or false)
 				Put(b, ICON + GAP)
 			end
 		end
@@ -339,7 +350,7 @@ function OrderUI.Refresh(p)
 	local light = ns.Presets.LightMode(p)
 	local sig = Signature(p, light)
 	if sig ~= d.sig then
-		d.sig, d.id = sig, p.id
+		d.sig, d.id, d.light = sig, p.id, light
 		local steps, manual = ns.Rebuff.Order(p)
 		d.runs, d.sits = Runs(steps, manual, light)
 		OrderUI.Layout()

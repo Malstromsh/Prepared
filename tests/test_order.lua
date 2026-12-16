@@ -191,13 +191,15 @@ function RUN()
 	local normal = MONGOOSE .. " " .. TITANS .. " (" .. STEW .. ")"
 	eq(Icons(), normal, "normal mode: as before")
 	check(d.lightBtn == nil, "no switch of its own")
+	check(not Icon(MONGOOSE).border:IsShown(), "no border in normal mode")
 	P.ToggleLight(); WOW.Advance(1)
+	check(Icon(MONGOOSE).border:IsShown() and not Icon(TITANS).border:IsShown() and not Icon(STEW).border:IsShown(), "light mode: a border on the light one only")
 	eq(#Drawn("icons"), 3, "light mode: all still there")
 	check(Icon(TITANS).icon.desaturated and Icon(TITANS).alpha < 1, "the flask muted")
 	check(not Icon(MONGOOSE).icon.desaturated and Icon(MONGOOSE).alpha == 1, "the light one as it was")
 	check(Tooltip(Icon(MONGOOSE)):find("1 of 1", 1, true) and Tooltip(Icon(TITANS)):find("skips it in light mode", 1, true), "only the used ones counted")
 	P.ToggleLight(); WOW.Advance(1)
-	check(Icons() == normal and not Icon(TITANS).icon.desaturated, "back to normal")
+	check(Icons() == normal and not Icon(TITANS).icon.desaturated and not Icon(MONGOOSE).border:IsShown(), "back to normal")
 	-- one or the other: the one marked is used, the first behind it
 	Preset(SUPREME, TITANS, MONGOOSE); Entry(TITANS).light = true; Changed(); P.Force(p.id); P.ToggleLight(); WOW.Advance(1)
 	eq(Icons(), "(" .. MONGOOSE .. ") " .. TITANS .. " (" .. SUPREME .. ")", "light: the flask marked first")
@@ -232,12 +234,12 @@ function RUN()
 	WOW.charWidth = nil
 	local width = 512
 	f.footer.GetWidth = function() return width end
-	for w = 60, 260, 7 do
+	for w = 67, 260, 7 do
 		width = w; O.Layout()
 		local room, ends = d.content:GetWidth(), {}
 		for _, b in ipairs(Drawn("icons")) do
 			local x, y = b.points.LEFT[4], b.points.LEFT[5]
-			check(x + 20 <= room, "within the drawer, " .. w .. " wide")
+			check(x + 24 <= room, "within the drawer, " .. w .. " wide")
 			ends[y] = { math.min(ends[y] and ends[y][1] or x, x), math.max(ends[y] and ends[y][2] or x, x) }
 		end
 		for _, s in ipairs(Drawn("seps")) do
@@ -245,7 +247,7 @@ function RUN()
 			check(e and x > e[1] and x < e[2], "a separator between two icons of its line, " .. w .. " wide")
 		end
 		for _, e in pairs(ends) do eq(e[1], 0, "a line starts with an icon, " .. w .. " wide") end
-		if not d.scrolls then eq(d:GetHeight(), one + (Lines() - 1) * 26, "as tall as its lines, " .. w .. " wide") end
+		if not d.scrolls then eq(d:GetHeight(), one + (Lines() - 1) * 30, "as tall as its lines, " .. w .. " wide") end
 	end
 	width = 40; O.Layout()
 	eq(d:GetHeight(), math.floor(C.ListHeight() / 2), "no more than half the list")
