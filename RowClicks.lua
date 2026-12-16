@@ -111,7 +111,8 @@ function RowClicks.SyncLayer()
 	if f:GetFrameLevel() ~= level then f:SetFrameLevel(level) end
 end
 
--- Lays one button over each shown line of the tracker, out of combat.
+-- Lays one button over each shown line of the tracker, out of combat (not
+-- over "N out of stock": nothing to use).
 local lastLayout
 function RowClicks.Update()
 	local f = RowClicks.frame
@@ -124,7 +125,7 @@ function RowClicks.Update()
 	end
 	local rects, parts = {}, {}
 	for i, row in ipairs(ns.TrackerUI.rows) do
-		if row:IsShown() and row.data then
+		if row:IsShown() and row.data and not row.data.out then
 			local left, top, width, height = ns.Rebuff.ScreenRect(row)
 			if left then
 				rects[#rects + 1] = { i, left, top, width, height }

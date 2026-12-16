@@ -459,6 +459,8 @@ ns.AddLocale("frFR", {
 	["Use the next consumable"] = "Utiliser le prochain consommable",
 	["%s must be in the bags to use the Jujus."] = "%s : requis dans les sacs pour utiliser les Jujus.",
 	["bank?"] = "banque ?",
+	["%d out of stock"] = "%d en rupture",
+	["none elsewhere"] = "aucun ailleurs",
 	["Not in the bags; the bank has not been read: open it once."] = "Pas dans les sacs ; banque pas encore lue : l'ouvrir une fois.",
 	["to get"] = "à obtenir",
 	["Neither in the bags nor in the bank: ask Witch Doctor Mau'ari, in Everlook (Winterspring)."] = "Ni dans les sacs ni en banque : à demander à Witch Doctor Mau'ari, à Everlook (Winterspring).",

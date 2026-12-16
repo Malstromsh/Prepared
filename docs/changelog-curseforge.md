@@ -22,6 +22,8 @@
 - Craft or buy recipes updated after the herb cut: flasks at 20 + 6 herbs, one herb less in about twenty elixirs and potions.
 
 **Window and tracker**
+- Consumables missing from your bags are grouped in one line at the bottom of the tracker, "N out of stock"; its tooltip says what is left in your bank, mail or on your other characters. While preparing, every line shows as before.
+- The counts in the tracker are hidden during a fight.
 - The layout follows the width of the text, whatever your font: names cut before the text on their right, Craft or buy columns measured, how a reagent is made on lines of its own.
 - While preparing: the Auctionator list or mail button always beside Stop preparing, the title always shown, and a background color of its own (Settings).
 - The version shows in the window's title bar and in the tracker title's tooltip.

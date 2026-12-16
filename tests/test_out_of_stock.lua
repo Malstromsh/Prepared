@@ -1,0 +1,121 @@
+-- The tracker, not preparing: the consumables whose buff is missing with none
+-- left in the bags are one line at the bottom, decided out of combat only;
+-- the counts in the bags are hidden during a fight.
+local MONGOOSE, STEW, RUM, DENSE, POTION = 13452, 250068, 21151, 12643, 13444
+
+function SETUP()
+	for _, id in ipairs({ MONGOOSE, STEW, POTION }) do WOW.state.bags[id] = 5 end
+end
+
+function RUN()
+	login()
+	local ns = ShConsums
+	local T, P = ns.TrackerUI, ns.Presets
+	local look = ns.Look()
+	look.onlyDue = false
+	ns.settings.placement = "float"; T.Place()
+	local p = P.New("Raid")
+	for _, id in ipairs({ MONGOOSE, STEW, RUM, DENSE, POTION }) do P.AddItem(p, id).want = 10 end
+	P.Force(p.id)
+	WOW.Advance(1)
+	local function Line(id)
+		for _, row in ipairs(T.rows) do if row:IsShown() and row.data and row.data.id == id then return row end end
+	end
+	local function Out()
+		local last
+		for i, row in ipairs(T.rows) do
+			if row:IsShown() then last = row end
+			if row:IsShown() and row.data and row.data.out then return row, i end
+		end
+		return nil, last
+	end
+	local function Combat(on)
+		WOW.state.combat = on
+		WOW.Fire(on and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED")
+	end
+
+	-- grouped: the rum and the weightstone, not in the bags
+	T.Refresh()
+	check(Line(MONGOOSE) and Line(STEW) and Line(POTION), "those in the bags keep their line")
+	check(not Line(RUM) and not Line(DENSE), "those out of stock have none")
+	local row, index = Out()
+	check(row and row.name.text:find("2 out of stock") and row.name.text:find("808080"), "one greyed line: " .. tostring(row and row.name.text))
+	check(not (T.rows[index + 1] and T.rows[index + 1]:IsShown()), "the last one")
+	local rect = ns.Rebuff.ScreenRect
+	ns.Rebuff.ScreenRect = function() return 0, 0, 10, 10 end
+	ns.RowClicks.Update()
+	local over = ns.RowClicks.buttons[index]
+	check(ns.RowClicks.buttons[2]:IsShown() and not (over and over:IsShown()), "no use button over it")
+	ns.Rebuff.ScreenRect = rect
+
+	-- its tooltip: each one with what is left elsewhere
+	ns.char.bank[RUM], ns.char.bankSeen = 3, 1
+	ns.char.mail = { [RUM] = 2 }
+	ns.db.chars["Mule-" .. GetRealmName()] = { name = "Mule", realm = GetRealmName(), bags = { [RUM] = 4 }, bank = {}, mail = {} }
+	local double, AddDoubleLine = {}, GameTooltip.AddDoubleLine
+	GameTooltip.AddDoubleLine = function(_, left, right) double[#double + 1] = left .. "=" .. right end
+	row.scripts.OnEnter(row)
+	GameTooltip.AddDoubleLine = AddDoubleLine
+	eq(#double, 2, "a line for each")
+	eq(double[1], ns.Catalog.Name(RUM) .. "=3 bank, 2 mail, 4 Mule", "where the rum is")
+	eq(double[2], ns.Catalog.Name(DENSE) .. "=none elsewhere", "no weightstone anywhere")
+
+	-- the rebuff button skips them
+	for _, step in ipairs(ns.Rebuff.Plan(p)) do check(step.row.id ~= RUM and step.row.id ~= DENSE, "not offered") end
+	check(ns.Rebuff.Next() and ns.Rebuff.Next().id ~= RUM, "the next one is in the bags")
+
+	-- a buff still on with none left: its line and its time
+	local aura = ns.Catalog.Get(RUM).b
+	WOW.state.auras[aura] = { expirationTime = WOW.now + 800, duration = 900 }
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	check(Line(RUM) and Out().name.text:find("1 out of stock"), "on: its own line")
+	WOW.state.auras[aura] = nil
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	check(not Line(RUM), "off again: grouped")
+
+	-- a fight: the counts hidden, once and in the redraws
+	check(Line(MONGOOSE).right.text:find("x5") and Line(POTION).right.text:find("5/10"), "counts before the fight")
+	Combat(true)
+	eq(Line(MONGOOSE).right.text, "", "the count goes")
+	eq(Line(POTION).right.text, "", "the carried one's too")
+	-- the last one used in the fight: its line stays until the end of it
+	WOW.state.bags[MONGOOSE] = 0
+	T.Refresh()
+	check(Line(MONGOOSE) and Out().name.text:find("2 out of stock"), "used up in the fight: the same lines")
+	eq(Line(MONGOOSE).right.text, "", "no count in a redraw either")
+	Combat(false)
+	check(not Line(MONGOOSE) and Out().name.text:find("3 out of stock"), "after it: grouped")
+	check(Line(STEW).right.text:find("x5") and Line(POTION).right.text:find("5/10"), "the counts back")
+
+	-- beside the character sheet, closed when the fight begins: nothing
+	-- grouped from before
+	ns.settings.placement = "sheet"; T.Place()
+	CharacterFrame:Hide()
+	WOW.state.bags[RUM] = 1
+	Combat(true)
+	CharacterFrame:Show(); T.Refresh()
+	check(Line(RUM) and not Out(), "the sheet opened in the fight: every line")
+	Combat(false)
+	check(Line(RUM).right.text:find("x1") and Out().name.text:find("2 out of stock"), "the sheet open at its end: redrawn")
+	ns.settings.placement = "float"; T.Place()
+
+	-- compact: the number under an icon
+	look.compact = true; T.ApplyLook()
+	check(Out() and Out().right.text:find("2"), "compact: the number")
+	look.compact = false; T.ApplyLook()
+
+	-- preparing: every line, with its count, in a fight too
+	P.SetPreparing(p.id); T.Refresh()
+	check(Line(MONGOOSE) and Line(DENSE) and Line(RUM) and not Out(), "preparing: the whole list")
+	Combat(true)
+	T.Refresh()
+	check(Line(DENSE).right.text:find("0/10") and not Out(), "preparing: the counts stay")
+	Combat(false)
+	P.SetPreparing(nil); T.Refresh()
+	check(Out(), "stopped: grouped again")
+
+	-- everything in the bags: no such line
+	for _, id in ipairs({ MONGOOSE, RUM, DENSE }) do WOW.state.bags[id] = 5 end
+	T.Refresh()
+	check(not Out() and Line(DENSE), "nothing out of stock: no line")
+end

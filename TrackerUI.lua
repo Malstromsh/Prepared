@@ -1,6 +1,7 @@
 -- ShConsums - TrackerUI
 -- Compact list of the active preset's consumables: icon, name, time left.
--- A missing one stays in the list, greyed, with the count in the bags.
+-- A missing one stays in the list, greyed, with the count in the bags; those
+-- with none left in the bags are one line at the bottom, "N out of stock".
 -- Placement: beside the character sheet (shown with it) or floating.
 local _, ns = ...
 local L = ns.L -- the client's language (Locales.lua)
@@ -80,6 +81,7 @@ local function CreateRow(parent, i)
 			return
 		end
 		if self.data.raid then return TrackerUI.RaidTooltip(self, self.data) end
+		if self.data.out then return TrackerUI.OutTooltip(self, self.data) end
 		-- a line being prepared: the item, the counts (where from is on the line)
 		if self.data.cache then return TrackerUI.CacheTooltip(self, self.data) end
 		if self.data.prep then
@@ -156,6 +158,25 @@ function TrackerUI.RaidTooltip(owner, d)
 	if fam then
 		local class = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[fam.class] or fam.class:lower()
 		GameTooltip:AddLine((fam.party and L["From a %s of your party"] or L["From a %s"]):format(class), 0.6, 0.6, 0.6)
+	end
+	GameTooltip:Show()
+end
+
+-- "N out of stock": each one with what is left of it elsewhere.
+function TrackerUI.OutTooltip(owner, d)
+	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT", PastTracker(owner), 0)
+	GameTooltip:SetText(L["%d out of stock"]:format(#d.ids))
+	for _, id in ipairs(d.ids) do
+		local parts = {}
+		local bank, mail = ns.Stock.Bank(id), ns.Stock.Mail(id)
+		if bank > 0 then parts[#parts + 1] = L["%d bank"]:format(bank)
+		elseif not ns.Stock.bankOpen and not ns.char.bankSeen then parts[#parts + 1] = L["bank?"] end
+		if mail > 0 then parts[#parts + 1] = L["%d mail"]:format(mail) end
+		for _, a in ipairs(ns.Stock.Alts(id)) do parts[#parts + 1] = ("%d %s"):format(a.n, a.name) end
+		local found = #parts > 0
+		local shade = found and 1 or 0.5
+		GameTooltip:AddDoubleLine(ns.Catalog.Name(id), found and table.concat(parts, ", ") or L["none elsewhere"],
+			1, 1, 1, shade, found and 0.6 or shade, found and 0.2 or shade)
 	end
 	GameTooltip:Show()
 end
@@ -810,8 +831,13 @@ function TrackerUI.PrepCountColor(d)
 	return worstRank >= 2 and HOW_COLORS[worst] or ORANGE
 end
 
-local function RowRight(d, now)
+-- The lines whose text on the right is a count in the bags, not a time.
+local COUNT_STATES = { stock = true, unknown = true, missing = true }
+
+-- hideCounts: in a fight, no counts (not preparing's, the shopping list).
+local function RowRight(d, now, hideCounts)
 	if d.prep then return W.Color(TrackerUI.PrepCountColor(d), d.bags .. "/" .. d.want) end
+	if hideCounts and COUNT_STATES[d.state] then return "" end
 	if d.state == "stock" or d.state == "unknown" then
 		local want = d.entry.want or 0
 		return W.Color(d.bags < want and RED or GREY, want > 0 and (d.bags .. "/" .. want) or ("x" .. d.bags))
@@ -824,8 +850,53 @@ local function RowRight(d, now)
 	return W.Color(d.state == "low" and ORANGE or "ffffff", left)
 end
 
+-- The consumables whose buff is missing with none left in the bags: out of
+-- the list, in one line at its bottom. Which ones is decided out of combat
+-- only (TrackerUI.outKeys): one that runs out in a fight keeps its line until
+-- the end of it. Returns the lines left, and that line's data or nil.
+local OUT_STATES = { missing = true, other = true }
+local OUT_ICON = "Interface\\Icons\\INV_Misc_Bag_08"
+local function OutKey(d) return d.id .. ":" .. ((d.entry and d.entry.slot) or "") end
+local function OutKeys(rows)
+	local keys = {}
+	for _, d in ipairs(rows) do
+		if OUT_STATES[d.state] and d.bags <= 0 then keys[OutKey(d)] = true end
+	end
+	return keys
+end
+local function GroupOut(rows, keys)
+	if not keys or not next(keys) then return rows, nil end
+	local kept, ids, seen = {}, {}, {}
+	for _, d in ipairs(rows) do
+		if not keys[OutKey(d)] then
+			kept[#kept + 1] = d
+		elseif not seen[d.id] then -- a stone for both hands: once
+			seen[d.id] = true
+			ids[#ids + 1] = d.id
+		end
+	end
+	return kept, #ids > 0 and { out = true, ids = ids } or nil
+end
+
+-- A fight begins: the counts go, once; the redraw at its end writes them
+-- back. A tracker not drawn now may hold an old grouping: none in this fight.
+function TrackerUI.StartFight()
+	TrackerUI.fighting = true
+	local f = TrackerUI.frame
+	if not f:IsVisible() then TrackerUI.outKeys = nil return end
+	for _, row in ipairs(f.rows) do
+		local d = row.data
+		if d and not d.raid and not d.prep and COUNT_STATES[d.state] and row:IsShown() then
+			row.rightText = ""
+			row.right:SetText("")
+			if row.layoutKey == "list" then FitName(row) end
+		end
+	end
+end
+
 -- Fills a tracker frame (the real one or the preview): title, the lines
--- (consumables, then the raid buffs under a header), the shopping line;
+-- (consumables, the raid buffs under a header, then f.outOfStock: the line of
+-- those with none left), the shopping line;
 -- sets and returns its height.
 -- An empty tracker still says why: no preset, no consumable in it, or (only
 -- what needs a refresh) all buffs up.
@@ -973,6 +1044,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		slots[#slots + 1] = "header"
 		for _, d in ipairs(raidShown) do slots[#slots + 1] = d end
 	end
+	if f.outOfStock then slots[#slots + 1] = f.outOfStock end
 	if #slots == 0 then slots[1] = EMPTY[empty] and empty or "allup" end
 	-- preparing: so many lines at most (the setting), and at the auction
 	-- house with the Craft or buy window under it, the lines that fit; the
@@ -1018,6 +1090,14 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			row.rightText = ""
 			-- compact: no names, an icon tells it
 			if e and look.compact then row.icon:SetTexture(e[3]) end
+		elseif d.out then
+			row.data, row.timed, row.empty = d, nil, nil
+			row.icon:SetTexture(OUT_ICON)
+			if row.icon.SetDesaturated then row.icon:SetDesaturated(true) end
+			row.icon:SetAlpha(0.6)
+			row.name:SetText(W.Color(GREY, L["%d out of stock"]:format(#d.ids)))
+			row.rightText = look.compact and W.Color(GREY, #d.ids) or "" -- compact: no names
+			row.right:SetText(row.rightText)
 		elseif d.raid then
 			row.data = d
 			local fam = ns.RaidBuffs.FAMILIES[d.key]
@@ -1048,7 +1128,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			if d.entry and d.entry.mark then name = (d.entry.slot == "oh" and L["OH"] or L["MH"]) .. " " .. name end
 			row.name:SetText(d.cache and W.Color(d == notice and GREEN or ORANGE, name) or dim and W.Color(GREY, name) or ((d.via or d.coveredBy) and W.Color(GREEN, name) or name))
 			row.timed = not d.prep and d.expires and d.expires > 0 and d.state ~= "other" and "item" or nil
-			local right = RowRight(d, now)
+			local right = RowRight(d, now, TrackerUI.fighting and f == TrackerUI.frame)
 			if look.compact and d.state == "other" then right = W.Color(ORANGE, "!") end
 			if look.compact and d.state == "unfit" then right = W.Color(GREY, "-") end
 			row.right:SetText(right)
@@ -1182,7 +1262,10 @@ function TrackerUI.Refresh()
 	if parent and not parent:IsVisible() then return end
 	local look = ns.Look()
 	local prep = ns.Presets.Preparing()
-	if prep then return TrackerUI.DrawPreparing(f, prep, look) end
+	if prep then
+		TrackerUI.outKeys, f.outOfStock = nil, nil -- the shopping list: every line
+		return TrackerUI.DrawPreparing(f, prep, look)
+	end
 	f.accent:Hide(); f.tag:Hide() -- preparing's color, also when nothing is drawn
 	if f.lookPrep then ApplyFrameLook(f, look, false) end
 	if TrackerUI.minWidth then
@@ -1192,6 +1275,7 @@ function TrackerUI.Refresh()
 	local rows = ns.Tracker.Rows(p)
 	local raid = look.showRaid and ns.RaidBuffs and ns.RaidBuffs.Rows(p) or {}
 	TrackerUI.NextChange(rows, raid)
+	if not TrackerUI.fighting and not ns.InCombat() then TrackerUI.outKeys = OutKeys(rows) end
 	-- "only what needs a refresh" and nothing needs it: hidden (shown with
 	-- an "All buffs up" line while the Settings tab is open)
 	local due = false
@@ -1226,7 +1310,9 @@ function TrackerUI.Refresh()
 	TrackerUI.footerButton = nil
 	TrackerUI.footerAction = (shopText and p) and "prepare" or nil
 	TrackerUI.footerTip = shopText -- what is missing and where, in the button's tooltip
-	local h = Draw(f, title, sub, rows, raid, nil, look, GetTime(), empty, icon, TrackerUI.footerAction)
+	local lines
+	lines, f.outOfStock = GroupOut(rows, TrackerUI.outKeys)
+	local h = Draw(f, title, sub, lines, raid, nil, look, GetTime(), empty, icon, TrackerUI.footerAction)
 	if ns.RowClicks then ns.RowClicks.Update() end
 	-- the rebuff button docked under the tracker follows its height
 	if h ~= f.lastHeight then
@@ -1412,6 +1498,7 @@ function TrackerUI.DrawPreview(f, room, opts)
 		{ raid = true, key = "kings", label = L["Blessing of Kings"], state = "missing" },
 	}) or {}
 	if opts and opts.rows then rows = opts.rows end
+	rows, f.outOfStock = GroupOut(rows, OutKeys(rows))
 	-- the shopping line as outside a capital city: there it shows only with
 	-- its option, so the preview tells what the option changes
 	Draw(f, L["Raid night"], "", rows, raid, nil, look, now, "allup", ns.ICON,
@@ -1421,6 +1508,7 @@ end
 
 function TrackerUI.OnLogin()
 	TrackerUI.Create()
+	TrackerUI.fighting = ns.InCombat() and true or false -- a /reload in a fight
 	TrackerUI.Refresh()
 	-- a place saved by another anchor (older versions: by its centre) is
 	-- held by the chosen edge from now on, once laid out
@@ -1436,11 +1524,13 @@ function TrackerUI.OnLogin()
 	TrackerUI.ApplyLook()
 	-- the floating tracker can hide in combat (it is not a protected frame)
 	ns.On("PLAYER_REGEN_DISABLED", function()
+		TrackerUI.StartFight()
 		if ns.Look().hideInCombat and ns.settings.placement == "float" then TrackerUI.frame:Hide() end
 	end)
 	ns.On("PLAYER_REGEN_ENABLED", function()
 		TrackerUI.SyncStrata() -- the auction house closed in the fight
-		if ns.settings.placement == "float" then TrackerUI.Refresh() end
+		TrackerUI.fighting = false
+		TrackerUI.Refresh() -- the counts back, those out of stock grouped
 	end)
 	-- the auction house's window is shown once the event is handled
 	ns.On("AUCTION_HOUSE_SHOW", function()

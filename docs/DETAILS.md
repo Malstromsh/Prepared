@@ -40,7 +40,10 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   button by the minimap. Embedded libraries in `Libs/`: LibStub, CallbackHandler-1.0,
   LibDataBroker-1.1, LibDBIcon-1.0.
 - **Tracker**: the active preset's consumables with the time left, floating (by default) or beside
-  the character sheet. A missing consumable stays in the list, greyed, with the count in the bags. An elixir
+  the character sheet. A missing consumable stays in the list, greyed, with the count in the bags. Those with none
+  left in the bags are one greyed line at the bottom, "N out of stock", whose tooltip says what is left of each in the
+  bank, the mail or on another character; one used up in a fight keeps its line until the end of it. The counts are
+  hidden during a fight. While preparing, every line and every count shows. An elixir
   of the same exclusive group (they do not stack) counts as done. Two flasks, or two enchants for the same hand, are one or the
   other too: the rebuff button uses the first of the preset that is in the bags, the others are then
   covered. A sharpening stone needs a bladed weapon in its hand, a weightstone a blunt one (the Elemental

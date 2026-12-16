@@ -198,7 +198,9 @@ function RUN()
 	check(ns.TrackerUI.rows[1].name.text:find("Consumables"), "Consumables header first")
 	local r1 = ns.TrackerUI.rows[2]
 	check(r1:IsShown() and r1.desaturated ~= true, "row shown")
-	check(r1.right.text:find("x0"), "missing elixir shows the bag count")
+	local out
+	for _, row in ipairs(ns.TrackerUI.rows) do if row:IsShown() and row.data and row.data.out then out = row end end
+	check(out and out.data.ids[1] == p.items[1].id and out.name.text:find("out of stock"), "missing, none in the bags: in the out of stock line")
 	check(not tracker.footer:IsShown(), "no Prepare button outside a capital")
 	WOW.maps[1453] = { "Stormwind City", 3, 1415 }
 	WOW.GoTo(1453)
