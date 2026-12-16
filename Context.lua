@@ -58,10 +58,10 @@ local function ReadSpecs()
 	return true, (spec == 1 or spec == 2) and spec or Context.spec
 end
 
--- Name of the tree holding the most points of a talent set (the first one on
--- a tie), nil when the set is empty or cannot be read. Each set is a trait
--- config of its own; the class's trees are the node groups of its one tree.
-local function TopTree(spec)
+-- The class's trees in the talent window's order, with the points a talent
+-- set has in each. Each set is a trait config of its own; the trees are the
+-- node groups of its one trait tree.
+local function ReadTrees(spec)
 	local config = C_SpecializationInfo.GetCombatConfigIDForSpecGroup(spec)
 	local info = config and C_Traits.GetConfigInfo(config)
 	local treeID = info and info.treeIDs and info.treeIDs[1]
@@ -74,20 +74,35 @@ local function TopTree(spec)
 		local currency = g.currencyInfos and g.currencyInfos[1]
 		spent[g.traitNodeGroupID] = currency and ns.Public(currency.spent)
 	end
-	local best, most = nil, 0
-	for _, g in ipairs(trees) do
-		local n = spent[g.groupID] or 0
-		if n > most then best, most = ns.Public(g.displayName), n end
+	local out = {}
+	for i, g in ipairs(trees) do out[i] = { name = ns.Public(g.displayName), points = spent[g.groupID] or 0 } end
+	return out
+end
+
+-- Index and name of the tree holding the most points of a talent set (the
+-- first one on a tie), nil when the set is empty or cannot be read. Without
+-- spec: the active set (the first one without dual spec, where Context.spec
+-- is nil).
+function Context.TopTree(spec)
+	if not (C_Traits and C_SpecializationInfo and C_SpecializationInfo.GetCombatConfigIDForSpecGroup) then return nil end
+	if not spec then
+		local ok, active = pcall(C_SpecializationInfo.GetActiveSpecGroup)
+		active = ok and ns.Public(active) or nil
+		spec = (active == 1 or active == 2) and active or Context.spec or 1
 	end
-	return best ~= "" and best or nil
+	local ok, trees = pcall(ReadTrees, spec)
+	local best, most = nil, 0
+	for i, t in ipairs(ok and trees or {}) do
+		if t.points > most then best, most = i, t.points end
+	end
+	if best then return best, trees[best].name end
 end
 
 -- "Primary (Balance)", or "Primary" for an empty set.
 function Context.SpecLabel(spec)
 	local label = Context.SPECS[spec].label
-	if not (C_Traits and C_SpecializationInfo and C_SpecializationInfo.GetCombatConfigIDForSpecGroup) then return label end
-	local ok, tree = pcall(TopTree, spec)
-	return ok and tree and ("%s (%s)"):format(label, tree) or label
+	local _, tree = Context.TopTree(spec)
+	return tree and tree ~= "" and ("%s (%s)"):format(label, tree) or label
 end
 
 -- The talent set a condition asks for (1 or 2), nil for both.

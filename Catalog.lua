@@ -247,7 +247,7 @@ end
 -- Roles and filtering
 -------------------------------------------------------------------------------
 -- Roles of the talent tree holding the most points, or every role of the
--- class when talents cannot be read.
+-- class without talents, or when they cannot be read.
 function Catalog.SpecRoles()
 	local class = ns.ClassInfo()
 	local trees = TREE_ROLES[class]
@@ -256,16 +256,9 @@ function Catalog.SpecRoles()
 		for _, r in ipairs(Catalog.ROLES) do roles[r.key] = true end
 		return roles
 	end
-	local best, bestPoints = nil, 0
-	if GetNumTalentTabs and GetTalentTabInfo then
-		for i = 1, GetNumTalentTabs() do
-			local ok, a, _, c, _, e = pcall(GetTalentTabInfo, i)
-			-- classic era: name, icon, points; later clients: id, name, desc, icon, points
-			local points = ok and ((type(a) == "number" and e) or c) or nil
-			points = ns.Public(points)
-			if type(points) == "number" and points > bestPoints then best, bestPoints = i, points end
-		end
-	end
+	-- not GetTalentTabInfo: Forever has none, and the one another addon may
+	-- define (ItemRack) always says 0 points
+	local best = ns.Context.TopTree()
 	if best and trees[best] then
 		for r in trees[best]:gmatch(".") do roles[r] = true end
 	else

@@ -11,7 +11,6 @@ WOW = {
 		auras = {},   -- [spellID] = { expirationTime=, icon=, name= }
 		weapon = {},  -- mh/oh = { left = ms, id = enchantID }
 		secretAuras = false,
-		talents = { 0, 31, 0 },
 		specs = 1, spec = 1, -- talent sets owned (2: dual spec bought), the active one
 		specPoints = { { 0, 31, 0 }, { 0, 0, 0 } }, -- points per tree of each set
 	},
@@ -101,8 +100,7 @@ C_Traits = {
 		return out
 	end,
 }
-function GetNumTalentTabs() return #S.talents end
-function GetTalentTabInfo(i) return i * 100, "Tree" .. i, "", 0, S.talents[i] end
+-- no GetNumTalentTabs / GetTalentTabInfo: Forever has neither
 function GetRealZoneText(id) return nil end
 function GetInstanceInfo()
 	if S.instance then return S.instance.name, S.instance.type or "party", 1, "", S.instance.max or 5, 0, false, S.instance.id end
