@@ -108,6 +108,15 @@ function RUN()
 		end
 		have[other], ah[id] = nil, nil
 	end
+	for id, list in pairs({ [2880] = 100, [17034] = 200, [17035] = 400 }) do
+		ah[id] = 9000
+		p, source = A.UnitPrice(id)
+		eq(p, list, "item " .. id .. ": its list price"); eq(source, "vendor", "item " .. id .. ": a vendor's")
+		ah[id] = nil
+	end
+	have[2841] = 10
+	eq(C.CanMake(4371), 5, "10 Bronze Bars make 5 tubes, without a Weak Flux")
+	have[2841] = nil
 	-- Volatile Rum: a limited stock in Dire Maul, it does run out
 	have[4625] = 10
 	local n, limit = C.CanMake(9061)

@@ -210,16 +210,32 @@ local function IsReagent(id)
 	return reagents[id] == true
 end
 
+-- A merchant's line: price, how many for it, how many left (-1: no limit),
+-- asks for something else than money. The modern client only has the
+-- C_MerchantFrame one.
+local function MerchantItem(i)
+	if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
+		local info = C_MerchantFrame.GetItemInfo(i)
+		if not info then return nil end
+		return info.price, info.stackCount, info.numAvailable, info.hasExtendedCost
+	end
+	local _, _, price, quantity, available, _, _, extendedCost = GetMerchantItemInfo(i)
+	return price, quantity, available, extendedCost
+end
+
+-- What is sold without a stock limit only, as Auctionator does: the few
+-- herbs a merchant has do run out.
 local function NoteVendorPrices()
-	if not (GetMerchantNumItems and GetMerchantItemInfo and GetMerchantItemLink) then return end
+	if not (GetMerchantNumItems and GetMerchantItemLink) then return end
+	if not (GetMerchantItemInfo or (C_MerchantFrame and C_MerchantFrame.GetItemInfo)) then return end
 	ns.db.vendorPrices = ns.db.vendorPrices or {}
 	for i = 1, (tonumber(GetMerchantNumItems()) or 0) do
 		local link = GetMerchantItemLink(i)
 		local id = link and tonumber(link:match("item:(%d+)"))
 		if id and (ns.Catalog.Get(id) or IsReagent(id)) then
-			local _, _, price, quantity, _, _, _, extendedCost = GetMerchantItemInfo(i)
+			local price, quantity, available, extendedCost = MerchantItem(i)
 			price, quantity = tonumber(price), tonumber(quantity) or 1
-			if price and price > 0 and quantity > 0 and not extendedCost then
+			if price and price > 0 and quantity > 0 and available == -1 and not extendedCost then
 				ns.db.vendorPrices[id] = price / quantity
 			end
 		end
@@ -228,6 +244,11 @@ local function NoteVendorPrices()
 end
 
 function Auction.OnLogin()
+	-- up to 0.6.0-beta.8 limited stocks were noted too, and nothing tells
+	-- them apart: emptied once, noted again at the next merchants
+	if not ns.db.vendorPricesUnlimited then
+		ns.db.vendorPrices, ns.db.vendorPricesUnlimited = nil, true
+	end
 	ns.On("MERCHANT_SHOW", function() ns.SafeCall("vendor prices", NoteVendorPrices) end)
 	ns.On("MERCHANT_UPDATE", function() ns.SafeCall("vendor prices", NoteVendorPrices) end)
 end
@@ -252,7 +273,8 @@ end
 local VENDOR_SOLD = { [3371] = 4, [3372] = 40, [8925] = 500, [18256] = 6000, [3713] = 160,
 	[2678] = true, [2692] = true, [159] = true, [1179] = true, [4536] = true, [2596] = true,
 	[1205] = 100, [1708] = 200, [1645] = 400, [8766] = 800, -- Melon Juice, Sweet Nectar, Moonberry Juice, Morning Glory Dew
-	[2894] = 50, [17194] = 2, [17196] = 50 } -- Rhapsody Malt, Holiday Spices, Holiday Spirits (Winter Veil)
+	[2894] = 50, [17194] = 2, [17196] = 50, -- Rhapsody Malt, Holiday Spices, Holiday Spirits (Winter Veil)
+	[2880] = 100, [17034] = 200, [17035] = 400 } -- Weak Flux, Maple Seed, Stranglethorn Seed
 
 -- One item's price (copper): the vendor's when known, else the auction
 -- house's; second value: where it comes from ("vendor", "auction").

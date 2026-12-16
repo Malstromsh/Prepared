@@ -9,6 +9,8 @@ local ah, vendor = {}, {}
 
 function SETUP()
 	WOW.state.bags[MONGOOSE] = 1
+	-- noted by an older version, a limited stock among them
+	ShConsumsDB = { vendorPrices = { [CRYSTAL_VIAL] = 450, [GROMSBLOOD] = 1000 } }
 end
 
 local function Find(lines, pattern)
@@ -21,6 +23,14 @@ function RUN()
 	login()
 	local ns = ShConsums
 	local A = ns.Auction
+
+	-- an older version's vendor prices: emptied, once
+	eq(ns.db.vendorPrices, nil, "the old vendor prices emptied")
+	check(not A.FromVendor(GROMSBLOOD), "the Gromsblood no longer a vendor's")
+	ns.db.vendorPrices = { [CRYSTAL_VIAL] = 450 }
+	A.OnLogin()
+	eq(ns.db.vendorPrices[CRYSTAL_VIAL], 450, "the next login keeps them")
+	ns.db.vendorPrices = nil
 
 	-- the recipes, from Wowhead's Forever database
 	local r = ns.RECIPES[MONGOOSE]
@@ -84,13 +94,27 @@ function RUN()
 	check(Find(A.CraftLines(1017), "^Craft %(3 per craft%)"), "the craft line says three")
 
 	-- the vendor prices Prepared notes: the reagents too (a vial vendor)
-	WOW.merchant = { { id = CRYSTAL_VIAL, price = 450, quantity = 1 }, { id = 2901, price = 100, quantity = 1 } }
+	WOW.merchant = { { id = CRYSTAL_VIAL, price = 450, quantity = 1 }, { id = 2901, price = 100, quantity = 1 },
+		{ id = GROMSBLOOD, price = 1000, quantity = 1, left = 2 } }
 	GetMerchantNumItems = function() return #WOW.merchant end
 	GetMerchantItemLink = function(i) return "|Hitem:" .. WOW.merchant[i].id .. "::|h[x]|h" end
-	GetMerchantItemInfo = function(i) local m = WOW.merchant[i]; return "x", 0, m.price, m.quantity end
+	GetMerchantItemInfo = function(i) local m = WOW.merchant[i]; return "x", 0, m.price, m.quantity, m.left or -1 end
 	WOW.Fire("MERCHANT_SHOW")
 	eq(ns.db.vendorPrices[CRYSTAL_VIAL], 450, "the Crystal Vial noted")
 	eq(ns.db.vendorPrices[2901], nil, "a mining pick: neither a consumable nor a reagent")
+	eq(ns.db.vendorPrices[GROMSBLOOD], nil, "a limited stock: not noted")
+	check(not A.FromVendor(GROMSBLOOD), "nor a vendor's")
+	-- the modern client: C_MerchantFrame only
+	GetMerchantItemInfo = nil
+	C_MerchantFrame = { GetItemInfo = function(i)
+		local m = WOW.merchant[i]
+		return { price = m.price, stackCount = m.quantity, numAvailable = m.left or -1, hasExtendedCost = false }
+	end }
+	ns.db.vendorPrices = {}
+	WOW.merchant[1].price, WOW.merchant[1].quantity = 2250, 5
+	WOW.Fire("MERCHANT_SHOW")
+	eq(ns.db.vendorPrices[CRYSTAL_VIAL], 450, "C_MerchantFrame: the vial noted, the price of one")
+	eq(ns.db.vendorPrices[GROMSBLOOD], nil, "C_MerchantFrame: a limited stock not noted")
 
 	-- the tooltips: the editor's line, the line being prepared
 	ns.ConfigUI.Show()
