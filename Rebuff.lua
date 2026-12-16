@@ -23,7 +23,7 @@
 -- not go on the weapon in hand, or an enchant for a hand without a weapon,
 -- is never offered. Items not in the bags are
 -- skipped, the Jujus too without the Cache of Mau'ari they need. So are those
--- marked "Never by the button" and, in light mode, those not marked Light
+-- marked "Use manually" and, in light mode, those not marked Light
 -- (Presets.LightMode). When the
 -- game asks to replace a weapon enchant, the next press confirms it.
 --

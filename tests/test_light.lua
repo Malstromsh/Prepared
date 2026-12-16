@@ -1,5 +1,5 @@
 -- The light mode: the consumables marked Light, the only ones the rebuff
--- button uses in that mode; "Never by the button"; the button's tooltip.
+-- button uses in that mode; "Use manually"; the button's tooltip.
 local DENSE, STEW, MONGOOSE, TITANS, SUPREME, RUM, SCROLL, CHILI, JUJU = 12643, 250068, 13452, 13510, 13512, 21151, 10310, 12217, 12451
 local ALL = { DENSE, STEW, MONGOOSE, TITANS, SUPREME, RUM, SCROLL, CHILI, JUJU }
 local worn = { [16] = 1 }
@@ -79,7 +79,7 @@ function RUN()
 		end
 	end
 	local line = Menu(MONGOOSE)
-	check(not WOW.MenuEntry("Light") and WOW.MenuEntry("Never by the button"), "the menu keeps Never by the button")
+	check(not WOW.MenuEntry("Light") and WOW.MenuEntry("Use manually"), "the menu keeps Use manually")
 	local pill = line.lightPill
 	local over
 	ns.ConfigUI.ItemRowUnderMouse = function() return over end
@@ -89,7 +89,11 @@ function RUN()
 	eq(line.name.points.RIGHT[4], -120, "the name keeps its room")
 	over = line; ns.ConfigUI.HighlightRows()
 	check(pill:IsShown() and pill.alpha == 0.45, "the mouse on the line: a pale one")
-	eq(line.name.points.RIGHT[4], -120 - pill:GetWidth() - 6, "the name stops before it")
+	local hand = line.manualPill
+	check(hand:IsShown() and hand.text.text == "Manual" and hand.text.color[1] == P.MANUAL_RGB[1] and pill.text.color[1] == P.LIGHT_RGB[1],
+		"Manual too, in its own color")
+	check(hand.points.RIGHT[2] == pill and hand:GetHeight() == pill:GetHeight(), "beside it, as tall")
+	eq(line.name.points.RIGHT[4], -120 - pill:GetWidth() - 4 - hand:GetWidth() - 6, "the name stops before them")
 	eq(line.info.points.RIGHT[4], line.name.points.RIGHT[4], "the stats too")
 	check(pill.points.RIGHT and pill.points.RIGHT[5] == line.minus.points.RIGHT[5] and pill:GetHeight() == line.minus:GetHeight(),
 		"level with the count's buttons, as tall")
@@ -99,12 +103,14 @@ function RUN()
 	check(Entry(MONGOOSE).light, "a click marks it")
 	over = nil; ns.ConfigUI.HighlightRows()
 	check(pill:IsShown() and pill.alpha == 1, "marked: bright, without the mouse")
+	check(not hand:IsShown(), "the other one gone")
+	eq(line.name.points.RIGHT[4], -120 - pill:GetWidth() - 6, "the name up to Light alone")
 	pill:Click(); WOW.Advance(1)
 	check(not Entry(MONGOOSE).light and not pill:IsShown(), "another click unmarks it")
 	pill:Click(); WOW.Advance(1)
 	pill:Click("RightButton")
-	check(Entry(MONGOOSE).light and WOW.MenuEntry("Never by the button"), "a right-click opens the line's menu")
-	check(Tooltip(ns.ConfigUI.frame.statsInfo):find("Light, on a line"), "the (i) explains it")
+	check(Entry(MONGOOSE).light and WOW.MenuEntry("Use manually"), "a right-click opens the line's menu")
+	check(Tooltip(ns.ConfigUI.frame.statsInfo):find("in light mode, the rebuff button uses only these") and Tooltip(ns.ConfigUI.frame.statsInfo):find("Manual.*Disable"), "the (i) lists the marks")
 	ns.ConfigUI.frame:Hide()
 	check(f.lightBtn:IsShown() and f.lightBtn.icon:IsShown() and not f.lightBtn.text:IsShown(), "the switch in the header, a feather")
 	check(not f.accent:IsShown() and Plan() == full, "normal mode: the same plan")
@@ -244,15 +250,32 @@ function RUN()
 	eq(Plan(), tostring(MONGOOSE), "the flask never offered")
 	check(not f.lightBtn:IsShown(), "no light mode for that")
 	check(Row(TITANS) and Row(TITANS).data.state == "missing" and not Row(TITANS).data.notLight, "still tracked")
-	check(Tooltip(Row(TITANS)):find("Never by the button"), "its tooltip says so")
+	check(Tooltip(Row(TITANS)):find(P.MANUAL_TEXT, 1, true), "its tooltip says what follows")
+	check(Row(TITANS).name.text:find("CURSOR") and not Row(MONGOOSE).name.text:find("CURSOR"), "a hand on its line only")
+	check(not Row(TITANS).hand:IsShown(), "before the name, not on the icon")
+	ns.Look().compact = true; T.ApplyLook()
+	check(Row(TITANS).hand:IsShown() and not Row(MONGOOSE).hand:IsShown(), "compact: on its icon")
+	ns.Look().compact = false; T.ApplyLook()
 	for i, row in ipairs(T.rows) do if row == Row(TITANS) then click.index = i end end
 	ns.RowClicks.PreClick(click, "LeftButton", true)
 	eq(click:GetAttribute("type1"), "macro", "a click on its line uses it")
 	check(Shopping():find(tostring(TITANS)), "in the shopping")
 	ns.ConfigUI.Show(); ns.ConfigUI.selected = p.id; ns.ConfigUI.Refresh()
-	check(Menu(TITANS).info.text:find("Never by the button"), "said on the editor's line")
-	WOW.MenuClick("Never by the button")
+	local marked = Menu(TITANS)
+	check(marked.manualPill:IsShown() and not marked.lightPill:IsShown(), "its pill on the editor's line, without the mouse")
+	check(WOW.MenuEntry("Use manually").isSelected(), "ticked in the menu")
+	check(Tooltip(marked.manualPill):find(P.MANUAL_TEXT, 1, true), "the same tooltip")
+	marked.manualPill:Click(); WOW.Advance(1)
+	check(Entry(TITANS).manual == nil and not marked.manualPill:IsShown(), "a click on the pill unmarks it")
+	marked.manualPill:Click(); WOW.Advance(1)
+	check(Entry(TITANS).manual and not Entry(TITANS).light, "another marks it, Light left alone")
+	marked.lightPill:Click(); WOW.Advance(1)
+	check(marked.manualPill:IsShown() and marked.lightPill:IsShown(), "both marks at once")
+	marked.lightPill:Click(); WOW.Advance(1)
+	Menu(TITANS); WOW.MenuClick("Use manually"); WOW.Advance(1)
 	check(Entry(TITANS).manual == nil, "unticked from the menu")
+	check(not P.AddItem(P.New("New"), TITANS).manual, "a flask added: not marked by itself")
+	P.Force(p.id); WOW.Advance(1)
 	ns.ConfigUI.frame:Hide()
 	-- a meal eaten by hand: the chili waits for it all the same
 	Preset(STEW, CHILI, RUM); Entry(STEW).manual = true; Changed()

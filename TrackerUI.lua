@@ -25,6 +25,10 @@ local PREP_ACCENT, PREP_RGB = "6fa8ff", { 0.44, 0.66, 1 }
 -- the top; the feather is its switch in normal mode.
 local LIGHT_RGB, LIGHT_ICON = ns.Presets.LIGHT_RGB, "Interface\\Icons\\INV_Feather_01"
 local TITLE_RIGHT = 40 -- room right of the title for its arrow and the cog
+-- a consumable to use manually: a hand before its name, on the icon's corner
+-- in the compact layout
+local HAND = "Interface\\CURSOR\\Point"
+local HAND_ICON = "|T" .. HAND .. ":12:12:0:0|t "
 -- the purse of the Prepare button (the editor), at the start of the bottom line
 local PREPARE_ICON = "|TInterface\\GossipFrame\\VendorGossipIcon:12:12:0:0|t "
 
@@ -52,6 +56,11 @@ local function CreateRow(parent, i)
 	row.takeBar:Hide()
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	row.hand = row:CreateTexture(nil, "OVERLAY")
+	row.hand:SetSize(12, 12)
+	row.hand:SetPoint("TOPLEFT", row.icon, "TOPLEFT", -3, 3)
+	row.hand:SetTexture(HAND)
+	row.hand:Hide()
 	-- compact mode: the time left swept over the icon (the time is written
 	-- under it: no numbers, OmniCC told so too)
 	row.cd = CreateFrame("Cooldown", nil, row, "CooldownFrameTemplate")
@@ -101,7 +110,11 @@ local function CreateRow(parent, i)
 			return W.ItemTooltip(self, d.id, lines, TrackerUI.PastTracker(self))
 		end
 		local d, lines = self.data, {}
-		if d.entry.manual then lines[#lines + 1] = { L["Never by the button: a click on this line uses it"], 1, 0.82, 0 } end
+		if d.entry.manual then
+			local rgb = ns.Presets.MANUAL_RGB
+			lines[#lines + 1] = { L["Use manually"], rgb[1], rgb[2], rgb[3] }
+			lines[#lines + 1] = { ns.Presets.MANUAL_TEXT, 1, 1, 1 }
+		end
 		if d.via then lines[#lines + 1] = { L["Covered by %s (they do not stack)"]:format(ns.Catalog.Name(d.via)), 0.4, 0.87, 0.4 } end
 		if d.coveredBy then lines[#lines + 1] = { L["Covered by %s, stronger: the scroll cannot go on"]:format(d.coveredBy), 0.4, 0.87, 0.4 } end
 		if d.state == "missing" then lines[#lines + 1] = { L["Not active"], 1, 0.25, 0.25 } end
@@ -1189,6 +1202,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		local take = notice ~= nil and d == notice
 		row.take:SetShown(take); row.takeBar:SetShown(take)
 		row.prepCols = type(d) == "table" and d.prep or false
+		row.hand:Hide() -- shown again on a line that has it
 		if row.prepCols then row.sub:SetText(PrepHow(d)) end
 		if type(d) == "string" then
 			row.data, row.timed = nil, nil
@@ -1239,7 +1253,10 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			if d.coveredBy then name = d.coveredBy end
 			-- an auto enchant on both hands: which one, before the name (cut at its end)
 			if d.entry and d.entry.mark then name = (d.entry.slot == "oh" and L["OH"] or L["MH"]) .. " " .. name end
-			row.name:SetText(d.cache and W.Color(d == notice and GREEN or ORANGE, name) or dim and W.Color(GREY, name) or ((d.via or d.coveredBy) and W.Color(GREEN, name) or name))
+			local manual = d.entry ~= nil and d.entry.manual == true
+			row.hand:SetShown(manual and look.compact and true or false)
+			row.name:SetText((manual and HAND_ICON or "")
+				.. (d.cache and W.Color(d == notice and GREEN or ORANGE, name) or dim and W.Color(GREY, name) or ((d.via or d.coveredBy) and W.Color(GREEN, name) or name)))
 			row.timed = not d.prep and d.expires and d.expires > 0 and d.state ~= "other" and "item" or nil
 			local right = RowRight(d, now, TrackerUI.fighting and f == TrackerUI.frame)
 			if look.compact and d.state == "other" then right = W.Color(ORANGE, "!") end

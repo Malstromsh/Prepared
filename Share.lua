@@ -5,7 +5,7 @@
 -- size; never the places, whose names depend on the client's language, nor
 -- the spec: each character has its own two),
 -- items "id.want[.flags]" by commas, flags m / o / a (main / off hand, auto)
--- x (disabled), l (Light) and n (never by the button); a version that does
+-- x (disabled), l (Light) and n (use manually); a version that does
 -- not know a flag ignores it. Text fields are %-escaped for ; , / ~ % and the pipe (the
 -- game reads a pipe as an escape code), so the line pastes as it is.
 -- An import is always a new preset of this character's class, made by it.

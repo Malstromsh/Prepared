@@ -99,7 +99,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   uses only those, for the trash or the first tries. A "Light" label in the header says it is on, the others
   are one line at the bottom, "N not in light mode", its tooltip lists them. Kept per character for each preset;
   back to normal when nothing is marked anymore; never switched in combat. The shopping and the costs count every
-  consumable. "Never by the button", in a line's right-click menu: tracked and used by a click on its line only; a meal so
+  consumable. "Use manually" (the amber "Manual" pill on a line, or its right-click menu): the rebuff button skips it,
+  it stays tracked, with a hand on its line, whose click uses it; a meal so
   marked still goes before the chili. The button's tooltip lists what it will use, in order, with the total at
   the buying price. Both marks travel with an exported preset.
 - **Raid buffs** (in a group): a section of the tracker lists the class buffs the group can give

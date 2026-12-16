@@ -1281,7 +1281,7 @@ function ConfigUI.HighlightRows()
 		local on = row == hovered and not ConfigUI.itemDrag
 		if row.highlight:IsShown() ~= on then
 			row.highlight:SetShown(on)
-			ConfigUI.DrawLightPill(row)
+			ConfigUI.DrawPills(row)
 		end
 	end
 	-- while dragging a line: where it would go (above the hovered line when
@@ -1374,8 +1374,11 @@ function ConfigUI.StatsTooltip(owner)
 	if #labels == 0 then GameTooltip:AddLine(L["No stats from its consumables."], 0.7, 0.7, 0.7) end
 	-- what its lines offer
 	GameTooltip:AddLine(" ")
-	GameTooltip:AddLine(L["Light, on a line under the mouse: marks it for the light mode, where the rebuff button uses only those marked (trash, first tries). The tracker's header switches the mode."], 0.7, 0.7, 0.7, true)
-	GameTooltip:AddLine(L["Right-click on a line: its options, among them Never by the button."], 0.7, 0.7, 0.7, true)
+	GameTooltip:AddLine(L["On each line, under the mouse:"], 1, 0.82, 0)
+	local P = ns.Presets
+	GameTooltip:AddLine(W.Color(P.LIGHT_COLOR, L["Light"]) .. "  " .. L["in light mode, the rebuff button uses only these"], 0.7, 0.7, 0.7, true)
+	GameTooltip:AddLine(W.Color(P.MANUAL_COLOR, L["Manual"]) .. "  " .. L["the rebuff button skips it, you use it yourself"], 0.7, 0.7, 0.7, true)
+	GameTooltip:AddLine(W.Color("ffffff", L["Disable"]) .. "  " .. L["right-click, Enabled: kept in the list, ignored everywhere"], 0.7, 0.7, 0.7, true)
 	GameTooltip:Show()
 end
 
@@ -1460,14 +1463,14 @@ local function ItemMenu(owner, root)
 			tooltip:AddLine(L["Tracked, counted in the shopping and used by the rebuff button. Disabled: kept in the list, ignored."], 1, 1, 1, true)
 		end)
 	end
-	local manual = root:CreateCheckbox(L["Never by the button"], function() return e.manual == true end, function()
+	local manual = root:CreateCheckbox(L["Use manually"], function() return e.manual == true end, function()
 		e.manual = not e.manual or nil
 		ns.Presets.Changed()
 	end)
 	if manual and manual.SetTooltip then
 		manual:SetTooltip(function(tooltip)
-			tooltip:SetText(L["Never by the button"])
-			tooltip:AddLine(L["The tracker follows it and a click on its line uses it, but the rebuff button never does (a flask you drink yourself)."], 1, 1, 1, true)
+			tooltip:SetText(L["Use manually"])
+			tooltip:AddLine(ns.Presets.MANUAL_TEXT, 1, 1, 1, true)
 		end)
 	end
 	if c and ns.Catalog.WEAPON_KINDS[c.k] then
@@ -1596,34 +1599,39 @@ function ConfigUI.DragGhost()
 	return g
 end
 
--- The "Light" pill of a line, before its count: a thin border and its text in
--- the light mode's color, no background. Not marked: pale, under the mouse
--- only. The
--- name and the stats stop before it, whatever the font.
-function ConfigUI.DrawLightPill(row)
-	local pill = row.lightPill
-	local on = row.light == true
-	local shown = on or row.highlight:IsShown()
-	pill:SetShown(shown)
-	local right = -NAME_RIGHT - (shown and pill:GetWidth() + 6 or 0)
-	row.name:SetPoint("RIGHT", row, "RIGHT", right, 0)
-	row.info:SetPoint("RIGHT", row, "RIGHT", right, 0)
-	if not shown then return end
-	pill:SetAlpha((on and 1 or 0.45) * (row.off and 0.5 or 1))
+-- The marks of a line, two pills before its count: "Light" (e.light) and, on
+-- its left, "Manual" (e.manual), each a thin border and its text in its own
+-- color, no background. Not marked: pale, under the mouse only. Each keeps
+-- its place; the name and the stats stop before them, whatever the font.
+local PILL_GAP = 4
+function ConfigUI.DrawPills(row)
+	local hover, room = row.highlight:IsShown(), 0
+	for _, pill in ipairs({ row.lightPill, row.manualPill }) do
+		local on = row[pill.field] == true
+		pill:SetShown(on or hover)
+		pill:SetAlpha((on and 1 or 0.45) * (row.off and 0.5 or 1))
+		if on or hover then
+			room = row.lightPill:GetWidth() + (pill == row.manualPill and PILL_GAP + pill:GetWidth() or 0) + 6
+		end
+	end
+	row.name:SetPoint("RIGHT", row, "RIGHT", -NAME_RIGHT - room, 0)
+	row.info:SetPoint("RIGHT", row, "RIGHT", -NAME_RIGHT - room, 0)
 end
 
-local function CreateLightPill(row)
-	local pill, rgb = CreateFrame("Button", nil, row, "BackdropTemplate"), ns.Presets.LIGHT_RGB
+-- field: the entry's ("light", "manual"); about: the mark's tooltip, under
+-- title; mark: what a click does when not marked
+local function CreatePill(row, field, label, rgb, title, about, mark)
+	local pill = CreateFrame("Button", nil, row, "BackdropTemplate")
+	pill.field = field
 	if pill.SetBackdrop then
 		pill:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
 		pill:SetBackdropBorderColor(rgb[1], rgb[2], rgb[3], 1)
 	end
-	pill.text = W.Text(pill, "GameFontHighlightSmall", L["Light"])
+	pill.text = W.Text(pill, "GameFontHighlightSmall", label)
 	pill.text:SetPoint("CENTER")
 	pill.text:SetTextColor(rgb[1], rgb[2], rgb[3])
 	pill:SetSize(W.TextWidth(pill.text) + 12, 20) -- as tall as - and +
 	pill:SetFrameLevel((tonumber(row.hover:GetFrameLevel()) or 1) + 2) -- over the line's own mouse area
-	pill:SetPoint("RIGHT", row, "RIGHT", -NAME_RIGHT, 0)
 	pill:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	pill:SetScript("OnClick", function(_, button)
 		GameTooltip:Hide()
@@ -1632,17 +1640,17 @@ local function CreateLightPill(row)
 		local p = Selected()
 		local e = p and row.index and p.items[row.index]
 		if not e then return end
-		e.light = not e.light or nil
-		row.light = e.light
-		ConfigUI.DrawLightPill(row)
+		e[field] = not e[field] or nil
+		row[field] = e[field]
+		ConfigUI.DrawPills(row)
 		ns.Presets.Changed()
 	end)
 	pill:SetScript("OnReceiveDrag", function() ConfigUI.DropCursorItem() end)
 	pill:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(L["Light"])
-		GameTooltip:AddLine(L["Part of the light mode: for the trash or the first tries, the tracker's header, a key or /prep light limits the rebuff button to the consumables marked Light."], 1, 1, 1, true)
-		GameTooltip:AddLine(row.light and L["Click: unmark it"] or L["Click: mark it Light"], 0.4, 0.87, 0.4)
+		GameTooltip:SetText(title)
+		GameTooltip:AddLine(about, 1, 1, 1, true)
+		GameTooltip:AddLine(row[field] and L["Click: unmark it"] or mark, 0.4, 0.87, 0.4)
 		GameTooltip:Show()
 	end)
 	pill:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1720,7 +1728,13 @@ local function CreateItemRow(parent, i)
 	row.name:SetPoint("RIGHT", row, "RIGHT", -NAME_RIGHT, 0)
 	row.name:SetJustifyH("LEFT")
 	if row.name.SetWordWrap then row.name:SetWordWrap(false) end
-	row.lightPill = CreateLightPill(row)
+	row.lightPill = CreatePill(row, "light", L["Light"], ns.Presets.LIGHT_RGB, L["Light"],
+		L["Part of the light mode: for the trash or the first tries, the tracker's header, a key or /prep light limits the rebuff button to the consumables marked Light."],
+		L["Click: mark it Light"])
+	row.lightPill:SetPoint("RIGHT", row, "RIGHT", -NAME_RIGHT, 0)
+	row.manualPill = CreatePill(row, "manual", L["Manual"], ns.Presets.MANUAL_RGB, L["Use manually"], ns.Presets.MANUAL_TEXT,
+		L["Click: mark it Manual"])
+	row.manualPill:SetPoint("RIGHT", row.lightPill, "LEFT", -PILL_GAP, 0)
 	row.info = W.Text(row, "GameFontDisableSmall")
 	row.info:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -1)
 	row.info:SetPoint("RIGHT", row, "RIGHT", -NAME_RIGHT, 0)
@@ -2722,13 +2736,11 @@ function ConfigUI.Refresh()
 		if c and ns.Catalog.WEAPON_KINDS[c.k] then
 			info = W.Color(GOLD, e.slot == "auto" and L["Auto"] or e.slot == "oh" and L["Off hand"] or L["Main hand"]) .. "  " .. info
 		end
-		-- set from the same menu
-		if e.manual then info = W.Color(GOLD, L["Never by the button"]) .. "  " .. info end
 		if e.off then info = W.Color(GREY, L["disabled (right-click to enable)"])
 		elseif not ns.Presets.ForMyClass(e.id) then info = W.Color(GREY, L["not for your class: left out here"]) end
 		row.info:SetText(info)
-		row.light, row.off = e.light, e.off
-		ConfigUI.DrawLightPill(row)
+		row.light, row.manual, row.off = e.light, e.manual, e.off
+		ConfigUI.DrawPills(row)
 		if not row.want:HasFocus() then row.want:SetText(tostring(e.want or 0)) end
 		-- a unique item: its count fixed (one may carry no more)
 		local unique = ns.Catalog.UniqueCount(e.id)
