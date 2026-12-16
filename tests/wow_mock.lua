@@ -101,6 +101,9 @@ C_Traits = {
 	end,
 }
 -- no GetNumTalentTabs / GetTalentTabInfo: Forever has neither
+-- the talent window's names of the two sets (Forever's GlobalStrings)
+DUAL_SPEC_PRIMARY, DUAL_SPEC_SECONDARY = "Primary", "Secondary"
+TALENT_SPEC_PRIMARY, TALENT_SPEC_SECONDARY = "Primary Talents", "Secondary Talents"
 function GetRealZoneText(id) return nil end
 function GetInstanceInfo()
 	if S.instance then return S.instance.name, S.instance.type or "party", 1, "", S.instance.max or 5, 0, false, S.instance.id end

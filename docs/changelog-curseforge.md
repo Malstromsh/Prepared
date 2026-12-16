@@ -1,34 +1,26 @@
-## 0.6.0-beta.7: safer food, flasks and stones
+## 0.6.0-beta.8: craft or buy, your way
 
-**Rebuff button: food and drink**
-- A food or a drink is never used twice: after a press, the button waits for it to take effect, or to fail, before offering another.
-- Nothing to eat or drink while a meal or a drink is already running. Foods and drinks are told apart: Sage's Tea is a drink.
-- Dragonbreath Chili: held back while a food of the preset is still to eat, even on the move; offered once Well Fed is up; it waits for the end of a drink instead of cutting it.
-- Under the button, "eating" or "drinking"; what waits shows greyed, with why.
-- Gift of Arthas and the Jujus come before the meal (using them stands you up).
-- What is missing comes before what is about to fade.
+**Craft or buy**
+- Craft prices are right at every level (the ore, the bar, the casing, the bomb): each reagent counts at the cheaper of buying it and making it, what you already have counts once, and "You spend" adds up the lines.
+- You choose: a click on the Buy or the Craft price picks it, for each consumable. A reagent that is made itself has a hammer or a coin on its line: make it, or buy it ready made. The cheaper is picked until you choose, and your choice is kept in every recipe.
+- The number of crafts shows beside the craft price, to weigh the gold saved against the time spent.
+- The quantity starts at what the preset still needs; "All I can make" replaces Max.
+- Reagents of reagents show their icon.
+- The preset cost's tooltip also gives the craft price.
 
-**One or the other**
-- Two flasks, or two stones or oils for the same hand, in one preset: the highest one in the list that you have in your bags is used, and the others count as covered once one is on. Flask of the Titans or Flask of Natural Precision, for example.
-- Stones follow the weapon in hand: sharpening stones on edged weapons, weightstones on blunt ones (fist weapons too), Elemental Sharpening Stone on any melee weapon. Switch weapons and the button switches stones.
-- A new "Auto" hand for stones and oils, the default for new ones: they go on each melee weapon you hold, one tracker line per hand. Existing presets keep their hands.
-- A stone or an oil set for a hand without a weapon (two-hander, shield) shows greyed and is never offered.
+**At the auction house**
+- While preparing, the tracker and Craft or buy stay above other addons' bars and frames.
+- A tracker you moved keeps its number of lines wherever you put it; only the bottom of the screen takes some away. At its default place, the pair may go a little below the auction house window.
+- The Cache of Mau'ari's line sits just before the first Juju, on top and in green when the open bank can give it to you.
 
-**Jujus**
-- They need the Cache of Mau'ari in your bags: without it, the button skips them, and while preparing a line before the first Juju says where the Cache is. With the Cache in the open bank, the line stays on top, in green: a click moves it to your bags.
+**Tracker**
+- Consumables missing with none left in your bags are grouped in one grey line at the bottom, "N out of stock". Its tooltip says what is left in the bank, the mail or on another character. While preparing, or in a capital city with a preset set to Always, each consumable keeps its own line.
+- Bag counts are hidden during a fight.
 
-**Data**
-- WoWSims Forever updated: setups refreshed (Natural flasks, oils), Zul'Gurub consumables removed until it opens.
-- Craft or buy recipes updated after the herb cut: flasks at 20 + 6 herbs, one herb less in about twenty elixirs and potions.
+**Presets**
+- Activation by talent spec: Both, Primary or Secondary, with the tree holding the most points. Offered once the character has dual spec.
+- "My talents" reads the roles from the active talent set's main tree.
+- WoWSims import: a stone or an oil set up for one hand, or the same one for both, comes in as one Auto entry.
 
-**Window and tracker**
-- Activation: with dual spec, a preset can be limited to your primary or secondary talents. Switch specs and the active preset follows.
-- Consumables missing from your bags are grouped in one line at the bottom of the tracker, "N out of stock"; its tooltip says what is left in your bank, mail or on your other characters. While preparing, or in a capital city with a preset set to Always, every line shows as before.
-- The counts in the tracker are hidden during a fight.
-- The layout follows the width of the text, whatever your font: names cut before the text on their right, Craft or buy columns measured, how a reagent is made on lines of its own.
-- While preparing: the Auctionator list or mail button always beside Stop preparing, the title always shown, and a background color of its own (Settings).
-- The version shows in the window's title bar and in the tracker title's tooltip.
-- A short beta note, shown once.
-- The Presets tab footer fits at every window size, and the resize grip no longer jumps.
-- Clicking the tracker's title opens the preset it shows.
-- Replace with, on a Strength or Agility scroll, also offers the elixirs and Jujus of that stat.
+**Window**
+- The version panel: a click on the title of /prep, or /prep about, shows the version and where to reach the author (Discord, GitHub).

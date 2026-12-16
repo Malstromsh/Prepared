@@ -4,8 +4,8 @@ reports each global the addon's own files read and that is not defined
 (a typo, a local used before it exists, a WoW API missing from the mock).
 
 Usage (from the repository's root): python tools/strict.py
-Most names listed are real WoW APIs the mock does not define (about 66 at
-0.6.0-beta.6): compare the list before and after a change, a new name is
+Most names listed are real WoW APIs the mock does not define (69 at
+0.6.0-beta.8): compare the list before and after a change, a new name is
 the one to look at."""
 import os, sys, glob
 
