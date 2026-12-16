@@ -7,6 +7,10 @@
 -- slot     : weapon hand for stones, oils and imbues (none: the main hand);
 --            "auto": each melee weapon in hand it goes on (Tracker.Entries),
 --            want still the total to carry
+-- light    : part of the light mode (below), where the rebuff button uses
+--            only these
+-- manual   : never used by the rebuff button (tracked, used by a click on
+--            its line)
 -- The active preset is the one the character forced, else the first
 -- automatic preset of its class (list order = priority) whose condition
 -- matches.
@@ -19,6 +23,7 @@ ns.Presets = Presets
 local listeners = {}
 function Presets.Listen(fn) table.insert(listeners, fn) end
 function Presets.Changed()
+	Presets.DropLightModes()
 	Presets.Resolve()
 	for _, fn in ipairs(listeners) do ns.SafeCall("Presets listener", fn) end
 end
@@ -94,7 +99,7 @@ function Presets.New(name, copyFrom)
 			p.cond[k] = {}
 			for v in pairs(set) do p.cond[k][v] = true end
 		end
-		for _, e in ipairs(copyFrom.items) do p.items[#p.items + 1] = { id = e.id, want = e.want, slot = e.slot } end
+		for _, e in ipairs(copyFrom.items) do p.items[#p.items + 1] = { id = e.id, want = e.want, slot = e.slot, light = e.light, manual = e.manual } end
 	end
 	table.insert(db.presets, 1, p) -- a new preset is the most specific: first
 	Presets.Changed()
@@ -431,6 +436,51 @@ function Presets.Enabled(p, classID)
 	return out
 end
 
+-------------------------------------------------------------------------------
+-- Light mode: a preset with consumables marked Light (e.light) can be
+-- switched to them alone, for the trash or the first tries. It limits the
+-- rebuff button only: the shopping and the costs count every consumable.
+-- Kept for each preset, by character (char.lightMode = { [preset id] = true }).
+-------------------------------------------------------------------------------
+Presets.LIGHT_COLOR = "4dd9c7"
+
+function Presets.HasLight(p)
+	for _, e in ipairs(Presets.Enabled(p)) do if e.light then return true end end
+	return false
+end
+
+function Presets.LightMode(p)
+	local modes = ns.char.lightMode
+	return p ~= nil and modes ~= nil and modes[p.id] == true and Presets.HasLight(p)
+end
+
+-- A preset deleted, or without any consumable marked Light left: back to
+-- normal for good (one marked later starts in normal mode).
+function Presets.DropLightModes()
+	local modes = ns.char.lightMode
+	if not modes then return end
+	for id in pairs(modes) do
+		if not Presets.HasLight(Presets.Get(id)) then modes[id] = nil end
+	end
+	if not next(modes) then ns.char.lightMode = nil end
+end
+
+-- The active preset from one mode to the other (the tracker's header, the
+-- key, /prep light). In combat the rebuff button follows after the fight.
+function Presets.ToggleLight()
+	local p = Presets.Active()
+	if not p then return ns.Print(L["no active preset"]) end
+	if not Presets.HasLight(p) then
+		return ns.Print(L["no consumable of %s is marked Light: right-click one in the preset (/prep) to mark it."], p.name)
+	end
+	local on = not Presets.LightMode(p)
+	ns.char.lightMode = ns.char.lightMode or {}
+	ns.char.lightMode[p.id] = on or nil
+	ns.Print((on and L["%s: light mode%s"] or L["%s: normal mode%s"]), p.name,
+		ns.InCombat() and L[" (the rebuff button follows after the fight)"] or "")
+	Presets.Changed()
+end
+
 function Presets.RemoveItem(p, index)
 	table.remove(p.items, index)
 	Presets.Changed()
@@ -742,6 +792,7 @@ end
 
 function Presets.OnLogin()
 	Presets.DropHealthstones()
+	Presets.DropLightModes()
 	-- unique items carried by the stack in older presets: one (the others
 	-- once the game has their tooltip, in OnItemInfo)
 	for _, p in ipairs(ns.db.presets or {}) do

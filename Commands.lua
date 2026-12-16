@@ -4,6 +4,7 @@
 -- /cons list       shopping list of the active preset in the chat
 -- /cons auto       back to the automatic preset
 -- /cons force <n>  force the preset named <n> (start of the name is enough)
+-- /cons light      the active preset's light mode on or off (its consumables marked Light)
 -- /cons status     active preset and where the character is
 -- /cons button     turn the rebuff button on or off; /cons reset puts it back in place
 -- /cons hide|show  hide or show the tracker and the rebuff button (this character)
@@ -276,6 +277,7 @@ function Commands.Run(msg)
 	elseif cmd == "hide" or cmd == "show" then
 		if (cmd == "hide") ~= ns.Minimap.AllHidden() then ns.Minimap.ToggleTracker() end
 	elseif cmd == "reset" then ns.Rebuff.ResetPosition(); ns.Print(L["rebuff button back to its place"])
+	elseif cmd == "light" then ns.Presets.ToggleLight()
 	elseif cmd == "auto" then ns.Presets.Force(nil)
 	elseif cmd == "force" then Force(rest)
 	elseif cmd == "perf" then Perf()
@@ -323,7 +325,7 @@ function Commands.Run(msg)
 		local p, how = ns.Presets.Active()
 		ns.Print(L["preset: %s (%s); here: %s"], p and p.name or L["none"], how and (how == "forced" and L["always"] or L[how]) or "-", ns.Context.Describe())
 	else
-		ns.Print(L["/prep, /prep shop, /prep list, /prep hide, /prep show, /prep button, /prep reset, /prep auto, /prep force <name>, /prep status, /prep check, /prep perf, /prep rename <old name>, /prep forget <name>, /prep about"])
+		ns.Print(L["/prep, /prep shop, /prep list, /prep hide, /prep show, /prep button, /prep reset, /prep auto, /prep force <name>, /prep light, /prep status, /prep check, /prep perf, /prep rename <old name>, /prep forget <name>, /prep about"])
 	end
 end
 

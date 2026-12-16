@@ -22,7 +22,9 @@
 -- the preset in the bags, the others covered once it is on. A stone that does
 -- not go on the weapon in hand, or an enchant for a hand without a weapon,
 -- is never offered. Items not in the bags are
--- skipped, the Jujus too without the Cache of Mau'ari they need. When the
+-- skipped, the Jujus too without the Cache of Mau'ari they need. So are those
+-- marked "Never by the button" and, in light mode, those not marked Light
+-- (Presets.LightMode). When the
 -- game asks to replace a weapon enchant, the next press confirms it.
 --
 -- Addons may use items only from a click or a key press of the player, and
@@ -195,15 +197,19 @@ local STILL = { [PHASE_WEAPON] = true, [PHASE_FOOD] = true }
 -- Every due consumable in the bags, in the order of the presses: { { row,
 -- phase }, ... }; what is missing first, then what is about to fade (each
 -- by phase, then preset order); second value: something due is missing
--- from the bags (or the Cache of Mau'ari, for a Juju).
+-- from the bags (or the Cache of Mau'ari, for a Juju); third: a meal never
+-- eaten by the button is due (the chili waits for it all the same).
 local function ByPhase(a, b)
 	if a.phase ~= b.phase then return a.phase < b.phase end
 	return a.index < b.index
 end
 function Rebuff.Plan(p)
-	local missing, low, missingInBags = {}, {}, false
+	local missing, low, missingInBags, ownMeal = {}, {}, false, false
 	for index, row in ipairs(ns.Tracker.Rows(p)) do
-		if row.c and DUE[row.state] then
+		if row.notLight then -- light mode: not one of its consumables
+		elseif row.entry.manual then
+			if DUE[row.state] and row.bags > 0 and Rebuff.IsMeal(row) then ownMeal = true end
+		elseif row.c and DUE[row.state] then
 			if row.bags <= 0 or ns.Stock.JujuBlocked(row.id) then missingInBags = true
 			else table.insert(row.state == "low" and low or missing, { row = row, phase = Phase(row), index = index }) end
 		end
@@ -221,7 +227,43 @@ function Rebuff.Plan(p)
 	table.sort(low, ByPhase)
 	local plan = Rebuff.Weave(missing)
 	for _, step in ipairs(Rebuff.Weave(low)) do plan[#plan + 1] = step end
-	return plan, missingInBags
+	return plan, missingInBags, ownMeal
+end
+
+-- What the button will use from now on, in order (its tooltip): the plan
+-- without what another one of it will cover (the second flask), what is being
+-- eaten, and the meal the chili on keeps it from eating. Rows.
+function Rebuff.Upcoming(p)
+	local out, taken = {}, {}
+	local chili, mealId = Rebuff.MealWouldRemove(), Rebuff.Eating() and Rebuff.MealId()
+	for _, step in ipairs((Rebuff.Plan(p))) do
+		local row = step.row
+		local skip = chili and Rebuff.IsMeal(row)
+		for _, e in ipairs(taken) do skip = skip or ns.Presets.Clash(row.entry, e) end
+		if not skip then
+			taken[#taken + 1] = row.entry
+			if not (mealId and row.id == mealId) then out[#out + 1] = row end
+		end
+	end
+	return out
+end
+
+-- Them in the tooltip, each with its buying price, then how many and the
+-- total ("+": some without a known price).
+local function UpcomingLines(p)
+	local rows = Rebuff.Upcoming(p)
+	if #rows == 0 then return end
+	local total, unknown = 0, false
+	GameTooltip:AddLine(" ")
+	for _, row in ipairs(rows) do
+		local price, source = ns.Auction.BuyPrice(row.id)
+		total = total + (price or 0)
+		unknown = unknown or (not price and source ~= "untradable")
+		GameTooltip:AddDoubleLine(ns.Catalog.Name(row.id), price and ns.Auction.ShortMoney(price) or "", 1, 1, 1, 1, 1, 1)
+	end
+	local text = #rows == 1 and L["1 consumable"] or L["%d consumables"]:format(#rows)
+	if total > 0 then text = L["%s, about %s"]:format(text, ns.Auction.ShortMoney(total) .. (unknown and "+" or "")) end
+	GameTooltip:AddLine(text, 1, 0.82, 0)
 end
 
 -- Scrolls trigger the global cooldown, elixirs do not: with several
@@ -259,9 +301,10 @@ end
 function Rebuff.AfterNext(action)
 	local p = ns.Presets.Active()
 	if not p or not action or action.kind ~= "use" then return nil end
-	for _, step in ipairs(Rebuff.Plan(p)) do
+	local plan, _, ownMeal = Rebuff.Plan(p)
+	for _, step in ipairs(plan) do
 		local e, next = step.row.entry, action.row.entry
-		if (e.id ~= next.id or e.slot ~= next.slot) and not ns.Presets.Clash(e, next) then return e.id end
+		if not (ownMeal and step.phase == PHASE_AFTER_MEAL) and (e.id ~= next.id or e.slot ~= next.slot) and not ns.Presets.Clash(e, next) then return e.id end
 	end
 end
 
@@ -281,13 +324,13 @@ function Rebuff.Next()
 	end
 	local p = ns.Presets.Active()
 	if not p then return nil, "no preset" end
-	local plan, missingInBags = Rebuff.Plan(p)
+	local plan, missingInBags, ownMeal = Rebuff.Plan(p)
 	local eating = Rebuff.Eating()
 	local moving = not eating and Rebuff.Moving()
 	local chili = Rebuff.MealWouldRemove()
 	-- a food still to eat would remove the chili: not before it, even when
 	-- the food itself has to wait (on the move)
-	local mealDue = false
+	local mealDue = ownMeal
 	for _, step in ipairs(plan) do if Rebuff.IsMeal(step.row) then mealDue = true end end
 	local mealId = eating and Rebuff.MealId()
 	local best, bestPhase, waiting, waitingRow, held, kept, late
@@ -312,7 +355,7 @@ function Rebuff.Next()
 		if waiting then return nil, "eating", waitingRow, late end
 		if held then return nil, "moving", held, late end
 		if kept then return nil, "chili", kept end
-		return nil, missingInBags and "missing in bags" or "done"
+		return nil, missingInBags and "missing in bags" or "done", nil, late
 	end
 	return { kind = "use", row = best, macro = Rebuff.Macro(best), id = best.id, phase = bestPhase }
 end
@@ -709,6 +752,11 @@ function Rebuff.Create()
 		if late then
 			GameTooltip:AddLine(L["%s: after the meal (eating removes it)"]:format(ns.Catalog.Name(late.id)), 0.7, 0.7, 0.7, true)
 		end
+		local p = not ns.Presets.Preparing() and ns.Presets.Active()
+		if p then
+			if ns.Presets.LightMode(p) then GameTooltip:AddLine(W.Color(ns.Presets.LIGHT_COLOR, L["Light mode"])) end
+			UpcomingLines(p)
+		end
 		GameTooltip:AddLine(L["Click or key binding: use the next consumable."], 0.6, 0.6, 0.6, true)
 		GameTooltip:Show()
 	end)
@@ -1046,6 +1094,7 @@ end
 function Rebuff.OnLogin()
 	_G.BINDING_HEADER_SHCONSUMS = ns.DISPLAY_NAME
 	_G["BINDING_NAME_CLICK ShConsumsRebuffButton:LeftButton"] = L["Use the next consumable"]
+	_G.BINDING_NAME_SHCONSUMS_LIGHT = L["Light mode on or off"]
 	Rebuff.Create()
 	Rebuff.Refresh()
 	local refresh = ns.Debounce(0.2, Rebuff.Refresh, "rebuff button")

@@ -21,6 +21,11 @@ local GOLD, GREY, ORANGE, RED, GREEN = "ffd100", "808080", "ff9933", "ff4040", "
 -- Preparing's own color (none of the counts' green, orange or red): a line
 -- along the top, its tag under the title, its button's text
 local PREP_ACCENT, PREP_RGB = "6fa8ff", { 0.44, 0.66, 1 }
+-- the light mode's own color too: its label in the header, the line along
+-- the top; the feather is its switch in normal mode. A line out of it is
+-- darker than one only missing.
+local LIGHT_RGB, LIGHT_ICON, DARK = { 0.3, 0.85, 0.78 }, "Interface\\Icons\\INV_Feather_01", "5a5a5a"
+local TITLE_RIGHT = 40 -- room right of the title for its arrow and the cog
 -- the purse of the Prepare button (the editor), at the start of the bottom line
 local PREPARE_ICON = "|TInterface\\GossipFrame\\VendorGossipIcon:12:12:0:0|t "
 
@@ -96,6 +101,8 @@ local function CreateRow(parent, i)
 			return W.ItemTooltip(self, d.id, lines, TrackerUI.PastTracker(self))
 		end
 		local d, lines = self.data, {}
+		if d.notLight then lines[#lines + 1] = { L["Not in light mode"], LIGHT_RGB[1], LIGHT_RGB[2], LIGHT_RGB[3] } end
+		if d.entry.manual then lines[#lines + 1] = { L["Never by the button: a click on this line uses it"], 1, 0.82, 0 } end
 		if d.via then lines[#lines + 1] = { L["Covered by %s (they do not stack)"]:format(ns.Catalog.Name(d.via)), 0.4, 0.87, 0.4 } end
 		if d.coveredBy then lines[#lines + 1] = { L["Covered by %s, stronger: the scroll cannot go on"]:format(d.coveredBy), 0.4, 0.87, 0.4 } end
 		if d.state == "missing" then lines[#lines + 1] = { L["Not active"], 1, 0.25, 0.25 } end
@@ -216,7 +223,7 @@ local function BuildFrame(f)
 	f.titleIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	f.title = W.Text(f, "GameFontNormal")
 	f.title:SetPoint("TOPLEFT", PAD + 18, -PAD)
-	f.title:SetPoint("RIGHT", f, "RIGHT", -40, 0) -- room for its arrow and the cog
+	f.title:SetPoint("RIGHT", f, "RIGHT", -TITLE_RIGHT, 0)
 	if f.title.SetWordWrap then f.title:SetWordWrap(false) end
 	f.title:SetJustifyH("LEFT")
 	f.sub = W.Text(f, "GameFontDisableSmall")
@@ -244,6 +251,26 @@ local function BuildFrame(f)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(L["Settings"]); GameTooltip:Show()
 	end)
 	f.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- the light mode's switch, with a consumable marked Light only: a grey
+	-- feather, or the "Light" label once on (DrawLight)
+	local b = CreateFrame("Button", nil, f)
+	f.lightBtn = b
+	b:SetSize(14, 14)
+	b:SetPoint("RIGHT", f.gear, "LEFT", -4, 0)
+	b.icon = b:CreateTexture(nil, "ARTWORK")
+	b.icon:SetAllPoints()
+	b.icon:SetTexture(LIGHT_ICON)
+	b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
+	b.icon:SetAlpha(0.6)
+	b.bg = b:CreateTexture(nil, "BACKGROUND")
+	b.bg:SetAllPoints()
+	b.bg:SetColorTexture(LIGHT_RGB[1], LIGHT_RGB[2], LIGHT_RGB[3], 0.9)
+	b.text = W.Text(b, "GameFontHighlightSmall", L["Light"])
+	b.text:SetPoint("CENTER")
+	b.text:SetTextColor(0, 0, 0)
+	if b.text.SetShadowColor then b.text:SetShadowColor(0, 0, 0, 0) end
+	b:Hide()
 	f.content = CreateFrame("Frame", nil, f)
 	f.content:SetSize(Inner(), ROW_HEIGHT)
 	f.footer = CreateFrame("Button", nil, f)
@@ -286,6 +313,7 @@ function TrackerUI.Create()
 	-- the preset: the editor
 	f.gear:SetScript("OnClick", function(self) W.OpenMenu(self, TrackerUI.Menu) end)
 	TrackerUI.TitleButton(f)
+	TrackerUI.LightButton(f)
 	-- the bottom line: a Prepare button (where the shopping shows) that
 	-- becomes Stop preparing, as in the editor; while preparing, what is
 	-- ready above it, and the Auctionator list or the mail on its right.
@@ -465,6 +493,51 @@ function TrackerUI.TitleButton(f)
 	end)
 end
 
+-- The light mode's switch: a click changes the mode, a drag moves the
+-- tracker as anywhere on it.
+function TrackerUI.LightButton(f)
+	local b = f.lightBtn
+	b:RegisterForDrag("LeftButton")
+	b:SetScript("OnMouseDown", function(self) self.dragged = nil end)
+	b:SetScript("OnDragStart", function(self)
+		self.dragged = true
+		local start = f:GetScript("OnDragStart")
+		if start then start(f) end
+	end)
+	b:SetScript("OnDragStop", function()
+		local stop = f:GetScript("OnDragStop")
+		if stop then stop(f) end
+	end)
+	b:SetScript("OnClick", function(self)
+		if self.dragged then self.dragged = nil; return end
+		GameTooltip:Hide()
+		ns.Presets.ToggleLight()
+	end)
+	b:SetScript("OnEnter", function(self)
+		local on = f.light == "on"
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText(on and L["Light mode"] or L["Normal mode"])
+		GameTooltip:AddLine(on and L["The rebuff button uses only the consumables marked Light."] or L["The rebuff button uses every consumable of the preset."], 1, 1, 1, true)
+		GameTooltip:AddLine(on and L["Click: back to normal mode"] or L["Click: light mode, only those marked Light"], 0.4, 0.87, 0.4, true)
+		local key = GetBindingKey and GetBindingKey("SHCONSUMS_LIGHT")
+		if key then GameTooltip:AddLine(L["Key: %s"]:format((GetBindingText and GetBindingText(key, "KEY_")) or key), 0.7, 0.7, 0.7) end
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+-- The switch as the mode is (f.light: "on", "off", nil: none), its label as
+-- wide as written; the title stops before it.
+local function DrawLight(f, title)
+	local b, on = f.lightBtn, f.light == "on"
+	local shown = title and f.light ~= nil
+	b:SetShown(shown)
+	b.icon:SetShown(not on); b.bg:SetShown(on); b.text:SetShown(on)
+	local w = on and W.TextWidth(b.text) + 8 or 14
+	b:SetWidth(w)
+	f.title:SetPoint("RIGHT", f, "RIGHT", -TITLE_RIGHT - (shown and w + 4 or 0), 0)
+end
+
 -- Its menu (the cog): what one changes while playing, with the Settings
 -- tab's words and values (one setting, two places); the rest there.
 function TrackerUI.Menu(_, root)
@@ -641,12 +714,13 @@ end
 -- Colors, border, width and title from the Settings tab.
 local ConfigPreview = function() if ns.ConfigUI and ns.ConfigUI.RefreshPreviews then ns.ConfigUI.RefreshPreviews() end end
 -- prep: the tracker while preparing (its own background color, unset: the
--- usual one; its title always shown, the Stop preparing way out)
-local function ShowTitle(look, prep) return look.showTitle or prep and true or false end
+-- usual one; its title always shown, the Stop preparing way out). In light
+-- mode the title always shows too, with its label.
+local function ShowTitle(f, look, prep) return look.showTitle or prep or f.light == "on" end
 local function Background(look, prep) return prep and look.prepBg or look.bg end
 local function ApplyFrameLook(f, look, prep)
 	prep = prep and true or false
-	f.lookPrep = prep
+	f.lookPrep, f.lookLight = prep, f.light == "on"
 	if f.SetBackdrop and f.skinBg then
 		-- EllesmereUI look: its panel behind, this backdrop transparent
 		f:SetBackdropColor(0, 0, 0, 0)
@@ -660,7 +734,7 @@ local function ApplyFrameLook(f, look, prep)
 	f.content:SetWidth(Inner())
 	f.footer:SetWidth(Inner())
 	for _, row in ipairs(f.rows) do row.compact = nil end -- laid out again
-	local title = ShowTitle(look, prep)
+	local title = ShowTitle(f, look, prep)
 	f.title:SetShown(title)
 	f.titleIcon:SetShown(title)
 	f.gear:SetShown(title)
@@ -672,7 +746,8 @@ end
 -- from the frame's left edge: the title is indented by the preset's icon.
 -- Returns the title block's height.
 local function PlaceContent(f, look, sub, prep)
-	local title = ShowTitle(look, prep)
+	local title = ShowTitle(f, look, prep)
+	DrawLight(f, title)
 	local hasSub = title and sub ~= nil and sub ~= ""
 	f.sub:SetShown(hasSub)
 	f.content:ClearAllPoints()
@@ -836,6 +911,8 @@ local COUNT_STATES = { stock = true, unknown = true, missing = true }
 
 -- hideCounts: in a fight, no counts (not preparing's, the shopping list).
 local function RowRight(d, now, hideCounts)
+	local GREY, ORANGE, RED, WHITE = GREY, ORANGE, RED, "ffffff"
+	if d.notLight then GREY, ORANGE, RED, WHITE = DARK, DARK, DARK, DARK end
 	if d.prep then return W.Color(TrackerUI.PrepCountColor(d), d.bags .. "/" .. d.want) end
 	if hideCounts and COUNT_STATES[d.state] then return "" end
 	if d.state == "stock" or d.state == "unknown" then
@@ -847,7 +924,7 @@ local function RowRight(d, now, hideCounts)
 	if d.state == "unfit" then return W.Color(GREY, d.unfit == "empty" and L["no weapon"] or L["not this weapon"]) end
 	local left = ns.Tracker.FormatLeft(d.expires, now)
 	if left == "" then left = d.expires == 0 and "on" or "?" end
-	return W.Color(d.state == "low" and ORANGE or "ffffff", left)
+	return W.Color(d.state == "low" and ORANGE or WHITE, left)
 end
 
 -- The consumables whose buff is missing with none left in the bags: out of
@@ -1014,15 +1091,18 @@ end
 
 local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon, action, maxH, maxLines)
 	f.title:SetText(title)
-	TrackerUI.PlaceTitleArrow(f)
 	-- preparing: its background and title, its color along the top and
 	-- behind its tag
 	local preparing = action == "stop"
-	if f == TrackerUI.frame and f.lookPrep ~= preparing then ApplyFrameLook(f, look, preparing) end
+	local light = f.light == "on"
+	if f == TrackerUI.frame and (f.lookPrep ~= preparing or f.lookLight ~= light) then ApplyFrameLook(f, look, preparing) end
 	local titleH = PlaceContent(f, look, sub, preparing)
+	TrackerUI.PlaceTitleArrow(f) -- once the title has its width
 	f.titleIcon:SetTexture(icon or ns.ICON)
 	f.sub:SetText(sub)
-	f.accent:SetShown(preparing)
+	local accent = light and LIGHT_RGB or PREP_RGB
+	f.accent:SetColorTexture(accent[1], accent[2], accent[3], 0.9)
+	f.accent:SetShown(preparing or light)
 	f.tag:SetShown(preparing and f.sub:IsShown())
 	if preparing then
 		f.tag:ClearAllPoints()
@@ -1119,18 +1199,18 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			row.data = d
 			local shownId = d.via or d.id
 			row.icon:SetTexture(ns.Catalog.Icon(shownId))
-			local dim = d.state == "missing" or d.state == "other" or d.state == "unfit" or (d.prep and d.bags == 0)
+			local dim = d.state == "missing" or d.state == "other" or d.state == "unfit" or (d.prep and d.bags == 0) or d.notLight or false
 			if row.icon.SetDesaturated then row.icon:SetDesaturated(dim) end
-			row.icon:SetAlpha(dim and 0.6 or 1)
+			row.icon:SetAlpha(d.notLight and 0.35 or dim and 0.6 or 1)
 			local name = ns.Catalog.Name(shownId)
 			if d.coveredBy then name = d.coveredBy end
 			-- an auto enchant on both hands: which one, before the name (cut at its end)
 			if d.entry and d.entry.mark then name = (d.entry.slot == "oh" and L["OH"] or L["MH"]) .. " " .. name end
-			row.name:SetText(d.cache and W.Color(d == notice and GREEN or ORANGE, name) or dim and W.Color(GREY, name) or ((d.via or d.coveredBy) and W.Color(GREEN, name) or name))
+			row.name:SetText(d.cache and W.Color(d == notice and GREEN or ORANGE, name) or dim and W.Color(d.notLight and DARK or GREY, name) or ((d.via or d.coveredBy) and W.Color(GREEN, name) or name))
 			row.timed = not d.prep and d.expires and d.expires > 0 and d.state ~= "other" and "item" or nil
 			local right = RowRight(d, now, TrackerUI.fighting and f == TrackerUI.frame)
-			if look.compact and d.state == "other" then right = W.Color(ORANGE, "!") end
-			if look.compact and d.state == "unfit" then right = W.Color(GREY, "-") end
+			if look.compact and d.state == "other" then right = W.Color(d.notLight and DARK or ORANGE, "!") end
+			if look.compact and d.state == "unfit" then right = W.Color(d.notLight and DARK or GREY, "-") end
 			row.right:SetText(right)
 			row.rightText = right
 		end
@@ -1264,8 +1344,10 @@ function TrackerUI.Refresh()
 	local prep = ns.Presets.Preparing()
 	if prep then
 		TrackerUI.outKeys, f.outOfStock = nil, nil -- the shopping list: every line
+		f.light = nil -- it counts every consumable, whatever the mode
 		return TrackerUI.DrawPreparing(f, prep, look)
 	end
+	f.light = ns.Presets.HasLight(p) and (ns.Presets.LightMode(p) and "on" or "off") or nil
 	f.accent:Hide(); f.tag:Hide() -- preparing's color, also when nothing is drawn
 	if f.lookPrep then ApplyFrameLook(f, look, false) end
 	if TrackerUI.minWidth then

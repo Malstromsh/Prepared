@@ -147,6 +147,8 @@ function ConfigUI.ShowImport(data, from)
 		if e.slot == "mh" then notes[#notes + 1] = L["main hand"] elseif e.slot == "oh" then notes[#notes + 1] = L["off hand"]
 		elseif e.slot == "auto" then notes[#notes + 1] = L["Auto"] end
 		if e.off then notes[#notes + 1] = L["disabled"] end
+		if e.light then notes[#notes + 1] = W.Color(ns.Presets.LIGHT_COLOR, L["Light"]) end
+		if e.manual then notes[#notes + 1] = L["Never by the button"] end
 		if not ns.Presets.ForMyClass(e.id) then notes[#notes + 1] = W.Color(ORANGE, L["not for your class"]) end
 		row.note:SetText(table.concat(notes, ", "))
 		row:SetAlpha(e.off and 0.5 or 1)

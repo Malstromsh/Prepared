@@ -307,6 +307,19 @@ local function BuffLength(c)
 	return COST_KINDS[c.k][1]
 end
 
+-- What buying one costs (copper) and where ("vendor", "auction"); a quest's
+-- hand-in (the Jujus, Blasted Lands' buffs): what its parts cost, bought,
+-- though the item itself is not sold ("handin"). nil when no price is known,
+-- nil and "untradable" for what is never bought.
+function Auction.BuyPrice(id)
+	local recipe = ns.RECIPES and ns.RECIPES[id]
+	local handIn = recipe and recipe[1] == 0 and Auction.CraftCost(id)
+	if ns.Catalog.Tradable(id) == false and not handIn then return nil, "untradable" end
+	local price, source = Auction.UnitPrice(id)
+	if not price and handIn then return handIn.each, "handin" end
+	return price, source
+end
+
 -- { buff, death, hour (copper), lines = { { id, price, source, length,
 -- staysOnDeath, craft } }, unknown = { ids }, untradable = { ids } }: what
 -- buying costs; craft: what crafting one would (nil when the player buys
@@ -316,15 +329,10 @@ function Auction.PresetCost(p)
 	for _, e in ipairs(ns.Presets.Enabled(p)) do
 		local c = ns.Catalog.Get(e.id)
 		if c and COST_KINDS[c.k] then
-			-- a quest's hand-in (the Jujus, Blasted Lands' buffs): what its
-			-- parts cost, bought, though the item itself is not sold
-			local recipe = ns.RECIPES and ns.RECIPES[e.id]
-			local handIn = recipe and recipe[1] == 0 and Auction.CraftCost(e.id)
-			if ns.Catalog.Tradable(e.id) == false and not handIn then
+			local price, source = Auction.BuyPrice(e.id)
+			if source == "untradable" then
 				table.insert(out.untradable, e.id)
 			else
-				local price, source = Auction.UnitPrice(e.id)
-				if not price and handIn then price, source = handIn.each, "handin" end
 				if not price then
 					table.insert(out.unknown, e.id)
 				else

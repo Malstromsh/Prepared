@@ -11,6 +11,7 @@ function RUN()
 	P.AddItem(p, MONGOOSE).want = 7
 	local stone = P.AddItem(p, STONE); stone.want, stone.slot = 3, "mh"
 	local off = P.AddItem(p, TRINKET); off.want = 1; off.off = true
+	p.items[1].light, stone.light, stone.manual = true, true, true
 	local line = S.Encode(p)
 	check(line:sub(1, 5) == "SHC1;" and not line:find("|", 1, true), "a line without pipes: " .. line)
 	check(not line:find("409"), "the places are not exported")
@@ -21,6 +22,9 @@ function RUN()
 	check(data.cond.instance.raid and data.cond.size[20] and data.cond.size[40] and not data.cond.places, "conditions back, no places")
 	eq(#data.items, 3, "three consumables")
 	check(data.items[1].want == 7 and data.items[2].slot == "mh" and data.items[3].off, "want, hand, disabled back")
+	check(line:find("13452.7.l,", 1, true) and line:find("12404.3.mln,", 1, true), "the marks written: " .. line)
+	check(data.items[1].light and not data.items[1].manual and data.items[2].light and data.items[2].manual and not data.items[3].light, "the marks back")
+	check(S.Decode("SHC1;n;DRUID;;1;;13452.5.zq").items[1].want == 5, "an unknown flag ignored, as older versions do")
 
 	local q = S.Import(data)
 	check(q ~= p and q.name == "Raid; MC | BWL (imported)", "a new preset, its name taken: " .. q.name)
@@ -52,6 +56,7 @@ function RUN()
 	check(w.activation.text:find("Raid instance") and w.activation.text:find("Automatic"), "its activation: " .. w.activation.text)
 	eq(w.itemsHead.text, "Consumables (3)", "its consumables counted")
 	check(w.rows[2].note.text:find("main hand") and w.rows[3].note.text:find("disabled") and w.rows[1].count.text == "x7", "hand, disabled, count")
+	check(w.rows[1].note.text:find("Light") and w.rows[2].note.text:find("Never by the button"), "the marks")
 	eq(#P.Mine(), n, "nothing imported before Import")
 	w.import:Click()
 	check(not w:IsShown(), "the window closes")

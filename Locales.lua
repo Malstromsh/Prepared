@@ -3,6 +3,27 @@ local _, ns = ...
 -- French. A key is the English text as written in the code (L["..."]);
 -- a missing key shows in English.
 ns.AddLocale("frFR", {
+	-- the light mode, the rebuff button's tooltip
+	["no consumable of %s is marked Light: right-click one in the preset (/prep) to mark it."] = "aucun consommable de %s n'est marqué Light : clic droit sur l'un d'eux dans le preset (/prep) pour le marquer.",
+	["%s: light mode%s"] = "%s : mode light%s",
+	["%s: normal mode%s"] = "%s : mode normal%s",
+	[" (the rebuff button follows after the fight)"] = " (le bouton de rebuff suit après le combat)",
+	["Light"] = "Light",
+	["Light mode"] = "Mode light",
+	["Normal mode"] = "Mode normal",
+	["Light mode on or off"] = "Activer ou arrêter le mode light",
+	["Never by the button"] = "Jamais par le bouton",
+	["Never by the button: a click on this line uses it"] = "Jamais par le bouton : un clic sur cette ligne l'utilise",
+	["Not in light mode"] = "Hors du mode light",
+	["Part of the light mode: for the trash or the first tries, the tracker's header, a key or /prep light limits the rebuff button to the consumables marked Light."] = "Fait partie du mode light : pour les trash ou les premiers essais, l'en-tête du tracker, une touche ou /prep light limite le bouton de rebuff aux consommables marqués Light.",
+	["The tracker follows it and a click on its line uses it, but the rebuff button never does (a flask you drink yourself)."] = "Le tracker le suit et un clic sur sa ligne l'utilise, mais jamais le bouton de rebuff (un flacon bu à la main).",
+	["The rebuff button uses only the consumables marked Light."] = "Le bouton de rebuff n'utilise que les consommables marqués Light.",
+	["The rebuff button uses every consumable of the preset."] = "Le bouton de rebuff utilise tous les consommables du preset.",
+	["Click: back to normal mode"] = "Clic : retour au mode normal",
+	["Click: light mode, only those marked Light"] = "Clic : mode light, seulement ceux marqués Light",
+	["Key: %s"] = "Touche : %s",
+	["1 consumable"] = "1 consommable",
+	["%s, about %s"] = "%s, environ %s",
 	["%s is not sold at the auction house (%s)."] = "%s ne se vend pas à l'hôtel des ventes (%s).",
 	["conjured"] = "invoqué",
 	["a quest item"] = "un objet de quête",

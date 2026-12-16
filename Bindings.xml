@@ -1,4 +1,7 @@
 <Bindings>
 	<Binding name="CLICK ShConsumsRebuffButton:LeftButton" header="SHCONSUMS" category="ADDONS">
 	</Binding>
+	<Binding name="SHCONSUMS_LIGHT" category="ADDONS">
+		ShConsums.Presets.ToggleLight()
+	</Binding>
 </Bindings>

@@ -5,7 +5,8 @@
 -- size; never the places, whose names depend on the client's language, nor
 -- the spec: each character has its own two),
 -- items "id.want[.flags]" by commas, flags m / o / a (main / off hand, auto)
--- and x (disabled). Text fields are %-escaped for ; , / ~ % and the pipe (the
+-- x (disabled), l (Light) and n (never by the button); a version that does
+-- not know a flag ignores it. Text fields are %-escaped for ; , / ~ % and the pipe (the
 -- game reads a pipe as an escape code), so the line pastes as it is.
 -- An import is always a new preset of this character's class, made by it.
 local _, ns = ...
@@ -47,7 +48,7 @@ function Share.Encode(p)
 	end
 	local items = {}
 	for _, e in ipairs(p.items or {}) do
-		local flags = (SLOT_FLAG[e.slot] or "") .. (e.off and "x" or "")
+		local flags = (SLOT_FLAG[e.slot] or "") .. (e.off and "x" or "") .. (e.light and "l" or "") .. (e.manual and "n" or "")
 		items[#items + 1] = e.id .. "." .. (e.want or 0) .. (flags ~= "" and ("." .. flags) or "")
 	end
 	return table.concat({ PREFIX, Escape(p.name), p.class or "", Escape(p.icon or ""), p.auto and "1" or "0",
@@ -158,7 +159,8 @@ function Share.Decode(text)
 			if ns.Catalog.IsHealthstone(id) then -- not in presets: the Raid buffs tab's
 			elseif Known(id) then
 				data.items[#data.items + 1] = { id = id, want = want,
-					slot = flags:find("m") and "mh" or (flags:find("o") and "oh") or (flags:find("a") and "auto") or nil, off = flags:find("x") and true or nil }
+					slot = flags:find("m") and "mh" or (flags:find("o") and "oh") or (flags:find("a") and "auto") or nil, off = flags:find("x") and true or nil,
+					light = flags:find("l") and true or nil, manual = flags:find("n") and true or nil }
 			else
 				data.unknown[#data.unknown + 1] = id
 			end
@@ -178,7 +180,7 @@ function Share.Import(data)
 	p.icon, p.auto, p.cond, p.unset = data.icon, data.auto, data.cond or {}, nil
 	for _, e in ipairs(data.items) do
 		if not ns.Catalog.IsHealthstone(e.id) then -- the Raid buffs tab's
-			local item = { id = e.id, want = e.want, slot = e.slot, off = e.off }
+			local item = { id = e.id, want = e.want, slot = e.slot, off = e.off, light = e.light, manual = e.manual }
 			if not item.want then ns.Presets.SetDefaultWant(item) end -- WoWSims: a stack
 			p.items[#p.items + 1] = item
 		end

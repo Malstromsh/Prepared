@@ -92,6 +92,14 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   character: the tracker and the button each have their checkbox in Settings; the minimap button's
   right-click hides or shows both (a hidden one stays hidden with the Settings tab open: its preview
   shows it). With the tracker hidden, a button set to follow it stands alone in its own place.
+- **Light mode**: right-click a consumable in the editor to mark it Light; the preset then has a second mode
+  (a feather in the tracker's header, a key in Key Bindings > AddOns, or `/prep light`) where the rebuff button
+  uses only those, for the trash or the first tries. A "Light" label in the header says it is on, the others are
+  greyed (a click on their line still uses them). Kept per character for each preset; back to normal when nothing
+  is marked anymore; switched in combat, the button follows after it. The shopping and the costs count every
+  consumable. "Never by the button", in the same menu: tracked and used by a click on its line only; a meal so
+  marked still goes before the chili. The button's tooltip lists what it will use, in order, with the total at
+  the buying price. Both marks travel with an exported preset.
 - **Raid buffs** (in a group): a section of the tracker lists the class buffs the group can give
   (Fortitude, Divine Spirit, Arcane Intellect, Mark of the Wild, Battle Shout from the own party) and
   the paladin blessings, by priority, as many expected as there are paladins. A blessing not listed

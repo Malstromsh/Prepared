@@ -1455,6 +1455,20 @@ local function ItemMenu(owner, root)
 			tooltip:AddLine(L["Tracked, counted in the shopping and used by the rebuff button. Disabled: kept in the list, ignored."], 1, 1, 1, true)
 		end)
 	end
+	local function Mark(field, label, text)
+		local box = root:CreateCheckbox(label, function() return e[field] == true end, function()
+			e[field] = not e[field] or nil
+			ns.Presets.Changed()
+		end)
+		if box and box.SetTooltip then
+			box:SetTooltip(function(tooltip)
+				tooltip:SetText(label)
+				tooltip:AddLine(text, 1, 1, 1, true)
+			end)
+		end
+	end
+	Mark("light", L["Light"], L["Part of the light mode: for the trash or the first tries, the tracker's header, a key or /prep light limits the rebuff button to the consumables marked Light."])
+	Mark("manual", L["Never by the button"], L["The tracker follows it and a click on its line uses it, but the rebuff button never does (a flask you drink yourself)."])
 	if c and ns.Catalog.WEAPON_KINDS[c.k] then
 		local auto = root:CreateRadio(L["Auto"], function() return e.slot == "auto" end, function() e.slot = "auto"; ns.Presets.Changed() end)
 		if auto and auto.SetTooltip then
@@ -2652,6 +2666,9 @@ function ConfigUI.Refresh()
 		if c and ns.Catalog.WEAPON_KINDS[c.k] then
 			info = W.Color(GOLD, e.slot == "auto" and L["Auto"] or e.slot == "oh" and L["Off hand"] or L["Main hand"]) .. "  " .. info
 		end
+		-- its marks, set from the same menu
+		if e.manual then info = W.Color(GOLD, L["Never by the button"]) .. "  " .. info end
+		if e.light then info = W.Color(ns.Presets.LIGHT_COLOR, L["Light"]) .. "  " .. info end
 		if e.off then info = W.Color(GREY, L["disabled (right-click to enable)"])
 		elseif not ns.Presets.ForMyClass(e.id) then info = W.Color(GREY, L["not for your class: left out here"]) end
 		row.info:SetText(info)

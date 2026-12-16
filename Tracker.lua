@@ -259,7 +259,7 @@ function Tracker.Entries(p)
 		else
 			local c, any = ns.Catalog.Get(e.id), false
 			for _, slot in ipairs({ "mh", "oh" }) do
-				local one = { id = e.id, want = e.want, slot = slot, auto = true }
+				local one = { id = e.id, want = e.want, slot = slot, auto = true, light = e.light, manual = e.manual }
 				local rec = (Tracker.snapshot.weapons[slot] or {}).temp
 				local own = rec and rec.id and c and rec.id == c.e -- on it already: it goes on it
 				if (slot == "mh" or Tracker.hands.oh) and (own or not EnchantRefused(one)) then
@@ -438,7 +438,13 @@ end
 
 function Tracker.Rows(p)
 	local now, rows, entries = Now(), {}, Tracker.Entries(p)
-	for _, e in ipairs(entries) do rows[#rows + 1] = Tracker.Row(e, now, entries) end
+	local light = ns.Presets.LightMode(p)
+	for _, e in ipairs(entries) do
+		local row = Tracker.Row(e, now, entries)
+		-- light mode: the others keep their state, the button leaves them
+		row.notLight = light and not e.light or nil
+		rows[#rows + 1] = row
+	end
 	return rows
 end
 
