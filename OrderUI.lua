@@ -19,7 +19,7 @@ local ICON, GAP = 28, 2 -- an icon, between two of them
 local PAD_X, PAD = 16, 8 -- inside the drawer's edges: left and right, top and bottom
 local STEP_W, STEP_GAP, MANUAL_W, MANUAL_GAP = 1, 5, 2, 8 -- the separators, the room on each side
 local SWITCH_X, SWITCH_GAP = 8, 6 -- the mode's switch: left of it, on each side of the line after it
-local BAR_H, THUMB_MIN = 6, 16 -- the scroll bar, in the bottom margin (3 drawn, as the tracker's)
+local BAR_H, BAR_LINE, THUMB_MIN = 6, 2, 16 -- the scroll bar, in the bottom margin: to click, as drawn; its thumb
 local WHEEL = 2 * (ICON + GAP) -- pixels a notch of the mouse wheel
 local PALE, MUTED = 0.35, 0.45
 local TAB_W, TAB_H = 28, 16 -- the button that opens it
@@ -146,12 +146,12 @@ local function CreateBar(d)
 	bar:SetPoint("TOPLEFT", d.scroll, "BOTTOMLEFT", 0, -1)
 	bar:SetPoint("TOPRIGHT", d.scroll, "BOTTOMRIGHT", 0, -1)
 	bar.track = bar:CreateTexture(nil, "BACKGROUND")
-	bar.track:SetHeight(3)
+	bar.track:SetHeight(BAR_LINE)
 	bar.track:SetPoint("LEFT")
 	bar.track:SetPoint("RIGHT")
 	bar.track:SetColorTexture(1, 1, 1, 0.12)
 	bar.thumb = bar:CreateTexture(nil, "ARTWORK")
-	bar.thumb:SetHeight(3)
+	bar.thumb:SetHeight(BAR_LINE)
 	bar.thumb:SetColorTexture(1, 0.82, 0, 0.8)
 	-- the pointer from the bar's left, in its own scale
 	local function Pointer()
