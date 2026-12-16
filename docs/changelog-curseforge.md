@@ -15,7 +15,7 @@
 - A stone or an oil set for a hand without a weapon (two-hander, shield) shows greyed and is never offered.
 
 **Jujus**
-- They need the Cache of Mau'ari in your bags: without it, the button skips them, and while preparing a line says where the Cache is. With the bank open, a click on it moves it to your bags.
+- They need the Cache of Mau'ari in your bags: without it, the button skips them, and while preparing a line before the first Juju says where the Cache is. With the Cache in the open bank, the line stays on top, in green: a click moves it to your bags.
 
 **Data**
 - WoWSims Forever updated: setups refreshed (Natural flasks, oils), Zul'Gurub consumables removed until it opens.

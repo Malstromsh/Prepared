@@ -33,6 +33,18 @@ local function CreateRow(parent, i)
 	row.open:SetAllPoints(row)
 	row.open:SetColorTexture(PREP_RGB[1], PREP_RGB[2], PREP_RGB[3], 0.22)
 	row.open:Hide()
+	-- the Cache of Mau'ari in the open bank: a click takes it, in the
+	-- tooltips' "Click:" green
+	row.take = row:CreateTexture(nil, "BACKGROUND")
+	row.take:SetAllPoints(row)
+	row.take:SetColorTexture(0.4, 0.87, 0.4, 0.28)
+	row.take:Hide()
+	row.takeBar = row:CreateTexture(nil, "BORDER")
+	row.takeBar:SetPoint("TOPRIGHT", row, "TOPLEFT", -1, 0)
+	row.takeBar:SetPoint("BOTTOMRIGHT", row, "BOTTOMLEFT", -1, 0)
+	row.takeBar:SetWidth(2)
+	row.takeBar:SetColorTexture(0.4, 0.87, 0.4, 1)
+	row.takeBar:Hide()
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	-- compact mode: the time left swept over the icon (the time is written
@@ -965,7 +977,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 	-- preparing: so many lines at most (the setting), and at the auction
 	-- house with the Craft or buy window under it, the lines that fit; the
 	-- rest a mouse wheel away
-	local notice = preparing and f.notice -- a warning line, always in sight
+	local notice = preparing and f.notice or nil -- the line to click, always in sight
 	local scrollInfo
 	if (maxH or maxLines) and not look.compact then
 		local footerH = action and ((action == "stop" and shopText) and SUMMARY_H or 0) + 22 or 0
@@ -990,6 +1002,8 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		local row = f.rows[i] or CreateRow(f, i)
 		f.rows[i] = row
 		row.open:SetShown(openId ~= nil and type(d) == "table" and d.prep and d.id == openId or false)
+		local take = notice ~= nil and d == notice
+		row.take:SetShown(take); row.takeBar:SetShown(take)
 		row.prepCols = type(d) == "table" and d.prep or false
 		if row.prepCols then row.sub:SetText(PrepHow(d)) end
 		if type(d) == "string" then
@@ -1032,7 +1046,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			if d.coveredBy then name = d.coveredBy end
 			-- an auto enchant on both hands: which one, before the name (cut at its end)
 			if d.entry and d.entry.mark then name = (d.entry.slot == "oh" and L["OH"] or L["MH"]) .. " " .. name end
-			row.name:SetText(d.cache and W.Color(ORANGE, name) or dim and W.Color(GREY, name) or ((d.via or d.coveredBy) and W.Color(GREEN, name) or name))
+			row.name:SetText(d.cache and W.Color(d == notice and GREEN or ORANGE, name) or dim and W.Color(GREY, name) or ((d.via or d.coveredBy) and W.Color(GREEN, name) or name))
 			row.timed = not d.prep and d.expires and d.expires > 0 and d.state ~= "other" and "item" or nil
 			local right = RowRight(d, now)
 			if look.compact and d.state == "other" then right = W.Color(ORANGE, "!") end
@@ -1269,7 +1283,15 @@ function TrackerUI.DrawPreparing(f, p, look)
 	TrackerUI.raidOnly, TrackerUI.allUp = false, false
 	if not TrackerUI.UpdateShown(p) or not f:IsVisible() then return end
 	local rows = TrackerUI.PrepRows(p)
-	f.notice = TrackerUI.CacheRow(p)
+	-- the Cache of Mau'ari: to take from the open bank, on top, always in
+	-- sight; else a reminder in the list, just before the first Juju
+	local cache = TrackerUI.CacheRow(p)
+	f.notice = cache and cache.cache == "bank" and ns.Stock.bankOpen and cache or nil
+	if cache and not f.notice then
+		local at = 1
+		for i, d in ipairs(rows) do if ns.Catalog.JUJUS[d.id] then at = i break end end
+		table.insert(rows, at, cache)
+	end
 	-- the where-from column and the counts' as wide as their longest text
 	if not f.measure then
 		f.measure = W.Text(f, "GameFontDisableSmall")
