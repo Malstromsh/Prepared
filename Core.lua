@@ -89,6 +89,9 @@ function ns.Public(v)
 	return v
 end
 
+-- The chat: for what failed or was refused, the answer to a /prep command
+-- that asks for something, and what shows nowhere else. Never what the
+-- interface already shows.
 function ns.Print(fmt, ...)
 	local msg = select("#", ...) > 0 and string.format(fmt, ...) or fmt
 	DEFAULT_CHAT_FRAME:AddMessage("|cff33ccff" .. ns.DISPLAY_NAME .. "|r: " .. msg)

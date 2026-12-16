@@ -187,8 +187,7 @@ function Auction.ShoppingList(p, forKey)
 	local ok, err = MakeList(api, list, terms)
 	if not ok then return ns.Print(L["Auctionator refused the list: %s"], tostring(err)) end
 	ns.char.auctionList = list
-	ns.Print(L["Auctionator shopping list \"%s\": %d item%s%s (its Shopping tab, removed when you stop preparing)."], list, #terms, #terms == 1 and "" or "s",
-		skipped > 0 and L[", %d not loaded yet: try again"]:format(skipped) or "")
+	if skipped > 0 then ns.Print(L["%d left out of the Auctionator list, names not loaded yet: try again in a moment."], skipped) end
 end
 
 -------------------------------------------------------------------------------

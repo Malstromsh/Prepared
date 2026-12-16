@@ -417,17 +417,6 @@ function Stock.Changed()
 	for _, fn in ipairs(listeners) do ns.SafeCall("Stock listener", fn) end
 end
 
--- On opening the bank: what the active preset should take from it.
-local function BankReminder()
-	local p = ns.Presets.Active()
-	if not p then return end
-	local parts = {}
-	for _, row in ipairs(ns.Presets.Shopping(p)) do
-		if row.fromBank > 0 then parts[#parts + 1] = string.format("%dx %s", row.fromBank, ns.Catalog.Name(row.id)) end
-	end
-	if #parts > 0 then ns.Print(L["take from the bank for %s: %s"], p.name, table.concat(parts, ", ")) end
-end
-
 -- Bought at the auction house: in this character's mailbox from then,
 -- until the mailbox is opened and read. From the game's message, "You won
 -- an auction for Dense Weightstone (x4)" (the count: some clients), the
@@ -534,7 +523,6 @@ function Stock.OnLogin()
 	ns.On("BANKFRAME_OPENED", function()
 		Stock.bankOpen = true
 		Stock.ScanBank()
-		BankReminder()
 	end)
 	ns.On("BANKFRAME_CLOSED", function()
 		Stock.bankOpen = false
@@ -751,10 +739,7 @@ function MailPrep.Fill()
 		i = i + 1
 		local step = steps[i]
 		if not step or not (MailFrame and MailFrame:IsShown()) then
-			if inMail > 0 then
-				ns.Print(L["%d more in this character's mailbox: take them for another mail."], inMail)
-			end
-			return
+			return -- what still waits in the mailbox: the button's tooltip
 		end
 		if step.whole then
 			AttachSlot(step.bag, step.slot)

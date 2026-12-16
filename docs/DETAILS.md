@@ -58,7 +58,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
 - **Shopping list**: what is missing in the bags and where to find it: the bank, the mailbox, the
   other characters of the account (same realm and faction: their bags, bank and mailbox), then what
   is left to get. Each character's bags are remembered as they change, its bank and mailbox when
-  opened; mail sent to one of them counts in its mailbox. Opening the bank prints what to take.
+  opened; mail sent to one of them counts in its mailbox. While the bank is open, the
+  tracker shows the shopping line and Prepare outside the capitals too.
 - **Preparing** (the Prepare button under a preset, `/cons prep`): the tracker lists that preset's
   consumables wherever the character is, every one with the count in the bags against the count to
   keep and, under each one missing, where the rest comes from (bank, mail, other characters, to get),
@@ -113,7 +114,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
 - **Settings** (third tab, one scrolling page with a section per element: general (style, item picker), tracker,
   rebuff button; live previews of the tracker and the button in a drawer beside the window): tracker placement, refresh threshold, background and border colors, scale, width, side of the
   character sheet when docked, title, "only what needs a refresh", hidden in combat when
-  floating, compact mode (icons and times in a grid), shopping line in capital cities only; rebuff button size, side of the tracker it sits on, header, and a small icon of the
+  floating, compact mode (icons and times in a grid), shopping line in capital cities only (and while the bank is open); rebuff button size, side of the tracker it sits on, header, and a small icon of the
   consumable after the next one.
 - **Version panel** (a click on the name or the version in the window's title bar, or `/prep about`): the version, the author's
   Discord name and the GitHub link in read-only boxes to copy from. Its logos: `Media/`, drawn by `tools/gen_media.py`

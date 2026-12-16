@@ -381,8 +381,7 @@ function ConfigUI.WowSimsInto(root, p)
 	sub:CreateTitle(L["Add what WoWSims sets up for"])
 	for _, sim in ipairs(sims) do
 		local b = sub:CreateButton(L["%s (%d items)"]:format(ConfigUI.SimLabel(sim), #sim.items), function()
-			local n = ns.Presets.ImportWowSims(p, sim)
-			ns.Print(L["%d consumables added from WoWSims %s"], n, ConfigUI.SimLabel(sim))
+			ns.Presets.ImportWowSims(p, sim)
 		end)
 		if b and b.SetTooltip then
 			b:SetTooltip(function(tooltip) ConfigUI.SimTooltip(tooltip, sim, L["Items already in the preset are kept as they are."]) end)
@@ -625,9 +624,8 @@ end
 function ConfigUI.StartFromWowSims(sim)
 	local first = #ns.Presets.Mine() == 0
 	local p = ConfigUI.NewPreset(ConfigUI.SimLabel(sim))
-	local n = ns.Presets.ImportWowSims(p, sim)
+	ns.Presets.ImportWowSims(p, sim)
 	Select(p.id)
-	ns.Print(L["preset %s made with the %d consumables WoWSims sets up."], p.name, n)
 	-- the first one: where it turns on, asked now rather than missed
 	if first then ConfigUI.AskActivation(p) end
 end

@@ -823,7 +823,6 @@ function Rebuff.Menu(_, root)
 	root:CreateDivider()
 	local off = root:CreateButton(L["Turn it off on this character"], function()
 		ns.SetHidden(nil, true)
-		ns.Print(L["rebuff button hidden on this character: /prep button or the Settings tab brings it back"])
 	end)
 	if off and off.SetTooltip then
 		off:SetTooltip(function(tooltip)

@@ -194,7 +194,6 @@ local function Demo()
 		end
 	end
 	ns.Presets.Changed()
-	ns.Print(L["5 made-up characters with their presets: open the presets menu > Prepare for. /prep demo off removes them."])
 end
 
 -- /prep sims [class]: the WoWSims setups offered to each class (or one), as
@@ -237,7 +236,6 @@ local function Rename(name)
 	end
 	ns.TakeOverChar(key)
 	ns.Presets.Changed()
-	ns.Print(L["%s renamed %s: its presets and what the addon knew of it follow."], old.name or name, ns.PlayerName() or "?")
 end
 
 -- /cons forget <name>: a deleted character, after a confirmation.
@@ -251,21 +249,21 @@ local function Forget(name)
 	ns.Widgets.Confirm(text, function()
 		ns.ForgetChar(key)
 		ns.Presets.Changed()
-		ns.Print(L["%s forgotten."], old.name or name)
 	end)
 end
 
+-- A command that asks for something answers in the chat; one whose effect
+-- shows in the interface says nothing, unless it fails.
 function Commands.Run(msg)
 	local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
 	cmd = (cmd or ""):lower()
 	if cmd == "" or cmd == "config" then ns.ConfigUI.Toggle()
 	elseif cmd == "shop" or cmd == "prep" or cmd == "prepare" then
 		-- the preset shown in the window, else the active one; again: stop
-		if ns.char.preparing then ns.Presets.SetPreparing(nil); return ns.Print(L["preparation stopped."]) end
+		if ns.char.preparing then return ns.Presets.SetPreparing(nil) end
 		local p = (ns.ConfigUI.selected and ns.Presets.Get(ns.ConfigUI.selected)) or ns.Presets.Active()
 		if not p then return ns.Print(L["no preset to prepare: choose one in the window (/prep)."]) end
 		ns.Presets.SetPreparing(p.id)
-		ns.Print(L["preparing %s: the tracker lists what to get."], p.name)
 	elseif cmd == "list" then List()
 	elseif cmd == "probe" then
 		local probe = ns.db.probe
@@ -273,10 +271,9 @@ function Commands.Run(msg)
 		else ns.Print(L["in-combat aura reading: %s (spell %s)"], probe.combat, tostring(probe.spellID)) end
 	elseif cmd == "button" then
 		ns.SetHidden(nil, not ns.ButtonHidden())
-		ns.Print(L["rebuff button %s"], ns.ButtonHidden() and L["hidden on this character"] or L["shown (when something is due)"])
 	elseif cmd == "hide" or cmd == "show" then
 		if (cmd == "hide") ~= ns.Minimap.AllHidden() then ns.Minimap.ToggleTracker() end
-	elseif cmd == "reset" then ns.Rebuff.ResetPosition(); ns.Print(L["rebuff button back to its place"])
+	elseif cmd == "reset" then ns.Rebuff.ResetPosition()
 	elseif cmd == "light" then ns.Presets.ToggleLight()
 	elseif cmd == "auto" then ns.Presets.Force(nil)
 	elseif cmd == "force" then Force(rest)
@@ -319,7 +316,7 @@ function Commands.Run(msg)
 		for _, line in ipairs(r.bad) do ns.Print(L["  |cffff6060%s|r"], line) end
 		for _, line in ipairs(r.ok) do ns.Print(L["  |cff80c080%s|r"], line) end
 	elseif cmd == "demo" then
-		if rest == "off" then Commands.DemoOff(); ns.Presets.Changed(); ns.Print(L["made-up characters removed"])
+		if rest == "off" then Commands.DemoOff(); ns.Presets.Changed()
 		else Demo() end
 	elseif cmd == "status" then
 		local p, how = ns.Presets.Active()
@@ -447,12 +444,9 @@ function Commands.OnLogin()
 	SlashCmdList.SHCONSUMS = Commands.Run
 	ns.SafeCall("RegisterOptions", RegisterOptions)
 	-- a new install: a welcome window, once per account (the tracker stays
-	-- hidden without a preset), and one line in the chat
+	-- hidden without a preset)
 	if ns.newInstall then
 		C_Timer.After(5, function() Commands.Welcome() end)
-		C_Timer.After(6, function()
-			ns.Print(L["type |cffffd100/prep|r to choose the consumables to keep up. The tracker is in the middle of your screen: drag it where you like."])
-		end)
 	end
 end
 

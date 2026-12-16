@@ -478,7 +478,6 @@ function Presets.ToggleLight()
 	local on = not Presets.LightMode(p)
 	ns.char.lightMode = ns.char.lightMode or {}
 	ns.char.lightMode[p.id] = on or nil
-	ns.Print(on and L["%s: light mode"] or L["%s: normal mode"], p.name)
 	Presets.Changed()
 end
 
@@ -549,12 +548,7 @@ function Presets.Resolve()
 		active = Presets.Match()
 		how = active and "auto" or nil
 	end
-	local changed = active ~= Presets.active
 	Presets.active, Presets.how = active, how
-	if changed and Presets.announce then
-		if active then ns.Print(L["preset |cffffd100%s|r (%s)"], active.name, how)
-		else ns.Print(L["no preset for here"]) end
-	end
 	return active, how
 end
 
@@ -803,11 +797,9 @@ function Presets.OnLogin()
 	ns.Context.Listen(function()
 		if ns.char.preparing and ns.Context.instance and ns.Context.instance ~= "world" then
 			Presets.SetPreparing(nil)
-			ns.Print(L["preparation over (in an instance)."])
 		end
 	end)
 	Presets.Resolve()
-	Presets.announce = true
 	ns.Context.Listen(Presets.Changed)
 	ns.On("GET_ITEM_INFO_RECEIVED", Presets.OnItemInfo)
 end

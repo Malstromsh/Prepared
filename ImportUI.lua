@@ -168,7 +168,6 @@ function ConfigUI.ShowImport(data, from)
 		ConfigUI.SelectPage(1)
 		ConfigUI.selected = p.id
 		ConfigUI.Refresh()
-		ns.Print(L["preset %s imported: %d consumables."], p.name, #p.items)
 	end)
 	-- the window's height: everything above the list, the list, the buttons
 	local top = 34 + 36 + (other and 30 or 0) + 14 + 18 + 22 + 16 + 18 + 8

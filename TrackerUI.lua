@@ -1309,7 +1309,8 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 	return h
 end
 
-local function ShopShown(look) return not look.shopCapitalOnly or TrackerUI.InCapital() end
+-- The shopping line: in the capitals (setting), and at any open bank.
+local function ShopShown(look) return not look.shopCapitalOnly or ns.Stock.bankOpen or TrackerUI.InCapital() end
 
 -- What the tracker shows changes with events (auras, bags, presets: a
 -- full redraw then) and with time. Time only moves the timers, until a buff

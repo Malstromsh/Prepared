@@ -102,7 +102,6 @@ Link.pending = {} -- sender -> { name, parts = {}, n }
 function Link.Request(sender, name)
 	Link.pending[sender] = { name = name, parts = {} }
 	Send("?" .. name, sender)
-	ns.Print(L["asking %s for the preset %s..."], Ambiguate and Ambiguate(sender, "short") or sender, name)
 	C_Timer.After(10, function()
 		local p = Link.pending[sender]
 		if p and p.name == name then

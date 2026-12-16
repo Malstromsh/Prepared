@@ -150,7 +150,7 @@ function RUN()
 	WOW.state.raid = true
 	WOW.Fire("GROUP_ROSTER_UPDATE"); WOW.Advance(1)
 	eq(ns.Presets.Active(), raid, "raid 20: raid preset")
-	check(chatContains("preset .*Raid"), "activation announced")
+	check(not chatContains("Raid"), "nothing in the chat (test_chat.lua: the tracker)")
 	WOW.GoTo(nil, { id = 409, name = "Molten Core", type = "raid", max = 40 })
 	eq(ns.Presets.Active(), default, "raid 40 does not match the size")
 
@@ -210,7 +210,7 @@ function RUN()
 	eq(row.bank, 0, "bank unknown before a visit")
 	WOW.bankOpen = true
 	WOW.Fire("BANKFRAME_OPENED")
-	check(chatContains("take from the bank"), "bank reminder")
+	check(not chatContains("bank"), "nothing in the chat (test_chat.lua: the tracker's line)")
 	WOW.bankOpen = false
 	WOW.Fire("BANKFRAME_CLOSED")
 	row = ns.Presets.Shopping(default)[1]
