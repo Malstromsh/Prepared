@@ -9,7 +9,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   preset: its icon (chosen, or its first consumable's; also on the tracker), its name (click: the
   class's presets: switch, new, rename, duplicate, order, delete), its mode (Auto / Off / Forced),
   its state and its activation conditions (click: edit). With Auto, a preset activates by itself
-  when its conditions match (group type, instance type, raid size, places); the first matching
+  when its conditions match (group type, instance type, raid size, places, talent spec: both, 1 or 2); the first matching
   preset in the list wins. Off: only when forced. Forced: everywhere (`/cons force <name>`,
   `/cons auto`). Shared with (in the presets menu): all characters of the class (default), only
   this character, or all characters (a consumable of another class is left out on the others).
@@ -17,7 +17,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   paste on Discord or on another account; Import... (also on the welcome screen) makes it a new preset
   of this character's class, after saying what it holds (another class, unknown items left out): or a WoWSims export (Export > JSON, with Consumables): the
   consumables chosen in the sim become a preset (a stack of each to keep). The
-  activation travels with it, but not the places (their names depend on the client's language).
+  activation travels with it, but not the places (their names depend on the client's language) nor the talent spec
+  (each character has its own two).
   The link button beside the preset's name puts "[Consumables: Name - Preset]" in the chat box: plain text for the
   server, turned into a link by the addon for those who have it (as ForeverAuras does). A click asks
   the sender (online) for the preset by addon whisper; it answers with the exported line, and the

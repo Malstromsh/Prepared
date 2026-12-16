@@ -106,6 +106,24 @@ local function PlacesMenu(_, root)
 	root:CreateButton(L["Anywhere (clear)"], function() p.cond.places = nil; CondChosen(p) end)
 end
 
+-- Dual spec: one choice of three (both: no condition).
+local function SpecMenu(_, root)
+	local p = Selected()
+	if not p then return end
+	local function radio(label, spec)
+		root:CreateRadio(label, function()
+			local set = p.cond.spec
+			if not spec then return set == nil or next(set) == nil end
+			return set ~= nil and set[spec] == true
+		end, function() p.cond.spec = spec and { [spec] = true } or nil; CondChosen(p) end)
+	end
+	root:CreateTitle(L["Talent spec"])
+	radio(L["Both specs"])
+	for _, e in ipairs(ns.Context.SPECS) do
+		radio(e.label .. (e.key == ns.Context.spec and W.Color(GREY, L["  (active)"]) or ""), e.key)
+	end
+end
+
 -- Every activation setting in one menu: automatic, then one submenu per
 -- condition.
 local function ActivationMenu(owner, root)
@@ -129,6 +147,7 @@ local function ActivationMenu(owner, root)
 	CondMenu("size", SizeEntries(), L["Raid size"])(owner, size)
 	local places = root:CreateButton(L["Places"])
 	PlacesMenu(owner, places)
+	if ns.Context.HasSpecs() then SpecMenu(owner, root:CreateButton(L["Talent spec"])) end
 	root:CreateDivider()
 	root:CreateButton(L["Anywhere (clear every condition)"], function() p.cond = {}; CondChosen(p) end)
 end

@@ -2,7 +2,8 @@
 -- A preset as a line of text to copy (Discord, another account) and back:
 --   SHC1;<name>;<class>;<icon>;<auto>;<conditions>;<items>
 -- conditions "g:solo+party/i:raid/s:20+40" (group, instance type, raid
--- size; never the places, whose names depend on the client's language),
+-- size; never the places, whose names depend on the client's language, nor
+-- the spec: each character has its own two),
 -- items "id.want[.flags]" by commas, flags m / o / a (main / off hand, auto)
 -- and x (disabled). Text fields are %-escaped for ; , / ~ % and the pipe (the
 -- game reads a pipe as an escape code), so the line pastes as it is.

@@ -12,6 +12,7 @@ WOW = {
 		weapon = {},  -- mh/oh = { left = ms, id = enchantID }
 		secretAuras = false,
 		talents = { 0, 31, 0 },
+		spec = 1, -- active talent set (dual spec)
 	},
 	maps = {
 		[947] = { "Azeroth", 1, 0 }, [1415] = { "Eastern Kingdoms", 2, 947 }, [1427] = { "Searing Gorge", 3, 1415 },
@@ -79,6 +80,7 @@ function GetBindingKey(command)
 end
 function GetCurrentBindingSet() return 2 end
 function SaveBindings() WOW.bindingsSaved = WOW.bindingsSaved + 1 end
+C_SpecializationInfo = { GetActiveSpecGroup = function() return S.spec end }
 function GetNumTalentTabs() return #S.talents end
 function GetTalentTabInfo(i) return i * 100, "Tree" .. i, "", 0, S.talents[i] end
 function GetRealZoneText(id) return nil end
