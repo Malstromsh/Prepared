@@ -1,8 +1,8 @@
 -- ShConsums - OrderUI
 -- The editor's Order drawer: the consumables of the selected preset from left
 -- to right, as the rebuff button would use them for a full rebuff with no
--- buff on (Rebuff.Order), those its mode skips muted (light mode, set on the
--- tracker) and those it uses with a teal border. On the active preset, those it skips on the move are pale. Opened
+-- buff on (Rebuff.Order), those its mode skips muted (light mode: the switch on
+-- the right, the same as the tracker's) and those it uses with a teal border. On the active preset, those it skips on the move are pale. Opened
 -- by a small button on its upper edge, it goes up from the footer over the
 -- bottom of the list, which keeps its size. Worked out only when the preset
 -- changed, never in combat; the pale ones follow the button's own refresh.
@@ -16,6 +16,7 @@ ns.OrderUI = OrderUI
 local ICON, GAP, LINE_H = 28, 2, 34 -- an icon, between two of them, a line of them
 local PAD_X, PAD = 16, 8 -- inside the drawer's edges: left and right, top and bottom
 local STEP_W, STEP_GAP, MANUAL_W, MANUAL_GAP = 1, 5, 2, 8 -- the separators, the room on each side
+local SWITCH_GAP = 12 -- between the icons and the mode's switch
 local BAR_W = 22 -- the scroll bar, when there is one
 local PALE, MUTED = 0.35, 0.45
 local TAB_W, TAB_H = 28, 16 -- the button that opens it
@@ -146,6 +147,9 @@ local function CreateDrawer(f)
 		s:SetPoint("BOTTOMRIGHT", d, "TOPRIGHT", 0, (i - 1) * 2)
 		s:SetColorTexture(0, 0, 0, alpha)
 	end
+	-- the preset's mode, as on the tracker: out of the icons' lines
+	d.lightBtn = W.LightSwitch(d, 20, function() return OrderUI.preset end)
+	d.lightBtn:SetPoint("RIGHT", d, "RIGHT", -PAD_X, 0)
 	d.scroll = ns.Skin.Track("scroll", CreateFrame("ScrollFrame", nil, d, "UIPanelScrollFrameTemplate"))
 	d.scroll.scrollBarHideable = true
 	W.SmoothScroll(d.scroll, LINE_H)
@@ -251,7 +255,13 @@ end
 function OrderUI.Layout()
 	local d = OrderUI.drawer
 	if not (d and d.runs) then return end
-	local room = (tonumber(ns.ConfigUI.frame.footer:GetWidth()) or ns.ConfigUI.WIDTH - 8) - 2 * PAD_X
+	local hasLight, right = ns.Presets.HasLight(OrderUI.preset), PAD_X
+	d.lightBtn:SetShown(hasLight)
+	if hasLight then
+		d.lightBtn:Draw()
+		right = right + d.lightBtn:GetWidth() + SWITCH_GAP
+	end
+	local room = (tonumber(ns.ConfigUI.frame.footer:GetWidth()) or ns.ConfigUI.WIDTH - 8) - PAD_X - right
 	local max = math.floor(ns.ConfigUI.ListHeight() / 2)
 	local function Height(lines) return lines * LINE_H - (LINE_H - ICON) end
 	local height = Height(Flow(d, room))
@@ -265,7 +275,7 @@ function OrderUI.Layout()
 	d:SetHeight(math.min(height + 2 * PAD, max))
 	d.scroll:ClearAllPoints()
 	d.scroll:SetPoint("TOPLEFT", d, "TOPLEFT", PAD_X, -PAD)
-	d.scroll:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -PAD_X - (d.scrolls and BAR_W or 0), PAD)
+	d.scroll:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -right - (d.scrolls and BAR_W or 0), PAD)
 	d.content:SetSize(math.max(1, room), height)
 	local bar = d.scroll.ScrollBar
 	if bar then bar:SetShown(d.scrolls) end
@@ -406,6 +416,13 @@ function OrderUI.DrawTab()
 end
 
 function OrderUI.OnLogin()
+	-- at once, before the window's own refresh: a mode switched on the tracker
+	ns.Presets.Listen(function()
+		local p = OrderUI.preset
+		if not (p and OrderUI.Shown() and ns.Presets.Get(p.id) == p) then return end
+		OrderUI.Refresh(p)
+		ns.ConfigUI.FitContent()
+	end)
 	ns.On("PLAYER_REGEN_DISABLED", function() OrderUI.Mark(true) end)
 	ns.On("PLAYER_REGEN_ENABLED", function()
 		if not OrderUI.pending then return end

@@ -444,6 +444,7 @@ end
 -- Kept for each preset, by character (char.lightMode = { [preset id] = true }).
 -------------------------------------------------------------------------------
 Presets.LIGHT_COLOR, Presets.LIGHT_RGB = "4dd9c7", { 0.3, 0.85, 0.78 }
+Presets.LIGHT_ICON = "Interface\\Icons\\INV_Feather_01"
 -- "Use manually" (e.manual): the rebuff button skips it, in both modes
 Presets.MANUAL_COLOR, Presets.MANUAL_RGB = "f5bd70", { 0.96, 0.74, 0.44 }
 Presets.MANUAL_TEXT = L["The rebuff button skips it. Use it yourself, or click its line in the tracker."]
@@ -469,12 +470,12 @@ function Presets.DropLightModes()
 	if not next(modes) then ns.char.lightMode = nil end
 end
 
--- The active preset from one mode to the other (the tracker's header, the
--- key, /prep light). Never in combat: the tracker's lines would change there
+-- A preset from one mode to the other: the active one (the tracker's header,
+-- the key, /prep light), or p (the editor's Order drawer). Never in combat: the tracker's lines would change there
 -- without the rebuff button.
-function Presets.ToggleLight()
+function Presets.ToggleLight(p)
 	if ns.InCombat() then return ns.Print(L["Not during a fight"]) end
-	local p = Presets.Active()
+	p = p or Presets.Active()
 	if not p then return ns.Print(L["no active preset"]) end
 	if not Presets.HasLight(p) then
 		return ns.Print(L["no consumable of %s is marked Light: click Light on its line in the preset (/prep)."], p.name)

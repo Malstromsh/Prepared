@@ -916,5 +916,6 @@ ns.AddLocale("frFR", {
 	["Instead of %s, when that one cannot be used."] = "À la place de %s, si son utilisation est impossible.",
 	["Nothing here for the rebuff button to use."] = "Rien ici que le bouton de rebuff puisse utiliser.",
 	["Not marked Light: the rebuff button skips it in light mode."] = "Pas marqué Light : le bouton de rebuff l'ignore en mode light.",
+	["The key switches the active preset, not this one."] = "La touche change le mode du preset actif, pas de celui-ci.",
 	["Skipped while you move."] = "Ignoré pendant le déplacement.",
 })

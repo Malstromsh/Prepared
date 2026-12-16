@@ -2056,8 +2056,9 @@ function ConfigUI.Create()
 		if math.abs(v - 1) < 0.001 then ns.settings.configScale = nil else ns.settings.configScale = v end
 		f:SetScale(v)
 		-- measured at once, and again once drawn at that scale
-		ConfigUI.FitFooter(f)
-		if C_Timer and C_Timer.After then C_Timer.After(0, function() ConfigUI.FitFooter(f) end) end
+		local function Fit() ConfigUI.FitFooter(f); ns.OrderUI.Layout() end
+		Fit()
+		if C_Timer and C_Timer.After then C_Timer.After(0, Fit) end
 	end
 	-- dragged: the window resized on release only (resized under the cursor,
 	-- it would move the slider, which would move the window...); the

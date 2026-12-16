@@ -344,6 +344,58 @@ function W.Prompt(text, default, onAccept)
 	StaticPopup_Show("SHCONSUMS_PROMPT", nil, nil, { default = default, onAccept = onAccept })
 end
 
+-- The light mode's switch (the tracker's header, the editor's Order drawer):
+-- a grey feather, or the "Light" label once on, as the editor's pill, a thin
+-- border and no background. preset() gives the preset it switches. Draw() as
+-- the mode is, as wide in both: nothing moves when it is clicked.
+function W.LightSwitch(parent, height, preset)
+	local P = ns.Presets
+	local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+	b:SetSize(height, height)
+	if b.SetBackdrop then b:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 }) end
+	b.icon = b:CreateTexture(nil, "ARTWORK")
+	b.icon:SetSize(height - 4, height - 4)
+	b.icon:SetPoint("CENTER")
+	b.icon:SetTexture(P.LIGHT_ICON)
+	b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
+	b.icon:SetAlpha(0.6)
+	b.text = W.Text(b, "GameFontHighlightSmall", L["Light"])
+	b.text:SetPoint("CENTER")
+	b.text:SetTextColor(P.LIGHT_RGB[1], P.LIGHT_RGB[2], P.LIGHT_RGB[3])
+	b:Hide()
+	function b:Draw()
+		local on = P.LightMode(preset())
+		self.icon:SetShown(not on)
+		self.text:SetShown(on)
+		if self.SetBackdropBorderColor then
+			self:SetBackdropBorderColor(P.LIGHT_RGB[1], P.LIGHT_RGB[2], P.LIGHT_RGB[3], on and 1 or 0)
+		end
+		self:SetWidth(W.TextWidth(self.text) + 12)
+	end
+	b:SetScript("OnClick", function(self)
+		if self.dragged then self.dragged = nil; return end -- the tracker's moves it
+		GameTooltip:Hide()
+		P.ToggleLight(preset())
+	end)
+	b:SetScript("OnEnter", function(self)
+		local p = preset()
+		local on = P.LightMode(p)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText(on and L["Light mode"] or L["Normal mode"])
+		GameTooltip:AddLine(on and L["The rebuff button uses only the consumables marked Light."] or L["The rebuff button uses every consumable of the preset."], 1, 1, 1, true)
+		if ns.InCombat() then GameTooltip:AddLine(L["Not during a fight"], 1, 0.6, 0.2, true)
+		else GameTooltip:AddLine(on and L["Click: back to normal mode"] or L["Click: light mode, only those marked Light"], 0.4, 0.87, 0.4, true) end
+		local key = GetBindingKey and GetBindingKey("SHCONSUMS_LIGHT")
+		GameTooltip:AddLine(key and L["Key: %s"]:format((GetBindingText and GetBindingText(key, "KEY_")) or key)
+			or L["No key: set one in Settings"], 0.7, 0.7, 0.7, true)
+		if key and p ~= P.Active() then GameTooltip:AddLine(L["The key switches the active preset, not this one."], 0.7, 0.7, 0.7, true) end
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	return b
+end
+
 -- A small two-state button: flat and grey when off, filled orange when on
 -- (labels for each state).
 -- A row of the game's buttons of which one is selected (Auto / Off /

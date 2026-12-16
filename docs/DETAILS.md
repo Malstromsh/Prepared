@@ -96,7 +96,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
 - **Order** (a small arrow button above the editor's footer, on the drawer's edge once open): a drawer over the bottom of the list shows the preset's consumables
   as the rebuff button would use them, from no buff at all, step by step (instant, standing still, seated, after
   the meal, flask); a thin line parts the steps, and each icon's tooltip names its step and gives its place. What does not stack (two flasks) is pale behind
-  the one used first, the "Manual" ones are pale at the end. In light mode (set on the tracker), what
+  the one used first, the "Manual" ones are pale at the end. In light mode (the switch on its right, the
+  tracker's own, here for the preset edited, active or not), what
   it skips is greyed in its place, what is marked Light has a teal border. On the active preset, those it skips while the character
   moves are pale. Open or closed, it stays so from one session to the next.
 - **Light mode**: the "Light" pill on a consumable's line in the editor (shown under the mouse, always once

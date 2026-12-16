@@ -183,6 +183,7 @@ function RUN()
 	local seps = Drawn("seps")
 	check(seps[2].manual and seps[2]:GetWidth() > seps[1]:GetWidth() and seps[2]:GetHeight() > seps[1]:GetHeight(), "thicker and taller than a step's")
 	check(not Tooltip(Icon(STEW)):find("Seated", 1, true), "no step for it")
+	check(not d.lightBtn:IsShown(), "no Light switch without a consumable marked")
 	check(Tooltip(Icon(STEW)):find(P.MANUAL_TEXT, 1, true), "its tooltip")
 
 	-- 6. the light mode, the tracker's: what it skips muted, in its place
@@ -190,7 +191,37 @@ function RUN()
 	P.Force(p.id); WOW.Advance(1)
 	local normal = MONGOOSE .. " " .. TITANS .. " (" .. STEW .. ")"
 	eq(Icons(), normal, "normal mode: as before")
-	check(d.lightBtn == nil, "no switch of its own")
+	-- the switch on the right: the tracker's, both ways, at once
+	local sw, tr = d.lightBtn, ns.TrackerUI.frame.lightBtn
+	ns.settings.placement = "float"; ns.TrackerUI.Place(); ns.Look().onlyDue = false; ns.TrackerUI.Refresh()
+	check(sw:IsShown() and sw.icon:IsShown() and not sw.text:IsShown(), "the switch: a feather in normal mode")
+	check(sw.points.RIGHT[2] == d and sw.points.RIGHT[5] == 0 and d.scroll.points.BOTTOMRIGHT[4] == -16 - sw:GetWidth() - 12, "on the right, centred, the icons stop before it")
+	sw:Click()
+	check(P.LightMode(p) and ns.char.lightMode[p.id], "a click in the drawer: the preset's real mode")
+	check(sw.text:IsShown() and Icon(MONGOOSE).border:IsShown() and Icon(TITANS).icon.desaturated, "its label and the icons at once")
+	WOW.Advance(1)
+	check(tr.text:IsShown() and not tr.icon:IsShown(), "the tracker's too")
+	tr:Click()
+	check(not P.LightMode(p) and sw.icon:IsShown() and not Icon(MONGOOSE).border:IsShown(), "a click on the tracker: the drawer at once")
+	WOW.Advance(1)
+	check(tr.icon:IsShown(), "and the tracker")
+	check(Tooltip(sw):find("every consumable", 1, true) and Tooltip(sw):find("No key", 1, true), "its tooltip")
+	WOW.state.combat, WOW.chat = true, {}
+	sw:Click()
+	check(not P.LightMode(p) and chatContains("Not during a fight") and Tooltip(sw):find("Not during a fight", 1, true), "in combat: refused, as on the tracker")
+	WOW.state.combat = false
+	-- a preset edited that is not the active one: its own mode only
+	local edited = p
+	P.Force(other.id); WOW.Advance(1)
+	sw:Click(); WOW.Advance(1)
+	check(P.LightMode(edited) and not P.LightMode(other) and sw.text:IsShown() and not tr:IsShown(), "its mode, the active one's left alone")
+	WOW.bindings["CTRL-L"] = "SHCONSUMS_LIGHT"
+	check(Tooltip(sw):find("Key: CTRL-L", 1, true) and Tooltip(sw):find("the active preset, not this one", 1, true), "the key is for the other")
+	P.Force(edited.id); WOW.Advance(1)
+	check(tr:IsShown() and tr.text:IsShown(), "active again: the tracker in light mode")
+	check(Tooltip(sw):find("Key: CTRL-L", 1, true) and not Tooltip(sw):find("not this one", 1, true), "the key is for it")
+	WOW.bindings["CTRL-L"] = nil
+	sw:Click(); WOW.Advance(1)
 	check(not Icon(MONGOOSE).border:IsShown(), "no border in normal mode")
 	P.ToggleLight(); WOW.Advance(1)
 	check(Icon(MONGOOSE).border:IsShown() and not Icon(TITANS).border:IsShown() and not Icon(STEW).border:IsShown(), "light mode: a border on the light one only")

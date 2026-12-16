@@ -23,7 +23,7 @@ local GOLD, GREY, ORANGE, RED, GREEN = "ffd100", "808080", "ff9933", "ff4040", "
 local PREP_ACCENT, PREP_RGB = "6fa8ff", { 0.44, 0.66, 1 }
 -- the light mode's own color too: its label in the header, the line along
 -- the top; the feather is its switch in normal mode.
-local LIGHT_RGB, LIGHT_ICON = ns.Presets.LIGHT_RGB, "Interface\\Icons\\INV_Feather_01"
+local LIGHT_RGB, LIGHT_ICON = ns.Presets.LIGHT_RGB, ns.Presets.LIGHT_ICON
 local TITLE_RIGHT = 40 -- room right of the title for its arrow and the cog
 -- a consumable to use manually: a hand before its name, on the icon's corner
 -- in the compact layout
@@ -263,26 +263,9 @@ local function BuildFrame(f)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(L["Settings"]); GameTooltip:Show()
 	end)
 	f.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	-- the light mode's switch, with a consumable marked Light only: a grey
-	-- feather, or the "Light" label once on, in the same box (DrawLight): the
-	-- label as the editor's pill, a thin border and no background; the
-	-- feather alone, its border not drawn
-	local b = CreateFrame("Button", nil, f, "BackdropTemplate")
-	f.lightBtn = b
-	b:SetSize(16, 16)
-	if b.SetBackdrop then b:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 }) end
-	b:SetPoint("RIGHT", f.gear, "LEFT", -4, 0)
-	b.icon = b:CreateTexture(nil, "ARTWORK")
-	b.icon:SetSize(12, 12)
-	b.icon:SetPoint("CENTER")
-	b.icon:SetTexture(LIGHT_ICON)
-	b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-	if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
-	b.icon:SetAlpha(0.6)
-	b.text = W.Text(b, "GameFontHighlightSmall", L["Light"])
-	b.text:SetPoint("CENTER")
-	b.text:SetTextColor(LIGHT_RGB[1], LIGHT_RGB[2], LIGHT_RGB[3])
-	b:Hide()
+	-- the light mode's switch, with a consumable marked Light only (DrawLight)
+	f.lightBtn = W.LightSwitch(f, 16, function() return (ns.Presets.Active()) end)
+	f.lightBtn:SetPoint("RIGHT", f.gear, "LEFT", -4, 0)
 	f.content = CreateFrame("Frame", nil, f)
 	f.content:SetSize(Inner(), ROW_HEIGHT)
 	f.footer = CreateFrame("Button", nil, f)
@@ -505,7 +488,7 @@ function TrackerUI.TitleButton(f)
 	end)
 end
 
--- The light mode's switch: a click changes the mode, a drag moves the
+-- The light mode's switch (W.LightSwitch): a drag on it too moves the
 -- tracker as anywhere on it.
 function TrackerUI.LightButton(f)
 	local b = f.lightBtn
@@ -520,40 +503,17 @@ function TrackerUI.LightButton(f)
 		local stop = f:GetScript("OnDragStop")
 		if stop then stop(f) end
 	end)
-	b:SetScript("OnClick", function(self)
-		if self.dragged then self.dragged = nil; return end
-		GameTooltip:Hide()
-		ns.Presets.ToggleLight()
-	end)
-	b:SetScript("OnEnter", function(self)
-		local on = f.light == "on"
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText(on and L["Light mode"] or L["Normal mode"])
-		GameTooltip:AddLine(on and L["The rebuff button uses only the consumables marked Light."] or L["The rebuff button uses every consumable of the preset."], 1, 1, 1, true)
-		if ns.InCombat() then GameTooltip:AddLine(L["Not during a fight"], 1, 0.6, 0.2, true)
-		else GameTooltip:AddLine(on and L["Click: back to normal mode"] or L["Click: light mode, only those marked Light"], 0.4, 0.87, 0.4, true) end
-		local key = GetBindingKey and GetBindingKey("SHCONSUMS_LIGHT")
-		GameTooltip:AddLine(key and L["Key: %s"]:format((GetBindingText and GetBindingText(key, "KEY_")) or key)
-			or L["No key: set one in Settings"], 0.7, 0.7, 0.7, true)
-		GameTooltip:Show()
-	end)
-	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
 -- The switch as the mode is (f.light: "on", "off", nil: none), in both as wide
 -- as its label is written: nothing moves when it is clicked. The title stops
 -- before it.
 local function DrawLight(f, title)
-	local b, on = f.lightBtn, f.light == "on"
+	local b = f.lightBtn
 	local shown = title and f.light ~= nil
 	b:SetShown(shown)
-	b.icon:SetShown(not on); b.text:SetShown(on)
-	if b.SetBackdropBorderColor then
-		b:SetBackdropBorderColor(LIGHT_RGB[1], LIGHT_RGB[2], LIGHT_RGB[3], on and 1 or 0)
-	end
-	local w = W.TextWidth(b.text) + 12
-	b:SetWidth(w)
-	f.title:SetPoint("RIGHT", f, "RIGHT", -TITLE_RIGHT - (shown and w + 4 or 0), 0)
+	b:Draw()
+	f.title:SetPoint("RIGHT", f, "RIGHT", -TITLE_RIGHT - (shown and b:GetWidth() + 4 or 0), 0)
 end
 
 -- Its menu (the cog): what one changes while playing, with the Settings
