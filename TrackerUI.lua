@@ -252,7 +252,8 @@ local function BuildFrame(f)
 	f.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	-- the light mode's switch, with a consumable marked Light only: a grey
 	-- feather, or the "Light" label once on, in the same box (DrawLight): the
-	-- editor's pill, a thin border and no background
+	-- label as the editor's pill, a thin border and no background; the
+	-- feather alone, its border not drawn
 	local b = CreateFrame("Button", nil, f, "BackdropTemplate")
 	f.lightBtn = b
 	b:SetSize(16, 16)
@@ -535,8 +536,7 @@ local function DrawLight(f, title)
 	b:SetShown(shown)
 	b.icon:SetShown(not on); b.text:SetShown(on)
 	if b.SetBackdropBorderColor then
-		if on then b:SetBackdropBorderColor(LIGHT_RGB[1], LIGHT_RGB[2], LIGHT_RGB[3], 1)
-		else b:SetBackdropBorderColor(0.5, 0.5, 0.5, 0.5) end
+		b:SetBackdropBorderColor(LIGHT_RGB[1], LIGHT_RGB[2], LIGHT_RGB[3], on and 1 or 0)
 	end
 	local w = W.TextWidth(b.text) + 12
 	b:SetWidth(w)

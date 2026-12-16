@@ -111,10 +111,15 @@ function RUN()
 	local shopping = Shopping()
 
 	-- 3. the light mode
+	local border
+	function f.lightBtn:SetBackdropBorderColor(_, _, _, a) border = a end
+	T.Refresh()
+	eq(border, 0, "the feather without a border")
 	local width, room = f.lightBtn:GetWidth(), f.title.points.RIGHT[4]
 	f.lightBtn:Click(); WOW.Advance(1)
 	check(P.LightMode(p), "a click: light mode")
 	check(f.lightBtn:GetWidth() == width and f.title.points.RIGHT[4] == room, "the feather and the label take the same room")
+	eq(border, 1, "the label with its border")
 	check(f.lightBtn.text:IsShown() and f.lightBtn.text.text == "Light" and f.accent:IsShown(), "its label, its line along the top")
 	eq(Plan(), tostring(MONGOOSE), "only those marked Light")
 	eq(Next(), MONGOOSE, "the button's next")
