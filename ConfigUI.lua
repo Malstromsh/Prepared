@@ -2603,9 +2603,7 @@ function ConfigUI.CostTooltip(owner)
 			return a.id < b.id
 		end)
 		for _, line in ipairs(lines) do
-			local where = (line.source == "vendor" and L["vendor"]) or (line.source == "handin" and L["its parts"]) or L["auction"]
-			GameTooltip:AddDoubleLine(W.IconName(line.id) .. W.Color(GREY, " (" .. where .. ", " .. math.floor(line.length / 60 + 0.5) .. " min)"),
-				m(line.price), 1, 1, 1, 1, 1, 1)
+			GameTooltip:AddDoubleLine(W.IconName(line.id), m(line.price), 1, 1, 1, 1, 1, 1)
 		end
 	end
 	if #cost.unknown > 0 then
