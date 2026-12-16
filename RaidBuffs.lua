@@ -335,16 +335,48 @@ function RaidBuffs.Status(key)
 	return out
 end
 
+-- Who can give a buff (connected, alive) among the group's other members, as
+-- last looked at: true when one changed since.
+local here = {}
+local RAID_UNITS, PARTY_UNITS = {}, { "party1", "party2", "party3", "party4" }
+for i = 1, 40 do RAID_UNITS[i] = "raid" .. i end
+local function MembersChanged()
+	local raid = IsInRaid and IsInRaid()
+	local changed = false
+	for i, unit in ipairs(raid and RAID_UNITS or PARTY_UNITS) do
+		local present = false
+		if raid then
+			if i <= (GetNumGroupMembers and GetNumGroupMembers() or 0) then
+				local _, _, _, _, _, _, _, online, dead = GetRaidRosterInfo(i)
+				present = Present(unit, online, dead)
+			end
+		elseif UnitExists and UnitExists(unit) then
+			present = Present(unit)
+		end
+		if here[i] ~= present then here[i], changed = present, true end
+	end
+	return changed
+end
+
 function RaidBuffs.OnLogin()
 	-- an aura event: redrawn only when a raid buff changed
 	local onAura = ns.Debounce(0.2, function()
 		if RaidBuffs.Snapshot() then ns.Tracker.Changed() end
 	end, "raid buffs read")
-	-- the group or the place changed (who gives which blessing): redrawn
+	-- the group or the place changed (who gives which blessing): redrawn. Not
+	-- in combat: the end of the fight does it
 	local snapshot = ns.Debounce(0.2, function()
+		if ns.InCombat() then return end
+		MembersChanged()
 		RaidBuffs.Snapshot()
 		ns.Tracker.Changed()
 	end, "raid buffs read")
+	-- a member's state: its event comes for much else (a stun, a fight begun),
+	-- often while the raid fights and this character is dead, thus out of
+	-- combat: looked at once a second at most, redrawn only for a real change
+	local members = ns.Debounce(1, function()
+		if not ns.InCombat() and MembersChanged() then ns.Tracker.Changed() end
+	end, "group members read")
 	ns.On("UNIT_AURA", function(_, unit)
 		if unit ~= "player" then return end
 		if ns.InCombat() then RaidBuffs.Probe() end
@@ -352,12 +384,14 @@ function RaidBuffs.OnLogin()
 	end)
 	ns.On("PLAYER_REGEN_ENABLED", function() RaidBuffs.probedThisFight = false; snapshot() end)
 	ns.On("PLAYER_REGEN_DISABLED", function() RaidBuffs.probedThisFight = false end)
-	ns.On("GROUP_ROSTER_UPDATE", snapshot)
+	ns.On("GROUP_ROSTER_UPDATE", function() if not ns.InCombat() then snapshot() end end)
 	-- a member logged off or back, died or came back: who gives what changed
-	ns.On("UNIT_CONNECTION", snapshot)
-	ns.On("UNIT_FLAGS", function(_, unit)
-		if unit and unit ~= "player" and (unit:find("^party") or unit:find("^raid")) then snapshot() end
-	end)
+	local function member(_, unit)
+		if ns.InCombat() then return end
+		if unit and (unit:find("^party") or unit:find("^raid")) then members() end
+	end
+	ns.On("UNIT_CONNECTION", member)
+	ns.On("UNIT_FLAGS", member)
 	ns.On("SPELLS_CHANGED", function() known = {} end)
 	ns.On("PLAYER_ENTERING_WORLD", snapshot)
 	RaidBuffs.Snapshot()

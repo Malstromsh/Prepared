@@ -1343,6 +1343,26 @@ function TrackerUI.RequestRefresh()
 	end)
 end
 
+-- "Shopping: 2 in bank, 3 to get", or nil: what the Prepare button needs.
+-- Not worked out again in a fight: the last one of that preset stays.
+local shopFor, shopLast
+local function ShopText(p, look)
+	if ns.InCombat() and p and shopFor == p.id then return shopLast end
+	local c = ns.Presets.ShoppingCounts(p)
+	local text
+	if c.bank + c.mail + c.alt + c.get + c.farm > 0 and ShopShown(look) then
+		local parts = {}
+		if c.bank > 0 then parts[#parts + 1] = L["%d in bank"]:format(c.bank) end
+		if c.mail > 0 then parts[#parts + 1] = L["%d in mail"]:format(c.mail) end
+		if c.alt > 0 then parts[#parts + 1] = L["%d on alts"]:format(c.alt) end
+		if c.get > 0 then parts[#parts + 1] = L["%d to get"]:format(c.get) end
+		if c.farm > 0 then parts[#parts + 1] = L["%d to farm"]:format(c.farm) end
+		text = L["Shopping: %s"]:format(table.concat(parts, ", "))
+	end
+	shopFor, shopLast = p and p.id, text
+	return text
+end
+
 function TrackerUI.Refresh()
 	local f = TrackerUI.frame
 	if not f then return end
@@ -1393,17 +1413,7 @@ function TrackerUI.Refresh()
 	else
 		title, sub = ns.DISPLAY_NAME, "" -- the line below says there is no preset
 	end
-	local c = ns.Presets.ShoppingCounts(p)
-	local shopText
-	if c.bank + c.mail + c.alt + c.get + c.farm > 0 and ShopShown(look) then
-		local parts = {}
-		if c.bank > 0 then parts[#parts + 1] = L["%d in bank"]:format(c.bank) end
-		if c.mail > 0 then parts[#parts + 1] = L["%d in mail"]:format(c.mail) end
-		if c.alt > 0 then parts[#parts + 1] = L["%d on alts"]:format(c.alt) end
-		if c.get > 0 then parts[#parts + 1] = L["%d to get"]:format(c.get) end
-		if c.farm > 0 then parts[#parts + 1] = L["%d to farm"]:format(c.farm) end
-		shopText = L["Shopping: %s"]:format(table.concat(parts, ", "))
-	end
+	local shopText = ShopText(p, look)
 	-- "all buffs up" only with a preset
 	local icon = ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON
 	local empty = (not p and #raid == 0 and (#ns.Presets.Mine() == 0 and "setup" or "nopreset")) or ((#rows == 0 and #raid == 0) and "noitems") or "allup"
@@ -1607,6 +1617,18 @@ function TrackerUI.DrawPreview(f, room, opts)
 	return scale
 end
 
+-- An item the tracker has to do with: the preset's, or one drawn (another
+-- elixir that covers one of them).
+local function Concerns(id)
+	local p = ns.Presets.Preparing() or ns.Presets.Active()
+	for _, e in ipairs(p and p.items or {}) do if e.id == id then return true end end
+	for _, row in ipairs(TrackerUI.rows) do
+		local d = row.data
+		if d and (d.id == id or d.via == id) then return true end
+	end
+	return false
+end
+
 function TrackerUI.OnLogin()
 	TrackerUI.Create()
 	TrackerUI.fighting = ns.InCombat() and true or false -- a /reload in a fight
@@ -1621,7 +1643,9 @@ function TrackerUI.OnLogin()
 	ns.Tracker.Listen(TrackerUI.RequestRefresh)
 	ns.Presets.Listen(TrackerUI.RequestRefresh)
 	ns.Stock.Listen(TrackerUI.RequestRefresh)
-	ns.On("GET_ITEM_INFO_RECEIVED", ns.Debounce(0.3, TrackerUI.Refresh, "tracker redraw (item data)"))
+	-- the game loads items for every addon (a link in the chat, a scan)
+	local itemData = ns.Debounce(0.3, TrackerUI.Refresh, "tracker redraw (item data)")
+	ns.On("GET_ITEM_INFO_RECEIVED", function(_, id) if Concerns(tonumber(id)) then itemData() end end)
 	TrackerUI.ApplyLook()
 	-- the floating tracker can hide in combat (it is not a protected frame)
 	ns.On("PLAYER_REGEN_DISABLED", function()

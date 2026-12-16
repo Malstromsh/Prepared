@@ -535,9 +535,18 @@ function Stock.OnLogin()
 	ns.On("BAG_UPDATE_DELAYED", function()
 		if Stock.bankOpen then scan() end
 		scanBags()
-		changed()
+		-- in a fight (a potion, loot, each arrow shot) no count shows: told at
+		-- its end. Preparing, they do.
+		if ns.InCombat() and not ns.Presets.Preparing() then Stock.countsPending = true
+		else changed() end
 	end)
-	ns.On("PLAYER_REGEN_ENABLED", function() if Stock.bagsPending then scanBags() end end)
+	ns.On("PLAYER_REGEN_ENABLED", function()
+		if Stock.bagsPending then scanBags() end
+		if Stock.countsPending then
+			Stock.countsPending = nil
+			changed()
+		end
+	end)
 	ns.Presets.Listen(Stock.ForgetTracked)
 	C_Timer.After(3, Stock.ScanBags)
 	local scanMail = ns.Debounce(0.3, Stock.ScanMail, "mailbox read")
