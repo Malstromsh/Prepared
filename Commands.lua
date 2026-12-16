@@ -40,6 +40,16 @@ local function Force(name)
 	ns.Print(L["no preset named '%s'"], name)
 end
 
+-- What the button would use next in light mode, whatever the mode is: the mode
+-- put back at once, nothing drawn.
+local function NextInLight(p)
+	local modes = ns.char.lightMode
+	ns.char.lightMode = { [p.id] = true }
+	local ok, err = pcall(ns.Rebuff.Next)
+	ns.char.lightMode = modes
+	if not ok then error(err, 0) end
+end
+
 -- /cons perf: what the addon costs in the game. The game's own measure
 -- (C_AddOnProfiler, when the client has it), then each piece timed here.
 local function Perf()
@@ -66,6 +76,16 @@ local function Perf()
 		end
 	end
 	if not debugprofilestop then return end
+	-- the tracker in the last fight: few redraws expected
+	local fight = ns.TrackerUI.lastFight
+	if fight then
+		ns.Print(L["last fight (%d s): %d tracker redraws, %.1f ms in all, %.2f ms at most"],
+			fight.length or (GetTime() - fight.start), fight.redraws, fight.total, fight.max)
+	else
+		ns.Print(L["no fight since the last reload"])
+	end
+	local p = ns.Presets.Active()
+	local craft = ns.CraftUI.frame
 	-- each piece in a frame of its own, a few times at most: timed all in
 	-- one frame they made a spike of their own (some 50 ms)
 	local pieces = {
@@ -73,9 +93,19 @@ local function Perf()
 		{ L["tracker, full redraw (on an event)"], ns.TrackerUI.Refresh, 1 },
 		{ L["buffs read (an aura change)"], function() ns.Tracker.Snapshot() end, 1, true },
 		{ L["rebuff button"], ns.Rebuff.Refresh, 1, true },
+		-- as before each press, nothing used nor set on the button
+		{ L["rebuff button, a press"], function() ns.Tracker.ReadMeal(); ns.Rebuff.Next() end, 1, true },
 		{ L["bags read (after a bag change)"], ns.Stock.ScanBags, 1, true },
 		{ L["a chat line"], function() ns.Stock.OnWonText("[Trade] WTS") end, 20 },
 	}
+	if p then
+		if ns.Presets.HasLight(p) then
+			table.insert(pieces, { L["rebuff button, a press in light mode"], function() NextInLight(p) end, 1, true })
+		end
+		table.insert(pieces, { L["rebuff button's tooltip"], function() ns.Rebuff.UpcomingPrices(p) end, 1, true })
+		table.insert(pieces, { L["Order drawer (a preset changed)"], function() ns.Rebuff.Order(p) end, 1, true })
+	end
+	if craft and craft:IsShown() then table.insert(pieces, { L["Craft or buy window"], ns.CraftUI.Refresh, 1, true }) end
 	ns.Print(L["each piece, once (ms), one per frame:"])
 	local i = 0
 	local function Next()

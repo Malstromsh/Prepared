@@ -298,19 +298,26 @@ function Rebuff.Order(p)
 	return Grouped((Rebuff.Plan(p, rows)), ns.Presets.LightMode(p)), manual
 end
 
--- Them in the tooltip, each with its buying price, then how many and the
--- total ("+": some without a known price).
-local function UpcomingLines(p)
-	local rows = Rebuff.Upcoming(p)
-	if #rows == 0 then return end
-	local total, unknown = 0, false
-	GameTooltip:AddLine(" ")
-	for _, row in ipairs(rows) do
+-- Them for the tooltip: { { name, price }, ... } as written, the total, and
+-- whether some have no known price.
+function Rebuff.UpcomingPrices(p)
+	local rows, total, unknown = {}, 0, false
+	for i, row in ipairs(Rebuff.Upcoming(p)) do
 		local price, source = ns.Auction.BuyPrice(row.id)
 		total = total + (price or 0)
 		unknown = unknown or (not price and source ~= "untradable")
-		GameTooltip:AddDoubleLine(W.IconName(row.id), price and ns.Auction.ShortMoney(price) or "", 1, 1, 1, 1, 1, 1)
+		rows[i] = { W.IconName(row.id), price and ns.Auction.ShortMoney(price) or "" }
 	end
+	return rows, total, unknown
+end
+
+-- Each with its buying price, then how many and the total ("+": some without
+-- a known price).
+local function UpcomingLines(p)
+	local rows, total, unknown = Rebuff.UpcomingPrices(p)
+	if #rows == 0 then return end
+	GameTooltip:AddLine(" ")
+	for _, row in ipairs(rows) do GameTooltip:AddDoubleLine(row[1], row[2], 1, 1, 1, 1, 1, 1) end
 	local text = #rows == 1 and L["1 consumable"] or L["%d consumables"]:format(#rows)
 	if total > 0 then text = L["%s, about %s"]:format(text, ns.Auction.ShortMoney(total) .. (unknown and "+" or "")) end
 	GameTooltip:AddLine(text, 1, 0.82, 0)

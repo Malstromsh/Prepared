@@ -966,6 +966,7 @@ end
 -- back. A tracker not drawn now may hold an old grouping: none in this fight.
 function TrackerUI.StartFight()
 	TrackerUI.fighting = true
+	TrackerUI.lastFight = { redraws = 0, total = 0, max = 0, start = GetTime() }
 	local f = TrackerUI.frame
 	if not f:IsVisible() then TrackerUI.outKeys = nil return end
 	for _, row in ipairs(f.rows) do
@@ -1365,7 +1366,20 @@ local function ShopText(p, look)
 	return text
 end
 
+-- The redraws of the last fight, counted and timed (/prep perf): few are
+-- expected, one every FULL_EVERY seconds and when a buff turns low or ends.
+-- { redraws, total, max (ms), start, length (seconds, once over) }
+local Redraw
 function TrackerUI.Refresh()
+	local fight = TrackerUI.lastFight
+	if not (fight and not fight.length and debugprofilestop) then return Redraw() end
+	local start = debugprofilestop()
+	Redraw()
+	local ms = debugprofilestop() - start
+	fight.redraws, fight.total, fight.max = fight.redraws + 1, fight.total + ms, math.max(fight.max, ms)
+end
+
+function Redraw()
 	local f = TrackerUI.frame
 	if not f then return end
 	-- preparing started or stopped at the auction house
@@ -1655,6 +1669,8 @@ function TrackerUI.OnLogin()
 		if ns.Look().hideInCombat and ns.settings.placement == "float" then TrackerUI.frame:Hide() end
 	end)
 	ns.On("PLAYER_REGEN_ENABLED", function()
+		local fight = TrackerUI.lastFight
+		if fight and not fight.length then fight.length = GetTime() - fight.start end
 		TrackerUI.SyncStrata() -- the auction house closed in the fight
 		TrackerUI.fighting = false
 		TrackerUI.Refresh() -- the counts back, those out of stock grouped
