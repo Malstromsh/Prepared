@@ -92,7 +92,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   character: the tracker and the button each have their checkbox in Settings; the minimap button's
   right-click hides or shows both (a hidden one stays hidden with the Settings tab open: its preview
   shows it). With the tracker hidden, a button set to follow it stands alone in its own place.
-- **Light mode**: the "Light" pill on a consumable's line in the editor (shown under the mouse, full once
+- **Light mode**: the "Light" pill on a consumable's line in the editor (shown under the mouse, always once
   marked) marks it; the preset then has a second mode (a feather in the tracker's header, a key set in the Settings
   tab or Key Bindings > AddOns, or `/prep light`) where the rebuff button
   uses only those, for the trash or the first tries. A "Light" label in the header says it is on, the others

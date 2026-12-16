@@ -1598,11 +1598,13 @@ function ConfigUI.DragGhost()
 	return g
 end
 
--- The "Light" pill of a line, before its count and level with it: full when
--- marked (the tracker's label), pale and under the mouse only when not. The
+-- The "Light" button of a line, before its count, drawn as the window's other
+-- buttons: marked, pressed in with its text in the light mode's color (as the
+-- chosen one of Auto / Off / Always); not marked, grey and under the mouse
+-- only. The
 -- name and the stats stop before it, whatever the font.
 function ConfigUI.DrawLightPill(row)
-	local pill, rgb = row.lightPill, ns.Presets.LIGHT_RGB
+	local pill = row.lightPill
 	local on = row.light == true
 	local shown = on or row.highlight:IsShown()
 	pill:SetShown(shown)
@@ -1610,20 +1612,17 @@ function ConfigUI.DrawLightPill(row)
 	row.name:SetPoint("RIGHT", row, "RIGHT", right, 0)
 	row.info:SetPoint("RIGHT", row, "RIGHT", right, 0)
 	if not shown then return end
-	pill.bg:SetColorTexture(rgb[1], rgb[2], rgb[3], on and 0.9 or 0.15)
-	if on then pill.text:SetTextColor(0, 0, 0) else pill.text:SetTextColor(rgb[1], rgb[2], rgb[3]) end
-	pill:SetAlpha(row.off and 0.5 or on and 1 or 0.7)
+	-- the color written in the text: the button's own fonts (mouse over,
+	-- pressed) would undo another one
+	pill:SetText(W.Color(on and ns.Presets.LIGHT_COLOR or "a0a0a0", L["Light"]))
+	if pill.SetButtonState then pill:SetButtonState(on and "PUSHED" or "NORMAL", on) end
+	if on and pill.LockHighlight then pill:LockHighlight() elseif not on and pill.UnlockHighlight then pill:UnlockHighlight() end
+	pill:SetAlpha(row.off and 0.5 or 1)
 end
 
 local function CreateLightPill(row)
-	local pill = CreateFrame("Button", nil, row)
+	local pill = W.Button(row, L["Light"], 40, 20) -- as wide as its text, as tall as - and +
 	pill:SetFrameLevel((tonumber(row.hover:GetFrameLevel()) or 1) + 2) -- over the line's own mouse area
-	pill.bg = pill:CreateTexture(nil, "BACKGROUND")
-	pill.bg:SetAllPoints()
-	pill.text = W.Text(pill, "GameFontHighlightSmall", L["Light"])
-	pill.text:SetPoint("CENTER")
-	if pill.text.SetShadowColor then pill.text:SetShadowColor(0, 0, 0, 0) end
-	pill:SetSize(W.TextWidth(pill.text) + 8, 20) -- as tall as the buttons beside it
 	pill:SetPoint("RIGHT", row, "RIGHT", -NAME_RIGHT, 0)
 	pill:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	pill:SetScript("OnClick", function(_, button)
