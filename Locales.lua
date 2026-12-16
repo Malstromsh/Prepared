@@ -903,7 +903,6 @@ ns.AddLocale("frFR", {
 	["Questing"] = "Quêtes",
 	["Farming"] = "Farm",
 	-- the editor's Order drawer
-	["Order"] = "Ordre",
 	["Order of the rebuff button"] = "Ordre du bouton de rebuff",
 	["What each press uses, from the first to the last, for a full rebuff with no buff on."] = "Ce qu'utilise chaque pression, de la première à la dernière, pour un rebuff complet sans aucun buff actif.",
 	["instant"] = "instant",
@@ -915,5 +914,6 @@ ns.AddLocale("frFR", {
 	["%d of %d"] = "%d sur %d",
 	["Instead of %s, when that one cannot be used."] = "À la place de %s, si son utilisation est impossible.",
 	["Nothing here for the rebuff button to use."] = "Rien ici que le bouton de rebuff puisse utiliser.",
-	["Click: the order in the other mode. The tracker's mode does not change."] = "Clic : l'ordre dans l'autre mode. Le mode du tracker ne change pas.",
+	["Not marked Light: the rebuff button skips it in light mode."] = "Pas marqué Light : le bouton de rebuff l'ignore en mode light.",
+	["Skipped while you move."] = "Ignoré pendant le déplacement.",
 })

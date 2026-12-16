@@ -23,7 +23,7 @@ local GOLD, GREY, ORANGE, RED, GREEN = "ffd100", "808080", "ff9933", "ff4040", "
 local PREP_ACCENT, PREP_RGB = "6fa8ff", { 0.44, 0.66, 1 }
 -- the light mode's own color too: its label in the header, the line along
 -- the top; the feather is its switch in normal mode.
-local LIGHT_RGB, LIGHT_ICON = ns.Presets.LIGHT_RGB, ns.Presets.LIGHT_ICON
+local LIGHT_RGB, LIGHT_ICON = ns.Presets.LIGHT_RGB, "Interface\\Icons\\INV_Feather_01"
 local TITLE_RIGHT = 40 -- room right of the title for its arrow and the cog
 -- a consumable to use manually: a hand before its name, on the icon's corner
 -- in the compact layout

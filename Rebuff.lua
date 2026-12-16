@@ -195,6 +195,15 @@ function Rebuff.Moving()
 end
 local STILL = { [PHASE_WEAPON] = true, [PHASE_FOOD] = true }
 
+-- On the move: the steps the button skips ([phase] = true), the chili too
+-- while it waits for a meal; nil when the character is still.
+function Rebuff.HeldPhases(p)
+	if Rebuff.Eating() or not Rebuff.Moving() then return nil end
+	local plan, _, mealDue = Rebuff.Plan(p)
+	for _, step in ipairs(plan) do mealDue = mealDue or Rebuff.IsMeal(step.row) end
+	return { [PHASE_WEAPON] = true, [PHASE_FOOD] = true, [PHASE_AFTER_MEAL] = mealDue or nil }
+end
+
 -- Every due consumable in the bags, in the order of the presses: { { row,
 -- phase }, ... }; what is missing first, then what is about to fade (each
 -- by phase, then preset order); second value: something due is missing
@@ -234,15 +243,20 @@ end
 
 -- The steps of a plan, those that do not stack (two flasks) as one: the
 -- first of them is used, the others (step.others, rows) are covered by it.
-local function Grouped(plan)
+-- light: those marked Light are used, the others keep their place
+-- (step.notLight) or stand behind the one of them used.
+local function Grouped(plan, light)
 	local out = {}
-	for _, step in ipairs(plan) do
-		local first
+	local function Add(index, step, notLight)
 		for _, s in ipairs(out) do
-			if ns.Presets.Clash(step.row.entry, s.row.entry) then first = s break end
+			if ns.Presets.Clash(step.row.entry, s.row.entry) then table.insert(s.others, step.row) return end
 		end
-		if first then table.insert(first.others, step.row)
-		else out[#out + 1] = { row = step.row, phase = step.phase, others = {} } end
+		out[#out + 1] = { row = step.row, phase = step.phase, others = {}, index = index, notLight = notLight }
+	end
+	for i, step in ipairs(plan) do if not light or step.row.entry.light then Add(i, step) end end
+	if light then
+		for i, step in ipairs(plan) do if not step.row.entry.light then Add(i, step, true) end end
+		table.sort(out, function(a, b) return a.index < b.index end)
 	end
 	return out
 end
@@ -263,16 +277,16 @@ function Rebuff.Upcoming(p)
 end
 
 -- The order of a full rebuff, no buff on and everything in the bags (the
--- editor's drawer, OrderUI.lua): { { row, phase, others }, ... }; second
--- value: the rows "Use manually", in the preset's order. light: only the
--- consumables marked Light, whatever the preset's mode. What leaves no buff
--- (potions...) is in neither: the button never uses it.
-function Rebuff.Order(p, light)
+-- editor's drawer, OrderUI.lua): { { row, phase, others, notLight }, ... };
+-- second value: the rows "Use manually", in the preset's order. In light mode,
+-- those it skips are there too (notLight). What leaves no buff (potions...)
+-- is in neither: the button never uses it.
+function Rebuff.Order(p)
 	local rows, manual, seen = {}, {}, {}
 	for _, e in ipairs(ns.Tracker.Entries(p)) do
 		local c = ns.Catalog.Get(e.id)
 		local buff = c and (ns.Catalog.WEAPON_KINDS[c.k] or (ns.Tracker.BUFF_KINDS[c.k] and c.b))
-		if buff and (e.light or not light) then
+		if buff then
 			local row = { entry = e, id = e.id, c = c, state = "missing" }
 			if not e.manual then rows[#rows + 1] = row
 			elseif not seen[e.id] then
@@ -281,7 +295,7 @@ function Rebuff.Order(p, light)
 			end
 		end
 	end
-	return Grouped((Rebuff.Plan(p, rows))), manual
+	return Grouped((Rebuff.Plan(p, rows)), ns.Presets.LightMode(p)), manual
 end
 
 -- Them in the tooltip, each with its buying price, then how many and the
@@ -1020,6 +1034,8 @@ function Rebuff.Refresh()
 	-- worked out once for both
 	local action, why, held, late = Rebuff.Next()
 	Rebuff.UpdateVisibility(action, why)
+	-- the editor's Order drawer: what the button skips on the move
+	ns.OrderUI.Mark()
 	local id
 	if action then
 		id = action.id or Rebuff.lastId

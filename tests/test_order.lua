@@ -82,7 +82,8 @@ function RUN()
 	-- closed by default
 	Preset(TITANS, CHILI, MONGOOSE, STR, DENSE, SAGES, STEW, STAM, POTION)
 	check(d == nil and not ns.settings.orderOpen, "closed by default, nothing made")
-	check(f.order:IsShown(), "its button in the footer")
+	check(f.order:IsShown(), "its tab")
+	check(f.order.points.BOTTOM[2] == f.footer and f.order.points.BOTTOM[3] == "TOP", "centred on the footer's edge")
 	local listH = f.content:GetHeight()
 	f.order:Click()
 	d = O.drawer
@@ -176,16 +177,44 @@ function RUN()
 	eq(Labels(), "elixirs, flask", "no step for it")
 	eq(#Drawn("seps"), 2, "after a separator")
 	check(Tooltip(Icon(STEW)):find(P.MANUAL_TEXT, 1, true), "its tooltip")
-	check(not d.lightBtn:IsShown(), "no Light switch without a consumable marked")
 
-	-- 6. the two modes, the tracker's left alone
+	-- 6. the light mode, the tracker's: what it skips muted, in its place
 	Entry(MONGOOSE).light = true; Changed()
-	check(d.lightBtn:IsShown() and d.lightBtn.icon:IsShown(), "the switch, in normal mode")
-	d.lightBtn:Click()
-	eq(Icons(), tostring(MONGOOSE), "light: its own only")
-	check(d.lightBtn.text:IsShown() and not P.LightMode(p) and ns.char.lightMode == nil, "the tracker's mode unchanged")
-	d.lightBtn:Click()
-	eq(Icons(), MONGOOSE .. " " .. TITANS .. " (" .. STEW .. ")", "back to normal")
+	P.Force(p.id); WOW.Advance(1)
+	local normal = MONGOOSE .. " " .. TITANS .. " (" .. STEW .. ")"
+	eq(Icons(), normal, "normal mode: as before")
+	check(d.lightBtn == nil, "no switch of its own")
+	P.ToggleLight(); WOW.Advance(1)
+	eq(#Drawn("icons"), 3, "light mode: all still there")
+	check(Icon(TITANS).icon.desaturated and Icon(TITANS).alpha < 1, "the flask muted")
+	check(not Icon(MONGOOSE).icon.desaturated and Icon(MONGOOSE).alpha == 1, "the light one as it was")
+	check(Tooltip(Icon(MONGOOSE)):find("1 of 1", 1, true) and Tooltip(Icon(TITANS)):find("skips it in light mode", 1, true), "only the used ones counted")
+	P.ToggleLight(); WOW.Advance(1)
+	check(Icons() == normal and not Icon(TITANS).icon.desaturated, "back to normal")
+	-- one or the other: the one marked is used, the first behind it
+	Preset(SUPREME, TITANS, MONGOOSE); Entry(TITANS).light = true; Changed(); P.Force(p.id); P.ToggleLight(); WOW.Advance(1)
+	eq(Icons(), "(" .. MONGOOSE .. ") " .. TITANS .. " (" .. SUPREME .. ")", "light: the flask marked first")
+
+	-- on the move, what the button skips pale
+	WOW.state.auras, WOW.state.weapon = {}, {}
+	for _, id in ipairs({ STR, DENSE, STEW, MONGOOSE, CHILI, TITANS, SUPREME }) do WOW.state.bags[id] = 5 end
+	Preset(STR, DENSE, STEW, MONGOOSE, CHILI, TITANS); P.Force(p.id); WOW.Fire("BAG_UPDATE_DELAYED"); Read()
+	local all = table.concat({ STR, DENSE, STEW, MONGOOSE, CHILI, TITANS }, " ")
+	eq(Icons(), all, "standing still: all bright, whatever is next")
+	local moving = STR .. " (" .. DENSE .. ") (" .. STEW .. ") " .. MONGOOSE .. " (" .. CHILI .. ") " .. TITANS
+	WOW.state.speed = 7; WOW.Fire("PLAYER_STARTED_MOVING"); WOW.Advance(1)
+	eq(Icons(), moving, "moving: the stone, the food and the chili pale")
+	check(Tooltip(Icon(DENSE)):find("Skipped while you move", 1, true), "its tooltip says so")
+	WOW.state.combat = true; WOW.Fire("PLAYER_REGEN_DISABLED")
+	eq(Icons(), all, "a fight: not followed")
+	WOW.state.combat = false; WOW.Fire("PLAYER_REGEN_ENABLED"); WOW.Advance(1)
+	eq(Icons(), moving, "after it: again")
+	P.Force(other.id); WOW.Advance(1)
+	eq(Icons(), all, "not the active preset: none pale")
+	P.Force(p.id); WOW.Advance(1)
+	WOW.state.speed = 0; WOW.Fire("PLAYER_STOPPED_MOVING"); WOW.Advance(1)
+	eq(Icons(), all, "still again: bright")
+	C.selected = other.id; C.Refresh()
 
 	-- 7. the layout: a second line when it lacks room, at most half the list
 	C.selected = other.id; C.Refresh()
@@ -214,14 +243,9 @@ function RUN()
 	f:SetHeight(540); WOW.charWidth = nil; O.Layout()
 	check(not d.scrolls, "not scrolled when it fits")
 
-	-- 8. the footer: the word, or an arrow when it lacks room
-	local function Width(fs, w) fs.GetStringWidth = function() return w end end
-	f.shopOpen.GetWidth = function() return 132 end
-	Width(f.bankSeen, 0); Width(f.bags.text, 40)
-	Width(f.cost.text, 60); C.FitFooter(f)
-	check(f.order.text == "Order" and not f.order.arrow:IsShown(), "room: its word")
-	Width(f.cost.text, 270); C.FitFooter(f)
-	check(f.order.text == "" and f.order.arrow:IsShown(), "no room: an arrow")
+	-- 8. the tab: on the drawer's edge, on the footer's while closed
+	check(f.order.points.BOTTOM[2] == d and f.order.points.BOTTOM[3] == "TOP", "centred on the drawer's edge")
+	check(f.order.text == "" and f.order.arrow.texture:find("Down"), "an arrow, no word")
 
 	-- 9. closed, and remembered
 	check(InEscape("PreparedOrder") and not InEscape("ShConsumsConfig"), "Escape is for the drawer")
@@ -243,5 +267,6 @@ function RUN()
 	check(InEscape("ShConsumsConfig"), "then the window's turn")
 	f.order:Click(); check(d:IsShown(), "open")
 	f.order:Click(); check(not d:IsShown() and not ns.settings.orderOpen, "a second click closes it")
+	eq(f.order.points.BOTTOM[2], f.footer, "the tab back on the footer")
 	check(not chatContains("error in"), "no error caught by SafeCall")
 end

@@ -2382,8 +2382,6 @@ function ConfigUI.Create()
 	f.bags.text:SetPoint("LEFT")
 	f.bags:SetScript("OnEnter", function(self) ConfigUI.BagsTooltip(self) end)
 	f.bags:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	-- then the order of the rebuff button, in a drawer over the list
-	f.order = ns.OrderUI.CreateButton(f)
 	-- the bank not seen yet on this character: its stock is not counted
 	f.bankSeen = W.Text(f.footer, "GameFontDisableSmall")
 	f.footHint = W.Text(f.footer, "GameFontDisableSmall", L["Open this window any time with /prep, or a click on the tracker's title."])
@@ -2408,6 +2406,9 @@ function ConfigUI.Create()
 		ns.Presets.SetPreparing(not mine and id or nil)
 		ConfigUI.Refresh()
 	end)
+
+	-- the order of the rebuff button, in a drawer over the list: its button
+	f.order = ns.OrderUI.CreateTab(f)
 
 	ConfigUI.CreateResizeGrip(f)
 	ns.Skin.Track("shell", f)
@@ -2771,11 +2772,8 @@ end
 -- The costs and the bag room before the Prepare button, whatever the
 -- window's size: the game draws a font at a size of its own at each scale
 -- (105% wider than 110%), so the text is measured, and a point smaller, then
--- the gap narrower, until it fits. The Order button gives up its word for
--- an arrow rather than have the costs written more than a point smaller.
--- font size, gap, the Order button's word
-local FOOTER_FITS = { { FOOTER_SIZE, 18, true }, { FOOTER_SIZE - 1, 14, true },
-	{ FOOTER_SIZE, 18 }, { FOOTER_SIZE - 1, 14 }, { FOOTER_SIZE - 2, 10 }, { FOOTER_SIZE - 3, 8 } }
+-- the gap narrower, until it fits.
+local FOOTER_FITS = { { FOOTER_SIZE, 18 }, { FOOTER_SIZE - 1, 14 }, { FOOTER_SIZE - 2, 10 }, { FOOTER_SIZE - 3, 8 } }
 function ConfigUI.FitFooter(f)
 	f = f or ConfigUI.frame
 	if not (f and f.cost and f.bags) then return end
@@ -2786,9 +2784,7 @@ function ConfigUI.FitFooter(f)
 		FooterFont(f.cost.text, fit[1]); FooterFont(f.bags.text, fit[1])
 		f.bags:ClearAllPoints()
 		f.bags:SetPoint("LEFT", f.cost.text, "RIGHT", fit[2], 0)
-		f.order:SetWord(fit[3])
 		local used = (tonumber(f.cost.text:GetStringWidth()) or 0) + fit[2] + (tonumber(f.bags.text:GetStringWidth()) or 0)
-			+ ns.OrderUI.BUTTON_GAP + (tonumber(f.order:GetWidth()) or 0)
 		if used <= room or i == #FOOTER_FITS then break end
 	end
 	-- a frame without a width has no rect, and WoW draws none of its text

@@ -1,22 +1,23 @@
 -- ShConsums - OrderUI
 -- The editor's Order drawer: the consumables of the selected preset from left
 -- to right, as the rebuff button would use them for a full rebuff with no
--- buff on (Rebuff.Order): a view of the preset, not of the moment. Opened by a
--- button in the footer, it goes up from it over the bottom of the list, which
--- keeps its size. Worked out only when the preset changed, never in combat.
+-- buff on (Rebuff.Order), those its mode skips muted (light mode, set on the
+-- tracker). On the active preset, those it skips on the move are pale. Opened
+-- by a small button on its upper edge, it goes up from the footer over the bottom of the list, which keeps its
+-- size. Worked out only when the preset changed, never in combat; the pale
+-- ones follow the button's own refresh.
 local _, ns = ...
 local L = ns.L -- the client's language (Locales.lua)
 local W = ns.Widgets
 
-local OrderUI = { name = "OrderUI", BUTTON_GAP = 10,
-	light = {} } -- [preset id] = the mode looked at, once chosen (not the tracker's)
+local OrderUI = { name = "OrderUI" }
 ns.OrderUI = OrderUI
 
 local ICON, GAP, LINE_H = 20, 2, 26 -- an icon, between two of them, a line of them
 local PAD, SEP = 8, 8 -- inside the drawer's edge; on each side of a separator
 local BAR_W = 22 -- the scroll bar, when there is one
-local PALE = 0.35
-local LIGHT_RGB = ns.Presets.LIGHT_RGB
+local PALE, MUTED = 0.35, 0.45
+local TAB_W, TAB_H = 28, 16 -- the button that opens it
 -- The steps of the button, in a word each (Rebuff.PHASE_TEXT has the whole
 -- text); the food and the elixirs taken with it are one. Without a food or a
 -- drink nobody sits.
@@ -40,10 +41,13 @@ local function IconTooltip(b)
 		GameTooltip:AddLine(ns.Presets.MANUAL_TEXT, 1, 1, 1, true)
 	elseif b.insteadOf then
 		GameTooltip:AddLine(L["Instead of %s, when that one cannot be used."]:format(ns.Catalog.Name(b.insteadOf)), 1, 1, 1, true)
+	elseif b.notLight then
+		GameTooltip:AddLine(L["Not marked Light: the rebuff button skips it in light mode."], 1, 1, 1, true)
 	else
 		GameTooltip:AddLine(L["%d of %d"]:format(b.place, b.total), 1, 0.82, 0)
 		GameTooltip:AddLine(ns.Rebuff.IsDrink(row) and L["drink (sit and drink)"] or ns.Rebuff.PhaseText(b.phase), 0.7, 0.7, 0.7, true)
 	end
+	if b.held then GameTooltip:AddLine(L["Skipped while you move."], 1, 0.6, 0.2, true) end
 	GameTooltip:Show()
 end
 
@@ -92,17 +96,6 @@ local function Release(d)
 	d.none:Hide()
 end
 
--- Looks at the other mode; the tracker's stays as it is.
-local function SwitchLight()
-	local p = OrderUI.preset
-	if not p then return end
-	if ns.InCombat() then return ns.Print(L["Not during a fight"]) end
-	OrderUI.light[p.id] = not OrderUI.LightView(p)
-	GameTooltip:Hide()
-	OrderUI.Refresh(p)
-	ns.ConfigUI.FitContent()
-end
-
 local function CreateDrawer(f)
 	local d = CreateFrame("Frame", "PreparedOrder", f.presetsPage)
 	OrderUI.drawer = d
@@ -133,30 +126,6 @@ local function CreateDrawer(f)
 		s:SetPoint("BOTTOMRIGHT", d, "TOPRIGHT", 0, (i - 1) * 2)
 		s:SetColorTexture(0, 0, 0, alpha)
 	end
-	-- the mode looked at, as the tracker's switch: a grey feather, or "Light"
-	local b = CreateFrame("Button", nil, d, "BackdropTemplate")
-	d.lightBtn = b
-	if b.SetBackdrop then b:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 }) end
-	b:SetPoint("TOPLEFT", d, "TOPLEFT", PAD, -PAD)
-	b.icon = b:CreateTexture(nil, "ARTWORK")
-	b.icon:SetSize(14, 14)
-	b.icon:SetPoint("CENTER")
-	b.icon:SetTexture(ns.Presets.LIGHT_ICON)
-	b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-	if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
-	b.icon:SetAlpha(0.6)
-	b.text = W.Text(b, "GameFontHighlightSmall", L["Light"])
-	b.text:SetPoint("CENTER")
-	b.text:SetTextColor(LIGHT_RGB[1], LIGHT_RGB[2], LIGHT_RGB[3])
-	b:SetScript("OnClick", SwitchLight)
-	b:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText(OrderUI.drawer.isLight and L["Light mode"] or L["Normal mode"])
-		GameTooltip:AddLine(L["Click: the order in the other mode. The tracker's mode does not change."], 1, 1, 1, true)
-		GameTooltip:Show()
-	end)
-	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
 	d.scroll = ns.Skin.Track("scroll", CreateFrame("ScrollFrame", nil, d, "UIPanelScrollFrameTemplate"))
 	d.scroll.scrollBarHideable = true
 	W.SmoothScroll(d.scroll, LINE_H)
@@ -170,6 +139,7 @@ local function CreateDrawer(f)
 
 	d:SetScript("OnShow", function()
 		Raise()
+		OrderUI.Mark() -- not followed while hidden
 		ns.ConfigUI.FitEscape()
 	end)
 	d:SetScript("OnHide", function(self)
@@ -177,8 +147,8 @@ local function CreateDrawer(f)
 		-- its tab goes, it is then still shown itself)
 		if not self:IsShown() and not self.quiet then
 			ns.settings.orderOpen = nil
-			OrderUI.DrawButton()
 		end
+		OrderUI.DrawTab()
 		ns.ConfigUI.FitContent()
 		ns.ConfigUI.FitEscape()
 	end)
@@ -189,12 +159,17 @@ end
 -- Layout
 -------------------------------------------------------------------------------
 -- The order as runs of icons: { label, units = { { icon, ... }, ... } }, an icon
--- { row, phase, place, total, insteadOf, manual }; a unit is one press, with
+-- { row, phase, place, total, insteadOf, manual, notLight }; a unit is one press, with
 -- those used in its place behind it.
-local function Runs(steps, manual)
-	local runs, sits = {}, false
-	for _, step in ipairs(steps) do sits = sits or step.phase == FOOD_PHASE end
-	for i, step in ipairs(steps) do
+local function Runs(steps, manual, light)
+	local runs, sits, total, place = {}, false, 0, 0
+	for _, step in ipairs(steps) do
+		sits = sits or step.phase == FOOD_PHASE
+		if not step.notLight then total = total + 1 end
+	end
+	local function Skipped(row) return light and not row.entry.light end
+	for _, step in ipairs(steps) do
+		if not step.notLight then place = place + 1 end
 		local label = STAGES[step.phase]
 		if label == SEATED and not sits then label = ELIXIRS end
 		local run = runs[#runs]
@@ -202,13 +177,13 @@ local function Runs(steps, manual)
 			run = { label = label, units = {} }
 			runs[#runs + 1] = run
 		end
-		local unit = { { row = step.row, phase = step.phase, place = i, total = #steps } }
-		for _, row in ipairs(step.others) do unit[#unit + 1] = { row = row, insteadOf = step.row.id } end
+		local unit = { { row = step.row, phase = step.phase, place = place, total = total, notLight = step.notLight } }
+		for _, row in ipairs(step.others) do unit[#unit + 1] = { row = row, insteadOf = step.row.id, notLight = Skipped(row) } end
 		table.insert(run.units, unit)
 	end
 	if #manual > 0 then
 		local run = { manual = true, units = {} }
-		for _, row in ipairs(manual) do table.insert(run.units, { { row = row, manual = true } }) end
+		for _, row in ipairs(manual) do table.insert(run.units, { { row = row, manual = true, notLight = Skipped(row) } }) end
 		runs[#runs + 1] = run
 	end
 	return runs
@@ -246,9 +221,9 @@ local function Flow(d, room)
 			for _, icon in ipairs(unit) do
 				local b = Take(d, "icons", CreateIcon)
 				b.row, b.phase, b.place, b.total = icon.row, icon.phase, icon.place, icon.total
-				b.insteadOf, b.manual = icon.insteadOf, icon.manual
+				b.insteadOf, b.manual, b.notLight = icon.insteadOf, icon.manual, icon.notLight
 				b.icon:SetTexture(ns.Catalog.Icon(icon.row.id))
-				b:SetAlpha((icon.insteadOf or icon.manual) and PALE or 1)
+				if b.icon.SetDesaturated then b.icon:SetDesaturated(icon.notLight and true or false) end
 				Put(b, ICON + GAP)
 			end
 		end
@@ -257,21 +232,11 @@ local function Flow(d, room)
 	return line + 1
 end
 
--- Draws what was worked out: the mode's switch, the icons, the height they
--- take, at most half of the list's (scrolled past it).
+-- Draws what was worked out: the icons, the height they take, at most half of the list's (scrolled past it).
 function OrderUI.Layout()
 	local d = OrderUI.drawer
 	if not (d and d.runs) then return end
-	local b, left = d.lightBtn, PAD
-	b:SetShown(d.hasLight)
-	if d.hasLight then
-		b:SetSize(W.TextWidth(b.text) + 12, ICON)
-		b.icon:SetShown(not d.isLight)
-		b.text:SetShown(d.isLight)
-		if b.SetBackdropBorderColor then b:SetBackdropBorderColor(LIGHT_RGB[1], LIGHT_RGB[2], LIGHT_RGB[3], d.isLight and 1 or 0.35) end
-		left = left + b:GetWidth() + SEP
-	end
-	local room = (tonumber(ns.ConfigUI.frame.footer:GetWidth()) or ns.ConfigUI.WIDTH - 8) - left - PAD
+	local room = (tonumber(ns.ConfigUI.frame.footer:GetWidth()) or ns.ConfigUI.WIDTH - 8) - 2 * PAD
 	local max = math.floor(ns.ConfigUI.ListHeight() / 2)
 	local function Height(lines) return lines * LINE_H - (LINE_H - ICON) end
 	local height = Height(Flow(d, room))
@@ -284,12 +249,28 @@ function OrderUI.Layout()
 	d.max = max
 	d:SetHeight(math.min(height + 2 * PAD, max))
 	d.scroll:ClearAllPoints()
-	d.scroll:SetPoint("TOPLEFT", d, "TOPLEFT", left, -PAD)
+	d.scroll:SetPoint("TOPLEFT", d, "TOPLEFT", PAD, -PAD)
 	d.scroll:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -PAD - (d.scrolls and BAR_W or 0), PAD)
 	d.content:SetSize(math.max(1, room), height)
 	local bar = d.scroll.ScrollBar
 	if bar then bar:SetShown(d.scrolls) end
 	if not d.scrolls then d.scroll:SetVerticalScroll(0) end
+	OrderUI.Mark()
+end
+
+-- On the active preset, those the button skips on the move pale. Called by the
+-- button's refresh (Rebuff.Refresh); none in a fight (off: one begins).
+function OrderUI.Mark(off)
+	local d = OrderUI.drawer
+	if not (d and d:IsVisible()) then return end
+	local p = not (off or ns.InCombat()) and not ns.Presets.Preparing() and ns.Presets.Active() or nil
+	if p and p.id ~= d.id then p = nil end
+	local held = p and ns.Rebuff.HeldPhases(p)
+	for i = 1, d.icons.used do
+		local b = d.icons[i]
+		b.held = held and b.place and not b.notLight and held[b.phase] or false
+		b:SetAlpha((b.insteadOf or b.manual or b.held) and PALE or b.notLight and MUTED or 1)
+	end
 end
 
 -- The window's height changed: laid out again only when it matters.
@@ -311,22 +292,15 @@ function OrderUI.Shown()
 end
 function OrderUI.UnderMouse() return OrderUI.Shown() and OrderUI.drawer:IsMouseOver() and true or false end
 
--- What it hides of the list, whose panel starts a little above the footer.
+-- What it hides of the list, its tab included; the list's panel starts a
+-- little above the footer.
 function OrderUI.Covered()
 	local d = OrderUI.drawer
-	return d and d:IsShown() and math.max(0, (tonumber(d:GetHeight()) or 0) - 6) or 0
+	return d and d:IsShown() and math.max(0, (tonumber(d:GetHeight()) or 0) + TAB_H - 6) or 0
 end
 
--- The mode looked at: the preset's own until the switch is clicked.
-function OrderUI.LightView(p)
-	if not ns.Presets.HasLight(p) then return false end
-	local chosen = OrderUI.light[p.id]
-	if chosen == nil then return ns.Presets.LightMode(p) end
-	return chosen
-end
-
--- What the order depends on: the preset, the mode looked at, and the weapons in
--- hand (a stone on Auto goes on one or both).
+-- What the order depends on: the preset, its mode, and the weapons in hand
+-- (a stone on Auto goes on one or both).
 local function Signature(p, light)
 	local hands = ns.Tracker.hands
 	local out = { p.id, tostring(light), tostring(hands.mh), tostring(hands.oh) }
@@ -345,10 +319,10 @@ end
 -- The editor was refreshed, p selected (nil: none).
 function OrderUI.Refresh(p)
 	OrderUI.preset = p
-	OrderUI.DrawButton()
 	local d = OrderUI.drawer
 	if not (p and ns.settings.orderOpen) then
 		if d and d:IsShown() then HideQuietly(d) end
+		OrderUI.DrawTab()
 		return
 	end
 	if ns.InCombat() then
@@ -358,15 +332,16 @@ function OrderUI.Refresh(p)
 		return
 	end
 	d = d or CreateDrawer(ns.ConfigUI.frame)
-	local light = OrderUI.LightView(p)
-	local hasLight = ns.Presets.HasLight(p)
+	local light = ns.Presets.LightMode(p)
 	local sig = Signature(p, light)
 	if sig ~= d.sig then
-		d.sig, d.id, d.isLight, d.hasLight = sig, p.id, light, hasLight
-		d.runs = Runs(ns.Rebuff.Order(p, light))
+		d.sig, d.id = sig, p.id
+		local steps, manual = ns.Rebuff.Order(p)
+		d.runs = Runs(steps, manual, light)
 		OrderUI.Layout()
 	end
 	d:Show()
+	OrderUI.DrawTab()
 end
 
 function OrderUI.Toggle()
@@ -384,23 +359,15 @@ function OrderUI.Toggle()
 end
 
 -------------------------------------------------------------------------------
--- The button in the footer
+-- Its button: on the drawer's upper edge, centred; on the footer's while closed
 -------------------------------------------------------------------------------
-function OrderUI.CreateButton(f)
-	local b = W.Button(f.footer, L["Order"], 24, 20)
-	OrderUI.button = b
-	b:SetPoint("LEFT", f.bags, "RIGHT", OrderUI.BUTTON_GAP, 0)
-	b:SetFrameLevel((tonumber(f.cost:GetFrameLevel()) or 1) + 3) -- the costs' mouse area goes under it
+function OrderUI.CreateTab(f)
+	local b = W.Button(f.presetsPage, "", TAB_W, TAB_H) -- an arrow, no word: its tooltip names it
+	OrderUI.tab = b
+	b:SetFrameLevel((tonumber(f:GetFrameLevel()) or 1) + 25) -- over the drawer too
 	b.arrow = b:CreateTexture(nil, "OVERLAY")
 	b.arrow:SetSize(16, 16)
 	b.arrow:SetPoint("CENTER")
-	b.arrow:SetTexture("Interface\\Buttons\\UI-ScrollBar-ScrollUpButton-Up")
-	b.arrow:Hide()
-	-- its word, or an arrow when the footer lacks room (ConfigUI.FitFooter)
-	function b:SetWord(on)
-		self:SetText(on and L["Order"] or "")
-		self.arrow:SetShown(not on)
-	end
 	b:SetScript("OnClick", function() GameTooltip:Hide(); OrderUI.Toggle() end)
 	b:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -409,17 +376,22 @@ function OrderUI.CreateButton(f)
 		GameTooltip:Show()
 	end)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	OrderUI.DrawTab()
 	return b
 end
 
--- Lit while the drawer is open.
-function OrderUI.DrawButton()
-	local b = OrderUI.button
+-- Its place and its arrow (the way it goes).
+function OrderUI.DrawTab()
+	local b, d = OrderUI.tab, OrderUI.drawer
 	if not b then return end
-	if ns.settings.orderOpen then b:LockHighlight() else b:UnlockHighlight() end
+	local open = d ~= nil and d:IsShown() and true or false
+	b:ClearAllPoints()
+	b:SetPoint("BOTTOM", open and d or ns.ConfigUI.frame.footer, "TOP", 0, -1)
+	b.arrow:SetTexture(open and "Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up" or "Interface\\Buttons\\UI-ScrollBar-ScrollUpButton-Up")
 end
 
 function OrderUI.OnLogin()
+	ns.On("PLAYER_REGEN_DISABLED", function() OrderUI.Mark(true) end)
 	ns.On("PLAYER_REGEN_ENABLED", function()
 		if not OrderUI.pending then return end
 		OrderUI.pending = nil

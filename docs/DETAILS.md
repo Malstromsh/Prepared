@@ -93,11 +93,12 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   character: the tracker and the button each have their checkbox in Settings; the minimap button's
   right-click hides or shows both (a hidden one stays hidden with the Settings tab open: its preview
   shows it). With the tracker hidden, a button set to follow it stands alone in its own place.
-- **Order** (a button in the editor's footer): a drawer over the bottom of the list shows the preset's consumables
+- **Order** (a small arrow button above the editor's footer, on the drawer's edge once open): a drawer over the bottom of the list shows the preset's consumables
   as the rebuff button would use them, from no buff at all, step by step (instant, standing still, seated, after
   the meal, flask); each icon's tooltip gives its place and why. What does not stack (two flasks) is pale behind
-  the one used first, the "Manual" ones are pale at the end. With consumables marked Light, a switch shows the order
-  of either mode, the tracker's left as it is. Open or closed, it stays so from one session to the next.
+  the one used first, the "Manual" ones are pale at the end. In light mode (set on the tracker), what
+  it skips is greyed in its place. On the active preset, those it skips while the character
+  moves are pale. Open or closed, it stays so from one session to the next.
 - **Light mode**: the "Light" pill on a consumable's line in the editor (shown under the mouse, always once
   marked) marks it; the preset then has a second mode (a feather in the tracker's header, a key set in the Settings
   tab or Key Bindings > AddOns, or `/prep light`) where the rebuff button
