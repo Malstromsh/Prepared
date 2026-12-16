@@ -362,7 +362,7 @@ end
 function OrderUI.Mark(off)
 	local d = OrderUI.drawer
 	if not (d and d:IsVisible()) then return end
-	local p = not (off or ns.InCombat()) and not ns.Presets.Preparing() and ns.Presets.Active() or nil
+	local p = not (off or ns.InCombat()) and ns.Presets.Active() or nil
 	if p and p.id ~= d.id then p = nil end
 	local held = p and ns.Rebuff.HeldPhases(p)
 	for i = 1, d.icons.used do
