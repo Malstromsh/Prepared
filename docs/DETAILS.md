@@ -29,7 +29,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   Root counted at its strongest amount only, one 2% crit, and Arcane Intellect, Divine Spirit and
   Power Word: Fortitude overwriting their stat when the group gives them. Each line greys what
   another consumable already gives (and names it), its tooltip says why; the item picker and
-  "Replace with" show what an item would add to the preset; the info button beside "Consumables"
+  "Replace with" and "Add similar" (right-click on a line; the new one goes just under it) show what an item would add to the preset; the info button beside "Consumables"
   sums up what the preset gives.
 - **First start**: the tracker sits in the middle of the screen with a line to click; the window
   welcomes a class without a preset with one button per WoWSims setup of the class (a preset with its
@@ -99,7 +99,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   uses only those, for the trash or the first tries. A "Light" label in the header says it is on, the others
   are one line at the bottom, "N not in light mode", its tooltip lists them. Kept per character for each preset;
   back to normal when nothing is marked anymore; never switched in combat. The shopping and the costs count every
-  consumable. "Use manually" (the amber "Manual" pill on a line, or its right-click menu): the rebuff button skips it,
+  consumable. "Use manually" (the amber "Manual" pill on a line): the rebuff button skips it,
   it stays tracked, with a hand on its line, whose click uses it; a meal so
   marked still goes before the chili. The button's tooltip lists what it will use, in order, with the total at
   the buying price. Both marks travel with an exported preset.

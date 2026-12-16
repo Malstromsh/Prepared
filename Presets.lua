@@ -145,7 +145,8 @@ end
 -------------------------------------------------------------------------------
 -- Items
 -------------------------------------------------------------------------------
-function Presets.AddItem(p, itemID)
+-- at: its place in the list (the end by default).
+function Presets.AddItem(p, itemID, at)
 	if ns.Catalog.IsHealthstone(itemID) then
 		ns.Print(L["healthstones are not in presets: the Raid buffs tab expects one when a warlock is in the group."])
 		return nil
@@ -163,7 +164,7 @@ function Presets.AddItem(p, itemID)
 			if oc and oc.k == c.k and o.slot == "mh" then e.slot = "oh" end
 		end
 	end
-	table.insert(p.items, e)
+	table.insert(p.items, math.min(at or math.huge, #p.items + 1), e)
 	Presets.Changed()
 	return e
 end

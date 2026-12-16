@@ -144,6 +144,21 @@ function RUN()
 	ns.ConfigUI.ReplaceItem(p, 1, first.id == altId and first.id or MONGOOSE)
 	row.hover.scripts.OnMouseUp(row.hover, "RightButton")
 	check(WOW.MenuEntry("Replace with"), "Replace with in the menu")
+	-- Add similar: the same ones, added just under the line
+	local similar, replacing, count, second = {}, 0, #p.items, p.items[2]
+	for _, e in ipairs(WOW.lastMenu.entries) do
+		if e.parent == "Add similar" and e.kind == "button" then similar[#similar + 1] = e end
+		if e.parent == "Replace with" and e.kind == "button" then replacing = replacing + 1 end
+	end
+	check(#similar > 0 and #similar == replacing, "Add similar offers the same ones")
+	local pick
+	for _, e in ipairs(similar) do if not pick and not e.text:find("in this preset", 1, true) then pick = e end end
+	local firstId = p.items[1].id
+	pick.setSelected()
+	eq(#p.items, count + 1, "one more")
+	check(p.items[1].id == firstId and pick.text:find(ns.Catalog.Name(p.items[2].id), 1, true) and p.items[3] == second, "just under it, the others after")
+	check(p.items[2].want and p.items[2].want > 0, "with its count")
+	ns.Presets.RemoveItem(p, 2)
 	local copied
 	local realCopyBox = ns.Widgets.CopyBox
 	ns.Widgets.CopyBox = function(_, value) copied = value end
@@ -277,11 +292,16 @@ function RUN()
 	for _, r in ipairs(rowsUI) do r.IsMouseOver = function() return false end end
 	f.scroll.IsMouseOver = function() return false end
 
-	-- right-click: how many to keep by stacks, move to the bottom
+	-- right-click: move to the bottom
 	for _, it in ipairs(p.items) do WOW.items[it.id] = WOW.items[it.id] or { name = "x" }; WOW.items[it.id].stack = 20 end
 	row1.hover.scripts.OnMouseUp(row1.hover, "RightButton")
-	WOW.MenuClick("3 stacks (60)")
-	eq(p.items[1].want, 60, "keep 3 stacks from the menu")
+	check(not WOW.MenuEntry("Keep in bags"), "the count is on the line, not in the menu")
+	-- the order in a group of its own, icons before it
+	local list, at = WOW.lastMenu.entries
+	for i, e in ipairs(list) do if e.text and e.text:find("Move to the top", 1, true) then at = i end end
+	check(list[at - 1].kind == "divider" and list[at + 1].text:find("Move to the bottom", 1, true) and list[at + 2].kind == "divider",
+		"moves between two dividers")
+	check(list[at].text:find("^|T") and list[at + 1].text:find("^|T"), "an arrow before each")
 	local movedId = p.items[1].id
 	row1.hover.scripts.OnMouseUp(row1.hover, "RightButton")
 	WOW.MenuClick("Move to the bottom")

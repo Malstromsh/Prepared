@@ -1444,8 +1444,13 @@ function ConfigUI.ReplaceItem(p, index, newId)
 	ns.Presets.Changed()
 end
 
--- Right-click menu of a consumable line: in use, weapon hand, how many to
--- keep, order, link, remove.
+-- Right-click menu of a consumable line: in use, weapon hand, craft or buy,
+-- another in its place or under it, order, links, remove. (Its count and
+-- its marks are on the line itself.)
+-- the game's coin stack (the auctioneers on the minimap), and Craft or buy's arrows
+local COINS = "|TInterface\\Minimap\\Tracking\\Auctioneer:16:16:0:0|t "
+local TO_TOP = "|TInterface\\Buttons\\Arrow-Up-Up:12:12:0:3:16:16:0:16:0:16|t "
+local TO_BOTTOM = "|TInterface\\Buttons\\Arrow-Down-Up:12:12:0:-3:16:16:0:16:0:16|t "
 local function ItemMenu(owner, root)
 	local p = Selected()
 	local index = owner.index
@@ -1463,16 +1468,6 @@ local function ItemMenu(owner, root)
 			tooltip:AddLine(L["Tracked, counted in the shopping and used by the rebuff button. Disabled: kept in the list, ignored."], 1, 1, 1, true)
 		end)
 	end
-	local manual = root:CreateCheckbox(L["Use manually"], function() return e.manual == true end, function()
-		e.manual = not e.manual or nil
-		ns.Presets.Changed()
-	end)
-	if manual and manual.SetTooltip then
-		manual:SetTooltip(function(tooltip)
-			tooltip:SetText(L["Use manually"])
-			tooltip:AddLine(ns.Presets.MANUAL_TEXT, 1, 1, 1, true)
-		end)
-	end
 	if c and ns.Catalog.WEAPON_KINDS[c.k] then
 		local auto = root:CreateRadio(L["Auto"], function() return e.slot == "auto" end, function() e.slot = "auto"; ns.Presets.Changed() end)
 		if auto and auto.SetTooltip then
@@ -1484,20 +1479,8 @@ local function ItemMenu(owner, root)
 		root:CreateRadio(L["Main hand"], function() return e.slot ~= "oh" and e.slot ~= "auto" end, function() e.slot = "mh"; ns.Presets.Changed() end)
 		root:CreateRadio(L["Off hand"], function() return e.slot == "oh" end, function() e.slot = "oh"; ns.Presets.Changed() end)
 	end
-	local stack = ns.Presets.StackSize(e.id)
-	if stack and stack > 1 and not ns.Catalog.UniqueCount(e.id) then
-		local keep = root:CreateButton(L["Keep in bags"])
-		for n = 1, 4 do
-			local count = n * stack
-			keep:CreateRadio((n == 1 and L["%d stack (%d)"] or L["%d stacks (%d)"]):format(n, count),
-				function() return (e.want or 0) == count end,
-				function() e.want, e.stackPending = count, nil; ns.Presets.Changed() end)
-		end
-		keep:CreateRadio(L["None (track only)"], function() return (e.want or 0) == 0 end,
-			function() e.want, e.stackPending = 0, nil; ns.Presets.Changed() end)
-	end
 	if ns.CraftUI.Has(e.id) then
-		root:CreateButton(L["Craft or buy..."], function() ns.CraftUI.Open(e.id) end)
+		root:CreateButton(COINS .. L["Craft or buy..."], function() ns.CraftUI.Open(e.id) end)
 	end
 	-- alternatives: its other ranks, the others of its sections
 	local inPreset = {}
@@ -1507,17 +1490,17 @@ local function ItemMenu(owner, root)
 	-- Mongoose)
 	local alts = ns.Catalog.Alternatives(e.id, nil, 12, ns.char.showAll)
 	local raid = ns.Stacking.GroupRaid()
-	if #alts > 0 then
-		local replace = root:CreateButton(L["Replace with"])
+	-- text: what each would change; pick: a click on it
+	local function Similar(label, text, pick)
+		local menu = root:CreateButton(label)
 		for i, sec in ipairs(alts) do
-			if i > 1 then replace:CreateDivider() end
-			replace:CreateTitle(sec.label)
+			if i > 1 then menu:CreateDivider() end
+			menu:CreateTitle(sec.label)
 			for _, alt in ipairs(sec.items) do
 				local altId = alt.id
-				-- what changes with it in this one's place
-				local gain = inPreset[altId] and W.Color(GREY, L["in this preset"]) or ConfigUI.ReplaceText(p, index, altId, raid)
-				local b = replace:CreateButton("|T" .. ns.Catalog.Icon(altId) .. ICON_CROP .. ns.Catalog.Name(altId)
-					.. (gain ~= "" and ("  " .. gain) or ""), function() ConfigUI.ReplaceItem(p, index, altId) end)
+				local gain = inPreset[altId] and W.Color(GREY, L["in this preset"]) or text(altId)
+				local b = menu:CreateButton("|T" .. ns.Catalog.Icon(altId) .. ICON_CROP .. ns.Catalog.Name(altId)
+					.. (gain ~= "" and ("  " .. gain) or ""), function() pick(altId) end)
 				if inPreset[altId] and b and b.SetEnabled then b:SetEnabled(false) end
 				if b and b.SetTooltip then
 					b:SetTooltip(function(tooltip) if tooltip.SetItemByID then tooltip:SetItemByID(altId) end end)
@@ -1525,12 +1508,21 @@ local function ItemMenu(owner, root)
 			end
 		end
 	end
+	if #alts > 0 then
+		Similar(L["Replace with"], function(id) return ConfigUI.ReplaceText(p, index, id, raid) end,
+			function(id) ConfigUI.ReplaceItem(p, index, id) end)
+		-- one more, just under this line
+		local ids = ns.Stacking.PresetIds(p)
+		Similar(L["Add similar"], function(id) return ConfigUI.GainText(ids, id, raid) end,
+			function(id) ns.Presets.AddItem(p, id, index + 1) end)
+	end
 	root:CreateDivider()
 	local n = #p.items
-	local top = root:CreateButton(L["Move to the top"], function() ns.Presets.MoveItem(p, index, 1) end)
-	local bottom = root:CreateButton(L["Move to the bottom"], function() ns.Presets.MoveItem(p, index, n) end)
+	local top = root:CreateButton(TO_TOP .. L["Move to the top"], function() ns.Presets.MoveItem(p, index, 1) end)
+	local bottom = root:CreateButton(TO_BOTTOM .. L["Move to the bottom"], function() ns.Presets.MoveItem(p, index, n) end)
 	if index == 1 and top.SetEnabled then top:SetEnabled(false) end
 	if index == n and bottom.SetEnabled then bottom:SetEnabled(false) end
+	root:CreateDivider()
 	root:CreateButton(L["Wowhead link"], function()
 		W.CopyBox(L["%s on Wowhead"]:format(ns.Catalog.Name(e.id)), "https://www.wowhead.com/forever/item=" .. e.id)
 	end)

@@ -168,6 +168,7 @@ function RUN()
 	-- opened from the editor's menu, at what the preset being prepared lacks
 	local row = ns.ConfigUI.itemRows[1]
 	row.hover.scripts.OnMouseUp(row.hover, "RightButton")
+	check(WOW.MenuEntry("Craft or buy...").text:find("^|T"), "coins before it")
 	WOW.MenuClick("Craft or buy...")
 	local f = C.frame
 	check(f and f:IsShown(), "the window open")
