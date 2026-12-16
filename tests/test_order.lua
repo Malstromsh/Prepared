@@ -34,10 +34,11 @@ local function Icons()
 	for _, b in ipairs(Drawn("icons")) do out[#out + 1] = b.alpha == 1 and tostring(b.row.id) or "(" .. b.row.id .. ")" end
 	return table.concat(out, " ")
 end
-local function Labels()
-	local out = {}
-	for _, l in ipairs(Drawn("labels")) do out[#out + 1] = l.text end
-	return table.concat(out, ", ")
+-- how many separators: between steps, before the manual ones
+local function Seps()
+	local steps, manual = 0, 0
+	for _, s in ipairs(Drawn("seps")) do if s.manual then manual = manual + 1 else steps = steps + 1 end end
+	return steps .. "+" .. manual
 end
 local function Icon(id) for _, b in ipairs(Drawn("icons")) do if b.row.id == id then return b end end end
 local function Tooltip(b)
@@ -95,14 +96,18 @@ function RUN()
 	-- 1. the order and its steps; nothing in the bags, no potion
 	local full = table.concat({ STR, STAM, DENSE, STEW, MONGOOSE, SAGES, CHILI, TITANS }, " ")
 	eq(Icons(), full, "step by step, the preset's order in each")
-	eq(Labels(), "instant, standing still, seated, after the meal, flask", "the steps")
-	WOW.charWidth = 3; O.Layout()
-	eq(#Drawn("seps"), 4, "on one line, a separator between two steps")
-	WOW.charWidth = nil; O.Layout()
+	eq(Seps(), "4+0", "a separator between two of the five steps")
+	check(d.labels == nil, "no text in the row")
+	for _, s in ipairs(Drawn("seps")) do check(s.points.LEFT[4] > Icon(STR).points.LEFT[4] and s.points.LEFT[4] < Icon(TITANS).points.LEFT[4], "none at either end") end
 	local tip = Tooltip(Icon(MONGOOSE))
-	check(tip:find(ns.Catalog.Name(MONGOOSE), 1, true) and tip:find("5 of 8", 1, true) and tip:find(R.PhaseText(4), 1, true), "name, place, why: " .. tip)
+	check(tip:find(ns.Catalog.Name(MONGOOSE), 1, true) and tip:find("|Seated: used while eating and drinking|", 1, true) and tip:find("5 of 8", 1, true), "its name, its step under it, its place: " .. tip)
+	for id, step in pairs({ [STR] = "Instant", [DENSE] = "Standing still", [STEW] = "Seated", [CHILI] = "After the meal", [TITANS] = "Flask" }) do
+		check(Tooltip(Icon(id)):find("|" .. step .. ": ", 1, true) == #ns.Catalog.Name(id) + 1, step .. ": right under the name")
+	end
 	check(Tooltip(Icon(DENSE)):find("Main hand", 1, true), "a stone: its hand")
-	check(Tooltip(Icon(TITANS)):find("8 of 8|flask, last (after the meal)", 1, true), "the flask, as the setting has it")
+	ns.settings.flaskAfterMeal = false
+	check(Tooltip(Icon(TITANS)):find("fine while eating", 1, true), "the flask, as the setting has it")
+	ns.settings.flaskAfterMeal = true
 
 	-- the button presses in that order
 	for _, id in ipairs({ TITANS, CHILI, MONGOOSE, STR, DENSE, SAGES, STEW, STAM }) do WOW.state.bags[id] = 5 end
@@ -150,7 +155,7 @@ function RUN()
 	R.Order = order
 
 	-- 3. no food: the elixirs are not "seated"
-	eq(Labels(), "elixirs", "nobody sits without a meal")
+	check(Tooltip(Icon(MONGOOSE)):find("|Elixirs: ", 1, true), "nobody sits without a meal")
 	Preset(POTION)
 	check(Icons() == "" and d.none:IsShown(), "only a potion: it says so")
 
@@ -158,7 +163,7 @@ function RUN()
 	Preset(SUPREME, MONGOOSE, TITANS)
 	eq(Icons(), MONGOOSE .. " " .. SUPREME .. " (" .. TITANS .. ")", "the second flask pale, behind the first")
 	check(Tooltip(Icon(SUPREME)):find("2 of 2", 1, true), "not counted")
-	check(Tooltip(Icon(TITANS)):find("Instead of " .. ns.Catalog.Name(SUPREME), 1, true), "its tooltip says why")
+	check(Tooltip(Icon(TITANS)):find("|Flask: ", 1, true) and Tooltip(Icon(TITANS)):find("Instead of " .. ns.Catalog.Name(SUPREME), 1, true), "its tooltip says why")
 	Preset(SHARP, SOLID)
 	eq(Icons(), SHARP .. " (" .. SOLID .. ")", "two stones for a hand")
 	Entry(SOLID).slot = "oh"; Changed()
@@ -174,8 +179,10 @@ function RUN()
 	-- 5. Manual: at the end, pale, no place
 	Preset(TITANS, MONGOOSE, STEW); Entry(STEW).manual = true; Changed()
 	eq(Icons(), MONGOOSE .. " " .. TITANS .. " (" .. STEW .. ")", "apart")
-	eq(Labels(), "elixirs, flask", "no step for it")
-	eq(#Drawn("seps"), 2, "after a separator")
+	eq(Seps(), "1+1", "after a separator of its own")
+	local seps = Drawn("seps")
+	check(seps[2].manual and seps[2]:GetWidth() > seps[1]:GetWidth() and seps[2]:GetHeight() > seps[1]:GetHeight(), "thicker and taller than a step's")
+	check(not Tooltip(Icon(STEW)):find("Seated", 1, true), "no step for it")
 	check(Tooltip(Icon(STEW)):find(P.MANUAL_TEXT, 1, true), "its tooltip")
 
 	-- 6. the light mode, the tracker's: what it skips muted, in its place
@@ -218,29 +225,34 @@ function RUN()
 
 	-- 7. the layout: a second line when it lacks room, at most half the list
 	C.selected = other.id; C.Refresh()
-	WOW.charWidth = 3; O.Layout()
-	eq(Lines(), 1, "narrow letters: one line")
+	eq(Lines(), 1, "eight icons: one line")
 	local one = d:GetHeight()
-	for _, char in ipairs({ 6, 10, 14 }) do
-		WOW.charWidth = char; O.Layout()
-		local room = d.content:GetWidth()
-		for _, b in ipairs(Drawn("icons")) do check(b.points.LEFT[4] + 20 <= room, "within the drawer, at " .. char) end
-		-- a label and its first icon on one line
-		for _, l in ipairs(Drawn("labels")) do
-			local beside
-			for _, b in ipairs(Drawn("icons")) do
-				if b.points.LEFT[5] == l.points.LEFT[5] and b.points.LEFT[4] == l.points.LEFT[4] + ns.Widgets.TextWidth(l) + 4 then beside = true end
-			end
-			check(beside, l.text .. " with its icon, at " .. char)
+	WOW.charWidth = 14; O.Layout()
+	eq(d:GetHeight(), one, "whatever the font")
+	WOW.charWidth = nil
+	local width = 512
+	f.footer.GetWidth = function() return width end
+	for w = 60, 260, 7 do
+		width = w; O.Layout()
+		local room, ends = d.content:GetWidth(), {}
+		for _, b in ipairs(Drawn("icons")) do
+			local x, y = b.points.LEFT[4], b.points.LEFT[5]
+			check(x + 20 <= room, "within the drawer, " .. w .. " wide")
+			ends[y] = { math.min(ends[y] and ends[y][1] or x, x), math.max(ends[y] and ends[y][2] or x, x) }
 		end
+		for _, s in ipairs(Drawn("seps")) do
+			local x, e = s.points.LEFT[4], ends[s.points.LEFT[5]]
+			check(e and x > e[1] and x < e[2], "a separator between two icons of its line, " .. w .. " wide")
+		end
+		for _, e in pairs(ends) do eq(e[1], 0, "a line starts with an icon, " .. w .. " wide") end
+		if not d.scrolls then eq(d:GetHeight(), one + (Lines() - 1) * 26, "as tall as its lines, " .. w .. " wide") end
 	end
-	check(Lines() >= 2 and d:GetHeight() == one + (Lines() - 1) * 26, "wide letters: more lines, the drawer taller")
-	WOW.charWidth = 120; O.Layout()
+	width = 40; O.Layout()
 	eq(d:GetHeight(), math.floor(C.ListHeight() / 2), "no more than half the list")
 	check(d.scrolls, "scrolled past it")
 	f:SetHeight(440); O.FitHeight()
 	eq(d:GetHeight(), math.floor(C.ListHeight() / 2), "follows the window's height")
-	f:SetHeight(540); WOW.charWidth = nil; O.Layout()
+	f:SetHeight(540); width = 512; O.Layout()
 	check(not d.scrolls, "not scrolled when it fits")
 
 	-- 8. the tab: on the drawer's edge, on the footer's while closed

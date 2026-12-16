@@ -3,9 +3,9 @@
 -- to right, as the rebuff button would use them for a full rebuff with no
 -- buff on (Rebuff.Order), those its mode skips muted (light mode, set on the
 -- tracker). On the active preset, those it skips on the move are pale. Opened
--- by a small button on its upper edge, it goes up from the footer over the bottom of the list, which keeps its
--- size. Worked out only when the preset changed, never in combat; the pale
--- ones follow the button's own refresh.
+-- by a small button on its upper edge, it goes up from the footer over the
+-- bottom of the list, which keeps its size. Worked out only when the preset
+-- changed, never in combat; the pale ones follow the button's own refresh.
 local _, ns = ...
 local L = ns.L -- the client's language (Locales.lua)
 local W = ns.Widgets
@@ -14,16 +14,23 @@ local OrderUI = { name = "OrderUI" }
 ns.OrderUI = OrderUI
 
 local ICON, GAP, LINE_H = 20, 2, 26 -- an icon, between two of them, a line of them
-local PAD, SEP = 8, 8 -- inside the drawer's edge; on each side of a separator
+local PAD = 8 -- inside the drawer's edge
+local STEP_W, STEP_GAP, MANUAL_W, MANUAL_GAP = 1, 5, 2, 8 -- the separators, the room on each side
 local BAR_W = 22 -- the scroll bar, when there is one
 local PALE, MUTED = 0.35, 0.45
 local TAB_W, TAB_H = 28, 16 -- the button that opens it
--- The steps of the button, in a word each (Rebuff.PHASE_TEXT has the whole
--- text); the food and the elixirs taken with it are one. Without a food or a
--- drink nobody sits.
-local SEATED, ELIXIRS = L["seated"], L["elixirs"]
-local STAGES = { L["instant"], L["standing still"], SEATED, SEATED, L["after the meal"], L["flask"] }
-local FOOD_PHASE = 3
+-- The steps of the button, for the tooltips: the food and the elixirs taken
+-- with it are one.
+local FOOD_PHASE, ELIXIR_PHASE, FLASK_PHASE = 3, 4, 6
+local STAGES = { L["Instant: used first, it would interrupt a meal"], L["Standing still: a cast that moving interrupts"],
+	L["Seated: used while eating and drinking"], L["Seated: used while eating and drinking"],
+	L["After the meal: eating would remove its buff"], L["Flask: the last one, once the meal is over"] }
+-- sits: the preset has a food or a drink, else nobody sits
+local function StageText(phase, sits)
+	if phase == ELIXIR_PHASE and not sits then return L["Elixirs: used standing or on the move"] end
+	if phase == FLASK_PHASE and ns.settings.flaskAfterMeal == false then return L["Flask: the last one, fine while eating"] end
+	return STAGES[phase]
+end
 
 -------------------------------------------------------------------------------
 -- The drawer's parts
@@ -33,6 +40,7 @@ local function IconTooltip(b)
 	if not row then return end
 	GameTooltip:SetOwner(b, "ANCHOR_TOP")
 	GameTooltip:SetText(ns.Catalog.Name(row.id))
+	if b.phase then GameTooltip:AddLine(StageText(b.phase, OrderUI.drawer.sits), 0.7, 0.7, 0.7, true) end
 	if row.c and ns.Catalog.WEAPON_KINDS[row.c.k] and row.entry.slot ~= "auto" then
 		GameTooltip:AddLine(row.entry.slot == "oh" and L["Off hand"] or L["Main hand"], 1, 1, 1)
 	end
@@ -45,7 +53,6 @@ local function IconTooltip(b)
 		GameTooltip:AddLine(L["Not marked Light: the rebuff button skips it in light mode."], 1, 1, 1, true)
 	else
 		GameTooltip:AddLine(L["%d of %d"]:format(b.place, b.total), 1, 0.82, 0)
-		GameTooltip:AddLine(ns.Rebuff.IsDrink(row) and L["drink (sit and drink)"] or ns.Rebuff.PhaseText(b.phase), 0.7, 0.7, 0.7, true)
 	end
 	if b.held then GameTooltip:AddLine(L["Skipped while you move."], 1, 0.6, 0.2, true) end
 	GameTooltip:Show()
@@ -62,16 +69,19 @@ local function CreateIcon(parent)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	return b
 end
-local function CreateLabel(parent)
-	local fs = W.Text(parent, "GameFontDisableSmall")
-	if fs.SetWordWrap then fs:SetWordWrap(false) end
-	return fs
-end
-local function CreateSeparator(parent)
-	local t = parent:CreateTexture(nil, "ARTWORK")
-	t:SetSize(1, ICON)
-	t:SetColorTexture(1, 1, 1, 0.25)
-	return t
+-- Between two steps, thin, short and pale; before the manual ones, thicker,
+-- as tall as the icons, in their own color.
+local function CreateSeparator(parent) return parent:CreateTexture(nil, "ARTWORK") end
+local function DrawSeparator(t, manual)
+	t.manual = manual
+	if manual then
+		local c = ns.Presets.MANUAL_RGB
+		t:SetSize(MANUAL_W, ICON)
+		t:SetColorTexture(c[1], c[2], c[3], 0.7)
+	else
+		t:SetSize(STEP_W, ICON - 6)
+		t:SetColorTexture(1, 1, 1, 0.18)
+	end
 end
 
 -- Parts drawn again at each layout, kept from one to the next.
@@ -87,7 +97,7 @@ local function Take(d, kind, create)
 	part:Show()
 	return part
 end
-local KINDS = { "icons", "labels", "seps" }
+local KINDS = { "icons", "seps" }
 local function Release(d)
 	for _, kind in ipairs(KINDS) do
 		for _, part in ipairs(d[kind]) do part:Hide() end
@@ -158,7 +168,7 @@ end
 -------------------------------------------------------------------------------
 -- Layout
 -------------------------------------------------------------------------------
--- The order as runs of icons: { label, units = { { icon, ... }, ... } }, an icon
+-- The order as runs of icons, one for each step: { stage, units = { { icon, ... }, ... } }, an icon
 -- { row, phase, place, total, insteadOf, manual, notLight }; a unit is one press, with
 -- those used in its place behind it.
 local function Runs(steps, manual, light)
@@ -170,15 +180,14 @@ local function Runs(steps, manual, light)
 	local function Skipped(row) return light and not row.entry.light end
 	for _, step in ipairs(steps) do
 		if not step.notLight then place = place + 1 end
-		local label = STAGES[step.phase]
-		if label == SEATED and not sits then label = ELIXIRS end
+		local stage = step.phase == ELIXIR_PHASE and FOOD_PHASE or step.phase
 		local run = runs[#runs]
-		if not run or run.label ~= label then
-			run = { label = label, units = {} }
+		if not run or run.stage ~= stage then
+			run = { stage = stage, units = {} }
 			runs[#runs + 1] = run
 		end
 		local unit = { { row = step.row, phase = step.phase, place = place, total = total, notLight = step.notLight } }
-		for _, row in ipairs(step.others) do unit[#unit + 1] = { row = row, insteadOf = step.row.id, notLight = Skipped(row) } end
+		for _, row in ipairs(step.others) do unit[#unit + 1] = { row = row, phase = step.phase, insteadOf = step.row.id, notLight = Skipped(row) } end
 		table.insert(run.units, unit)
 	end
 	if #manual > 0 then
@@ -186,12 +195,11 @@ local function Runs(steps, manual, light)
 		for _, row in ipairs(manual) do table.insert(run.units, { { row = row, manual = true, notLight = Skipped(row) } }) end
 		runs[#runs + 1] = run
 	end
-	return runs
+	return runs, sits
 end
 
--- Draws the runs in room pixels, on as many lines as it takes: a label stays
--- with its first icon, a press with those used in its place. Returns the
--- number of lines.
+-- Draws the runs in room pixels, on as many lines as it takes: a press
+-- stays with those used in its place. Returns the number of lines.
 local function Flow(d, room)
 	Release(d)
 	local x, line = 0, 0
@@ -200,23 +208,18 @@ local function Flow(d, room)
 		x = x + width
 	end
 	for _, run in ipairs(d.runs) do
-		local label, labelW = nil, 0
-		if run.label then
-			label = Take(d, "labels", CreateLabel)
-			label:SetText(run.label)
-			labelW = W.TextWidth(label)
-		end
+		local sepW, sepGap = run.manual and MANUAL_W or STEP_W, run.manual and MANUAL_GAP or STEP_GAP
 		for i, unit in ipairs(run.units) do
 			local width = #unit * (ICON + GAP) - GAP
-			local lead = i == 1 and (x > 0 and 2 * SEP + 1 - GAP or 0) + (label and labelW + 4 or 0) or 0
+			local lead = i == 1 and x > 0 and 2 * sepGap + sepW - GAP or 0
 			if x > 0 and x + lead + width > room then x, line = 0, line + 1 end
-			if i == 1 then
-				-- none at the start of a line, but before the manual ones, always
-				if x > 0 or (run.manual and line > 0) then
-					x = x > 0 and x + SEP - GAP or 0
-					Put(Take(d, "seps", CreateSeparator), 1 + SEP)
-				end
-				if label then Put(label, labelW + 4) end
+			-- none at the start of a line, nor at the end of the one before; the
+			-- manual ones keep theirs: it says what they are
+			if i == 1 and (x > 0 or (run.manual and line > 0)) then
+				local sep = Take(d, "seps", CreateSeparator)
+				DrawSeparator(sep, run.manual or false)
+				x = x > 0 and x + sepGap - GAP or 0
+				Put(sep, sepW + sepGap)
 			end
 			for _, icon in ipairs(unit) do
 				local b = Take(d, "icons", CreateIcon)
@@ -232,7 +235,8 @@ local function Flow(d, room)
 	return line + 1
 end
 
--- Draws what was worked out: the icons, the height they take, at most half of the list's (scrolled past it).
+-- Draws what was worked out: the icons, the height they take, at most
+-- half of the list's (scrolled past it).
 function OrderUI.Layout()
 	local d = OrderUI.drawer
 	if not (d and d.runs) then return end
@@ -337,7 +341,7 @@ function OrderUI.Refresh(p)
 	if sig ~= d.sig then
 		d.sig, d.id = sig, p.id
 		local steps, manual = ns.Rebuff.Order(p)
-		d.runs = Runs(steps, manual, light)
+		d.runs, d.sits = Runs(steps, manual, light)
 		OrderUI.Layout()
 	end
 	d:Show()
