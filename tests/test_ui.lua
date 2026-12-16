@@ -330,10 +330,20 @@ function RUN()
 	eq(tracker:GetParent(), UIParent, "floating tracker")
 	eq(o.placement.text, "Floating", "placement updated")
 	eq(o.roles.text, "My talents", "roles from talents")
+	check(o.spec.text:find("Ability_Racial_BearForm", 1, true) and o.spec.text:find("Feral Combat", 1, true), "the main spec beside: " .. o.spec.text)
+	local points = WOW.state.specPoints[1]
+	WOW.state.specPoints[1] = { 31, 5, 0 }
+	WOW.Fire("PLAYER_TALENT_UPDATE"); WOW.Advance(1)
+	check(o.spec.text:find("Spell_Nature_StarFall", 1, true) and o.spec.text:find("Balance", 1, true), "it follows the talents: " .. o.spec.text)
+	WOW.state.specPoints[1] = { 0, 0, 0 }
+	WOW.Fire("PLAYER_TALENT_UPDATE"); WOW.Advance(1)
+	eq(o.spec.text, "", "no talents: no spec")
+	WOW.state.specPoints[1] = points
 	o.roles:Click()
 	WOW.MenuClick("Caster damage")
 	check(ns.char.roles and ns.char.roles.C and not ns.char.roles.P and not ns.char.roles.T, "from my talents: only the role clicked")
 	eq(o.roles.text, "Caster damage", "roles shown")
+	eq(o.spec.text, "", "roles by hand: no spec")
 	local function ClickRole(label)
 		o.roles:Click()
 		for _, e in ipairs(WOW.lastMenu.entries) do

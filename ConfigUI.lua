@@ -571,6 +571,16 @@ local ROLE_TREES = {
 local SPEC_TREE = { Balance = 1, ["Feral bear"] = 2, ["Feral cat"] = 2, Holy = 1, Retribution = 3,
 	Elemental = 1, Enhancement = 2, Restoration = 3 }
 
+-- The icon and name of the character's main talent tree, "" without talents.
+function ConfigUI.SpecText()
+	local tree, name = ns.Context.TopTree()
+	local _, class = ns.ClassInfo()
+	local icon = tree and TREE_ICONS[class] and TREE_ICONS[class][tree]
+	if not icon then return name or "" end
+	if not name or name == "" then name = TreeLabel(class, tree) end
+	return "|TInterface\\Icons\\" .. icon .. ICON_CROP .. name
+end
+
 -- The icons of the specs a WoWSims setup is for: one per talent tree.
 function ConfigUI.SimIcons(sim)
 	local trees
@@ -3115,6 +3125,8 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Sep(L["Consumables offered"])
 	o.roles = W.DropButton(s.panel, DROP_W, RolesMenu)
 	s:Row(L["For the roles"], o.roles)
+	o.spec = W.Text(s.panel, "GameFontHighlightSmall") -- the spec "My talents" follows
+	o.spec:SetPoint("LEFT", o.roles, "RIGHT", 8, 0)
 	o.showAll = s:Check(W.Check(s.panel, L["Show all consumables (every class, role, rank and level)"], function(checked)
 		ns.char.showAll = checked or nil
 		ConfigUI.RefreshSettings()
@@ -3315,6 +3327,7 @@ function ConfigUI.RefreshSettings()
 	local roles = ns.Catalog.ActiveRoles()
 	for _, r in ipairs(ns.Catalog.ROLES) do if roles[r.key] then names[#names + 1] = r.label end end
 	o.roles:SetText(ns.char.roles == nil and L["My talents"] or (#names > 0 and table.concat(names, ", ") or L["nothing"]))
+	o.spec:SetText(ns.char.roles == nil and ConfigUI.SpecText() or "")
 	o.showAll:SetChecked(ns.char.showAll)
 	o.minimap:SetChecked(not (ns.settings.minimap and ns.settings.minimap.hide))
 	o.lower:SetChecked(ns.char.allLevels)
