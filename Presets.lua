@@ -309,6 +309,38 @@ local function Merge(members)
 	return sim
 end
 
+-- The hands of a setup's picks ({ id, slot }): a stone or an oil set up for
+-- one hand only, or the same one for both, is one pick on "auto" (the weapons
+-- in hand decide). With another enchant on the other hand, and for the
+-- poisons and imbues, the hands are kept.
+function Presets.AutoHands(picks)
+	local hands = { mh = {}, oh = {} }
+	for _, pick in ipairs(picks) do
+		if hands[pick[2]] then hands[pick[2]][pick[1]] = true end
+	end
+	local out, done = {}, {}
+	for _, pick in ipairs(picks) do
+		local id, slot = pick[1], pick[2]
+		local c = ns.Catalog.Get(id)
+		local other = hands[slot] and hands[slot == "mh" and "oh" or "mh"]
+		if other and c and c.k == "weapon" and (other[id] or next(other) == nil) then
+			if not done[id] then done[id] = true; out[#out + 1] = { id, "auto" } end
+		else
+			out[#out + 1] = pick
+		end
+	end
+	return out
+end
+
+-- Whether a preset has a stone or an oil on a set hand (none: the main one).
+local function HasFixedHand(p)
+	for _, e in ipairs(p.items) do
+		local c = ns.Catalog.Get(e.id)
+		if c and c.k == "weapon" and e.slot ~= "auto" then return true end
+	end
+	return false
+end
+
 function Presets.ImportWowSims(p, sim)
 	local added = 0
 	local picks = {}
@@ -318,6 +350,8 @@ function Presets.ImportWowSims(p, sim)
 		local id = sim.stones and Presets.FitStone(slot, sim.stones[slot])
 		if id then picks[#picks + 1] = { id, slot } end
 	end
+	-- a preset that already sets its hands: "auto" would meet them
+	if not HasFixedHand(p) then picks = Presets.AutoHands(picks) end
 	for _, pick in ipairs(picks) do
 		local id, slot = pick[1], pick[2]
 		local exists = ns.Catalog.IsHealthstone(id) -- the Raid buffs tab's

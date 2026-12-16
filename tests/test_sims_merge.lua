@@ -41,9 +41,9 @@ function RUN()
 	local p = ns.Presets.New("Fury")
 	weapons = { [16] = 1 }
 	ns.Presets.ImportWowSims(p, fury)
-	local mh
-	for _, e in ipairs(p.items) do if e.slot == "mh" then mh = e.id end end
-	eq(mh, SHARP, "imported: the stone for the sword")
+	local stone
+	for _, e in ipairs(p.items) do if e.slot == "auto" then stone = e.id end end
+	eq(stone, SHARP, "imported: the stone for the sword, on auto")
 	ns.Commands.Run("sims list warrior")
 	check(chatContains("WARRIOR") and chatContains("MH: "), "/prep sims shows the merged setups and their stones")
 end

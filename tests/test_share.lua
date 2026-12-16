@@ -86,7 +86,7 @@ function RUN_WOWSIMS()
 	eq(data.class, "DRUID", "its class")
 	local ids = {}
 	for _, e in ipairs(data.items) do ids[#ids + 1] = e.id .. (e.slot or "") end
-	eq(table.concat(ids, ","), "13511,21023,12404mh,13452,9187,13442", "the chosen consumables, in order, not the lists of every potion nor the swap")
+	eq(table.concat(ids, ","), "13511,21023,12404auto,13452,9187,13442", "the chosen consumables, in order, not the lists of every potion nor the swap")
 	check(data.unknown[1] == 999999, "an unknown item left out")
 	local p = ns.Share.Import(data)
 	check(p.items[1].want and p.items[1].want > 0, "a count to keep set")

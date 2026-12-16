@@ -99,12 +99,12 @@ function Share.DecodeWowSims(text)
 	local name = "WoWSims"
 	if class then name = name .. " " .. (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class] or class:sub(1, 1) .. class:sub(2):lower()) end
 	local data = { name = name, class = class, auto = true, cond = {}, items = {}, unknown = {}, fromWowSims = true }
-	local seen = {}
+	local seen, picks = {}, {}
 	local function add(id, slot)
 		id = tonumber(id)
 		if not id or id == 0 or seen[id .. (slot or "")] or ns.Catalog.IsHealthstone(id) then return end
 		seen[id .. (slot or "")] = true
-		if Known(id) then data.items[#data.items + 1] = { id = id, slot = slot } else data.unknown[#data.unknown + 1] = id end
+		picks[#picks + 1] = { id, slot }
 	end
 	-- in the export's order
 	for key, value in body:gmatch('"(%w+)"%s*:%s*([^,}]+)') do
@@ -118,6 +118,11 @@ function Share.DecodeWowSims(text)
 				add(value:match("%d+"), field ~= true and field or nil)
 			end
 		end
+	end
+	-- the hands chosen with the unknown items too: one is still on its hand
+	for _, pick in ipairs(ns.Presets.AutoHands(picks)) do
+		local id = pick[1]
+		if Known(id) then data.items[#data.items + 1] = { id = id, slot = pick[2] } else data.unknown[#data.unknown + 1] = id end
 	end
 	if #data.items == 0 and #data.unknown == 0 then return nil, L["this WoWSims export has no consumables set"] end
 	return data
