@@ -244,12 +244,15 @@ local function AuctionatorVendorPrice(id)
 end
 
 -- What vendors sell, even before their price is noted: the vials, the
--- cooking spices, the water and milk (never short in "what you can make",
+-- cooking spices, the water, milk and juices (never short in "what you can make",
 -- never searched at the auction house, where some sell them dearer). The
--- vials and Soothing Spices with their list price (before a reputation
--- discount), used until the vendor's is noted.
+-- numbers: the list price (before a reputation discount), used until the
+-- vendor's is noted. Only what is sold without a stock limit: not Volatile
+-- Rum (9260), a few at a time in Dire Maul.
 local VENDOR_SOLD = { [3371] = 4, [3372] = 40, [8925] = 500, [18256] = 6000, [3713] = 160,
-	[2678] = true, [2692] = true, [159] = true, [1179] = true, [4536] = true, [2596] = true }
+	[2678] = true, [2692] = true, [159] = true, [1179] = true, [4536] = true, [2596] = true,
+	[1205] = 100, [1708] = 200, [1645] = 400, [8766] = 800, -- Melon Juice, Sweet Nectar, Moonberry Juice, Morning Glory Dew
+	[2894] = 50, [17194] = 2, [17196] = 50 } -- Rhapsody Malt, Holiday Spices, Holiday Spirits (Winter Veil)
 
 -- One item's price (copper): the vendor's when known, else the auction
 -- house's; second value: where it comes from ("vendor", "auction").

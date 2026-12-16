@@ -91,6 +91,29 @@ function RUN()
 	vendor[8925] = 450
 	eq(A.UnitPrice(8925), 450, "the vendor's noted price first (a reputation discount)")
 
+	-- the vendors' drinks and Winter Veil goods, not yet seen at a vendor and
+	-- none owned: never what runs out, never searched, at their list price
+	for _, v in ipairs({ { 1205, 100, 249867, 3357 }, { 1708, 200, 249868, 3818 }, { 1645, 400, 249869, 8838 }, { 8766, 800, 249870, 13465 },
+		{ 2894, 50, 2888, 2886 }, { 17194, 2, 17197, 6889 }, { 17196, 50, 17198, 6889 } }) do
+		local id, list, dish, other = v[1], v[2], v[3], v[4]
+		have[other], ah[id] = 10, 9000
+		local recipe, per = ns.RECIPES[dish][2], nil
+		for i = 1, #recipe, 2 do if recipe[i] == other then per = recipe[i + 1] end end
+		local n, limit = C.CanMake(dish)
+		eq(n, 10 / per, "item " .. id .. ": does not limit"); eq(limit, other, "item " .. id .. ": the other reagent runs out")
+		p, source = A.UnitPrice(id)
+		eq(p, list, "item " .. id .. ": its list price"); eq(source, "vendor", "item " .. id .. ": a vendor's")
+		for _, b in ipairs(C.Plan(dish, 20).shopping) do
+			if b.id == id then check(b.vendor, "item " .. id .. ": bought at a vendor") end
+		end
+		have[other], ah[id] = nil, nil
+	end
+	-- Volatile Rum: a limited stock in Dire Maul, it does run out
+	have[4625] = 10
+	local n, limit = C.CanMake(9061)
+	eq(n, 0, "no rum, no Goblin Rocket Fuel"); eq(limit, 9260, "the rum runs out")
+	have[4625] = nil
+
 	-- the Crystal Charge: a quest's hand-in, 10 red and 10 yellow crystals for 6
 	local CHARGE, RED, YELLOW = 11566, 11186, 11188
 	local r = ns.RECIPES[CHARGE]
