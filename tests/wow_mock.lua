@@ -25,7 +25,8 @@ local S = WOW.state
 
 function WOW.Fire(event, ...)
 	for _, f in ipairs(WOW.frames) do
-		if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
+		local on = f.events[event] -- true, or the only unit it is registered for
+		if on and (on == true or on == (...)) and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
 	end
 end
 function WOW.Advance(seconds)
@@ -165,6 +166,7 @@ local FrameMT = { __index = function(t, k) if type(k) == "string" and k:match("^
 local function NewObject(kind, name, parent)
 	local f = setmetatable({ kind = kind, events = {}, scripts = {}, shown = true, checked = false, enabled = true, parent = parent }, FrameMT)
 	function f:RegisterEvent(e) self.events[e] = true end
+	function f:RegisterUnitEvent(e, unit) self.events[e] = unit end
 	function f:UnregisterEvent(e) self.events[e] = nil end
 	function f:SetScript(k, fn) self.scripts[k] = fn end
 	function f:GetScript(k) return self.scripts[k] end

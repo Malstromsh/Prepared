@@ -157,6 +157,34 @@ frame:SetScript("OnEvent", function(_, event, ...)
 	end
 end)
 
+-- The same for the unit events, of the player only: the game sends them for
+-- every unit in sight (forty auras and casts at a time in a raid), it then
+-- leaves the others out itself. A frame of its own: an event is registered
+-- for every unit or for some, not both, on one frame.
+local playerFrame = CreateFrame("Frame")
+ns.playerFrame = playerFrame
+local playerHandlers = {}
+
+function ns.OnPlayer(event, fn)
+	if not playerHandlers[event] then
+		if not (playerFrame.RegisterUnitEvent and pcall(playerFrame.RegisterUnitEvent, playerFrame, event, "player"))
+			and not pcall(playerFrame.RegisterEvent, playerFrame, event) then
+			return false
+		end
+		playerHandlers[event] = {}
+	end
+	table.insert(playerHandlers[event], fn)
+	return true
+end
+
+playerFrame:SetScript("OnEvent", function(_, event, unit, ...)
+	local list = unit == "player" and playerHandlers[event]
+	if not list then return end
+	for i = 1, #list do
+		ns.SafeCall(event, list[i], event, unit, ...)
+	end
+end)
+
 -- Coalesces bursts of calls into one, delay seconds after the first.
 function ns.Debounce(delay, fn, label)
 	local pending = false

@@ -1097,7 +1097,7 @@ end
 -- the rest of the button a moment later.
 function Rebuff.UpdateCooldown()
 	local b = Rebuff.button
-	if not (b and b.cooldown) then return end
+	if not (b and b.cooldown) or ns.InCombat() then return end -- hidden in a fight, drawn again after it
 	local start, duration = CastTimes()
 	if not start and b.shownEating then
 		local snap = ns.Tracker.snapshot
@@ -1118,25 +1118,26 @@ function Rebuff.OnLogin()
 	_G.BINDING_NAME_SHCONSUMS_LIGHT = L["Light mode on or off"]
 	Rebuff.Create()
 	Rebuff.Refresh()
-	local refresh = ns.Debounce(0.2, Rebuff.Refresh, "rebuff button")
+	local soon = ns.Debounce(0.2, Rebuff.Refresh, "rebuff button")
+	local function refresh() if not ns.InCombat() then soon() end end
 	-- the lock first, at once: a short meal's aura must not be missed
 	ns.Tracker.Listen(function() Rebuff.MealLocked() end)
 	ns.Tracker.Listen(refresh)
 	ns.Presets.Listen(refresh)
 	ns.Stock.Listen(refresh)
-	ns.On("PLAYER_REGEN_ENABLED", refresh)
+	ns.On("PLAYER_REGEN_ENABLED", soon)
 	-- the tracker may have grown in combat (a buff due): its place again
 	ns.On("PLAYER_REGEN_ENABLED", function() Rebuff.Place() end)
 	ns.On("BAG_UPDATE_COOLDOWN", function() Rebuff.UpdateCooldown(); refresh() end)
 	for _, event in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED",
 		"UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_DELAYED" }) do
-		ns.On(event, function(_, unit) if unit == "player" then Rebuff.UpdateCooldown() end end)
+		ns.OnPlayer(event, Rebuff.UpdateCooldown)
 	end
 	-- the meal pressed did not happen: the game refused its use (nothing left
 	-- the bags), the character moved, or a fight came in between
-	ns.On("UNIT_SPELLCAST_FAILED", function(_, unit, _, spellID)
+	ns.OnPlayer("UNIT_SPELLCAST_FAILED", function(_, _, _, spellID)
 		local lock = Rebuff.mealLock
-		if not lock or unit ~= "player" or ns.InCombat() then return end
+		if not lock or ns.InCombat() then return end
 		spellID = tonumber(ns.Public(spellID))
 		if spellID and spellID == ns.Tracker.ItemUseSpell(lock.id) and ns.Stock.Bags(lock.id) >= lock.bags then
 			Rebuff.mealLock = nil

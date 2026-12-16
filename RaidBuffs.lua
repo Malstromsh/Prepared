@@ -377,8 +377,8 @@ function RaidBuffs.OnLogin()
 	local members = ns.Debounce(1, function()
 		if not ns.InCombat() and MembersChanged() then ns.Tracker.Changed() end
 	end, "group members read")
-	ns.On("UNIT_AURA", function(_, unit)
-		if unit ~= "player" then return end
+	-- the buffs on the player only: what the others have is never read
+	ns.OnPlayer("UNIT_AURA", function()
 		if ns.InCombat() then RaidBuffs.Probe() end
 		onAura()
 	end)
