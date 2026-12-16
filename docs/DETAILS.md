@@ -99,7 +99,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   the one used first, the "Manual" ones are pale at the end. In light mode (the switch on its left, the
   tracker's own, here for the preset edited, active or not), what
   it skips is greyed in its place, what is marked Light has a teal border. On the active preset, those it skips while the character
-  moves are pale. A long row scrolls with the mouse wheel. Open or closed, it stays so from one session to the next.
+  moves are pale. A long row scrolls with the mouse wheel or the bar under it. Open or closed, it stays so from one session to the next.
 - **Light mode**: the "Light" pill on a consumable's line in the editor (shown under the mouse, always once
   marked) marks it; the preset then has a second mode (a feather in the tracker's header, a key set in the Settings
   tab or Key Bindings > AddOns, or `/prep light`) where the rebuff button

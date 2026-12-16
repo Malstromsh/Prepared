@@ -18,7 +18,8 @@ ns.OrderUI = OrderUI
 local ICON, GAP = 28, 2 -- an icon, between two of them
 local PAD_X, PAD = 16, 8 -- inside the drawer's edges: left and right, top and bottom
 local STEP_W, STEP_GAP, MANUAL_W, MANUAL_GAP = 1, 5, 2, 8 -- the separators, the room on each side
-local SWITCH_GAP = 12 -- on each side of the line after the mode's switch
+local SWITCH_X, SWITCH_GAP = 8, 6 -- the mode's switch: left of it, on each side of the line after it
+local BAR_H, THUMB_MIN = 6, 16 -- the scroll bar, in the bottom margin (3 drawn, as the tracker's)
 local WHEEL = 2 * (ICON + GAP) -- pixels a notch of the mouse wheel
 local PALE, MUTED = 0.35, 0.45
 local TAB_W, TAB_H = 28, 16 -- the button that opens it
@@ -137,6 +138,49 @@ local function CreateFade(d, side)
 	return fade
 end
 
+-- The scroll bar under the row, as the tracker's: its thumb as wide as the part
+-- shown. A click on the bar goes there, the thumb drags.
+local function CreateBar(d)
+	local bar = CreateFrame("Button", nil, d)
+	bar:SetHeight(BAR_H)
+	bar:SetPoint("TOPLEFT", d.scroll, "BOTTOMLEFT", 0, -1)
+	bar:SetPoint("TOPRIGHT", d.scroll, "BOTTOMRIGHT", 0, -1)
+	bar.track = bar:CreateTexture(nil, "BACKGROUND")
+	bar.track:SetHeight(3)
+	bar.track:SetPoint("LEFT")
+	bar.track:SetPoint("RIGHT")
+	bar.track:SetColorTexture(1, 1, 1, 0.12)
+	bar.thumb = bar:CreateTexture(nil, "ARTWORK")
+	bar.thumb:SetHeight(3)
+	bar.thumb:SetColorTexture(1, 0.82, 0, 0.8)
+	-- the pointer from the bar's left, in its own scale
+	local function Pointer()
+		local left = tonumber(bar:GetLeft())
+		return left and GetCursorPosition() / (tonumber(bar:GetEffectiveScale()) or 1) - left
+	end
+	local function Follow()
+		local x, free = Pointer(), d.room - (bar.thumbW or 0)
+		if not x or free <= 0 then return end
+		local at = math.max(0, math.min(1, (x - bar.grab) / free)) * d.hidden
+		d.scroll.scrollTarget = at -- the wheel's own move ends there
+		d.scroll:SetHorizontalScroll(at)
+	end
+	local function Stop() bar:SetScript("OnUpdate", nil) end
+	bar:SetScript("OnMouseDown", function(self, button)
+		local x = button == "LeftButton" and Pointer()
+		if not x then return end
+		-- held where it was taken; elsewhere on the bar, by its middle
+		local inside = x - self.thumbX
+		self.grab = inside >= 0 and inside <= self.thumbW and inside or self.thumbW / 2
+		Follow()
+		self:SetScript("OnUpdate", Follow)
+	end)
+	bar:SetScript("OnMouseUp", Stop)
+	bar:SetScript("OnHide", Stop)
+	bar:Hide()
+	return bar
+end
+
 local function CreateDrawer(f)
 	local d = CreateFrame("Frame", "PreparedOrder", f.presetsPage)
 	OrderUI.drawer = d
@@ -170,7 +214,7 @@ local function CreateDrawer(f)
 	-- the preset's mode, as on the tracker, then a line: apart from the icons,
 	-- it does not scroll with them
 	d.lightBtn = W.LightSwitch(d, 20, function() return OrderUI.preset end)
-	d.lightBtn:SetPoint("LEFT", d, "LEFT", PAD_X, 0)
+	d.lightBtn:SetPoint("LEFT", d, "LEFT", SWITCH_X, 0)
 	d.switchLine = d:CreateTexture(nil, "ARTWORK")
 	d.switchLine:SetSize(1, ICON + 2 * PAD) -- from edge to edge
 	d.switchLine:SetPoint("LEFT", d.lightBtn, "RIGHT", SWITCH_GAP, 0)
@@ -179,11 +223,12 @@ local function CreateDrawer(f)
 	W.SmoothScroll(d.scroll, WHEEL, true)
 	-- the wheel anywhere on the drawer
 	d:SetScript("OnMouseWheel", function(_, delta) d.scroll:GetScript("OnMouseWheel")(d.scroll, delta) end)
-	d.scroll:SetScript("OnHorizontalScroll", function() OrderUI.DrawFades() end)
+	d.scroll:SetScript("OnHorizontalScroll", function() OrderUI.DrawScroll() end)
 	d.content = CreateFrame("Frame", nil, d.scroll)
 	d.content:SetSize(1, ICON)
 	d.scroll:SetScrollChild(d.content)
 	d.fadeLeft, d.fadeRight = CreateFade(d, "LEFT"), CreateFade(d, "RIGHT")
+	d.bar = CreateBar(d)
 	for _, kind in ipairs(KINDS) do d[kind] = { used = 0 } end
 	d.none = W.Text(d.content, "GameFontDisableSmall", L["Nothing here for the rebuff button to use."])
 	d.none:SetPoint("LEFT", d.content, "TOPLEFT", 0, -ICON / 2)
@@ -282,7 +327,7 @@ function OrderUI.Layout()
 	d.switchLine:SetShown(hasLight)
 	if hasLight then
 		d.lightBtn:Draw()
-		left = left + d.lightBtn:GetWidth() + 2 * SWITCH_GAP + 1
+		left = SWITCH_X + d.lightBtn:GetWidth() + 2 * SWITCH_GAP + 1
 	end
 	d.scroll:ClearAllPoints()
 	d.scroll:SetPoint("TOPLEFT", d, "TOPLEFT", left, -PAD)
@@ -290,18 +335,26 @@ function OrderUI.Layout()
 	local room = (tonumber(ns.ConfigUI.frame.footer:GetWidth()) or ns.ConfigUI.WIDTH - 8) - left - PAD_X
 	local width = math.max(1, DrawRow(d))
 	d.content:SetSize(width, ICON)
-	d.hidden = math.max(0, width - room) -- what the row has past the drawer
+	d.room, d.hidden = room, math.max(0, width - room) -- what shows of the row, what it has past that
 	d.scroll.scrollTarget = nil
 	d.scroll:SetHorizontalScroll(math.min(tonumber(d.scroll:GetHorizontalScroll()) or 0, d.hidden))
-	OrderUI.DrawFades()
+	OrderUI.DrawScroll()
 	OrderUI.Mark()
 end
 
-function OrderUI.DrawFades()
+-- Where the row is: the fades of its sides, the bar's thumb.
+function OrderUI.DrawScroll()
 	local d = OrderUI.drawer
 	local at = tonumber(d.scroll:GetHorizontalScroll()) or 0
 	d.fadeLeft:SetShown(at > 0.5)
 	d.fadeRight:SetShown(at < (d.hidden or 0) - 0.5)
+	local bar, scrolls = d.bar, (d.hidden or 0) > 0
+	bar:SetShown(scrolls)
+	if not scrolls then return end
+	bar.thumbW = math.max(THUMB_MIN, d.room * d.room / (d.room + d.hidden))
+	bar.thumbX = (d.room - bar.thumbW) * math.min(1, at / d.hidden)
+	bar.thumb:SetWidth(bar.thumbW)
+	bar.thumb:SetPoint("LEFT", bar, "LEFT", bar.thumbX, 0)
 end
 
 -- On the active preset, those the button skips on the move pale. Called by the

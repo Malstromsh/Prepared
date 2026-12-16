@@ -187,8 +187,8 @@ function RUN()
 	local sw, tr = d.lightBtn, ns.TrackerUI.frame.lightBtn
 	ns.settings.placement = "float"; ns.TrackerUI.Place(); ns.Look().onlyDue = false; ns.TrackerUI.Refresh()
 	check(sw:IsShown() and sw.icon:IsShown() and not sw.text:IsShown(), "the switch: a feather in normal mode")
-	check(sw.points.LEFT[2] == d and sw.points.LEFT[4] == 16 and sw.points.LEFT[5] == 0, "on the left, centred")
-	check(d.switchLine:IsShown() and d.switchLine.points.LEFT[2] == sw and d.scroll.points.TOPLEFT[4] == 16 + sw:GetWidth() + 25, "then a line, then the icons")
+	check(sw.points.LEFT[2] == d and sw.points.LEFT[4] == 8 and sw.points.LEFT[5] == 0, "on the left, centred")
+	check(d.switchLine:IsShown() and d.switchLine.points.LEFT[2] == sw and d.scroll.points.TOPLEFT[4] == 8 + sw:GetWidth() + 13, "then a line, then the icons")
 	local swWidth, swRow = sw:GetWidth(), d.scroll.points.TOPLEFT[4]
 	sw:Click()
 	check(P.LightMode(p) and ns.char.lightMode[p.id], "a click in the drawer: the preset's real mode")
@@ -257,11 +257,12 @@ function RUN()
 	eq(height, 28 + 16, "one row")
 	local view = 480
 	local at = 0
-	d.scroll.SetHorizontalScroll = function(_, v) at = v; O.DrawFades() end
+	d.scroll.SetHorizontalScroll = function(_, v) at = v; O.DrawScroll() end
 	d.scroll.GetHorizontalScroll = function() return at end
 	d.scroll.GetHorizontalScrollRange = function() return math.max(0, d.content:GetWidth() - view) end
 	O.Layout()
 	check(not d.fadeLeft:IsShown() and not d.fadeRight:IsShown(), "it fits: nothing past its sides")
+	check(not d.bar:IsShown(), "no bar")
 	f.footer.GetWidth = function() return view + 32 end
 	view = 120; O.Layout()
 	eq(d:GetHeight(), height, "too long: the same height")
@@ -278,6 +279,22 @@ function RUN()
 	for _ = 1, 10 do Wheel(-1) end
 	eq(at, d.content:GetWidth() - view, "no further than the last one")
 	check(d.fadeLeft:IsShown() and not d.fadeRight:IsShown(), "more on the left only")
+	-- the bar: its thumb as wide as the part shown, at the end; clicked, dragged
+	local bar, total = d.bar, d.content:GetWidth()
+	check(bar:IsShown() and math.abs(bar.thumb:GetWidth() - view * view / total) < 0.01, "a bar, its thumb as wide as the part shown")
+	check(math.abs(bar.thumb.points.LEFT[4] + bar.thumb:GetWidth() - view) < 0.01, "at its end")
+	eq(d:GetHeight(), height, "the drawer no taller")
+	bar.GetLeft = function() return 100 end
+	bar.GetEffectiveScale = function() return 2 end
+	WOW.cursorX = (100 + view / 2) * 2
+	bar.scripts.OnMouseDown(bar, "LeftButton")
+	check(math.abs(at - (total - view) / 2) < 0.01, "a click in the middle: the middle of the row")
+	WOW.cursorX = 100 * 2 - 500
+	bar.scripts.OnUpdate(bar)
+	eq(at, 0, "dragged past the left: its start")
+	bar.scripts.OnMouseUp(bar)
+	check(bar.scripts.OnUpdate == nil, "released: no work")
+	for _ = 1, 10 do Wheel(-1) end
 	Wheel(1)
 	check(at == d.content:GetWidth() - view - 60, "a notch up: back")
 	local before = at
