@@ -5,7 +5,7 @@
 --   size     : maximum players of the raid instance (10, 20, 40...), else nil
 --   places   : "inst:<instanceID>" inside an instance, else "map:<uiMapID>"
 --              for the zone and its parent zones
---   spec     : active talent set (1 or 2), nil when the client has no API
+--   spec     : active talent set (1 or 2), nil without dual spec
 -- Every change bumps Context.version and calls the listeners.
 local _, ns = ...
 local L = ns.L -- the client's language (Locales.lua)
@@ -35,20 +35,65 @@ Context.GROUPS = { { key = "solo", label = L["Solo"] }, { key = "party", label =
 Context.INSTANCE_KINDS = { { key = "world", label = L["Open world"] }, { key = "dungeon", label = L["Dungeon"] },
 	{ key = "raid", label = L["Raid instance"] }, { key = "pvp", label = L["Battleground"] }, { key = "arena", label = L["Arena"] } }
 Context.SIZES = { 5, 10, 20, 25, 40 }
-Context.SPECS = { { key = 1, label = L["Spec 1"] }, { key = 2, label = L["Spec 2"] } }
+-- The two talent sets, named as in the game's talent window.
+Context.SPECS = {
+	{ key = 1, label = DUAL_SPEC_PRIMARY or TALENT_SPEC_PRIMARY or L["Primary"] },
+	{ key = 2, label = DUAL_SPEC_SECONDARY or TALENT_SPEC_SECONDARY or L["Secondary"] },
+}
 
--- Dual spec: Forever has C_SpecializationInfo.GetActiveSpecGroup (no
--- GetActiveTalentGroup). Without it the condition is neither offered nor
--- applied.
-function Context.HasSpecs()
-	return C_SpecializationInfo ~= nil and type(C_SpecializationInfo.GetActiveSpecGroup) == "function"
+-- Dual spec: Forever has GetNumSpecGroups and C_SpecializationInfo's
+-- GetActiveSpecGroup (no GetNumTalentGroups / GetActiveTalentGroup). Bought
+-- at level 40: until then one set, and the spec conditions count as Both
+-- (Context.dualSpec false, Context.spec nil), as without the API.
+-- Returns dualSpec, spec; a value that cannot be read: the last one known.
+local function ReadSpecs()
+	local api = C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup
+	if not api or not GetNumSpecGroups then return false, nil end
+	local ok, count = pcall(GetNumSpecGroups)
+	count = ok and ns.Public(count) or nil
+	if type(count) ~= "number" then return Context.dualSpec, Context.spec end
+	if count < 2 then return false, nil end
+	local okSpec, spec = pcall(api)
+	spec = okSpec and ns.Public(spec) or nil
+	return true, (spec == 1 or spec == 2) and spec or Context.spec
 end
 
-local function ActiveSpec()
-	if not Context.HasSpecs() then return nil end
-	local ok, n = pcall(C_SpecializationInfo.GetActiveSpecGroup)
-	n = ok and ns.Public(n) or nil
-	return (n == 1 or n == 2) and n or nil
+-- Name of the tree holding the most points of a talent set (the first one on
+-- a tie), nil when the set is empty or cannot be read. Each set is a trait
+-- config of its own; the class's trees are the node groups of its one tree.
+local function TopTree(spec)
+	local config = C_SpecializationInfo.GetCombatConfigIDForSpecGroup(spec)
+	local info = config and C_Traits.GetConfigInfo(config)
+	local treeID = info and info.treeIDs and info.treeIDs[1]
+	if not treeID then return nil end
+	local trees, ids, spent = {}, {}, {}
+	for i, g in ipairs(C_Traits.GetGroupDisplayInfoByTreeID(treeID) or {}) do trees[i] = g end
+	table.sort(trees, function(a, b) return a.orderIndex < b.orderIndex end)
+	for i, g in ipairs(trees) do ids[i] = g.groupID end
+	for _, g in ipairs(C_Traits.GetGroupCurrencyInfo(config, ids) or {}) do
+		local currency = g.currencyInfos and g.currencyInfos[1]
+		spent[g.traitNodeGroupID] = currency and ns.Public(currency.spent)
+	end
+	local best, most = nil, 0
+	for _, g in ipairs(trees) do
+		local n = spent[g.groupID] or 0
+		if n > most then best, most = ns.Public(g.displayName), n end
+	end
+	return best ~= "" and best or nil
+end
+
+-- "Primary (Balance)", or "Primary" for an empty set.
+function Context.SpecLabel(spec)
+	local label = Context.SPECS[spec].label
+	if not (C_Traits and C_SpecializationInfo and C_SpecializationInfo.GetCombatConfigIDForSpecGroup) then return label end
+	local ok, tree = pcall(TopTree, spec)
+	return ok and tree and ("%s (%s)"):format(label, tree) or label
+end
+
+-- The talent set a condition asks for (1 or 2), nil for both.
+function Context.CondSpec(cond)
+	local set = cond and cond.spec
+	return set and (set[1] and 1 or set[2] and 2) or nil
 end
 
 local listeners = {}
@@ -129,17 +174,20 @@ function Context.Update()
 		end
 	end
 	Context.primary = primary
-	-- the talents change out of combat only: a change seen during a fight
-	-- (the switch just before it) waits for its end
-	local spec = Context.spec
-	if spec == nil or not ns.InCombat() then
-		spec = ActiveSpec() or spec
-		Context.specPending = nil
+	-- the talent sets are read out of combat only (at login whatever happens,
+	-- then again after the fight): a change seen during a fight waits for its end
+	local dual, spec = Context.dualSpec, Context.spec
+	local fight = ns.InCombat()
+	if not fight or dual == nil then
+		dual, spec = ReadSpecs()
+		Context.specPending = fight or nil
 	end
-	if group == Context.group and instance == Context.instance and size == Context.size and spec == Context.spec and SameSet(places, Context.places) then
+	if group == Context.group and instance == Context.instance and size == Context.size and spec == Context.spec
+		and dual == Context.dualSpec and SameSet(places, Context.places) then
 		return
 	end
-	Context.group, Context.instance, Context.size, Context.places, Context.spec = group, instance, size, places, spec
+	Context.group, Context.instance, Context.size, Context.places = group, instance, size, places
+	Context.dualSpec, Context.spec = dual, spec
 	Changed()
 end
 
@@ -173,8 +221,8 @@ end
 -- Conditions: { group = set, instance = set, size = set, places = set,
 -- spec = set }.
 -- Every condition set must contain the current value (an absent or empty set
--- matches anything); within a set any value matches. An unknown spec (no API)
--- does not hold a preset back.
+-- matches anything); within a set any value matches. Without dual spec the
+-- spec asked counts for nothing: it holds no preset back and is not described.
 -------------------------------------------------------------------------------
 local function IsEmpty(t) return not t or next(t) == nil end
 
@@ -195,7 +243,7 @@ end
 
 function Context.IsAny(cond)
 	return not cond or (IsEmpty(cond.group) and IsEmpty(cond.instance) and IsEmpty(cond.size) and IsEmpty(cond.places)
-		and IsEmpty(cond.spec))
+		and not (Context.dualSpec and Context.CondSpec(cond)))
 end
 
 -- Short text of a condition, for the preset list and the tracker title.
@@ -220,7 +268,8 @@ function Context.DescribeCond(cond)
 		table.sort(names)
 		parts[#parts + 1] = table.concat(names, "/")
 	end
-	if not IsEmpty(cond.spec) then parts[#parts + 1] = labels(cond.spec, Context.SPECS) end
+	local spec = Context.dualSpec and Context.CondSpec(cond)
+	if spec then parts[#parts + 1] = Context.SpecLabel(spec) end
 	return table.concat(parts, ", ")
 end
 
@@ -231,7 +280,13 @@ function Context.OnLogin()
 		"GROUP_ROSTER_UPDATE", "RAID_INSTANCE_WELCOME" }) do
 		ns.On(e, update)
 	end
-	ns.On("ACTIVE_TALENT_GROUP_CHANGED", function() Context.specPending = true; update() end)
+	-- the active set changed, or the second one bought
+	local function specs()
+		Context.specPending = true
+		if not ns.InCombat() then update() end
+	end
+	ns.On("ACTIVE_TALENT_GROUP_CHANGED", specs)
+	ns.On("PLAYER_TALENT_UPDATE", specs)
 	ns.On("PLAYER_REGEN_ENABLED", function() if Context.specPending then update() end end)
 end
 ns.RegisterModule(Context)

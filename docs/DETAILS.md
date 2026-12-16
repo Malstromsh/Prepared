@@ -9,7 +9,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   preset: its icon (chosen, or its first consumable's; also on the tracker), its name (click: the
   class's presets: switch, new, rename, duplicate, order, delete), its mode (Auto / Off / Forced),
   its state and its activation conditions (click: edit). With Auto, a preset activates by itself
-  when its conditions match (group type, instance type, raid size, places, talent spec: both, 1 or 2); the first matching
+  when its conditions match (group type, instance type, raid size, places, talent spec with dual spec: both, primary or secondary); the first matching
   preset in the list wins. Off: only when forced. Forced: everywhere (`/cons force <name>`,
   `/cons auto`). Shared with (in the presets menu): all characters of the class (default), only
   this character, or all characters (a consumable of another class is left out on the others).

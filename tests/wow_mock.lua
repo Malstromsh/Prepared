@@ -12,7 +12,8 @@ WOW = {
 		weapon = {},  -- mh/oh = { left = ms, id = enchantID }
 		secretAuras = false,
 		talents = { 0, 31, 0 },
-		spec = 1, -- active talent set (dual spec)
+		specs = 1, spec = 1, -- talent sets owned (2: dual spec bought), the active one
+		specPoints = { { 0, 31, 0 }, { 0, 0, 0 } }, -- points per tree of each set
 	},
 	maps = {
 		[947] = { "Azeroth", 1, 0 }, [1415] = { "Eastern Kingdoms", 2, 947 }, [1427] = { "Searing Gorge", 3, 1415 },
@@ -80,7 +81,26 @@ function GetBindingKey(command)
 end
 function GetCurrentBindingSet() return 2 end
 function SaveBindings() WOW.bindingsSaved = WOW.bindingsSaved + 1 end
-C_SpecializationInfo = { GetActiveSpecGroup = function() return S.spec end }
+function GetNumSpecGroups() return S.specs end
+C_SpecializationInfo = {
+	GetActiveSpecGroup = function() return S.spec end,
+	GetCombatConfigIDForSpecGroup = function(spec) if S.specPoints[spec] then return 100 + spec end end,
+}
+-- one trait tree, the class's three trees as its node groups (not in order)
+C_Traits = {
+	GetConfigInfo = function(config) return { ID = config, treeIDs = { 7 } } end,
+	GetGroupDisplayInfoByTreeID = function()
+		return { { groupID = 73, orderIndex = 3, displayName = "Restoration" }, { groupID = 71, orderIndex = 1, displayName = "Balance" },
+			{ groupID = 72, orderIndex = 2, displayName = "Feral Combat" } }
+	end,
+	GetGroupCurrencyInfo = function(config, ids)
+		local out = {}
+		for i, id in ipairs(ids) do
+			out[i] = { traitNodeGroupID = id, currencyInfos = { { spent = S.specPoints[config - 100][id - 70] } } }
+		end
+		return out
+	end,
+}
 function GetNumTalentTabs() return #S.talents end
 function GetTalentTabInfo(i) return i * 100, "Tree" .. i, "", 0, S.talents[i] end
 function GetRealZoneText(id) return nil end

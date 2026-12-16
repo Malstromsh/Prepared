@@ -22,7 +22,7 @@
 - Craft or buy recipes updated after the herb cut: flasks at 20 + 6 herbs, one herb less in about twenty elixirs and potions.
 
 **Window and tracker**
-- Activation: a preset can be limited to one of your two talent specs (Both specs, Spec 1, Spec 2). Switch specs and the active preset follows.
+- Activation: with dual spec, a preset can be limited to your primary or secondary talents. Switch specs and the active preset follows.
 - Consumables missing from your bags are grouped in one line at the bottom of the tracker, "N out of stock"; its tooltip says what is left in your bank, mail or on your other characters. While preparing, or in a capital city with a preset set to Always, every line shows as before.
 - The counts in the tracker are hidden during a fight.
 - The layout follows the width of the text, whatever your font: names cut before the text on their right, Craft or buy columns measured, how a reagent is made on lines of its own.

@@ -106,6 +106,14 @@ local function PlacesMenu(_, root)
 	root:CreateButton(L["Anywhere (clear)"], function() p.cond.places = nil; CondChosen(p) end)
 end
 
+-- A preset set to a talent spec on a character without dual spec (shared, or
+-- not bought yet): the condition counts as Both, said in grey. Else nil.
+local function NoDualSpec(p)
+	local spec = ns.Context.CondSpec(p.cond)
+	if not spec or ns.Context.dualSpec then return nil end
+	return W.Color(GREY, ns.Context.SPECS[spec].label .. " · " .. L["no dual spec on this character"])
+end
+
 -- Dual spec: one choice of three (both: no condition).
 local function SpecMenu(_, root)
 	local p = Selected()
@@ -118,9 +126,9 @@ local function SpecMenu(_, root)
 		end, function() p.cond.spec = spec and { [spec] = true } or nil; CondChosen(p) end)
 	end
 	root:CreateTitle(L["Talent spec"])
-	radio(L["Both specs"])
+	radio(L["Both"])
 	for _, e in ipairs(ns.Context.SPECS) do
-		radio(e.label .. (e.key == ns.Context.spec and W.Color(GREY, L["  (active)"]) or ""), e.key)
+		radio(ns.Context.SpecLabel(e.key) .. (e.key == ns.Context.spec and W.Color(GREY, L["  (active)"]) or ""), e.key)
 	end
 end
 
@@ -129,6 +137,7 @@ end
 local function ActivationMenu(owner, root)
 	local p = Selected()
 	if not p then return end
+	if not ns.InCombat() then ns.Context.Update() end -- dual spec just bought
 	-- where the character is, and whether this preset matches it
 	root:CreateTitle(L["Here: %s"]:format(ns.Context.DescribeHere()))
 	local matches = ns.Context.Matches(p.cond)
@@ -147,7 +156,9 @@ local function ActivationMenu(owner, root)
 	CondMenu("size", SizeEntries(), L["Raid size"])(owner, size)
 	local places = root:CreateButton(L["Places"])
 	PlacesMenu(owner, places)
-	if ns.Context.HasSpecs() then SpecMenu(owner, root:CreateButton(L["Talent spec"])) end
+	if ns.Context.dualSpec then SpecMenu(owner, root:CreateButton(L["Talent spec"])) end
+	local noDual = NoDualSpec(p)
+	if noDual then root:CreateTitle(noDual) end
 	root:CreateDivider()
 	root:CreateButton(L["Anywhere (clear every condition)"], function() p.cond = {}; CondChosen(p) end)
 end
@@ -2138,6 +2149,9 @@ function ConfigUI.Create()
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
 		GameTooltip:SetText(L["Activation"])
 		GameTooltip:AddLine(L["Where it activates by itself, with Auto: group, instance, raid size, places. The first preset in the list that matches wins."], 1, 1, 1, true)
+		local p = Selected()
+		local noDual = p and NoDualSpec(p)
+		if noDual then GameTooltip:AddLine(noDual, 1, 1, 1, true) end
 		GameTooltip:Show()
 	end)
 	f.activation:HookScript("OnLeave", function() GameTooltip:Hide() end)
@@ -2531,9 +2545,10 @@ end
 
 -- "Raid group · Raid instance", "Anywhere", "Manual only"
 local function ActivationText(p)
-	local text = ns.Context.DescribeCond(p.cond)
-	if ns.Context.IsAny(p.cond) then return L["Anywhere"] end
-	return (text:gsub(", ", " · "))
+	local noDual = NoDualSpec(p)
+	noDual = noDual and "  " .. noDual or ""
+	if ns.Context.IsAny(p.cond) then return L["Anywhere"] .. noDual end
+	return (ns.Context.DescribeCond(p.cond):gsub(", ", " · ")) .. noDual
 end
 
 function ConfigUI.Refresh()
@@ -3572,6 +3587,7 @@ function ConfigUI.OnLogin()
 	ns.Stock.Listen(refreshSoon)
 	ns.Context.Listen(refreshSoon)
 	ns.On("GET_ITEM_INFO_RECEIVED", refreshSoon)
+	ns.On("PLAYER_TALENT_UPDATE", refreshSoon) -- the trees named in the activation
 	ns.On("UPDATE_BINDINGS", refreshSoon) -- changed in the game's window too
 end
 ns.RegisterModule(ConfigUI)
