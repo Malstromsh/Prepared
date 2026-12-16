@@ -1,14 +1,14 @@
-## 0.6.0-beta.9: light mode, and the order in view
+## 0.6.0-beta.9: light mode and rebuff order preview
 
 **Light mode**
-- Mark a preset's consumables Light with the "Light" pill on their line in the editor. Once one is marked, a switch in the tracker's header (for the active preset) and in the Order drawer (for the preset you edit) turns light mode on or off. The mode is saved for each preset, on each character.
+- Mark a preset's consumables Light with the "Light" pill on their line in the editor. Once one is marked, a switch in the tracker's header (for the active preset) and in the order preview (for the preset you edit) turns light mode on or off. The mode is saved for each preset, on each character.
 - In light mode the rebuff button uses only what is marked Light. The rest leaves the tracker for one line at the bottom, "N not in light mode", and its tooltip lists them. Shopping and costs still count everything.
 - Never switched during a fight. A key can be bound in the Settings (shown in the switch's tooltip), or type /prep light.
 
-**Use manually**
+**Manual consumables**
 - A consumable marked "Manual" (amber pill in the editor) is tracked and bought as usual, but the rebuff button never uses it: a click on its line in the tracker does. A hand marks it in the tracker.
 
-**Order drawer**
+**Rebuff order preview**
 - A small arrow at the bottom of the preset editor opens a row of icons: the preset's consumables that give a buff, in the order the rebuff button uses them, a thin line between two steps, the manual ones last behind an amber line. Each icon's tooltip gives its step and why.
 - In light mode, what the button skips is greyed in its place.
 - The rebuff order is simpler: each step whole, no more elixir slipped between two scrolls.
@@ -18,7 +18,7 @@
 - Items the game loads for another addon no longer redraw the tracker, in a fight or not.
 - Your auras, casts and equipment are asked of the game for you alone, no longer for every unit in sight.
 - Less work at each redraw and at each press of the rebuff button.
-- /prep perf also times a press, the button's tooltip, the Order drawer and Craft or buy (when its window is open), and counts the tracker's redraws in the last fight.
+- /prep perf also times a press, the button's tooltip, the order preview and Craft or buy (when its window is open), and counts the tracker's redraws in the last fight.
 
 **Tooltips**
 - The rebuff button's tooltip lists what it will use, with the buying prices and their total.
