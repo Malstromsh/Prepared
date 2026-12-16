@@ -167,6 +167,11 @@ function RUN()
 
 	-- opened from the editor's menu, at what the preset being prepared lacks
 	local row = ns.ConfigUI.itemRows[1]
+	local said, itemTooltip = nil, ns.Widgets.ItemTooltip
+	ns.Widgets.ItemTooltip = function(_, _, extra) said = extra end
+	row.hover.scripts.OnEnter(row.hover)
+	ns.Widgets.ItemTooltip = itemTooltip
+	check(said and #said > 0 and not Find(said, "^Craft") and not Find(said, "^Buy"), "the line's tooltip: no craft or buy prices")
 	row.hover.scripts.OnMouseUp(row.hover, "RightButton")
 	check(WOW.MenuEntry("Craft or buy...").text:find("^|T"), "coins before it")
 	WOW.MenuClick("Craft or buy...")
