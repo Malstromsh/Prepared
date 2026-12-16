@@ -17,17 +17,21 @@ An addon for **World of Warcraft Forever**.
   rebuff soon, and how many you have in your bags.
 - **One rebuff button** (or a key). Each press uses the next consumable due, in the right order:
   the buffs that would cancel a meal first, then weapon stones and oils, then the food, then the
-  elixirs while you eat, and **the flask last**. Running back to the boss after a wipe? It offers
+  elixirs while you eat, and **the flask last**. The editor's **Order** drawer (the small arrow at
+  its bottom) shows that order, step by step. Running back to the boss after a wipe? It offers
   what works on the move first. Outside instances it asks before the first use, so a misclick in
   town does not drink a flask.
+- **Light mode.** For the trash or the first tries: mark some of a preset's consumables Light, and
+  a switch in the tracker's header (or a key, or `/prep light`) limits the rebuff button to them. A
+  consumable marked Manual is tracked too, but only you use it: the button always skips it.
 - **Raid buffs.** In a group, the tracker shows the class buffs your group can give you
   (Fortitude, Mark of the Wild, Arcane Intellect, blessings...) and which ones you are missing.
-- **Shopping, before the raid.** Click the shopping line at the bottom of the tracker: it lists
+- **Shopping, before the raid.** Click Prepare at the bottom of the tracker: it lists
   each consumable you lack and where to find it: your bank, your mailbox, your other characters,
   or to buy. With [Auctionator](https://www.curseforge.com/wow/addons/auctionator), one click makes
   the shopping list with the quantities. **Preparing for another character** (a mule buying for
   your main): at the mailbox, one click fills the mail; you check it and click Send yourself.
-  **Craft or buy:** hover a consumable to see what its reagents cost against its own price, and
+  **Craft or buy:** while preparing, hover a consumable in the tracker to see what its reagents cost against its own price, and
   which is cheaper. Click it at the auction house (or "Craft or buy..." in its menu) for a window:
   how many your reagents make (all your characters, with Syndicator), and for a count of your
   choosing what buying costs, what crafting costs, how many crafts it takes, and what you actually
@@ -66,6 +70,7 @@ EllesmereUI (its look for the windows), BugSack + BugGrabber (to report errors).
 | `/prep` | Opens the window (presets, raid buffs, settings) |
 | `/prep shop` | Starts or stops preparing the selected preset |
 | `/prep force <name>` / `/prep auto` | Forces a preset everywhere / back to automatic |
+| `/prep light` | Turns the active preset's light mode on or off |
 | `/prep hide` / `/prep show` | Hides or shows the tracker and the rebuff button |
 | `/prep button` | Hides or shows the rebuff button on this character |
 | `/prep rename <old name>` | After a character rename: its presets and data follow |

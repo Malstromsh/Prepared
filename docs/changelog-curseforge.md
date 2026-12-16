@@ -1,28 +1,32 @@
-## 0.6.0-beta.8: craft or buy, your way
+## 0.6.0-beta.9: light mode, and the order in view
 
-**Craft or buy**
-- Craft prices are right at every level (the ore, the bar, the casing, the bomb): each reagent counts at the cheaper of buying it and making it, what you already have counts once, and "You spend" adds up the lines.
-- You choose: a click on the Buy or the Craft price picks it, for each consumable. A reagent that is made itself has a hammer or a coin on its line: make it, or buy it ready made. The cheaper is picked until you choose, and your choice is kept in every recipe.
-- The number of crafts shows beside the craft price, to weigh the gold saved against the time spent.
-- The quantity starts at what the preset still needs; "All I can make" replaces Max.
-- Reagents of reagents show their icon.
-- The preset cost's tooltip also gives the craft price.
-- More reagents are known as vendor goods before you visit a merchant: Melon Juice, Sweet Nectar, Moonberry Juice, Morning Glory Dew, Rhapsody Malt, Holiday Spices, Holiday Spirits, Weak Flux, Maple Seed and Stranglethorn Seed. They no longer limit "All I can make", nor get searched at the auction house.
-- The prices of the merchants you visit are now noted on the Forever client, at your reputation discount. What a merchant sells in limited quantity (a few herbs, Strange Dust) is left out: it does run out.
+**Light mode**
+- Mark a preset's consumables Light with the "Light" pill on their line in the editor. Once one is marked, a switch in the tracker's header (for the active preset) and in the Order drawer (for the preset you edit) turns light mode on or off. The mode is saved for each preset, on each character.
+- In light mode the rebuff button uses only what is marked Light. The rest leaves the tracker for one line at the bottom, "N not in light mode", and its tooltip lists them. Shopping and costs still count everything.
+- Never switched during a fight. A key can be bound in the Settings (shown in the switch's tooltip), or type /prep light.
 
-**At the auction house**
-- While preparing, the tracker and Craft or buy stay above other addons' bars and frames.
-- A tracker you moved keeps its number of lines wherever you put it; only the bottom of the screen takes some away. At its default place, the pair may go a little below the auction house window.
-- The Cache of Mau'ari's line sits just before the first Juju, on top and in green when the open bank can give it to you.
+**Use manually**
+- A consumable marked "Manual" (amber pill in the editor) is tracked and bought as usual, but the rebuff button never uses it: a click on its line in the tracker does. A hand marks it in the tracker.
 
-**Tracker**
-- Consumables missing with none left in your bags are grouped in one grey line at the bottom, "N out of stock". Its tooltip says what is left in the bank, the mail or on another character. While preparing, or in a capital city with a preset set to Always, each consumable keeps its own line.
-- Bag counts are hidden during a fight.
+**Order drawer**
+- A small arrow at the bottom of the preset editor opens a row of icons: the preset's consumables that give a buff, in the order the rebuff button uses them, a thin line between two steps, the manual ones last behind an amber line. Each icon's tooltip gives its step and why.
+- In light mode, what the button skips is greyed in its place.
+- The rebuff order is simpler: each step whole, no more elixir slipped between two scrolls.
 
-**Presets**
-- Activation by talent spec: Both, Primary or Secondary, with the tree holding the most points. Offered once the character has dual spec.
-- "My talents" reads the roles from the active talent set's main tree.
-- WoWSims import: a stone or an oil set up for one hand, or the same one for both, comes in as one Auto entry.
+**Performance**
+- In a fight, the tracker is no longer redrawn when a group member is stunned, dies or disconnects, when the group changes or when your bags change (unless you are preparing). It catches up at the end of the fight. Out of combat, a group member's state counts only for a real death, return or disconnection.
+- Items the game loads for another addon no longer redraw the tracker, in a fight or not.
+- Your auras, casts and equipment are asked of the game for you alone, no longer for every unit in sight.
+- Less work at each redraw and at each press of the rebuff button.
+- /prep perf also times a press, the button's tooltip, the Order drawer and Craft or buy (when its window is open), and counts the tracker's redraws in the last fight.
 
-**Window**
-- The version panel: a click on the title of /prep, or /prep about, shows the version and where to reach the author (Discord, GitHub).
+**Tooltips**
+- The rebuff button's tooltip lists what it will use, with the buying prices and their total.
+- Consumables listed in a tooltip show their icon (preset cost, rebuff button, out of stock, not in light mode, WoWSims setup, Fill mail).
+- The preset cost shows buying prices only, and the editor's lines no longer show craft prices. They are in Craft or buy.
+
+**Editor**
+- Right-click on a line: "Add similar" adds a related consumable just under it. The menu is regrouped, without "Keep in bags": the count is on the line itself.
+
+**Chat**
+- Prepared writes much less in the chat: only failures and refusals, answers to the /prep commands that ask for something, and what shows nowhere else. The bank reminder is gone: the tracker's Prepare button now shows while the bank is open, outside the capitals too, and its tooltip says what is missing and where.

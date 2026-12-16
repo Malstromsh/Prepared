@@ -45,7 +45,7 @@ end
 -- list keeps the folder's name.
 ns.DISPLAY_NAME = "Prepared"
 ns.ICON = "Interface\\Icons\\INV_Potion_62" -- the addon's icon (list of addons, windows, tracker)
-ns.VERSION = "0.6.0-beta.8"
+ns.VERSION = "0.6.0-beta.9"
 ns.AUTHOR = "Malström"
 -- where to reach the author (the version panel)
 ns.GITHUB = "https://github.com/Malstromsh/Prepared"

@@ -33,9 +33,16 @@ Coche ce que tu as essayé, note ce qui t'a surpris. Pas besoin de tout faire.
 - [ ] Réglages : position (ancré à la fiche du personnage ou flottant), taille, couleurs.
 
 **3. Le bouton de rebuff**
-- [ ] Chaque appui utilise le consommable suivant. Ordre attendu : parchemins / rhums / chili,
-      puis pierres et huiles d'arme, puis la nourriture, puis les élixirs pendant le repas, et le
-      **flacon en dernier**.
+- [ ] Chaque appui utilise le consommable suivant. Ordre attendu : parchemins / rhums,
+      puis pierres et huiles d'arme, puis la nourriture, puis les élixirs pendant le repas, puis le
+      chili après le repas, et le **flacon en dernier**.
+- [ ] Dans l'éditeur, la petite flèche en bas ouvre le tiroir d'ordre : les icônes suivent l'ordre
+      réel des appuis.
+- [ ] Mode light : marquer des consommables « Light » (sur leur ligne dans l'éditeur), puis cliquer
+      sur la plume dans l'en-tête du tracker. Le bouton n'utilise plus que ceux-là, les autres
+      passent dans une ligne « hors du mode light ».
+- [ ] Un consommable marqué « Main » : le bouton le saute, un clic sur sa ligne dans le tracker
+      l'utilise.
 - [ ] En marchant : la nourriture et les pierres / huiles attendent (icône grisée « à l'arrêt »).
 - [ ] Hors instance : le premier appui demande une confirmation (protection contre les clics par
       erreur).
@@ -45,12 +52,12 @@ Coche ce que tu as essayé, note ce qui t'a surpris. Pas besoin de tout faire.
 - [ ] Onglet « Buffs de raid » : les buffs que ton groupe peut donner, et ce qui te manque.
 - [ ] Avec des paladins : les bénédictions attendues selon leur nombre.
 
-**5. Préparer un raid** (en capitale, avec un preset actif)
-- [ ] La ligne « Achats » en bas du tracker : un clic lance la préparation. Le tracker liste
+**5. Préparer un raid** (en capitale ou banque ouverte, avec un preset actif)
+- [ ] Le bouton « Préparer » en bas du tracker : un clic lance la préparation. Le tracker liste
       chaque consommable et où le trouver (banque, courrier, tes autres persos, à acheter).
 - [ ] À l'hôtel des ventes avec Auctionator : bouton « Liste Auctionator », clic sur une ligne pour
       la chercher. Un achat doit être compté dans ta boîte aux lettres.
-- [ ] Clic sur la même ligne en bas : arrête la préparation.
+- [ ] Clic sur le même bouton en bas (« Arrêter la préparation ») : arrête la préparation.
 
 **6. Préparer pour un autre perso** (si tu as un reroll)
 - [ ] Menu des presets > « Préparer pour » : choisis un preset d'un autre de tes persos.
