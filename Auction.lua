@@ -244,7 +244,7 @@ local function NoteVendorPrices()
 end
 
 function Auction.OnLogin()
-	-- up to 0.6.0-beta.8 limited stocks were noted too, and nothing tells
+	-- up to 0.6.0-beta.7 limited stocks were noted too, and nothing tells
 	-- them apart: emptied once, noted again at the next merchants
 	if not ns.db.vendorPricesUnlimited then
 		ns.db.vendorPrices, ns.db.vendorPricesUnlimited = nil, true

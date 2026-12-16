@@ -7,6 +7,8 @@
 - The quantity starts at what the preset still needs; "All I can make" replaces Max.
 - Reagents of reagents show their icon.
 - The preset cost's tooltip also gives the craft price.
+- More reagents are known as vendor goods before you visit a merchant: Melon Juice, Sweet Nectar, Moonberry Juice, Morning Glory Dew, Rhapsody Malt, Holiday Spices, Holiday Spirits, Weak Flux, Maple Seed and Stranglethorn Seed. They no longer limit "All I can make", nor get searched at the auction house.
+- The prices of the merchants you visit are now noted on the Forever client, at your reputation discount. What a merchant sells in limited quantity (a few herbs, Strange Dust) is left out: it does run out.
 
 **At the auction house**
 - While preparing, the tracker and Craft or buy stay above other addons' bars and frames.
