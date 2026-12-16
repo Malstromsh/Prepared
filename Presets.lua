@@ -442,7 +442,7 @@ end
 -- rebuff button only: the shopping and the costs count every consumable.
 -- Kept for each preset, by character (char.lightMode = { [preset id] = true }).
 -------------------------------------------------------------------------------
-Presets.LIGHT_COLOR = "4dd9c7"
+Presets.LIGHT_COLOR, Presets.LIGHT_RGB = "4dd9c7", { 0.3, 0.85, 0.78 }
 
 function Presets.HasLight(p)
 	for _, e in ipairs(Presets.Enabled(p)) do if e.light then return true end end
@@ -466,18 +466,19 @@ function Presets.DropLightModes()
 end
 
 -- The active preset from one mode to the other (the tracker's header, the
--- key, /prep light). In combat the rebuff button follows after the fight.
+-- key, /prep light). Never in combat: the tracker's lines would change there
+-- without the rebuff button.
 function Presets.ToggleLight()
+	if ns.InCombat() then return ns.Print(L["Not during a fight"]) end
 	local p = Presets.Active()
 	if not p then return ns.Print(L["no active preset"]) end
 	if not Presets.HasLight(p) then
-		return ns.Print(L["no consumable of %s is marked Light: right-click one in the preset (/prep) to mark it."], p.name)
+		return ns.Print(L["no consumable of %s is marked Light: click Light on its line in the preset (/prep)."], p.name)
 	end
 	local on = not Presets.LightMode(p)
 	ns.char.lightMode = ns.char.lightMode or {}
 	ns.char.lightMode[p.id] = on or nil
-	ns.Print((on and L["%s: light mode%s"] or L["%s: normal mode%s"]), p.name,
-		ns.InCombat() and L[" (the rebuff button follows after the fight)"] or "")
+	ns.Print(on and L["%s: light mode"] or L["%s: normal mode"], p.name)
 	Presets.Changed()
 end
 

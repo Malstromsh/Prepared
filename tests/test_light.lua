@@ -29,6 +29,8 @@ local function Plan()
 	return table.concat(out, " ")
 end
 local function Row(id) for _, row in ipairs(T.rows) do if row:IsShown() and row.data and row.data.id == id then return row end end end
+-- the line of those not marked Light, and its place
+local function Others() for i, row in ipairs(T.rows) do if row:IsShown() and row.data and row.data.others then return row, i end end end
 local function Next() local a, why, held, late = R.Next(); return a and a.id, why, held, late end
 -- the lines of a frame's tooltip, a right part after " = "
 local function Tooltip(frame)
@@ -55,6 +57,7 @@ function RUN()
 	ns.Look().onlyDue = false
 	local f = T.frame
 	local button = ShConsumsRebuffButton
+	local text
 
 	-- 1. no consumable marked: nothing shows, nothing changes
 	Preset(TITANS, MONGOOSE, RUM, SCROLL)
@@ -68,7 +71,7 @@ function RUN()
 	check(not P.LightMode(p) and ns.char.lightMode == nil and Plan() == full, "and changes nothing")
 	check(not Tooltip(button):find("Light"), "nor does the button's tooltip speak of it")
 
-	-- 2. marked from the line's menu
+	-- 2. marked with the pill on its line
 	ns.ConfigUI.Show(); ns.ConfigUI.selected = p.id; ns.ConfigUI.Refresh()
 	local function Menu(id)
 		for _, row in ipairs(ns.ConfigUI.itemRows) do
@@ -76,11 +79,28 @@ function RUN()
 		end
 	end
 	local line = Menu(MONGOOSE)
-	check(not line.info.text:find("Light"), "no mark on the line")
-	check(WOW.MenuEntry("Light").isSelected() == false, "unticked by default")
-	WOW.MenuClick("Light"); WOW.Advance(1)
-	check(Entry(MONGOOSE).light and line.info.text:find("Light"), "marked, said on the line")
-	Menu(MONGOOSE); check(WOW.MenuEntry("Light").isSelected(), "ticked")
+	check(not WOW.MenuEntry("Light") and WOW.MenuEntry("Never by the button"), "the menu keeps Never by the button")
+	local pill = line.lightPill
+	local over
+	ns.ConfigUI.ItemRowUnderMouse = function() return over end
+	ns.ConfigUI.HighlightRows()
+	check(not pill:IsShown(), "no pill at rest")
+	eq(line.name.points.RIGHT[4], -120, "the name keeps its room")
+	over = line; ns.ConfigUI.HighlightRows()
+	check(pill:IsShown() and pill.text.color[1] == P.LIGHT_RGB[1], "the mouse on the line: a pale one")
+	eq(line.name.points.RIGHT[4], -120 - pill:GetWidth() - 6, "the name stops before it")
+	eq(pill:GetWidth(), 5 * 6 + 1 + 8, "as wide as its text")
+	check(Tooltip(pill):find("Click: mark it Light"), "its tooltip")
+	pill:Click(); WOW.Advance(1)
+	check(Entry(MONGOOSE).light, "a click marks it")
+	over = nil; ns.ConfigUI.HighlightRows()
+	check(pill:IsShown() and pill.text.color[1] == 0, "marked: full, without the mouse")
+	pill:Click(); WOW.Advance(1)
+	check(not Entry(MONGOOSE).light and not pill:IsShown(), "another click unmarks it")
+	pill:Click(); WOW.Advance(1)
+	pill:Click("RightButton")
+	check(Entry(MONGOOSE).light and WOW.MenuEntry("Never by the button"), "a right-click opens the line's menu")
+	check(Tooltip(ns.ConfigUI.frame.statsInfo):find("Light, on a line"), "the (i) explains it")
 	ns.ConfigUI.frame:Hide()
 	check(f.lightBtn:IsShown() and f.lightBtn.icon:IsShown() and not f.lightBtn.text:IsShown(), "the switch in the header, a feather")
 	check(not f.accent:IsShown() and Plan() == full, "normal mode: the same plan")
@@ -93,20 +113,35 @@ function RUN()
 	eq(Plan(), tostring(MONGOOSE), "only those marked Light")
 	eq(Next(), MONGOOSE, "the button's next")
 	eq(R.AfterNext((R.Next())), nil, "nothing after it")
-	check(Row(TITANS) and Row(TITANS).data.notLight and Row(TITANS).icon.alpha ~= 1 and Row(TITANS).icon.desaturated, "the flask greyed")
-	check(Row(TITANS).name.text:find("5a5a5a") and not Row(MONGOOSE).name.text:find("5a5a5a"), "darker than one only missing")
-	check(Tooltip(Row(TITANS)):find("Not in light mode"), "its tooltip says why")
-	check(not Tooltip(Row(MONGOOSE)):find("Not in light mode"), "not on the others")
+	check(Row(MONGOOSE) and not Row(TITANS) and not Row(RUM) and not Row(SCROLL), "the others have no line")
+	local others, index = Others()
+	check(others and others.name.text:find("3 not in light mode"), "they are one line")
+	check(not (T.rows[index + 1] and T.rows[index + 1]:IsShown()), "the last one")
+	text = Tooltip(others)
+	check(text:find(ns.Catalog.Name(TITANS), 1, true) and text:find(ns.Catalog.Name(RUM), 1, true)
+		and text:find(ns.Catalog.Name(SCROLL), 1, true) and not text:find(ns.Catalog.Name(MONGOOSE), 1, true), "its tooltip lists them: " .. text)
+	local rect = R.ScreenRect
+	R.ScreenRect = function() return 0, 0, 10, 10 end
+	ns.RowClicks.Update()
+	local useButton = ns.RowClicks.buttons[index]
+	check(not (useButton and useButton:IsShown()), "no use button over it")
+	R.ScreenRect = rect
+	-- with "N out of stock": both, each consumable in one only
+	WOW.state.bags[MONGOOSE], WOW.state.bags[RUM] = 0, 0
+	T.Refresh()
+	check(T.rows[1].data and T.rows[1].data.out and #T.rows[1].data.ids == 1 and Others().name.text:find("3 not"), "the two lines together")
+	WOW.state.bags[MONGOOSE], WOW.state.bags[RUM] = 5, 5
+	-- only what needs a refresh: the line too, hidden once all is up
+	ns.Look().onlyDue = true; T.Refresh()
+	check(Others(), "only what needs a refresh: the line shows")
+	ns.Look().onlyDue = false; T.Refresh()
 	local click = CreateFrame("Button")
-	for i, row in ipairs(T.rows) do if row == Row(TITANS) then click.index = i end end
-	ns.RowClicks.PreClick(click, "LeftButton", true)
-	eq(click:GetAttribute("type1"), "macro", "a click on its line still uses it")
 	check(Tooltip(button):find("Light mode"), "the button's tooltip names the mode")
 	eq(Shopping(), shopping, "the shopping and the costs count them all")
 	P.SetPreparing(p.id); WOW.Advance(1)
 	check(not f.lightBtn:IsShown(), "preparing: no switch")
 	eq(#T.PrepRows(p), 4, "every consumable listed")
-	check(Row(TITANS) and not Row(TITANS).data.notLight, "none greyed for the mode")
+	check(Row(TITANS) and not Others(), "none grouped for the mode")
 	P.SetPreparing(nil); WOW.Advance(1)
 	check(P.LightMode(p) and f.lightBtn.text:IsShown(), "back in light mode")
 
@@ -123,7 +158,7 @@ function RUN()
 	ns.Look().showTitle = true; T.ApplyLook()
 	-- compact
 	ns.Look().compact = true; P.ToggleLight(); T.ApplyLook(); WOW.Advance(1)
-	check(Row(TITANS).right.text:find("5a5a5a"), "compact: greyed too")
+	check(Others() and Others().right.text:find("3"), "compact: their number")
 	ns.Look().compact = false; T.ApplyLook()
 
 	-- 4. each preset its own mode, kept
@@ -151,17 +186,23 @@ function RUN()
 	P.Delete(p.id)
 	check(ns.char.lightMode == nil, "the preset deleted: its mode forgotten")
 
-	-- 6. in combat: the button follows after the fight
+	-- 6. in combat: refused, and said
 	Preset(TITANS, RUM, MONGOOSE); Entry(MONGOOSE).light = true; Changed()
 	local icon = button.icon.texture
 	eq(icon, ns.Catalog.Icon(RUM), "normal: the rum")
 	WOW.state.combat = true; WOW.Fire("PLAYER_REGEN_DISABLED")
 	WOW.chat = {}
-	P.ToggleLight(); WOW.Advance(1)
-	check(P.LightMode(p) and chatContains("after the fight"), "switched, the chat says when it counts")
-	eq(button.icon.texture, icon, "the button unchanged in combat")
+	for name, press in pairs({ switch = function() f.lightBtn:Click() end, key = P.ToggleLight, command = function() ns.Commands.Run("light") end }) do
+		WOW.chat = {}
+		press(); WOW.Advance(1)
+		check(not P.LightMode(p) and chatContains("Not during a fight"), "in combat, refused: " .. name)
+	end
+	check(Row(TITANS) and not Others(), "the lines unchanged")
+	check(Tooltip(f.lightBtn):find("Not during a fight"), "the switch's tooltip says so")
 	WOW.state.combat = false; WOW.Fire("PLAYER_REGEN_ENABLED"); WOW.Advance(1)
-	eq(button.icon.texture, ns.Catalog.Icon(MONGOOSE), "after the fight: the light one")
+	eq(button.icon.texture, icon, "after the fight: still the rum")
+	P.ToggleLight(); WOW.Advance(1)
+	eq(button.icon.texture, ns.Catalog.Icon(MONGOOSE), "then switched: the light one")
 
 	-- 7. one or the other: only those of the mode count
 	Preset(SUPREME, TITANS); Entry(TITANS).light = true; Changed()
@@ -216,7 +257,8 @@ function RUN()
 	-- 9. the button's tooltip: what it will use, in order, and the cost
 	ns.db.vendorPrices = { [SUPREME] = 100000, [TITANS] = 90000, [MONGOOSE] = 20000, [RUM] = 5000 }
 	Preset(SUPREME, TITANS, MONGOOSE, RUM); Entry(RUM).light = true; Changed()
-	local text, lines = Tooltip(button)
+	local lines
+	text, lines = Tooltip(button)
 	local names = {}
 	for _, l in ipairs(lines) do names[#names + 1] = l:match("^(.-) = ") end
 	eq(table.concat(names, ", "), table.concat({ ns.Catalog.Name(RUM), ns.Catalog.Name(MONGOOSE), ns.Catalog.Name(SUPREME) }, ", "),
@@ -230,7 +272,32 @@ function RUN()
 	ns.db.vendorPrices = {}
 	check(not Tooltip(button):find("about"), "no price: no total")
 
-	-- the key
+	-- the key: the switch's tooltip, and bound from the Settings
+	check(Tooltip(f.lightBtn):find("No key: set one in Settings"), "no key: where to set one")
+	local CMD = "SHCONSUMS_LIGHT"
+	ns.ConfigUI.Show(); ns.ConfigUI.OpenSettings()
+	local o = ns.ConfigUI.options
+	check(o.lightKey.text:find("Not bound"), "a line in the Settings")
+	WOW.bindings["CTRL-L"] = "TOGGLEAUTORUN"
+	WOW.bindingsSaved, WOW.chat = 0, {}
+	o.lightKey:Click("LeftButton")
+	GetBindingName = function(a) return a == "TOGGLEAUTORUN" and "Toggle Autorun" or a end -- the game's, not in the mock
+	local ctrl = IsControlKeyDown
+	IsControlKeyDown = function() return true end
+	o.lightKey.scripts.OnKeyDown(o.lightKey, "L")
+	IsControlKeyDown = ctrl
+	check(WOW.bindings["CTRL-L"] == CMD and WOW.bindingsSaved > 0 and o.lightKey.text == "CTRL-L", "Ctrl-L bound, saved, shown")
+	check(chatContains("CTRL%-L was bound to Toggle Autorun, now to the light mode"), "the action it replaces is said")
+	check(Tooltip(f.lightBtn):find("Key: CTRL%-L"), "the switch's tooltip names the key")
+	o.lightKey:Click("LeftButton")
+	o.lightKey.scripts.OnKeyDown(o.lightKey, "ESCAPE")
+	check(WOW.bindings["CTRL-L"] == CMD and not o.lightKey.capturing, "Escape cancels")
+	o.lightKey:Click("LeftButton")
+	o.lightKey.scripts.OnMouseDown(o.lightKey, "Button5")
+	check(WOW.bindings.BUTTON5 == CMD and WOW.bindings["CTRL-L"] == nil, "a side mouse button")
+	o.lightKey:Click("RightButton")
+	check(GetBindingKey(CMD) == nil and o.lightKey.text:find("Not bound"), "a right-click unbinds")
+	check(o.bindKey.text:find("Not bound"), "the rebuff key left alone")
 	check(BINDING_NAME_SHCONSUMS_LIGHT == "Light mode on or off", "the key's name in the game's window")
 	check(not chatContains("error in"), "no error caught by SafeCall")
 end

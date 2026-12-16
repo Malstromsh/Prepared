@@ -1281,7 +1281,10 @@ function ConfigUI.HighlightRows()
 	local hovered = ConfigUI.ItemRowUnderMouse()
 	for _, row in ipairs(ConfigUI.itemRows) do
 		local on = row == hovered and not ConfigUI.itemDrag
-		if row.highlight:IsShown() ~= on then row.highlight:SetShown(on) end
+		if row.highlight:IsShown() ~= on then
+			row.highlight:SetShown(on)
+			ConfigUI.DrawLightPill(row)
+		end
 	end
 	-- while dragging a line: where it would go (above the hovered line when
 	-- moving up, under it when moving down)
@@ -1371,6 +1374,10 @@ function ConfigUI.StatsTooltip(owner)
 		GameTooltip:AddDoubleLine(L[label], string.format("%+g%s", totals[label], pctLabels[label] and "%" or ""), 1, 1, 1, 0.6, 1, 0.6)
 	end
 	if #labels == 0 then GameTooltip:AddLine(L["No stats from its consumables."], 0.7, 0.7, 0.7) end
+	-- what its lines offer
+	GameTooltip:AddLine(" ")
+	GameTooltip:AddLine(L["Light, on a line under the mouse: marks it for the light mode, where the rebuff button uses only those marked (trash, first tries). The tracker's header switches the mode."], 0.7, 0.7, 0.7, true)
+	GameTooltip:AddLine(L["Right-click on a line: its options, among them Never by the button."], 0.7, 0.7, 0.7, true)
 	GameTooltip:Show()
 end
 
@@ -1455,20 +1462,16 @@ local function ItemMenu(owner, root)
 			tooltip:AddLine(L["Tracked, counted in the shopping and used by the rebuff button. Disabled: kept in the list, ignored."], 1, 1, 1, true)
 		end)
 	end
-	local function Mark(field, label, text)
-		local box = root:CreateCheckbox(label, function() return e[field] == true end, function()
-			e[field] = not e[field] or nil
-			ns.Presets.Changed()
+	local manual = root:CreateCheckbox(L["Never by the button"], function() return e.manual == true end, function()
+		e.manual = not e.manual or nil
+		ns.Presets.Changed()
+	end)
+	if manual and manual.SetTooltip then
+		manual:SetTooltip(function(tooltip)
+			tooltip:SetText(L["Never by the button"])
+			tooltip:AddLine(L["The tracker follows it and a click on its line uses it, but the rebuff button never does (a flask you drink yourself)."], 1, 1, 1, true)
 		end)
-		if box and box.SetTooltip then
-			box:SetTooltip(function(tooltip)
-				tooltip:SetText(label)
-				tooltip:AddLine(text, 1, 1, 1, true)
-			end)
-		end
 	end
-	Mark("light", L["Light"], L["Part of the light mode: for the trash or the first tries, the tracker's header, a key or /prep light limits the rebuff button to the consumables marked Light."])
-	Mark("manual", L["Never by the button"], L["The tracker follows it and a click on its line uses it, but the rebuff button never does (a flask you drink yourself)."])
 	if c and ns.Catalog.WEAPON_KINDS[c.k] then
 		local auto = root:CreateRadio(L["Auto"], function() return e.slot == "auto" end, function() e.slot = "auto"; ns.Presets.Changed() end)
 		if auto and auto.SetTooltip then
@@ -1595,6 +1598,56 @@ function ConfigUI.DragGhost()
 	return g
 end
 
+-- The "Light" pill of a line, at the right end of its name: full when marked
+-- (the tracker's label), pale and under the mouse only when not. The name
+-- stops before it, whatever the font.
+function ConfigUI.DrawLightPill(row)
+	local pill, rgb = row.lightPill, ns.Presets.LIGHT_RGB
+	local on = row.light == true
+	local shown = on or row.highlight:IsShown()
+	pill:SetShown(shown)
+	row.name:SetPoint("RIGHT", row, "RIGHT", -NAME_RIGHT - (shown and pill:GetWidth() + 6 or 0), 0)
+	if not shown then return end
+	pill.bg:SetColorTexture(rgb[1], rgb[2], rgb[3], on and 0.9 or 0.15)
+	if on then pill.text:SetTextColor(0, 0, 0) else pill.text:SetTextColor(rgb[1], rgb[2], rgb[3]) end
+	pill:SetAlpha(row.off and 0.5 or on and 1 or 0.7)
+end
+
+local function CreateLightPill(row)
+	local pill = CreateFrame("Button", nil, row)
+	pill:SetFrameLevel((tonumber(row.hover:GetFrameLevel()) or 1) + 2) -- over the line's own mouse area
+	pill.bg = pill:CreateTexture(nil, "BACKGROUND")
+	pill.bg:SetAllPoints()
+	pill.text = W.Text(pill, "GameFontHighlightSmall", L["Light"])
+	pill.text:SetPoint("CENTER")
+	if pill.text.SetShadowColor then pill.text:SetShadowColor(0, 0, 0, 0) end
+	pill:SetSize(W.TextWidth(pill.text) + 8, math.max(14, (tonumber(pill.text:GetStringHeight()) or 10) + 2))
+	pill:SetPoint("TOPRIGHT", row, "TOPRIGHT", -NAME_RIGHT, -1)
+	pill:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	pill:SetScript("OnClick", function(_, button)
+		GameTooltip:Hide()
+		if button == "RightButton" then return W.OpenMenu(row, ItemMenu) end
+		if ConfigUI.DropCursorItem() then return end
+		local p = Selected()
+		local e = p and row.index and p.items[row.index]
+		if not e then return end
+		e.light = not e.light or nil
+		row.light = e.light
+		ConfigUI.DrawLightPill(row)
+		ns.Presets.Changed()
+	end)
+	pill:SetScript("OnReceiveDrag", function() ConfigUI.DropCursorItem() end)
+	pill:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(L["Light"])
+		GameTooltip:AddLine(L["Part of the light mode: for the trash or the first tries, the tracker's header, a key or /prep light limits the rebuff button to the consumables marked Light."], 1, 1, 1, true)
+		GameTooltip:AddLine(row.light and L["Click: unmark it"] or L["Click: mark it Light"], 0.4, 0.87, 0.4)
+		GameTooltip:Show()
+	end)
+	pill:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	return pill
+end
+
 local function CreateItemRow(parent, i)
 	local row = CreateFrame("Frame", nil, parent)
 	row:SetSize(parent:GetWidth() or 470, ITEM_ROW_H)
@@ -1665,6 +1718,8 @@ local function CreateItemRow(parent, i)
 	row.name:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 6, 0)
 	row.name:SetPoint("RIGHT", row, "RIGHT", -NAME_RIGHT, 0)
 	row.name:SetJustifyH("LEFT")
+	if row.name.SetWordWrap then row.name:SetWordWrap(false) end
+	row.lightPill = CreateLightPill(row)
 	row.info = W.Text(row, "GameFontDisableSmall")
 	row.info:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -1)
 	row.info:SetPoint("RIGHT", row, "RIGHT", -NAME_RIGHT, 0)
@@ -2666,12 +2721,13 @@ function ConfigUI.Refresh()
 		if c and ns.Catalog.WEAPON_KINDS[c.k] then
 			info = W.Color(GOLD, e.slot == "auto" and L["Auto"] or e.slot == "oh" and L["Off hand"] or L["Main hand"]) .. "  " .. info
 		end
-		-- its marks, set from the same menu
+		-- set from the same menu
 		if e.manual then info = W.Color(GOLD, L["Never by the button"]) .. "  " .. info end
-		if e.light then info = W.Color(ns.Presets.LIGHT_COLOR, L["Light"]) .. "  " .. info end
 		if e.off then info = W.Color(GREY, L["disabled (right-click to enable)"])
 		elseif not ns.Presets.ForMyClass(e.id) then info = W.Color(GREY, L["not for your class: left out here"]) end
 		row.info:SetText(info)
+		row.light, row.off = e.light, e.off
+		ConfigUI.DrawLightPill(row)
 		if not row.want:HasFocus() then row.want:SetText(tostring(e.want or 0)) end
 		-- a unique item: its count fixed (one may carry no more)
 		local unique = ns.Catalog.UniqueCount(e.id)
@@ -2996,7 +3052,7 @@ end
 -- its modifiers) or a mouse button 3 to 5; Escape cancels, right-click
 -- unbinds. Saved in the character's or the account's binding set, as the
 -- game's Key Bindings window does. Out of combat only (the game forbids it).
-local REBUFF_COMMAND = "CLICK ShConsumsRebuffButton:LeftButton"
+local REBUFF_COMMAND, LIGHT_COMMAND = "CLICK ShConsumsRebuffButton:LeftButton", "SHCONSUMS_LIGHT"
 local MODIFIER_KEYS = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true,
 	LMETA = true, RMETA = true, UNKNOWN = true }
 local MOUSE_KEYS = { MiddleButton = "BUTTON3", Button4 = "BUTTON4", Button5 = "BUTTON5" }
@@ -3018,14 +3074,16 @@ function ConfigUI.BindKey(command, key)
 	if key then
 		SetBinding(key, command)
 		if previous and previous ~= "" and previous ~= command then
-			ns.Print(L["%s was bound to %s, now to the rebuff button"], KeyText(key), (GetBindingName and GetBindingName(previous)) or previous)
+			ns.Print(command == LIGHT_COMMAND and L["%s was bound to %s, now to the light mode"]
+				or L["%s was bound to %s, now to the rebuff button"], KeyText(key), (GetBindingName and GetBindingName(previous)) or previous)
 		end
 	end
 	SaveKeys()
 	return true
 end
 
-local function KeyBinder(parent, command, width)
+-- title, about: its tooltip's, what the key does
+local function KeyBinder(parent, command, width, title, about)
 	local b = W.Button(parent, "", width, 22)
 	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	local function Stop(self)
@@ -3068,7 +3126,8 @@ local function KeyBinder(parent, command, width)
 	b:SetScript("OnHide", function(self) if self.capturing then Stop(self) end end)
 	b:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(L["Rebuff key"])
+		GameTooltip:SetText(title)
+		if about then GameTooltip:AddLine(about, 1, 1, 1, true) end
 		GameTooltip:AddLine(L["Click, then press a key (with Shift, Ctrl or Alt if you like) or a side mouse button."], 1, 1, 1, true)
 		GameTooltip:AddLine(L["Escape: cancel. Right-click: unbind."], 0.7, 0.7, 0.7, true)
 		GameTooltip:Show()
@@ -3208,6 +3267,9 @@ function ConfigUI.CreateSettingsPage(f)
 	-- preparing: lines shown at most, the rest scrolled
 	o.prepLines = W.DropButton(s.panel, DROP_W, ChoiceMenu("prepLines", LOOK_CHOICES.prepLines))
 	s:Row(L["Lines while preparing"], o.prepLines)
+	o.lightKey = KeyBinder(s.panel, LIGHT_COMMAND, DROP_W, L["Light mode key"],
+		L["Switches the active preset between normal and light mode, once it has consumables marked Light."])
+	s:Row(L["Light mode key"], o.lightKey)
 	-- how it looks
 	s:Sep(L["Look"])
 	o.compact = s:Check(Look(s.panel, L["Use the compact layout (icons and times only)"], "compact"))
@@ -3237,7 +3299,7 @@ function ConfigUI.CreateSettingsPage(f)
 	o.rebuff = s:Check(W.Check(s.panel, L["Show the rebuff button on this character"], function(checked)
 		ns.SetHidden(nil, not checked)
 	end))
-	o.bindKey = KeyBinder(s.panel, REBUFF_COMMAND, DROP_W)
+	o.bindKey = KeyBinder(s.panel, REBUFF_COMMAND, DROP_W, L["Rebuff key"])
 	s:Row(L["Key"], o.bindKey)
 	o.rebuffConfirm = s:Check(W.Check(s.panel, L["Outside instances, ask before the first use (misclick protection)"], function(checked)
 		ns.settings.rebuffConfirmWorld = checked
@@ -3391,6 +3453,7 @@ function ConfigUI.RefreshSettings()
 	o.header:SetChecked(look.rebuffHeader)
 	o.preview:SetChecked(look.rebuffPreview)
 	o.bindKey:Refresh()
+	o.lightKey:Refresh()
 	-- craft or buy
 	o.craftPlace:SetText(s.craftPos and L["Where I drag it"] or L["Under the tracker"])
 	o.craftScale:Refresh()

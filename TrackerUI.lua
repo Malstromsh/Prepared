@@ -22,9 +22,8 @@ local GOLD, GREY, ORANGE, RED, GREEN = "ffd100", "808080", "ff9933", "ff4040", "
 -- along the top, its tag under the title, its button's text
 local PREP_ACCENT, PREP_RGB = "6fa8ff", { 0.44, 0.66, 1 }
 -- the light mode's own color too: its label in the header, the line along
--- the top; the feather is its switch in normal mode. A line out of it is
--- darker than one only missing.
-local LIGHT_RGB, LIGHT_ICON, DARK = { 0.3, 0.85, 0.78 }, "Interface\\Icons\\INV_Feather_01", "5a5a5a"
+-- the top; the feather is its switch in normal mode.
+local LIGHT_RGB, LIGHT_ICON = ns.Presets.LIGHT_RGB, "Interface\\Icons\\INV_Feather_01"
 local TITLE_RIGHT = 40 -- room right of the title for its arrow and the cog
 -- the purse of the Prepare button (the editor), at the start of the bottom line
 local PREPARE_ICON = "|TInterface\\GossipFrame\\VendorGossipIcon:12:12:0:0|t "
@@ -87,6 +86,7 @@ local function CreateRow(parent, i)
 		end
 		if self.data.raid then return TrackerUI.RaidTooltip(self, self.data) end
 		if self.data.out then return TrackerUI.OutTooltip(self, self.data) end
+		if self.data.others then return TrackerUI.OthersTooltip(self, self.data) end
 		-- a line being prepared: the item, the counts (where from is on the line)
 		if self.data.cache then return TrackerUI.CacheTooltip(self, self.data) end
 		if self.data.prep then
@@ -101,7 +101,6 @@ local function CreateRow(parent, i)
 			return W.ItemTooltip(self, d.id, lines, TrackerUI.PastTracker(self))
 		end
 		local d, lines = self.data, {}
-		if d.notLight then lines[#lines + 1] = { L["Not in light mode"], LIGHT_RGB[1], LIGHT_RGB[2], LIGHT_RGB[3] } end
 		if d.entry.manual then lines[#lines + 1] = { L["Never by the button: a click on this line uses it"], 1, 0.82, 0 } end
 		if d.via then lines[#lines + 1] = { L["Covered by %s (they do not stack)"]:format(ns.Catalog.Name(d.via)), 0.4, 0.87, 0.4 } end
 		if d.coveredBy then lines[#lines + 1] = { L["Covered by %s, stronger: the scroll cannot go on"]:format(d.coveredBy), 0.4, 0.87, 0.4 } end
@@ -518,9 +517,11 @@ function TrackerUI.LightButton(f)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText(on and L["Light mode"] or L["Normal mode"])
 		GameTooltip:AddLine(on and L["The rebuff button uses only the consumables marked Light."] or L["The rebuff button uses every consumable of the preset."], 1, 1, 1, true)
-		GameTooltip:AddLine(on and L["Click: back to normal mode"] or L["Click: light mode, only those marked Light"], 0.4, 0.87, 0.4, true)
+		if ns.InCombat() then GameTooltip:AddLine(L["Not during a fight"], 1, 0.6, 0.2, true)
+		else GameTooltip:AddLine(on and L["Click: back to normal mode"] or L["Click: light mode, only those marked Light"], 0.4, 0.87, 0.4, true) end
 		local key = GetBindingKey and GetBindingKey("SHCONSUMS_LIGHT")
-		if key then GameTooltip:AddLine(L["Key: %s"]:format((GetBindingText and GetBindingText(key, "KEY_")) or key), 0.7, 0.7, 0.7) end
+		GameTooltip:AddLine(key and L["Key: %s"]:format((GetBindingText and GetBindingText(key, "KEY_")) or key)
+			or L["No key: set one in Settings"], 0.7, 0.7, 0.7, true)
 		GameTooltip:Show()
 	end)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -911,8 +912,6 @@ local COUNT_STATES = { stock = true, unknown = true, missing = true }
 
 -- hideCounts: in a fight, no counts (not preparing's, the shopping list).
 local function RowRight(d, now, hideCounts)
-	local GREY, ORANGE, RED, WHITE = GREY, ORANGE, RED, "ffffff"
-	if d.notLight then GREY, ORANGE, RED, WHITE = DARK, DARK, DARK, DARK end
 	if d.prep then return W.Color(TrackerUI.PrepCountColor(d), d.bags .. "/" .. d.want) end
 	if hideCounts and COUNT_STATES[d.state] then return "" end
 	if d.state == "stock" or d.state == "unknown" then
@@ -924,7 +923,7 @@ local function RowRight(d, now, hideCounts)
 	if d.state == "unfit" then return W.Color(GREY, d.unfit == "empty" and L["no weapon"] or L["not this weapon"]) end
 	local left = ns.Tracker.FormatLeft(d.expires, now)
 	if left == "" then left = d.expires == 0 and "on" or "?" end
-	return W.Color(d.state == "low" and ORANGE or WHITE, left)
+	return W.Color(d.state == "low" and ORANGE or "ffffff", left)
 end
 
 -- The consumables whose buff is missing with none left in the bags: out of
@@ -955,6 +954,33 @@ local function GroupOut(rows, keys)
 	return kept, #ids > 0 and { out = true, ids = ids } or nil
 end
 
+-- In light mode, the consumables not marked Light: out of the list too, in
+-- one line under it (grey lines passed for those out of stock). Returns the
+-- lines left, and that line's data or nil.
+local function GroupOthers(rows)
+	local kept, others, seen = {}, {}, {}
+	for _, d in ipairs(rows) do
+		if not d.notLight then
+			kept[#kept + 1] = d
+		elseif not seen[d.id] then
+			seen[d.id] = true
+			others[#others + 1] = d
+		end
+	end
+	return kept, #others > 0 and { others = others } or nil
+end
+
+-- "N not in light mode": each one with its time left or its count.
+function TrackerUI.OthersTooltip(owner, d)
+	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT", PastTracker(owner), 0)
+	GameTooltip:SetText(L["%d not in light mode"]:format(#d.others))
+	for _, o in ipairs(d.others) do
+		GameTooltip:AddDoubleLine(ns.Catalog.Name(o.id), RowRight(o, GetTime(), TrackerUI.fighting), 1, 1, 1, 1, 1, 1)
+	end
+	GameTooltip:AddLine(L["The rebuff button leaves them until you are back in normal mode."], 0.7, 0.7, 0.7, true)
+	GameTooltip:Show()
+end
+
 -- A fight begins: the counts go, once; the redraw at its end writes them
 -- back. A tracker not drawn now may hold an old grouping: none in this fight.
 function TrackerUI.StartFight()
@@ -973,7 +999,8 @@ end
 
 -- Fills a tracker frame (the real one or the preview): title, the lines
 -- (consumables, the raid buffs under a header, then f.outOfStock: the line of
--- those with none left), the shopping line;
+-- those with none left, and f.notInMode: in light mode, the line of those not
+-- marked Light), the shopping line;
 -- sets and returns its height.
 -- An empty tracker still says why: no preset, no consumable in it, or (only
 -- what needs a refresh) all buffs up.
@@ -1125,6 +1152,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		for _, d in ipairs(raidShown) do slots[#slots + 1] = d end
 	end
 	if f.outOfStock then slots[#slots + 1] = f.outOfStock end
+	if f.notInMode then slots[#slots + 1] = f.notInMode end
 	if #slots == 0 then slots[1] = EMPTY[empty] and empty or "allup" end
 	-- preparing: so many lines at most (the setting), and at the auction
 	-- house with the Craft or buy window under it, the lines that fit; the
@@ -1170,13 +1198,14 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			row.rightText = ""
 			-- compact: no names, an icon tells it
 			if e and look.compact then row.icon:SetTexture(e[3]) end
-		elseif d.out then
+		elseif d.out or d.others then
 			row.data, row.timed, row.empty = d, nil, nil
-			row.icon:SetTexture(OUT_ICON)
+			local n = #(d.others or d.ids)
+			row.icon:SetTexture(d.others and LIGHT_ICON or OUT_ICON)
 			if row.icon.SetDesaturated then row.icon:SetDesaturated(true) end
 			row.icon:SetAlpha(0.6)
-			row.name:SetText(W.Color(GREY, L["%d out of stock"]:format(#d.ids)))
-			row.rightText = look.compact and W.Color(GREY, #d.ids) or "" -- compact: no names
+			row.name:SetText(W.Color(GREY, (d.others and L["%d not in light mode"] or L["%d out of stock"]):format(n)))
+			row.rightText = look.compact and W.Color(GREY, n) or "" -- compact: no names
 			row.right:SetText(row.rightText)
 		elseif d.raid then
 			row.data = d
@@ -1199,18 +1228,18 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			row.data = d
 			local shownId = d.via or d.id
 			row.icon:SetTexture(ns.Catalog.Icon(shownId))
-			local dim = d.state == "missing" or d.state == "other" or d.state == "unfit" or (d.prep and d.bags == 0) or d.notLight or false
+			local dim = d.state == "missing" or d.state == "other" or d.state == "unfit" or (d.prep and d.bags == 0)
 			if row.icon.SetDesaturated then row.icon:SetDesaturated(dim) end
-			row.icon:SetAlpha(d.notLight and 0.35 or dim and 0.6 or 1)
+			row.icon:SetAlpha(dim and 0.6 or 1)
 			local name = ns.Catalog.Name(shownId)
 			if d.coveredBy then name = d.coveredBy end
 			-- an auto enchant on both hands: which one, before the name (cut at its end)
 			if d.entry and d.entry.mark then name = (d.entry.slot == "oh" and L["OH"] or L["MH"]) .. " " .. name end
-			row.name:SetText(d.cache and W.Color(d == notice and GREEN or ORANGE, name) or dim and W.Color(d.notLight and DARK or GREY, name) or ((d.via or d.coveredBy) and W.Color(GREEN, name) or name))
+			row.name:SetText(d.cache and W.Color(d == notice and GREEN or ORANGE, name) or dim and W.Color(GREY, name) or ((d.via or d.coveredBy) and W.Color(GREEN, name) or name))
 			row.timed = not d.prep and d.expires and d.expires > 0 and d.state ~= "other" and "item" or nil
 			local right = RowRight(d, now, TrackerUI.fighting and f == TrackerUI.frame)
-			if look.compact and d.state == "other" then right = W.Color(d.notLight and DARK or ORANGE, "!") end
-			if look.compact and d.state == "unfit" then right = W.Color(d.notLight and DARK or GREY, "-") end
+			if look.compact and d.state == "other" then right = W.Color(ORANGE, "!") end
+			if look.compact and d.state == "unfit" then right = W.Color(GREY, "-") end
 			row.right:SetText(right)
 			row.rightText = right
 		end
@@ -1344,7 +1373,7 @@ function TrackerUI.Refresh()
 	local prep = ns.Presets.Preparing()
 	if prep then
 		TrackerUI.outKeys, f.outOfStock = nil, nil -- the shopping list: every line
-		f.light = nil -- it counts every consumable, whatever the mode
+		f.light, f.notInMode = nil, nil -- it counts every consumable, whatever the mode
 		return TrackerUI.DrawPreparing(f, prep, look)
 	end
 	f.light = ns.Presets.HasLight(p) and (ns.Presets.LightMode(p) and "on" or "off") or nil
@@ -1398,7 +1427,8 @@ function TrackerUI.Refresh()
 	TrackerUI.footerAction = (shopText and p) and "prepare" or nil
 	TrackerUI.footerTip = shopText -- what is missing and where, in the button's tooltip
 	local lines
-	lines, f.outOfStock = GroupOut(rows, TrackerUI.outKeys)
+	lines, f.notInMode = GroupOthers(rows)
+	lines, f.outOfStock = GroupOut(lines, TrackerUI.outKeys)
 	local h = Draw(f, title, sub, lines, raid, nil, look, GetTime(), empty, icon, TrackerUI.footerAction)
 	if ns.RowClicks then ns.RowClicks.Update() end
 	-- the rebuff button docked under the tracker follows its height
