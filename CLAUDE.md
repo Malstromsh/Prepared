@@ -68,7 +68,8 @@ alternatives), Context (where the player is), Presets (presets, activation,
 conflicts), Stock (counts, bag room), Auction (prices, costs), Tracker (buff
 states), RaidBuffs, Stacking, Widgets (W.* helpers), Tips (help bubbles),
 Skin (EllesmereUI), TrackerUI, Rebuff (the button, its order), RowClicks,
-ConfigUI (the /prep window, large), CraftUI (Craft or buy), ImportUI,
+ConfigUI (the /prep window, large), OrderUI (its Order drawer), CraftUI (Craft
+or buy), ImportUI,
 Commands (/prep).
 
 ## Release

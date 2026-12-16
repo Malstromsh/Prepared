@@ -1,0 +1,247 @@
+-- The editor's Order drawer: the order of a full rebuff, from the button's
+-- own plan, step by step; its layout, and when it is worked out.
+local DENSE, STEW, MONGOOSE, SAGES, CHILI, TITANS, SUPREME = 12643, 250068, 13452, 13447, 12217, 13510, 13512
+local STR, STAM, SHARP, SOLID, JUJU, POTION = 10310, 10307, 12404, 7964, 12451, 13444
+local worn = { [16] = 1 }
+
+function SETUP()
+	GetInventoryItemID = function(_, slot) return worn[slot] end
+	local instant = C_Item.GetItemInfoInstant
+	C_Item.GetItemInfoInstant = function(id) if id == 1 then return 1, nil, nil, nil, nil, 2, 4 end return instant(id) end -- a mace
+end
+
+local ns, P, R, O, C, p, d
+local function Read() WOW.Fire("UNIT_INVENTORY_CHANGED", "player"); WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1) end
+local function Changed() P.Changed(); WOW.Advance(1) end
+local function Entry(id) for _, e in ipairs(p.items) do if e.id == id then return e end end end
+-- a preset of these, selected in the editor
+local function Preset(...)
+	p = P.New("Raid")
+	for _, id in ipairs({ ... }) do p.items[#p.items + 1] = { id = id, want = 1 } end
+	C.selected = p.id
+	Changed()
+	d = O.drawer
+	return p
+end
+local function Drawn(kind)
+	local out = {}
+	for _, part in ipairs(d[kind]) do if part:IsShown() then out[#out + 1] = part end end
+	return out
+end
+-- the icons' ids, a pale one in brackets
+local function Icons()
+	local out = {}
+	for _, b in ipairs(Drawn("icons")) do out[#out + 1] = b.alpha == 1 and tostring(b.row.id) or "(" .. b.row.id .. ")" end
+	return table.concat(out, " ")
+end
+local function Labels()
+	local out = {}
+	for _, l in ipairs(Drawn("labels")) do out[#out + 1] = l.text end
+	return table.concat(out, ", ")
+end
+local function Icon(id) for _, b in ipairs(Drawn("icons")) do if b.row.id == id then return b end end end
+local function Tooltip(b)
+	local lines, line = {}, GameTooltip.AddLine
+	GameTooltip.AddLine = function(_, text) lines[#lines + 1] = tostring(text) end
+	b.scripts.OnEnter(b)
+	GameTooltip.AddLine = line
+	return GameTooltip.text .. "|" .. table.concat(lines, "|")
+end
+local function Lines()
+	local seen, n = {}, 0
+	for _, b in ipairs(Drawn("icons")) do
+		local y = b.points.LEFT[5]
+		if not seen[y] then seen[y] = true; n = n + 1 end
+	end
+	return n
+end
+local function InEscape(name) for _, n in ipairs(UISpecialFrames) do if n == name then return true end end return false end
+-- Escape, as the game does it
+local function Escape()
+	for _, name in pairs(UISpecialFrames) do
+		local f = _G[name]
+		if f and f:IsShown() then f:Hide() end
+	end
+end
+
+function RUN()
+	-- SetAlpha is not in the mock: kept, for the pale icons
+	local create = CreateFrame
+	CreateFrame = function(...)
+		local f = create(...)
+		function f:SetAlpha(a) self.alpha = a end
+		return f
+	end
+	login()
+	ns = ShConsums
+	P, R, O, C = ns.Presets, ns.Rebuff, ns.OrderUI, ns.ConfigUI
+	ns.settings.rebuffConfirmWorld, ns.settings.betaSeen, ns.settings.tipsSeen = false, true, true
+	C.Show()
+	local f = C.frame
+
+	-- closed by default
+	Preset(TITANS, CHILI, MONGOOSE, STR, DENSE, SAGES, STEW, STAM, POTION)
+	check(d == nil and not ns.settings.orderOpen, "closed by default, nothing made")
+	check(f.order:IsShown(), "its button in the footer")
+	local listH = f.content:GetHeight()
+	f.order:Click()
+	d = O.drawer
+	check(d:IsVisible() and ns.settings.orderOpen, "a click opens it")
+	eq(d.points.BOTTOMLEFT[2], f.footer, "up from the footer")
+	check(f.content:GetHeight() > listH, "the last lines can scroll above it")
+	check(f.itemsPanel.points.BOTTOMRIGHT[5] == 44, "the list keeps its size")
+
+	-- 1. the order and its steps; nothing in the bags, no potion
+	local full = table.concat({ STR, STAM, DENSE, STEW, MONGOOSE, SAGES, CHILI, TITANS }, " ")
+	eq(Icons(), full, "step by step, the preset's order in each")
+	eq(Labels(), "instant, standing still, seated, after the meal, flask", "the steps")
+	WOW.charWidth = 3; O.Layout()
+	eq(#Drawn("seps"), 4, "on one line, a separator between two steps")
+	WOW.charWidth = nil; O.Layout()
+	local tip = Tooltip(Icon(MONGOOSE))
+	check(tip:find(ns.Catalog.Name(MONGOOSE), 1, true) and tip:find("5 of 8", 1, true) and tip:find(R.PhaseText(4), 1, true), "name, place, why: " .. tip)
+	check(Tooltip(Icon(DENSE)):find("Main hand", 1, true), "a stone: its hand")
+	check(Tooltip(Icon(TITANS)):find("8 of 8|flask, last (after the meal)", 1, true), "the flask, as the setting has it")
+
+	-- the button presses in that order
+	for _, id in ipairs({ TITANS, CHILI, MONGOOSE, STR, DENSE, SAGES, STEW, STAM }) do WOW.state.bags[id] = 5 end
+	P.Force(p.id); WOW.Fire("BAG_UPDATE_DELAYED"); Read()
+	local pressed = {}
+	for _ = 1, 12 do
+		local a = R.Next()
+		if not a then break end
+		pressed[#pressed + 1] = a.id
+		local c = ns.Catalog.Get(a.id)
+		if c.k == "weapon" then WOW.state.weapon.mh = { left = 3600000, id = c.e }
+		else WOW.state.auras[c.b] = { expirationTime = WOW.now + 3600, duration = 3600 } end
+		Read()
+	end
+	eq(table.concat(pressed, " "), full, "the presses follow it")
+	C.Refresh()
+	d.sig = nil; C.Refresh()
+	eq(Icons(), full, "every buff on: the same view")
+
+	-- 2. worked out only when the preset changes
+	local count, order = 0, R.Order
+	R.Order = function(...) count = count + 1; return order(...) end
+	WOW.state.bags[TITANS] = 1
+	WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1); C.Refresh()
+	eq(count, 0, "the stock changed: not worked out again")
+	Entry(MONGOOSE).off = true; Changed()
+	eq(count, 1, "a consumable turned off: once")
+	check(not Icon(MONGOOSE), "gone from it")
+	WOW.state.combat = true
+	Entry(MONGOOSE).off = nil; Changed()
+	eq(count, 1, "nothing in combat")
+	check(d:IsShown() and not Icon(MONGOOSE), "as it was")
+	f.order:Click()
+	check(not d:IsShown(), "closed in combat")
+	WOW.chat = {}
+	f.order:Click()
+	check(not d:IsShown() and chatContains("Not during a fight"), "not opened there")
+	ns.settings.orderOpen = true
+	local other = p
+	Preset(MONGOOSE)
+	check(not d:IsShown() and ns.settings.orderOpen, "another preset in combat: not the first one's order")
+	WOW.state.combat = false
+	WOW.Fire("PLAYER_REGEN_ENABLED"); WOW.Advance(1)
+	check(d:IsShown() and Icons() == tostring(MONGOOSE), "after the fight: its own")
+	R.Order = order
+
+	-- 3. no food: the elixirs are not "seated"
+	eq(Labels(), "elixirs", "nobody sits without a meal")
+	Preset(POTION)
+	check(Icons() == "" and d.none:IsShown(), "only a potion: it says so")
+
+	-- 4. one or the other
+	Preset(SUPREME, MONGOOSE, TITANS)
+	eq(Icons(), MONGOOSE .. " " .. SUPREME .. " (" .. TITANS .. ")", "the second flask pale, behind the first")
+	check(Tooltip(Icon(SUPREME)):find("2 of 2", 1, true), "not counted")
+	check(Tooltip(Icon(TITANS)):find("Instead of " .. ns.Catalog.Name(SUPREME), 1, true), "its tooltip says why")
+	Preset(SHARP, SOLID)
+	eq(Icons(), SHARP .. " (" .. SOLID .. ")", "two stones for a hand")
+	Entry(SOLID).slot = "oh"; Changed()
+	eq(Icons(), SHARP .. " " .. SOLID, "a hand each: both")
+	-- on Auto: one a hand, with the weapons worn
+	Preset(DENSE); Entry(DENSE).slot = "auto"; Changed()
+	eq(Icons(), tostring(DENSE), "Auto, one weapon")
+	worn[17] = 1; WOW.Fire("PLAYER_EQUIPMENT_CHANGED", 17); WOW.Advance(1); C.Refresh()
+	eq(Icons(), DENSE .. " " .. DENSE, "two weapons: twice")
+	Preset(JUJU)
+	eq(Icons(), tostring(JUJU), "a Juju without the Cache of Mau'ari: there all the same")
+
+	-- 5. Manual: at the end, pale, no place
+	Preset(TITANS, MONGOOSE, STEW); Entry(STEW).manual = true; Changed()
+	eq(Icons(), MONGOOSE .. " " .. TITANS .. " (" .. STEW .. ")", "apart")
+	eq(Labels(), "elixirs, flask", "no step for it")
+	eq(#Drawn("seps"), 2, "after a separator")
+	check(Tooltip(Icon(STEW)):find(P.MANUAL_TEXT, 1, true), "its tooltip")
+	check(not d.lightBtn:IsShown(), "no Light switch without a consumable marked")
+
+	-- 6. the two modes, the tracker's left alone
+	Entry(MONGOOSE).light = true; Changed()
+	check(d.lightBtn:IsShown() and d.lightBtn.icon:IsShown(), "the switch, in normal mode")
+	d.lightBtn:Click()
+	eq(Icons(), tostring(MONGOOSE), "light: its own only")
+	check(d.lightBtn.text:IsShown() and not P.LightMode(p) and ns.char.lightMode == nil, "the tracker's mode unchanged")
+	d.lightBtn:Click()
+	eq(Icons(), MONGOOSE .. " " .. TITANS .. " (" .. STEW .. ")", "back to normal")
+
+	-- 7. the layout: a second line when it lacks room, at most half the list
+	C.selected = other.id; C.Refresh()
+	WOW.charWidth = 3; O.Layout()
+	eq(Lines(), 1, "narrow letters: one line")
+	local one = d:GetHeight()
+	for _, char in ipairs({ 6, 10, 14 }) do
+		WOW.charWidth = char; O.Layout()
+		local room = d.content:GetWidth()
+		for _, b in ipairs(Drawn("icons")) do check(b.points.LEFT[4] + 20 <= room, "within the drawer, at " .. char) end
+		-- a label and its first icon on one line
+		for _, l in ipairs(Drawn("labels")) do
+			local beside
+			for _, b in ipairs(Drawn("icons")) do
+				if b.points.LEFT[5] == l.points.LEFT[5] and b.points.LEFT[4] == l.points.LEFT[4] + ns.Widgets.TextWidth(l) + 4 then beside = true end
+			end
+			check(beside, l.text .. " with its icon, at " .. char)
+		end
+	end
+	check(Lines() >= 2 and d:GetHeight() == one + (Lines() - 1) * 26, "wide letters: more lines, the drawer taller")
+	WOW.charWidth = 120; O.Layout()
+	eq(d:GetHeight(), math.floor(C.ListHeight() / 2), "no more than half the list")
+	check(d.scrolls, "scrolled past it")
+	f:SetHeight(440); O.FitHeight()
+	eq(d:GetHeight(), math.floor(C.ListHeight() / 2), "follows the window's height")
+	f:SetHeight(540); WOW.charWidth = nil; O.Layout()
+	check(not d.scrolls, "not scrolled when it fits")
+
+	-- 8. the footer: the word, or an arrow when it lacks room
+	local function Width(fs, w) fs.GetStringWidth = function() return w end end
+	f.shopOpen.GetWidth = function() return 132 end
+	Width(f.bankSeen, 0); Width(f.bags.text, 40)
+	Width(f.cost.text, 60); C.FitFooter(f)
+	check(f.order.text == "Order" and not f.order.arrow:IsShown(), "room: its word")
+	Width(f.cost.text, 270); C.FitFooter(f)
+	check(f.order.text == "" and f.order.arrow:IsShown(), "no room: an arrow")
+
+	-- 9. closed, and remembered
+	check(InEscape("PreparedOrder") and not InEscape("ShConsumsConfig"), "Escape is for the drawer")
+	f.versionBtn:Click()
+	check(InEscape("PreparedAbout") and not InEscape("PreparedOrder"), "the version panel over it: first")
+	Escape()
+	check(not f.about:IsShown() and d:IsShown() and f:IsShown() and InEscape("PreparedOrder"), "one Escape: the panel")
+	f.tabs[3]:Click()
+	check(ns.settings.orderOpen and not d:IsVisible() and InEscape("ShConsumsConfig"), "another tab: still open, Escape for the window")
+	f.tabs[1]:Click()
+	check(d:IsVisible() and InEscape("PreparedOrder"), "back")
+	f:Hide()
+	check(ns.settings.orderOpen, "the window closed: remembered open")
+	C.Show()
+	check(d:IsVisible(), "and open again")
+	Escape()
+	check(not d:IsShown() and f:IsShown() and ns.settings.orderOpen == nil, "Escape: the drawer alone, closed for the next time")
+	eq(f.content:GetHeight(), #other.items * 30, "the list as before")
+	check(InEscape("ShConsumsConfig"), "then the window's turn")
+	f.order:Click(); check(d:IsShown(), "open")
+	f.order:Click(); check(not d:IsShown() and not ns.settings.orderOpen, "a second click closes it")
+	check(not chatContains("error in"), "no error caught by SafeCall")
+end

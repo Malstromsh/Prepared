@@ -1,6 +1,6 @@
 -- The flask last, after the food and the elixirs, whatever the preset's order.
 -- By default it waits for the end of the meal (Settings: with the elixirs).
--- Several scrolls: an elixir between two of them.
+-- Several scrolls: all of them first, step by step, as the presses go.
 local TITANS, MONGOOSE, STEW, SCROLL = 13510, 13452, 250068, 10310
 local STAM, SAGES = 10307, 13447
 
@@ -53,14 +53,14 @@ function RUN()
 	ns.Tracker.snapshot.eating = false
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
 
-	-- two scrolls and two elixirs: scroll, elixir, scroll, food, elixir, flask
+	-- two scrolls and two elixirs: each step whole, in the preset's order
 	ns.Presets.AddItem(p, STAM)
 	ns.Presets.AddItem(p, SAGES)
 	ns.Presets.Changed()
 	WOW.Advance(1)
-	eq(Order(ns, p), table.concat({ SCROLL, MONGOOSE, STAM, STEW, SAGES, TITANS }, ","), "an elixir between the scrolls")
-	-- one scroll: nothing woven
+	eq(Order(ns, p), table.concat({ SCROLL, STAM, STEW, MONGOOSE, SAGES, TITANS }, ","), "the scrolls, the food, the elixirs, the flask")
+	-- one scroll on: the rest unchanged
 	WOW.state.auras[ns.Catalog.Get(STAM).b] = { expirationTime = WOW.now + 1800, duration = 1800 }
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
-	eq(Order(ns, p), table.concat({ SCROLL, STEW, MONGOOSE, SAGES, TITANS }, ","), "one scroll: elixirs during the meal")
+	eq(Order(ns, p), table.concat({ SCROLL, STEW, MONGOOSE, SAGES, TITANS }, ","), "one scroll left: the same order")
 end

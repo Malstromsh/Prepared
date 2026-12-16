@@ -1,6 +1,7 @@
 -- ShConsums - Rebuff
 -- One button (and key binding) that uses the active preset's next missing
--- consumable, one per press, out of combat only. Order:
+-- consumable, one per press, out of combat only. Order (in each step, the
+-- preset's; the editor's Order drawer shows it, OrderUI.lua):
 --   1. the instant buffs that would cancel a meal: scrolls, rums, Jujus
 --      and the like;
 --   2. weapon stones, oils and poisons (a cast, standing);
@@ -199,18 +200,20 @@ local STILL = { [PHASE_WEAPON] = true, [PHASE_FOOD] = true }
 -- by phase, then preset order); second value: something due is missing
 -- from the bags (or the Cache of Mau'ari, for a Juju); third: a meal never
 -- eaten by the button is due (the chili waits for it all the same).
+-- rows: others than the preset's as they are now (Rebuff.Order), the bags
+-- then not looked at.
 local function ByPhase(a, b)
 	if a.phase ~= b.phase then return a.phase < b.phase end
 	return a.index < b.index
 end
-function Rebuff.Plan(p)
+function Rebuff.Plan(p, rows)
 	local missing, low, missingInBags, ownMeal = {}, {}, false, false
-	for index, row in ipairs(ns.Tracker.Rows(p)) do
+	for index, row in ipairs(rows or ns.Tracker.Rows(p)) do
 		if row.notLight then -- light mode: not one of its consumables
 		elseif row.entry.manual then
 			if DUE[row.state] and row.bags > 0 and Rebuff.IsMeal(row) then ownMeal = true end
 		elseif row.c and DUE[row.state] then
-			if row.bags <= 0 or ns.Stock.JujuBlocked(row.id) then missingInBags = true
+			if not rows and (row.bags <= 0 or ns.Stock.JujuBlocked(row.id)) then missingInBags = true
 			else table.insert(row.state == "low" and low or missing, { row = row, phase = Phase(row), index = index }) end
 		end
 	end
@@ -225,27 +228,60 @@ function Rebuff.Plan(p)
 	end
 	table.sort(missing, ByPhase)
 	table.sort(low, ByPhase)
-	local plan = Rebuff.Weave(missing)
-	for _, step in ipairs(Rebuff.Weave(low)) do plan[#plan + 1] = step end
-	return plan, missingInBags, ownMeal
+	for _, step in ipairs(low) do missing[#missing + 1] = step end
+	return missing, missingInBags, ownMeal
+end
+
+-- The steps of a plan, those that do not stack (two flasks) as one: the
+-- first of them is used, the others (step.others, rows) are covered by it.
+local function Grouped(plan)
+	local out = {}
+	for _, step in ipairs(plan) do
+		local first
+		for _, s in ipairs(out) do
+			if ns.Presets.Clash(step.row.entry, s.row.entry) then first = s break end
+		end
+		if first then table.insert(first.others, step.row)
+		else out[#out + 1] = { row = step.row, phase = step.phase, others = {} } end
+	end
+	return out
 end
 
 -- What the button will use from now on, in order (its tooltip): the plan
 -- without what another one of it will cover (the second flask), what is being
 -- eaten, and the meal the chili on keeps it from eating. Rows.
 function Rebuff.Upcoming(p)
-	local out, taken = {}, {}
+	local plan, out = {}, {}
 	local chili, mealId = Rebuff.MealWouldRemove(), Rebuff.Eating() and Rebuff.MealId()
 	for _, step in ipairs((Rebuff.Plan(p))) do
-		local row = step.row
-		local skip = chili and Rebuff.IsMeal(row)
-		for _, e in ipairs(taken) do skip = skip or ns.Presets.Clash(row.entry, e) end
-		if not skip then
-			taken[#taken + 1] = row.entry
-			if not (mealId and row.id == mealId) then out[#out + 1] = row end
-		end
+		if not (chili and Rebuff.IsMeal(step.row)) then plan[#plan + 1] = step end
+	end
+	for _, step in ipairs(Grouped(plan)) do
+		if not (mealId and step.row.id == mealId) then out[#out + 1] = step.row end
 	end
 	return out
+end
+
+-- The order of a full rebuff, no buff on and everything in the bags (the
+-- editor's drawer, OrderUI.lua): { { row, phase, others }, ... }; second
+-- value: the rows "Use manually", in the preset's order. light: only the
+-- consumables marked Light, whatever the preset's mode. What leaves no buff
+-- (potions...) is in neither: the button never uses it.
+function Rebuff.Order(p, light)
+	local rows, manual, seen = {}, {}, {}
+	for _, e in ipairs(ns.Tracker.Entries(p)) do
+		local c = ns.Catalog.Get(e.id)
+		local buff = c and (ns.Catalog.WEAPON_KINDS[c.k] or (ns.Tracker.BUFF_KINDS[c.k] and c.b))
+		if buff and (e.light or not light) then
+			local row = { entry = e, id = e.id, c = c, state = "missing" }
+			if not e.manual then rows[#rows + 1] = row
+			elseif not seen[e.id] then
+				seen[e.id] = true
+				manual[#manual + 1] = row
+			end
+		end
+	end
+	return Grouped((Rebuff.Plan(p, rows))), manual
 end
 
 -- Them in the tooltip, each with its buying price, then how many and the
@@ -264,36 +300,6 @@ local function UpcomingLines(p)
 	local text = #rows == 1 and L["1 consumable"] or L["%d consumables"]:format(#rows)
 	if total > 0 then text = L["%s, about %s"]:format(text, ns.Auction.ShortMoney(total) .. (unknown and "+" or "")) end
 	GameTooltip:AddLine(text, 1, 0.82, 0)
-end
-
--- Scrolls trigger the global cooldown, elixirs do not: with several
--- scrolls, an elixir between two of them is drunk while it runs (scroll,
--- elixir, scroll). The other elixirs keep their place, during the meal.
-function Rebuff.Weave(plan)
-	local scrolls = 0
-	for _, step in ipairs(plan) do
-		if step.row.c.k == "scroll" then scrolls = scrolls + 1 end
-	end
-	if scrolls < 2 then return plan end
-	local elixirs, rest = {}, {}
-	for _, step in ipairs(plan) do
-		table.insert(step.phase == PHASE_DRINK and elixirs or rest, step)
-	end
-	local woven, seen = {}, 0
-	for _, step in ipairs(rest) do
-		-- the elixirs left: before what waits for the end of the meal, where they were
-		if step.phase >= PHASE_AFTER_MEAL then
-			for _, e in ipairs(elixirs) do woven[#woven + 1] = e end
-			elixirs = {}
-		end
-		woven[#woven + 1] = step
-		if step.row.c.k == "scroll" then
-			seen = seen + 1
-			if seen < scrolls and #elixirs > 0 then woven[#woven + 1] = table.remove(elixirs, 1) end
-		end
-	end
-	for _, e in ipairs(elixirs) do woven[#woven + 1] = e end
-	return woven
 end
 
 -- The consumable after the next one, for the small preview icon: not one

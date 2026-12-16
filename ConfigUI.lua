@@ -12,7 +12,7 @@ ns.ConfigUI = ConfigUI
 
 local WIDTH, HEIGHT = 520, 540
 local DRAWER_W = 240 -- the previews, beside the window on the Settings tab
-ConfigUI.DRAWER_W = DRAWER_W
+ConfigUI.DRAWER_W, ConfigUI.WIDTH = DRAWER_W, WIDTH
 local HEADER_H, FOOTER_H = 58, 34 -- header band under the title bar, footer band
 local PAGE_RAID, PAGE_SETTINGS = 2, 3 -- the tabs: Presets, Raid buffs, Settings
 ConfigUI.PAGE_RAID, ConfigUI.PAGE_SETTINGS = PAGE_RAID, PAGE_SETTINGS
@@ -1268,7 +1268,7 @@ end
 
 function ConfigUI.ItemRowUnderMouse()
 	local f = ConfigUI.frame
-	if not (f and f.scroll:IsMouseOver()) then return end
+	if not (f and f.scroll:IsMouseOver()) or ns.OrderUI.UnderMouse() then return end
 	for _, row in ipairs(ConfigUI.itemRows) do
 		if row:IsShown() and row.index and row:IsMouseOver() then return row end
 	end
@@ -2056,8 +2056,9 @@ function ConfigUI.Create()
 		if math.abs(v - 1) < 0.001 then ns.settings.configScale = nil else ns.settings.configScale = v end
 		f:SetScale(v)
 		-- measured at once, and again once drawn at that scale
-		ConfigUI.FitFooter(f)
-		if C_Timer and C_Timer.After then C_Timer.After(0, function() ConfigUI.FitFooter(f) end) end
+		local function Fit() ConfigUI.FitFooter(f); ns.OrderUI.Layout() end
+		Fit()
+		if C_Timer and C_Timer.After then C_Timer.After(0, Fit) end
 	end
 	-- dragged: the window resized on release only (resized under the cursor,
 	-- it would move the slider, which would move the window...); the
@@ -2381,6 +2382,8 @@ function ConfigUI.Create()
 	f.bags.text:SetPoint("LEFT")
 	f.bags:SetScript("OnEnter", function(self) ConfigUI.BagsTooltip(self) end)
 	f.bags:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- then the order of the rebuff button, in a drawer over the list
+	f.order = ns.OrderUI.CreateButton(f)
 	-- the bank not seen yet on this character: its stock is not counted
 	f.bankSeen = W.Text(f.footer, "GameFontDisableSmall")
 	f.footHint = W.Text(f.footer, "GameFontDisableSmall", L["Open this window any time with /prep, or a click on the tracker's title."])
@@ -2490,8 +2493,10 @@ function ConfigUI.CreateResizeGrip(f)
 		GameTooltip:Show()
 	end)
 	grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	-- the previews' drawers follow the window's height (or keep theirs)
+	-- the previews' drawers follow the window's height (or keep theirs), the
+	-- Order drawer half of the list's
 	f:HookScript("OnSizeChanged", function()
+		ns.OrderUI.FitHeight()
 		if ConfigUI.options and ConfigUI.options.drawer then ConfigUI.FitDrawer(ConfigUI.options.drawer) end
 		if ConfigUI.raidOptions and ConfigUI.raidOptions.drawer then ConfigUI.FitDrawer(ConfigUI.raidOptions.drawer) end
 	end)
@@ -2526,6 +2531,7 @@ function ConfigUI.SelectPage(i)
 	-- kept on screen with the previews' drawer (Settings and Raid buffs tabs)
 	if f.SetClampRectInsets then f:SetClampRectInsets(0, (i == PAGE_SETTINGS or i == PAGE_RAID) and DRAWER_W or 0, 0, 0) end
 	ConfigUI.Refresh()
+	ConfigUI.FitEscape()
 	ConfigUI.SettingsShownChanged()
 end
 
@@ -2644,7 +2650,7 @@ function ConfigUI.Refresh()
 	local hasPreset = p ~= nil
 	-- the search's list kept up to date (another preset: other greyed lines)
 	if f.search and f.search:IsShown() then ConfigUI.UpdateSearch() end
-	for _, w in ipairs({ f.presetIcon, f.linkBtn, f.mode, f.statePill, f.activation, f.itemsTitle, f.statsInfo, f.add, f.cost, f.bags,
+	for _, w in ipairs({ f.presetIcon, f.linkBtn, f.mode, f.statePill, f.activation, f.itemsTitle, f.statsInfo, f.add, f.cost, f.bags, f.order,
 		f.itemBox, f.itemAdd, f.itemsPanel, f.bankSeen, f.shopOpen }) do
 		w:SetShown(hasPreset)
 	end
@@ -2655,6 +2661,7 @@ function ConfigUI.Refresh()
 	if hasPreset then f.presetBtn:SetPoint("RIGHT", f.statePill, "LEFT", -6, 0)
 	elseif f.prepFor:IsShown() then f.presetBtn:SetPoint("RIGHT", f.prepFor, "LEFT", -6, 0)
 	else f.presetBtn:SetPoint("RIGHT", f.header, "RIGHT", -10, 0) end
+	ns.OrderUI.Refresh(p)
 	if not p then return ConfigUI.RefreshNoPreset() end
 	local preparingThis = ns.char.preparing == p.id and not ns.Presets.PreparingFor()
 	f.shopOpen:SetText(PREPARE_ICON .. (preparingThis and L["Stop preparing"] or L["Prepare"]))
@@ -2738,7 +2745,7 @@ function ConfigUI.Refresh()
 		row:Show()
 	end
 	for i = #p.items + 1, #ConfigUI.itemRows do ConfigUI.itemRows[i]:Hide(); ConfigUI.itemRows[i].index = nil end
-	f.content:SetHeight(math.max(ITEM_ROW_H, #p.items * ITEM_ROW_H))
+	ConfigUI.FitContent()
 	f.empty:SetShown(#p.items == 0)
 
 	f.cost.text:SetText(ConfigUI.CostText(p))
@@ -2747,11 +2754,28 @@ function ConfigUI.Refresh()
 	ConfigUI.FitFooter(f)
 end
 
+-- The list as tall as its lines, and as what the Order drawer covers: the
+-- last lines scroll above it.
+function ConfigUI.FitContent()
+	local f, p = ConfigUI.frame, Selected()
+	if not (f and p) then return end
+	f.content:SetHeight(math.max(ITEM_ROW_H, #p.items * ITEM_ROW_H) + ns.OrderUI.Covered())
+end
+
+-- The visible height of the list's panel.
+function ConfigUI.ListHeight()
+	local f = ConfigUI.frame
+	return (f and tonumber(f:GetHeight()) or HEIGHT) + BODY_TOP - 26 - BODY_BOTTOM
+end
+
 -- The costs and the bag room before the Prepare button, whatever the
 -- window's size: the game draws a font at a size of its own at each scale
 -- (105% wider than 110%), so the text is measured, and a point smaller, then
--- the gap narrower, until it fits.
-local FOOTER_FITS = { { FOOTER_SIZE, 18 }, { FOOTER_SIZE - 1, 14 }, { FOOTER_SIZE - 2, 10 }, { FOOTER_SIZE - 3, 8 } }
+-- the gap narrower, until it fits. The Order button gives up its word for
+-- an arrow rather than have the costs written more than a point smaller.
+-- font size, gap, the Order button's word
+local FOOTER_FITS = { { FOOTER_SIZE, 18, true }, { FOOTER_SIZE - 1, 14, true },
+	{ FOOTER_SIZE, 18 }, { FOOTER_SIZE - 1, 14 }, { FOOTER_SIZE - 2, 10 }, { FOOTER_SIZE - 3, 8 } }
 function ConfigUI.FitFooter(f)
 	f = f or ConfigUI.frame
 	if not (f and f.cost and f.bags) then return end
@@ -2762,7 +2786,9 @@ function ConfigUI.FitFooter(f)
 		FooterFont(f.cost.text, fit[1]); FooterFont(f.bags.text, fit[1])
 		f.bags:ClearAllPoints()
 		f.bags:SetPoint("LEFT", f.cost.text, "RIGHT", fit[2], 0)
+		f.order:SetWord(fit[3])
 		local used = (tonumber(f.cost.text:GetStringWidth()) or 0) + fit[2] + (tonumber(f.bags.text:GetStringWidth()) or 0)
+			+ ns.OrderUI.BUTTON_GAP + (tonumber(f.order:GetWidth()) or 0)
 		if used <= room or i == #FOOTER_FITS then break end
 	end
 	-- a frame without a width has no rect, and WoW draws none of its text
@@ -3324,7 +3350,7 @@ function ConfigUI.CreateSettingsPage(f)
 		L["Size, side of the tracker, header, icon of the one after, floating position."],
 		L["Its look and position, and enabled, asking outside instances, placement and lock. The key stays bound."]))
 	o.rebuffHelp = s:Help(L["One button, or its key, for all the rebuffs: each press uses the next consumable due in the active preset, out of combat."],
-		L["Order: first the instant buffs that would cancel a meal (scrolls, rums...), with an elixir between two scrolls, then weapon stones and oils (standing), then the food, then the elixirs while eating; after the meal, Dragonbreath Chili (any food eaten removes it, a drink does not), and the flask last."],
+		L["Order: first the instant buffs that would cancel a meal (scrolls, rums...), then weapon stones and oils (standing), then the food, then the elixirs while eating; after the meal, Dragonbreath Chili (any food eaten removes it, a drink does not), and the flask last."],
 		L["Shown only when something is due. The cooldown on the icon tells when a press works again; when the game asks to replace a weapon enchant, the next press confirms it."])
 	y = s:Done()
 
@@ -3532,11 +3558,16 @@ local function ReadOnlyBox(parent, value)
 	return box
 end
 
--- Escape closes the panel alone: it takes the window's place in the game's
--- list while it is open (no keyboard capture, which combat restricts).
-local function SwapSpecial(from, to)
+-- Escape closes what is on top alone: the version panel, then the Order
+-- drawer, then the window. One of them at a time in the game's list (no
+-- keyboard capture, which combat restricts).
+local ESCAPE = { PreparedAbout = true, PreparedOrder = true, ShConsumsConfig = true }
+function ConfigUI.FitEscape()
+	local f = ConfigUI.frame
+	if not f then return end
+	local top = (f.about and f.about:IsVisible() and "PreparedAbout") or (ns.OrderUI.Shown() and "PreparedOrder") or "ShConsumsConfig"
 	for i, name in ipairs(UISpecialFrames) do
-		if name == from then UISpecialFrames[i] = to; return end
+		if ESCAPE[name] then UISpecialFrames[i] = top; return end
 	end
 end
 
@@ -3607,7 +3638,7 @@ local function CreateAbout(f)
 			+ 10 + TextHeight(self.copyHint, 12) + 8 + TextHeight(self.feedback, 12) + ABOUT_PAD)
 	end
 	a:SetScript("OnShow", function(self)
-		SwapSpecial("ShConsumsConfig", "PreparedAbout")
+		ConfigUI.FitEscape()
 		self:RegisterEvent("GLOBAL_MOUSE_DOWN")
 		self:Fit()
 		C_Timer.After(0, function() self:Fit() end)
@@ -3615,7 +3646,7 @@ local function CreateAbout(f)
 	end)
 	a:SetScript("OnHide", function(self)
 		self:UnregisterEvent("GLOBAL_MOUSE_DOWN")
-		SwapSpecial("PreparedAbout", "ShConsumsConfig")
+		ConfigUI.FitEscape()
 		self.discord:ClearFocus()
 		self.github:ClearFocus()
 		f.versionBtn:Light()
