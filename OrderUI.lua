@@ -71,13 +71,10 @@ local function CreateIcon(parent)
 	b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	-- marked Light, in light mode: a border over its edge (outside, the scroll
 	-- frame cuts it), bright on a pale icon too
-	b.border = CreateFrame("Frame", nil, b, "BackdropTemplate")
+	b.border = CreateFrame("Frame", nil, b)
 	b.border:SetAllPoints()
-	if b.border.SetBackdrop then
-		local c = ns.Presets.LIGHT_RGB
-		b.border:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-		b.border:SetBackdropBorderColor(c[1], c[2], c[3], 1)
-	end
+	local c = ns.Presets.LIGHT_RGB
+	W.PixelBorder(b.border, c[1], c[2], c[3], 1)
 	if b.border.SetIgnoreParentAlpha then b.border:SetIgnoreParentAlpha(true) end
 	b:SetScript("OnEnter", IconTooltip)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)

@@ -350,4 +350,6 @@ end
 NUM_CHAT_WINDOWS = 2
 -- free slots of the bags: WOW.freeSlots[bag] (ordinary bags)
 C_Container.GetContainerNumFreeSlots = function(bag) return (WOW.freeSlots and WOW.freeSlots[bag]) or 0, 0 end
+-- as many pixels as the interface has units: a border of 1 is 1
+function GetPhysicalScreenSize() return 1366, WOW.screenHeight or 768 end
 function GetCursorPosition() return WOW.cursorX or 0, WOW.cursorY or 0 end

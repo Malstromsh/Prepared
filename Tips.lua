@@ -15,10 +15,7 @@ local WIDTH = 240
 -- shown (an OnUpdate only then).
 local function Glow(parent)
 	local g = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-	if g.SetBackdrop then
-		g:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 2 })
-		g:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 1)
-	end
+	ns.Widgets.PixelBorder(g, GOLD[1], GOLD[2], GOLD[3], 1, 2)
 	g.elapsed = 0
 	g:SetScript("OnUpdate", function(self, dt)
 		self.elapsed = self.elapsed + (dt or 0)

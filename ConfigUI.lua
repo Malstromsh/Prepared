@@ -1615,10 +1615,7 @@ end
 local function CreatePill(row, field, label, rgb, title, about, mark)
 	local pill = CreateFrame("Button", nil, row, "BackdropTemplate")
 	pill.field = field
-	if pill.SetBackdrop then
-		pill:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-		pill:SetBackdropBorderColor(rgb[1], rgb[2], rgb[3], 1)
-	end
+	W.PixelBorder(pill, rgb[1], rgb[2], rgb[3], 1)
 	pill.text = W.Text(pill, "GameFontHighlightSmall", label)
 	pill.text:SetPoint("CENTER")
 	pill.text:SetTextColor(rgb[1], rgb[2], rgb[3])
@@ -2056,7 +2053,7 @@ function ConfigUI.Create()
 		if math.abs(v - 1) < 0.001 then ns.settings.configScale = nil else ns.settings.configScale = v end
 		f:SetScale(v)
 		-- measured at once, and again once drawn at that scale
-		local function Fit() ConfigUI.FitFooter(f); ns.OrderUI.Layout() end
+		local function Fit() W.FitBorders(); ConfigUI.FitFooter(f); ns.OrderUI.Layout() end
 		Fit()
 		if C_Timer and C_Timer.After then C_Timer.After(0, Fit) end
 	end
@@ -2138,10 +2135,7 @@ function ConfigUI.Create()
 	f.presetIcon = CreateFrame("Button", nil, page, "BackdropTemplate")
 	f.presetIcon:SetSize(40, 40)
 	f.presetIcon:SetPoint("LEFT", f.header, "LEFT", 9, 0)
-	if f.presetIcon.SetBackdrop then
-		f.presetIcon:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-		f.presetIcon:SetBackdropBorderColor(0, 0, 0, 1)
-	end
+	W.PixelBorder(f.presetIcon, 0, 0, 0, 1)
 	f.presetIcon.icon = f.presetIcon:CreateTexture(nil, "ARTWORK")
 	f.presetIcon.icon:SetPoint("TOPLEFT", 1, -1)
 	f.presetIcon.icon:SetPoint("BOTTOMRIGHT", -1, 1)

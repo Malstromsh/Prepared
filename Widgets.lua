@@ -88,6 +88,69 @@ function W.ItemTooltip(owner, itemID, extra, x)
 	GameTooltip:Show()
 end
 
+-------------------------------------------------------------------------------
+-- Thin borders. A backdrop's edge of 1 is one unit of the interface, 0.8 or 1.3
+-- pixel by the scale: the game rounds each side apart, one is then drawn twice
+-- as thick as the other. These are a whole number of pixels, measured again
+-- when the scale changes (W.FitBorders, or the frame shown again).
+-------------------------------------------------------------------------------
+local borders = {}
+
+-- The size of points units, as the nearest whole number of pixels (1 at least),
+-- in the units of a frame at that scale.
+function W.PixelSize(points, scale)
+	local _, height = nil, nil
+	if GetPhysicalScreenSize then _, height = GetPhysicalScreenSize() end
+	height = tonumber(height)
+	if not (height and height > 0 and scale and scale > 0) then return points end
+	local pixel = 768 / height / scale -- the interface is 768 units high at scale 1
+	return math.max(1, math.floor(points / pixel + 0.5)) * pixel
+end
+
+local function FitBorder(frame)
+	local edge = frame.pixelEdge
+	local size = W.PixelSize(edge.points, tonumber(frame:GetEffectiveScale()) or 1)
+	if edge.size == size then return end
+	edge.size = size
+	edge.top:SetHeight(size)
+	edge.bottom:SetHeight(size)
+	-- between the two others: a pale color is not drawn twice in the corners
+	for _, side in ipairs({ "left", "right" }) do
+		local t, point = edge[side], side:upper()
+		t:ClearAllPoints()
+		t:SetPoint("TOP" .. point, frame, "TOP" .. point, 0, -size)
+		t:SetPoint("BOTTOM" .. point, frame, "BOTTOM" .. point, 0, size)
+		t:SetWidth(size)
+	end
+end
+
+-- A border of that color, 1 unit thick or as given, inside the frame's edge.
+-- SetBackdropBorderColor changes its color, as a backdrop's.
+function W.PixelBorder(frame, r, g, b, a, points)
+	local edge = { points = points or 1 }
+	frame.pixelEdge = edge
+	for _, side in ipairs({ "top", "bottom", "left", "right" }) do edge[side] = frame:CreateTexture(nil, "OVERLAY") end
+	edge.top:SetPoint("TOPLEFT")
+	edge.top:SetPoint("TOPRIGHT")
+	edge.bottom:SetPoint("BOTTOMLEFT")
+	edge.bottom:SetPoint("BOTTOMRIGHT")
+	function frame:SetBackdropBorderColor(cr, cg, cb, ca)
+		for _, side in ipairs({ "top", "bottom", "left", "right" }) do edge[side]:SetColorTexture(cr, cg, cb, ca or 1) end
+	end
+	frame:SetBackdropBorderColor(r, g, b, a)
+	FitBorder(frame)
+	frame:HookScript("OnShow", FitBorder)
+	borders[#borders + 1] = frame
+end
+
+-- After a scale changed (a window's, the tracker's, the game's).
+function W.FitBorders()
+	for _, frame in ipairs(borders) do FitBorder(frame) end
+end
+for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
+	ns.On(event, function() C_Timer.After(0, W.FitBorders) end) -- once the frames have it
+end
+
 function W.Color(hex, text) return "|cff" .. hex .. text .. "|r" end
 
 -------------------------------------------------------------------------------
@@ -217,10 +280,10 @@ function W.DropButton(parent, width, generator)
 	local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
 	b:SetSize(width, 22)
 	if b.SetBackdrop then
-		b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+		b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
 		b:SetBackdropColor(0, 0, 0, 0.55)
-		b:SetBackdropBorderColor(0.4, 0.4, 0.4, 1)
 	end
+	W.PixelBorder(b, 0.4, 0.4, 0.4, 1)
 	b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	b.label:SetPoint("LEFT", 8, 0)
 	b.label:SetPoint("RIGHT", b, "RIGHT", -22, 0)
@@ -352,7 +415,7 @@ function W.LightSwitch(parent, height, preset)
 	local P = ns.Presets
 	local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
 	b:SetSize(height, height)
-	if b.SetBackdrop then b:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 }) end
+	W.PixelBorder(b, P.LIGHT_RGB[1], P.LIGHT_RGB[2], P.LIGHT_RGB[3], 0)
 	b.icon = b:CreateTexture(nil, "ARTWORK")
 	b.icon:SetSize(height - 4, height - 4)
 	b.icon:SetPoint("CENTER")
@@ -368,9 +431,7 @@ function W.LightSwitch(parent, height, preset)
 		local on = P.LightMode(preset())
 		self.icon:SetShown(not on)
 		self.text:SetShown(on)
-		if self.SetBackdropBorderColor then
-			self:SetBackdropBorderColor(P.LIGHT_RGB[1], P.LIGHT_RGB[2], P.LIGHT_RGB[3], on and 1 or 0)
-		end
+		self:SetBackdropBorderColor(P.LIGHT_RGB[1], P.LIGHT_RGB[2], P.LIGHT_RGB[3], on and 1 or 0)
 		self:SetWidth(W.TextWidth(self.text) + 12)
 	end
 	b:SetScript("OnClick", function(self)
@@ -450,10 +511,10 @@ function W.Swatch(parent, get, set)
 	local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
 	b:SetSize(36, 18)
 	if b.SetBackdrop then
-		b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+		b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
 		b:SetBackdropColor(0, 0, 0, 1)
-		b:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
 	end
+	W.PixelBorder(b, 0.6, 0.6, 0.6, 1)
 	b.color = b:CreateTexture(nil, "ARTWORK")
 	b.color:SetPoint("TOPLEFT", 2, -2)
 	b.color:SetPoint("BOTTOMRIGHT", -2, 2)

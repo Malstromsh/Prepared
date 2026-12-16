@@ -663,6 +663,7 @@ function TrackerUI.Place()
 		else f:SetPoint("CENTER", UIParent, "CENTER", 0, 0) end -- a new install: in sight, to move
 		TrackerUI.UpdateShown()
 	end
+	W.FitBorders() -- its parent, thus its scale, may have changed
 	TrackerUI.SyncStrata()
 	if ns.RowClicks and not ns.InCombat() then ns.RowClicks.Update() end
 	if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
@@ -758,6 +759,7 @@ function TrackerUI.ApplyLook()
 	local look = ns.Look()
 	ApplyFrameLook(f, look, ns.Presets.Preparing() ~= nil)
 	f:SetScale(look.scale or 1)
+	W.FitBorders()
 	TrackerUI.Refresh()
 	if ConfigPreview then ConfigPreview() end
 end
