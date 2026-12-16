@@ -355,13 +355,14 @@ function OrderUI.DrawScroll()
 end
 
 -- On the active preset, those the button skips on the move pale. Called by the
--- button's refresh (Rebuff.Refresh); none in a fight (off: one begins).
-function OrderUI.Mark(off)
+-- button's refresh (Rebuff.Refresh), with the active preset's plan it has just
+-- worked out; none in a fight (off: one begins).
+function OrderUI.Mark(off, plan, ownMeal)
 	local d = OrderUI.drawer
 	if not (d and d:IsVisible()) then return end
 	local p = not (off or ns.InCombat()) and ns.Presets.Active() or nil
 	if p and p.id ~= d.id then p = nil end
-	local held = p and ns.Rebuff.HeldPhases(p)
+	local held = p and ns.Rebuff.HeldPhases(p, plan, ownMeal)
 	for i = 1, d.icons.used do
 		local b = d.icons[i]
 		b.held = held and b.place and not b.notLight and held[b.phase] or false

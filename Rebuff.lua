@@ -197,9 +197,13 @@ local STILL = { [PHASE_WEAPON] = true, [PHASE_FOOD] = true }
 
 -- On the move: the steps the button skips ([phase] = true), the chili too
 -- while it waits for a meal; nil when the character is still.
-function Rebuff.HeldPhases(p)
+-- plan, mealDue: p's as just worked out (Rebuff.Next), if it was.
+function Rebuff.HeldPhases(p, plan, mealDue)
 	if Rebuff.Eating() or not Rebuff.Moving() then return nil end
-	local plan, _, mealDue = Rebuff.Plan(p)
+	if not plan then
+		local _
+		plan, _, mealDue = Rebuff.Plan(p)
+	end
 	for _, step in ipairs(plan) do mealDue = mealDue or Rebuff.IsMeal(step.row) end
 	return { [PHASE_WEAPON] = true, [PHASE_FOOD] = true, [PHASE_AFTER_MEAL] = mealDue or nil }
 end
@@ -324,11 +328,15 @@ local function UpcomingLines(p)
 end
 
 -- The consumable after the next one, for the small preview icon: not one
--- that does not stack with it (the second flask of the preset).
-function Rebuff.AfterNext(action)
+-- that does not stack with it (the second flask of the preset). plan,
+-- ownMeal: those the action comes from (Rebuff.Next).
+function Rebuff.AfterNext(action, plan, ownMeal)
 	local p = ns.Presets.Active()
 	if not p or not action or action.kind ~= "use" then return nil end
-	local plan, _, ownMeal = Rebuff.Plan(p)
+	if not plan then
+		local _
+		plan, _, ownMeal = Rebuff.Plan(p)
+	end
 	for _, step in ipairs(plan) do
 		local e, next = step.row.entry, action.row.entry
 		if not (ownMeal and step.phase == PHASE_AFTER_MEAL) and (e.id ~= next.id or e.slot ~= next.slot) and not ns.Presets.Clash(e, next) then return e.id end
@@ -340,7 +348,9 @@ end
 -- ("combat", "preparing", "no preset", "done", "missing in bags", "eating",
 -- "moving", "chili"); third: the row that waits (for the end of the meal or
 -- the drink, for the character to stop, for the chili to fade), if any;
--- fourth: the chili's row, when it waits for a meal still to eat.
+-- fourth: the chili's row, when it waits for a meal still to eat; fifth and
+-- sixth: the active preset's plan and its ownMeal (Rebuff.Plan), when it came to
+-- it: not worked out again by what follows at once (never kept for later).
 function Rebuff.Next()
 	if ns.InCombat() then return nil, "combat" end
 	-- shopping: nothing is drunk by mistake (the 40g flask before the raid)
@@ -379,12 +389,12 @@ function Rebuff.Next()
 		end
 	end
 	if not best then
-		if waiting then return nil, "eating", waitingRow, late end
-		if held then return nil, "moving", held, late end
-		if kept then return nil, "chili", kept end
-		return nil, missingInBags and "missing in bags" or "done", nil, late
+		if waiting then return nil, "eating", waitingRow, late, plan, ownMeal end
+		if held then return nil, "moving", held, late, plan, ownMeal end
+		if kept then return nil, "chili", kept, nil, plan, ownMeal end
+		return nil, missingInBags and "missing in bags" or "done", nil, late, plan, ownMeal
 	end
-	return { kind = "use", row = best, macro = Rebuff.Macro(best), id = best.id, phase = bestPhase }
+	return { kind = "use", row = best, macro = Rebuff.Macro(best), id = best.id, phase = bestPhase }, nil, nil, nil, plan, ownMeal
 end
 
 -------------------------------------------------------------------------------
@@ -631,7 +641,8 @@ function Rebuff.Measure(id, pressedAt)
 		table.concat(parts, ", "), #shared > 0 and ("; shared: " .. table.concat(shared, ", ")) or "")
 end
 
-local function PostClick(self)
+local function PostClick(self, _, down)
+	if not Rebuff.ActingClick(down) then return end -- a press is two clicks: once
 	local action = self.action
 	if action and action.kind == "use" then
 		Rebuff.lastId, Rebuff.lastAt = action.id, GetTime()
@@ -1039,10 +1050,10 @@ function Rebuff.Refresh()
 	local b = Rebuff.button
 	if not b or ns.InCombat() then return end
 	-- worked out once for both
-	local action, why, held, late = Rebuff.Next()
+	local action, why, held, late, plan, ownMeal = Rebuff.Next()
 	Rebuff.UpdateVisibility(action, why)
 	-- the editor's Order drawer: what the button skips on the move
-	ns.OrderUI.Mark()
+	ns.OrderUI.Mark(nil, plan, ownMeal)
 	local id
 	if action then
 		id = action.id or Rebuff.lastId
@@ -1082,7 +1093,7 @@ function Rebuff.Refresh()
 	end
 	-- the one after; the chili greyed while it waits for a meal
 	local greyed = not action and late and late ~= held
-	local afterId = ns.Look().rebuffPreview and (greyed and late.id or Rebuff.AfterNext(action))
+	local afterId = ns.Look().rebuffPreview and (greyed and late.id or Rebuff.AfterNext(action, plan, ownMeal))
 	local f = Rebuff.frame
 	f.preview:SetShown(afterId and true or false)
 	f.previewBorder:SetShown(afterId and true or false)

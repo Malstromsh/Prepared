@@ -51,7 +51,8 @@ local function PreClick(self, button, down)
 	end
 end
 
-local function PostClick(self)
+local function PostClick(self, _, down)
+	if not ns.Rebuff.ActingClick(down) then return end -- a press is two clicks: once
 	if self.used then ns.Rebuff.LockMeal(self.used) end
 	self.used = nil
 	C_Timer.After(0.5, function() ns.Rebuff.Refresh() end)
