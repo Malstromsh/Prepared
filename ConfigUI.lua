@@ -2494,10 +2494,8 @@ function ConfigUI.CreateResizeGrip(f)
 		GameTooltip:Show()
 	end)
 	grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	-- the previews' drawers follow the window's height (or keep theirs), the
-	-- Order drawer half of the list's
+	-- the previews' drawers follow the window's height (or keep theirs)
 	f:HookScript("OnSizeChanged", function()
-		ns.OrderUI.FitHeight()
 		if ConfigUI.options and ConfigUI.options.drawer then ConfigUI.FitDrawer(ConfigUI.options.drawer) end
 		if ConfigUI.raidOptions and ConfigUI.raidOptions.drawer then ConfigUI.FitDrawer(ConfigUI.raidOptions.drawer) end
 	end)
@@ -2761,12 +2759,6 @@ function ConfigUI.FitContent()
 	local f, p = ConfigUI.frame, Selected()
 	if not (f and p) then return end
 	f.content:SetHeight(math.max(ITEM_ROW_H, #p.items * ITEM_ROW_H) + ns.OrderUI.Covered())
-end
-
--- The visible height of the list's panel.
-function ConfigUI.ListHeight()
-	local f = ConfigUI.frame
-	return (f and tonumber(f:GetHeight()) or HEIGHT) + BODY_TOP - 26 - BODY_BOTTOM
 end
 
 -- The costs and the bag room before the Prepare button, whatever the

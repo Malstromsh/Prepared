@@ -48,14 +48,6 @@ local function Tooltip(b)
 	GameTooltip.AddLine = line
 	return GameTooltip.text .. "|" .. table.concat(lines, "|")
 end
-local function Lines()
-	local seen, n = {}, 0
-	for _, b in ipairs(Drawn("icons")) do
-		local y = b.points.LEFT[5]
-		if not seen[y] then seen[y] = true; n = n + 1 end
-	end
-	return n
-end
 local function InEscape(name) for _, n in ipairs(UISpecialFrames) do if n == name then return true end end return false end
 -- Escape, as the game does it
 local function Escape()
@@ -183,7 +175,7 @@ function RUN()
 	local seps = Drawn("seps")
 	check(seps[2].manual and seps[2]:GetWidth() > seps[1]:GetWidth() and seps[2]:GetHeight() > seps[1]:GetHeight(), "thicker and taller than a step's")
 	check(not Tooltip(Icon(STEW)):find("Seated", 1, true), "no step for it")
-	check(not d.lightBtn:IsShown(), "no Light switch without a consumable marked")
+	check(not d.lightBtn:IsShown() and not d.switchLine:IsShown(), "no Light switch without a consumable marked")
 	check(Tooltip(Icon(STEW)):find(P.MANUAL_TEXT, 1, true), "its tooltip")
 
 	-- 6. the light mode, the tracker's: what it skips muted, in its place
@@ -195,9 +187,12 @@ function RUN()
 	local sw, tr = d.lightBtn, ns.TrackerUI.frame.lightBtn
 	ns.settings.placement = "float"; ns.TrackerUI.Place(); ns.Look().onlyDue = false; ns.TrackerUI.Refresh()
 	check(sw:IsShown() and sw.icon:IsShown() and not sw.text:IsShown(), "the switch: a feather in normal mode")
-	check(sw.points.RIGHT[2] == d and sw.points.RIGHT[5] == 0 and d.scroll.points.BOTTOMRIGHT[4] == -16 - sw:GetWidth() - 12, "on the right, centred, the icons stop before it")
+	check(sw.points.LEFT[2] == d and sw.points.LEFT[4] == 16 and sw.points.LEFT[5] == 0, "on the left, centred")
+	check(d.switchLine:IsShown() and d.switchLine.points.LEFT[2] == sw and d.scroll.points.TOPLEFT[4] == 16 + sw:GetWidth() + 25, "then a line, then the icons")
+	local swWidth, swRow = sw:GetWidth(), d.scroll.points.TOPLEFT[4]
 	sw:Click()
 	check(P.LightMode(p) and ns.char.lightMode[p.id], "a click in the drawer: the preset's real mode")
+	check(sw:GetWidth() == swWidth and d.scroll.points.TOPLEFT[4] == swRow, "as wide in both modes: nothing moves")
 	check(sw.text:IsShown() and Icon(MONGOOSE).border:IsShown() and Icon(TITANS).icon.desaturated, "its label and the icons at once")
 	WOW.Advance(1)
 	check(tr.text:IsShown() and not tr.icon:IsShown(), "the tracker's too")
@@ -256,38 +251,43 @@ function RUN()
 	eq(Icons(), all, "still again: bright")
 	C.selected = other.id; C.Refresh()
 
-	-- 7. the layout: a second line when it lacks room, at most half the list
+	-- 7. one row, the same height; a long one scrolls with the wheel
 	C.selected = other.id; C.Refresh()
-	eq(Lines(), 1, "eight icons: one line")
-	check(d.scroll.points.TOPLEFT[4] == 16 and d.scroll.points.BOTTOMRIGHT[4] == -16, "clear of the left and right edges")
-	local one = d:GetHeight()
-	WOW.charWidth = 14; O.Layout()
-	eq(d:GetHeight(), one, "whatever the font")
-	WOW.charWidth = nil
-	local width = 512
-	f.footer.GetWidth = function() return width end
-	for w = 82, 320, 7 do
-		width = w; O.Layout()
-		local room, ends = d.content:GetWidth(), {}
-		for _, b in ipairs(Drawn("icons")) do
-			local x, y = b.points.LEFT[4], b.points.LEFT[5]
-			check(x + 28 <= room, "within the drawer, " .. w .. " wide")
-			ends[y] = { math.min(ends[y] and ends[y][1] or x, x), math.max(ends[y] and ends[y][2] or x, x) }
-		end
-		for _, s in ipairs(Drawn("seps")) do
-			local x, e = s.points.LEFT[4], ends[s.points.LEFT[5]]
-			check(e and x > e[1] and x < e[2], "a separator between two icons of its line, " .. w .. " wide")
-		end
-		for _, e in pairs(ends) do eq(e[1], 0, "a line starts with an icon, " .. w .. " wide") end
-		if not d.scrolls then eq(d:GetHeight(), one + (Lines() - 1) * 34, "as tall as its lines, " .. w .. " wide") end
+	local height = d:GetHeight()
+	eq(height, 28 + 16, "one row")
+	local view = 480
+	local at = 0
+	d.scroll.SetHorizontalScroll = function(_, v) at = v; O.DrawFades() end
+	d.scroll.GetHorizontalScroll = function() return at end
+	d.scroll.GetHorizontalScrollRange = function() return math.max(0, d.content:GetWidth() - view) end
+	O.Layout()
+	check(not d.fadeLeft:IsShown() and not d.fadeRight:IsShown(), "it fits: nothing past its sides")
+	f.footer.GetWidth = function() return view + 32 end
+	view = 120; O.Layout()
+	eq(d:GetHeight(), height, "too long: the same height")
+	local y
+	for _, b in ipairs(Drawn("icons")) do y = y or b.points.LEFT[5]; check(b.points.LEFT[5] == y, "one row all the same") end
+	check(d.fadeRight:IsShown() and not d.fadeLeft:IsShown(), "more on the right")
+	local function Wheel(delta)
+		d.scripts.OnMouseWheel(d, delta)
+		for _ = 1, 60 do local step = d.scroll.scripts.OnUpdate; if step then step(d.scroll, 0.016) end end
 	end
-	width = 40; O.Layout()
-	eq(d:GetHeight(), math.floor(C.ListHeight() / 2), "no more than half the list")
-	check(d.scrolls, "scrolled past it")
-	f:SetHeight(440); O.FitHeight()
-	eq(d:GetHeight(), math.floor(C.ListHeight() / 2), "follows the window's height")
-	f:SetHeight(540); width = 512; O.Layout()
-	check(not d.scrolls, "not scrolled when it fits")
+	Wheel(-1)
+	eq(at, 60, "a notch down: two icons to the right")
+	check(d.fadeLeft:IsShown() and d.fadeRight:IsShown(), "more on both sides")
+	for _ = 1, 10 do Wheel(-1) end
+	eq(at, d.content:GetWidth() - view, "no further than the last one")
+	check(d.fadeLeft:IsShown() and not d.fadeRight:IsShown(), "more on the left only")
+	Wheel(1)
+	check(at == d.content:GetWidth() - view - 60, "a notch up: back")
+	local before = at
+	d.sig = nil; C.Refresh()
+	eq(at, before, "drawn again: where it was")
+	C.selected = p.id; C.Refresh()
+	eq(at, 0, "another preset: from its start")
+	C.selected = other.id; C.Refresh()
+	f.footer.GetWidth = function() return 512 end
+	view = 480; O.Layout()
 
 	-- 8. the tab: on the drawer's edge, on the footer's while closed
 	check(f.order.points.BOTTOM[2] == d and f.order.points.BOTTOM[3] == "TOP", "centred on the drawer's edge")

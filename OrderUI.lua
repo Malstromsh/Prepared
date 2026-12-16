@@ -1,11 +1,13 @@
 -- ShConsums - OrderUI
 -- The editor's Order drawer: the consumables of the selected preset from left
 -- to right, as the rebuff button would use them for a full rebuff with no
--- buff on (Rebuff.Order), those its mode skips muted (light mode: the switch on
--- the right, the same as the tracker's) and those it uses with a teal border. On the active preset, those it skips on the move are pale. Opened
--- by a small button on its upper edge, it goes up from the footer over the
--- bottom of the list, which keeps its size. Worked out only when the preset
--- changed, never in combat; the pale ones follow the button's own refresh.
+-- buff on (Rebuff.Order), in one row that the mouse wheel scrolls. In light
+-- mode (the switch on the left, the tracker's own), those it skips are muted,
+-- those marked Light have a teal border. On the active preset, those it skips
+-- on the move are pale. Opened by a small button on its upper edge, it goes up
+-- from the footer over the bottom of the list, which keeps its size. Worked
+-- out only when the preset changed, never in combat; the pale ones follow the
+-- button's own refresh.
 local _, ns = ...
 local L = ns.L -- the client's language (Locales.lua)
 local W = ns.Widgets
@@ -13,11 +15,11 @@ local W = ns.Widgets
 local OrderUI = { name = "OrderUI" }
 ns.OrderUI = OrderUI
 
-local ICON, GAP, LINE_H = 28, 2, 34 -- an icon, between two of them, a line of them
+local ICON, GAP = 28, 2 -- an icon, between two of them
 local PAD_X, PAD = 16, 8 -- inside the drawer's edges: left and right, top and bottom
 local STEP_W, STEP_GAP, MANUAL_W, MANUAL_GAP = 1, 5, 2, 8 -- the separators, the room on each side
-local SWITCH_GAP = 12 -- between the icons and the mode's switch
-local BAR_W = 22 -- the scroll bar, when there is one
+local SWITCH_GAP = 12 -- on each side of the line after the mode's switch
+local WHEEL = 2 * (ICON + GAP) -- pixels a notch of the mouse wheel
 local PALE, MUTED = 0.35, 0.45
 local TAB_W, TAB_H = 28, 16 -- the button that opens it
 -- The steps of the button, for the tooltips: the food and the elixirs taken
@@ -117,6 +119,24 @@ local function Release(d)
 	d.none:Hide()
 end
 
+-- More icons past that side: the row fades there.
+local FADES = { 0.85, 0.6, 0.35, 0.15 }
+local function CreateFade(d, side)
+	local fade = CreateFrame("Frame", nil, d)
+	fade:SetSize(#FADES * 5, ICON)
+	fade:SetPoint(side, d.scroll, side, 0, 0)
+	fade:SetFrameLevel((tonumber(d:GetFrameLevel()) or 1) + 10) -- over the icons
+	fade:EnableMouse(false)
+	for i, alpha in ipairs(FADES) do
+		local t = fade:CreateTexture(nil, "OVERLAY")
+		t:SetSize(5, ICON)
+		t:SetPoint(side, fade, side, (side == "LEFT" and 1 or -1) * (i - 1) * 5, 0)
+		t:SetColorTexture(0.07, 0.07, 0.07, alpha)
+	end
+	fade:Hide()
+	return fade
+end
+
 local function CreateDrawer(f)
 	local d = CreateFrame("Frame", "PreparedOrder", f.presetsPage)
 	OrderUI.drawer = d
@@ -126,7 +146,7 @@ local function CreateDrawer(f)
 	Raise()
 	d:SetPoint("BOTTOMLEFT", f.footer, "TOPLEFT", 0, 0)
 	d:SetPoint("BOTTOMRIGHT", f.footer, "TOPRIGHT", 0, 0)
-	d:SetHeight(LINE_H)
+	d:SetHeight(ICON + 2 * PAD) -- always: a long row scrolls
 	-- it covers the list: neither a click nor the wheel goes through
 	d:EnableMouse(true)
 	d:EnableMouseWheel(true)
@@ -147,15 +167,23 @@ local function CreateDrawer(f)
 		s:SetPoint("BOTTOMRIGHT", d, "TOPRIGHT", 0, (i - 1) * 2)
 		s:SetColorTexture(0, 0, 0, alpha)
 	end
-	-- the preset's mode, as on the tracker: out of the icons' lines
+	-- the preset's mode, as on the tracker, then a line: apart from the icons,
+	-- it does not scroll with them
 	d.lightBtn = W.LightSwitch(d, 20, function() return OrderUI.preset end)
-	d.lightBtn:SetPoint("RIGHT", d, "RIGHT", -PAD_X, 0)
-	d.scroll = ns.Skin.Track("scroll", CreateFrame("ScrollFrame", nil, d, "UIPanelScrollFrameTemplate"))
-	d.scroll.scrollBarHideable = true
-	W.SmoothScroll(d.scroll, LINE_H)
+	d.lightBtn:SetPoint("LEFT", d, "LEFT", PAD_X, 0)
+	d.switchLine = d:CreateTexture(nil, "ARTWORK")
+	d.switchLine:SetSize(1, ICON + 2 * PAD) -- from edge to edge
+	d.switchLine:SetPoint("LEFT", d.lightBtn, "RIGHT", SWITCH_GAP, 0)
+	d.switchLine:SetColorTexture(1, 0.82, 0, 0.35)
+	d.scroll = CreateFrame("ScrollFrame", nil, d)
+	W.SmoothScroll(d.scroll, WHEEL, true)
+	-- the wheel anywhere on the drawer
+	d:SetScript("OnMouseWheel", function(_, delta) d.scroll:GetScript("OnMouseWheel")(d.scroll, delta) end)
+	d.scroll:SetScript("OnHorizontalScroll", function() OrderUI.DrawFades() end)
 	d.content = CreateFrame("Frame", nil, d.scroll)
-	d.content:SetSize(1, 1)
+	d.content:SetSize(1, ICON)
 	d.scroll:SetScrollChild(d.content)
+	d.fadeLeft, d.fadeRight = CreateFade(d, "LEFT"), CreateFade(d, "RIGHT")
 	for _, kind in ipairs(KINDS) do d[kind] = { used = 0 } end
 	d.none = W.Text(d.content, "GameFontDisableSmall", L["Nothing here for the rebuff button to use."])
 	d.none:SetPoint("LEFT", d.content, "TOPLEFT", 0, -ICON / 2)
@@ -212,29 +240,23 @@ local function Runs(steps, manual, light)
 	return runs, sits
 end
 
--- Draws the runs in room pixels, on as many lines as it takes: a press
--- stays with those used in its place. Returns the number of lines.
-local function Flow(d, room)
+-- Draws the runs in one row; returns its width.
+local function DrawRow(d)
 	Release(d)
-	local x, line = 0, 0
+	local x = 0
 	local function Put(part, width)
-		part:SetPoint("LEFT", d.content, "TOPLEFT", x, -line * LINE_H - ICON / 2)
+		part:SetPoint("LEFT", d.content, "LEFT", x, 0)
 		x = x + width
 	end
 	for _, run in ipairs(d.runs) do
-		local sepW, sepGap = run.manual and MANUAL_W or STEP_W, run.manual and MANUAL_GAP or STEP_GAP
-		for i, unit in ipairs(run.units) do
-			local width = #unit * (ICON + GAP) - GAP
-			local lead = i == 1 and x > 0 and 2 * sepGap + sepW - GAP or 0
-			if x > 0 and x + lead + width > room then x, line = 0, line + 1 end
-			-- none at the start of a line, nor at the end of the one before; the
-			-- manual ones keep theirs: it says what they are
-			if i == 1 and (x > 0 or (run.manual and line > 0)) then
-				local sep = Take(d, "seps", CreateSeparator)
-				DrawSeparator(sep, run.manual or false)
-				x = x > 0 and x + sepGap - GAP or 0
-				Put(sep, sepW + sepGap)
-			end
+		if x > 0 then
+			local width, gap = run.manual and MANUAL_W or STEP_W, run.manual and MANUAL_GAP or STEP_GAP
+			local sep = Take(d, "seps", CreateSeparator)
+			DrawSeparator(sep, run.manual or false)
+			x = x + gap - GAP
+			Put(sep, width + gap)
+		end
+		for _, unit in ipairs(run.units) do
 			for _, icon in ipairs(unit) do
 				local b = Take(d, "icons", CreateIcon)
 				b.row, b.phase, b.place, b.total = icon.row, icon.phase, icon.place, icon.total
@@ -247,40 +269,39 @@ local function Flow(d, room)
 		end
 	end
 	d.none:SetShown(#d.runs == 0)
-	return line + 1
+	return #d.runs == 0 and W.TextWidth(d.none) or x - GAP
 end
 
--- Draws what was worked out: the icons, the height they take, at most
--- half of the list's (scrolled past it).
+-- Draws what was worked out: the mode's switch, the icons after it, as far
+-- scrolled as they were when there are still as many. The height never changes.
 function OrderUI.Layout()
 	local d = OrderUI.drawer
 	if not (d and d.runs) then return end
-	local hasLight, right = ns.Presets.HasLight(OrderUI.preset), PAD_X
+	local hasLight, left = ns.Presets.HasLight(OrderUI.preset), PAD_X
 	d.lightBtn:SetShown(hasLight)
+	d.switchLine:SetShown(hasLight)
 	if hasLight then
 		d.lightBtn:Draw()
-		right = right + d.lightBtn:GetWidth() + SWITCH_GAP
+		left = left + d.lightBtn:GetWidth() + 2 * SWITCH_GAP + 1
 	end
-	local room = (tonumber(ns.ConfigUI.frame.footer:GetWidth()) or ns.ConfigUI.WIDTH - 8) - PAD_X - right
-	local max = math.floor(ns.ConfigUI.ListHeight() / 2)
-	local function Height(lines) return lines * LINE_H - (LINE_H - ICON) end
-	local height = Height(Flow(d, room))
-	d.full = height + 2 * PAD
-	d.scrolls = d.full > max
-	if d.scrolls then
-		room = room - BAR_W
-		height = Height(Flow(d, room))
-	end
-	d.max = max
-	d:SetHeight(math.min(height + 2 * PAD, max))
 	d.scroll:ClearAllPoints()
-	d.scroll:SetPoint("TOPLEFT", d, "TOPLEFT", PAD_X, -PAD)
-	d.scroll:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -right - (d.scrolls and BAR_W or 0), PAD)
-	d.content:SetSize(math.max(1, room), height)
-	local bar = d.scroll.ScrollBar
-	if bar then bar:SetShown(d.scrolls) end
-	if not d.scrolls then d.scroll:SetVerticalScroll(0) end
+	d.scroll:SetPoint("TOPLEFT", d, "TOPLEFT", left, -PAD)
+	d.scroll:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -PAD_X, PAD)
+	local room = (tonumber(ns.ConfigUI.frame.footer:GetWidth()) or ns.ConfigUI.WIDTH - 8) - left - PAD_X
+	local width = math.max(1, DrawRow(d))
+	d.content:SetSize(width, ICON)
+	d.hidden = math.max(0, width - room) -- what the row has past the drawer
+	d.scroll.scrollTarget = nil
+	d.scroll:SetHorizontalScroll(math.min(tonumber(d.scroll:GetHorizontalScroll()) or 0, d.hidden))
+	OrderUI.DrawFades()
 	OrderUI.Mark()
+end
+
+function OrderUI.DrawFades()
+	local d = OrderUI.drawer
+	local at = tonumber(d.scroll:GetHorizontalScroll()) or 0
+	d.fadeLeft:SetShown(at > 0.5)
+	d.fadeRight:SetShown(at < (d.hidden or 0) - 0.5)
 end
 
 -- On the active preset, those the button skips on the move pale. Called by the
@@ -296,16 +317,6 @@ function OrderUI.Mark(off)
 		b.held = held and b.place and not b.notLight and held[b.phase] or false
 		b:SetAlpha((b.insteadOf or b.manual or b.held) and PALE or b.notLight and MUTED or 1)
 	end
-end
-
--- The window's height changed: laid out again only when it matters.
-function OrderUI.FitHeight()
-	local d = OrderUI.drawer
-	if not (d and d.runs) then return end
-	local max = math.floor(ns.ConfigUI.ListHeight() / 2)
-	if max == d.max or not (d.scrolls or d.full > max) then return end
-	OrderUI.Layout()
-	ns.ConfigUI.FitContent()
 end
 
 -------------------------------------------------------------------------------
@@ -360,6 +371,7 @@ function OrderUI.Refresh(p)
 	local light = ns.Presets.LightMode(p)
 	local sig = Signature(p, light)
 	if sig ~= d.sig then
+		if d.id ~= p.id then d.scroll:SetHorizontalScroll(0) end -- another preset: from its start
 		d.sig, d.id, d.light = sig, p.id, light
 		local steps, manual = ns.Rebuff.Order(p)
 		d.runs, d.sits = Runs(steps, manual, light)
