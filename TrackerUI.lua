@@ -528,20 +528,12 @@ end
 
 -- The layer of the tracker and of the Craft or buy window. Preparing at the
 -- auction house: at least its window's, over the other addons' bars and
--- frames, under the menus and the tooltips; a click brings either to the
--- front. Else their usual one. Never changed in combat (after it, then).
-local function SetLayer(frame, high, usual)
-	local want = high or usual
+-- frames, under the menus and the tooltips. Else their usual one. Never
+-- changed in combat (after it, then). The strata only, never SetToplevel: a
+-- raised tracker may reach the highest level there is, where its buttons and
+-- the lines' (RowClicks, 10 levels over it) no longer fit above it.
+local function SetLayer(frame, want)
 	if frame:GetFrameStrata() ~= want then frame:SetFrameStrata(want) end
-	if high and not frame.raised then
-		frame.raised = { level = frame:GetFrameLevel(), parent = frame:GetParent() }
-		frame:SetToplevel(true)
-	elseif not high and frame.raised then
-		-- the clicks raised its level: back (another parent has set its own)
-		frame:SetToplevel(false)
-		if frame:GetParent() == frame.raised.parent then frame:SetFrameLevel(frame.raised.level) end
-		frame.raised = nil
-	end
 end
 
 function TrackerUI.SyncStrata()
@@ -554,9 +546,9 @@ function TrackerUI.SyncStrata()
 		local over = dock == nil or usual == "BACKGROUND" or usual == "LOW" or usual == "MEDIUM" or usual == "HIGH"
 		high = over and "HIGH" or "DIALOG"
 	end
-	SetLayer(f, high, usual)
+	SetLayer(f, high or usual)
 	local craft = ns.CraftUI and ns.CraftUI.frame
-	if craft then SetLayer(craft, high, "MEDIUM") end
+	if craft then SetLayer(craft, high or "MEDIUM") end
 end
 
 function TrackerUI.Place()

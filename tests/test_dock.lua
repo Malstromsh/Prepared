@@ -135,13 +135,18 @@ function RUN()
 
 	-- the layer: both over the bars and the frames, only while preparing at
 	-- the auction house; never changed in combat
+	local level = t:GetFrameLevel()
 	local function Layers(want, msg)
 		eq(t:GetFrameStrata(), want, msg .. ": the tracker"); eq(f:GetFrameStrata(), want, msg .. ": Craft or buy")
-		eq(t.toplevel or false, want ~= "MEDIUM", msg .. ": raised by a click")
+		check(not t.toplevel and not f.toplevel and t:GetFrameLevel() == level, msg .. ": their level left alone")
+		-- the lines' buttons: over the tracker, in its layer
+		if not WOW.state.combat then
+			t.scripts.OnUpdate(t, 0)
+			eq(ShConsumsRowClicks:GetFrameStrata(), want, msg .. ": the lines' buttons")
+			eq(ShConsumsRowClicks:GetFrameLevel(), level + 10, msg .. ": over the tracker")
+		end
 	end
-	local level = t:GetFrameLevel()
 	Layers("HIGH", "at the auction house")
-	t:SetFrameLevel(level + 30) -- clicks raised it
 	AuctionHouseFrame:SetFrameStrata("DIALOG"); ns.TrackerUI.Refresh()
 	Layers("DIALOG", "an auction house higher")
 	AuctionHouseFrame:SetFrameStrata("FULLSCREEN_DIALOG"); ns.TrackerUI.Refresh()
@@ -150,7 +155,6 @@ function RUN()
 	Layers("HIGH", "a low auction house")
 	P.SetPreparing(nil); WOW.Advance(1)
 	Layers("MEDIUM", "no longer preparing")
-	eq(t:GetFrameLevel(), level, "its level back")
 	P.SetPreparing(p.id); WOW.Advance(1)
 	C.Open(ids[1], nil, false) -- not closed with the auction house
 	Layers("HIGH", "preparing again")
