@@ -47,9 +47,11 @@ local byId, byName = {}, {}
 Catalog.byId = byId
 local sameBuff -- Catalog.SameBuff's foods by what they give, built when asked
 local searchIndex -- Catalog.Search's words of each consumable, built when asked
+local groups, flaskGroups = {}, {} -- Catalog.GroupMembers' lists, by exclusive group
 
 function Catalog.Build()
 	sameBuff, searchIndex = nil, nil
+	groups, flaskGroups = {}, {}
 	wipe(byId)
 	wipe(byName)
 	for _, c in ipairs(ns.CONSUMABLES or {}) do
@@ -811,12 +813,20 @@ function Catalog.SameGroup(a, b)
 	return (a.g ~= nil and a.g == b.g) or (a.k == "flask" and b.k == "flask")
 end
 
--- Every consumable of the same exclusive group (they do not stack).
+-- Every consumable of the same exclusive group (they do not stack). Asked for
+-- each line at each redraw: one pass over the catalog for each group, kept.
+-- The list is shared: read only.
+local NONE = {}
 function Catalog.GroupMembers(c)
-	local out = {}
-	if not c or not (c.g or c.k == "flask") then return out end
-	for _, o in pairs(byId) do
-		if Catalog.SameGroup(o, c) then out[#out + 1] = o end
+	if not c or not (c.g or c.k == "flask") then return NONE end
+	local lists, key = c.k == "flask" and flaskGroups or groups, c.g or false
+	local out = lists[key]
+	if not out then
+		out = {}
+		for _, o in pairs(byId) do
+			if Catalog.SameGroup(o, c) then out[#out + 1] = o end
+		end
+		lists[key] = out
 	end
 	return out
 end
