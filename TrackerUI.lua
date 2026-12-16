@@ -1275,7 +1275,12 @@ function TrackerUI.Refresh()
 	local rows = ns.Tracker.Rows(p)
 	local raid = look.showRaid and ns.RaidBuffs and ns.RaidBuffs.Rows(p) or {}
 	TrackerUI.NextChange(rows, raid)
-	if not TrackerUI.fighting and not ns.InCombat() then TrackerUI.outKeys = OutKeys(rows) end
+	if not TrackerUI.fighting and not ns.InCombat() then
+		-- a preset set to always, in a capital city: the place to restock,
+		-- each one keeps its line
+		local apart = how == "forced" and TrackerUI.InCapital()
+		TrackerUI.outKeys = not apart and OutKeys(rows) or nil
+	end
 	-- "only what needs a refresh" and nothing needs it: hidden (shown with
 	-- an "All buffs up" line while the Settings tab is open)
 	local due = false

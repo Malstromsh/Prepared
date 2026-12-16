@@ -114,6 +114,18 @@ function RUN()
 	P.SetPreparing(nil); T.Refresh()
 	check(Out(), "stopped: grouped again")
 
+	-- the preset set to always, in a capital city: each its own line, there
+	-- only; an automatic one stays grouped there
+	WOW.maps[1453] = { "Stormwind City", 3, 1415 }
+	WOW.GoTo(1453)
+	check(not Out() and Line(MONGOOSE) and Line(DENSE).right.text:find("x0"), "always, in a capital: every line")
+	P.Force(nil); WOW.Advance(1)
+	check(P.Active() == p and Out() and not Line(DENSE), "automatic, in a capital: grouped")
+	P.Force(p.id); WOW.Advance(1)
+	check(not Out(), "always again: every line")
+	WOW.GoTo(1427)
+	check(Out() and not Line(DENSE), "out of the capital: grouped")
+
 	-- everything in the bags: no such line
 	for _, id in ipairs({ MONGOOSE, RUM, DENSE }) do WOW.state.bags[id] = 5 end
 	T.Refresh()
