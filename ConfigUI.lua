@@ -1598,9 +1598,8 @@ function ConfigUI.DragGhost()
 	return g
 end
 
--- The "Light" button of a line, before its count, drawn as the window's other
--- buttons: marked, pressed in with its text in the light mode's color (as the
--- chosen one of Auto / Off / Always); not marked, grey and under the mouse
+-- The "Light" pill of a line, before its count: a thin border and its text in
+-- the light mode's color, no background. Not marked: pale, under the mouse
 -- only. The
 -- name and the stats stop before it, whatever the font.
 function ConfigUI.DrawLightPill(row)
@@ -1612,16 +1611,19 @@ function ConfigUI.DrawLightPill(row)
 	row.name:SetPoint("RIGHT", row, "RIGHT", right, 0)
 	row.info:SetPoint("RIGHT", row, "RIGHT", right, 0)
 	if not shown then return end
-	-- the color written in the text: the button's own fonts (mouse over,
-	-- pressed) would undo another one
-	pill:SetText(W.Color(on and ns.Presets.LIGHT_COLOR or "a0a0a0", L["Light"]))
-	if pill.SetButtonState then pill:SetButtonState(on and "PUSHED" or "NORMAL", on) end
-	if on and pill.LockHighlight then pill:LockHighlight() elseif not on and pill.UnlockHighlight then pill:UnlockHighlight() end
-	pill:SetAlpha(row.off and 0.5 or 1)
+	pill:SetAlpha((on and 1 or 0.45) * (row.off and 0.5 or 1))
 end
 
 local function CreateLightPill(row)
-	local pill = W.Button(row, L["Light"], 40, 20) -- as wide as its text, as tall as - and +
+	local pill, rgb = CreateFrame("Button", nil, row, "BackdropTemplate"), ns.Presets.LIGHT_RGB
+	if pill.SetBackdrop then
+		pill:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+		pill:SetBackdropBorderColor(rgb[1], rgb[2], rgb[3], 1)
+	end
+	pill.text = W.Text(pill, "GameFontHighlightSmall", L["Light"])
+	pill.text:SetPoint("CENTER")
+	pill.text:SetTextColor(rgb[1], rgb[2], rgb[3])
+	pill:SetSize(W.TextWidth(pill.text) + 12, 20) -- as tall as - and +
 	pill:SetFrameLevel((tonumber(row.hover:GetFrameLevel()) or 1) + 2) -- over the line's own mouse area
 	pill:SetPoint("RIGHT", row, "RIGHT", -NAME_RIGHT, 0)
 	pill:RegisterForClicks("LeftButtonUp", "RightButtonUp")
