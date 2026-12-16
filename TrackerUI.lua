@@ -251,24 +251,23 @@ local function BuildFrame(f)
 	end)
 	f.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	-- the light mode's switch, with a consumable marked Light only: a grey
-	-- feather, or the "Light" label once on (DrawLight)
-	local b = CreateFrame("Button", nil, f)
+	-- feather, or the "Light" label once on, in the same box (DrawLight): the
+	-- editor's pill, a thin border and no background
+	local b = CreateFrame("Button", nil, f, "BackdropTemplate")
 	f.lightBtn = b
-	b:SetSize(14, 14)
+	b:SetSize(16, 16)
+	if b.SetBackdrop then b:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 }) end
 	b:SetPoint("RIGHT", f.gear, "LEFT", -4, 0)
 	b.icon = b:CreateTexture(nil, "ARTWORK")
-	b.icon:SetAllPoints()
+	b.icon:SetSize(12, 12)
+	b.icon:SetPoint("CENTER")
 	b.icon:SetTexture(LIGHT_ICON)
 	b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
 	b.icon:SetAlpha(0.6)
-	b.bg = b:CreateTexture(nil, "BACKGROUND")
-	b.bg:SetAllPoints()
-	b.bg:SetColorTexture(LIGHT_RGB[1], LIGHT_RGB[2], LIGHT_RGB[3], 0.9)
 	b.text = W.Text(b, "GameFontHighlightSmall", L["Light"])
 	b.text:SetPoint("CENTER")
-	b.text:SetTextColor(0, 0, 0)
-	if b.text.SetShadowColor then b.text:SetShadowColor(0, 0, 0, 0) end
+	b.text:SetTextColor(LIGHT_RGB[1], LIGHT_RGB[2], LIGHT_RGB[3])
 	b:Hide()
 	f.content = CreateFrame("Frame", nil, f)
 	f.content:SetSize(Inner(), ROW_HEIGHT)
@@ -527,14 +526,19 @@ function TrackerUI.LightButton(f)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
--- The switch as the mode is (f.light: "on", "off", nil: none), its label as
--- wide as written; the title stops before it.
+-- The switch as the mode is (f.light: "on", "off", nil: none), in both as wide
+-- as its label is written: nothing moves when it is clicked. The title stops
+-- before it.
 local function DrawLight(f, title)
 	local b, on = f.lightBtn, f.light == "on"
 	local shown = title and f.light ~= nil
 	b:SetShown(shown)
-	b.icon:SetShown(not on); b.bg:SetShown(on); b.text:SetShown(on)
-	local w = on and W.TextWidth(b.text) + 8 or 14
+	b.icon:SetShown(not on); b.text:SetShown(on)
+	if b.SetBackdropBorderColor then
+		if on then b:SetBackdropBorderColor(LIGHT_RGB[1], LIGHT_RGB[2], LIGHT_RGB[3], 1)
+		else b:SetBackdropBorderColor(0.5, 0.5, 0.5, 0.5) end
+	end
+	local w = W.TextWidth(b.text) + 12
 	b:SetWidth(w)
 	f.title:SetPoint("RIGHT", f, "RIGHT", -TITLE_RIGHT - (shown and w + 4 or 0), 0)
 end

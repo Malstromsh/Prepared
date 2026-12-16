@@ -111,8 +111,10 @@ function RUN()
 	local shopping = Shopping()
 
 	-- 3. the light mode
+	local width, room = f.lightBtn:GetWidth(), f.title.points.RIGHT[4]
 	f.lightBtn:Click(); WOW.Advance(1)
 	check(P.LightMode(p), "a click: light mode")
+	check(f.lightBtn:GetWidth() == width and f.title.points.RIGHT[4] == room, "the feather and the label take the same room")
 	check(f.lightBtn.text:IsShown() and f.lightBtn.text.text == "Light" and f.accent:IsShown(), "its label, its line along the top")
 	eq(Plan(), tostring(MONGOOSE), "only those marked Light")
 	eq(Next(), MONGOOSE, "the button's next")
@@ -151,7 +153,7 @@ function RUN()
 
 	-- the widths: a wider font, the title stops before the label
 	WOW.charWidth = 12; T.Refresh()
-	eq(f.lightBtn:GetWidth(), 5 * 12 + 1 + 8, "the label as wide as written")
+	eq(f.lightBtn:GetWidth(), 5 * 12 + 1 + 12, "the label as wide as written")
 	eq(f.title.points.RIGHT[4], -40 - f.lightBtn:GetWidth() - 4, "the title stops before it")
 	WOW.charWidth = nil
 	-- the title hidden in the settings: back in light mode only
