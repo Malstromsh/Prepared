@@ -464,6 +464,7 @@ ns.AddLocale("frFR", {
 	["Eating"] = "Repas",
 	["Drinking"] = "Boisson",
 	["drinking"] = "boisson",
+	["Waits for the end of the cast."] = "Attend la fin de l'incantation.",
 	["Waits for the end of the current drink."] = "Attend la fin de la boisson en cours.",
 	["Waits for the end of the current meal."] = "Attend la fin du repas en cours.",
 	["In progress: its buff comes in a moment."] = "En cours : son buff arrive dans un instant.",

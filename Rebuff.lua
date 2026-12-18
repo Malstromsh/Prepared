@@ -25,8 +25,10 @@
 -- is never offered. Items not in the bags are
 -- skipped, the Jujus too without the Cache of Mau'ari they need. So are those
 -- marked "Manual" and, in light mode, those not marked Light
--- (Presets.LightMode). When the
--- game asks to replace a weapon enchant, the next press confirms it.
+-- (Presets.LightMode). A stone or an oil used on a hand: that hand is done
+-- from the press on (the hand locks), nothing is offered while it is being
+-- applied. When the game asks to replace another enchant, the next press
+-- confirms it, if that hand is still due.
 --
 -- Addons may use items only from a click or a key press of the player, and
 -- never in combat: the button is a secure action button whose macro is set
@@ -42,6 +44,9 @@ local Rebuff = { name = "Rebuff" }
 ns.Rebuff = Rebuff
 
 local MEAL_LOCK = 8 -- seconds a food just pressed is waited for, at most (latency)
+-- seconds: a stone used is waited for (its cast to begin), and its hand left
+-- alone until its enchant is read, at most
+local CAST_WAIT, HAND_LOCK = 1.5, 8
 local SLOT_ID = { mh = 16, oh = 17 }
 local DUE = { missing = true, low = true, other = true }
 
@@ -184,6 +189,124 @@ function Rebuff.FoodBlocked(row)
 	return Rebuff.Eating() or Rebuff.MealLocked() ~= nil
 end
 
+-- The hand locks: a stone, an oil or a poison was used on a hand. The game puts
+-- the same enchant on again without asking, so a press before the new enchant
+-- is read would waste one: from the press on that hand is done, until its
+-- enchant is read (or its weapon changed, or HAND_LOCK). Rebuff.handLocks =
+-- { ["weapon:mh"] = lock }; lock = { key, id, entry, kind, slot, at, weapon,
+-- enchant, expires (the enchant there at the press), started (its cast has
+-- begun), asked (the game asks to replace the enchant) }. Rebuff.applying: the
+-- last one, until its cast succeeds or fails.
+Rebuff.handLocks = {}
+
+local function WornItem(slot) return GetInventoryItemID and GetInventoryItemID("player", SLOT_ID[slot]) or nil end
+
+-- Held from now on (again).
+local function HoldHand(lock)
+	lock.at = GetTime()
+	Rebuff.handLocks[lock.key], Rebuff.applying = lock, lock
+	C_Timer.After(CAST_WAIT + 0.1, Rebuff.Refresh)
+	C_Timer.After(HAND_LOCK + 0.1, Rebuff.Refresh)
+end
+
+-- At the press, before the game acts (a refusal may come at once).
+function Rebuff.LockHand(row)
+	local c = row.c
+	if ns.InCombat() or not (c and ns.Catalog.WEAPON_KINDS[c.k]) then return end
+	local slot = row.entry.slot or "mh"
+	local rec = ns.Tracker.WeaponRec(c.k, slot)
+	HoldHand({ key = c.k .. ":" .. slot, id = row.id, entry = row.entry, kind = c.k, slot = slot,
+		weapon = WornItem(slot), enchant = rec and rec.id, expires = rec and rec.expires })
+end
+
+local function ReleaseHand(lock)
+	if Rebuff.handLocks[lock.key] == lock then Rebuff.handLocks[lock.key] = nil end
+	if Rebuff.applying == lock then Rebuff.applying = nil end
+end
+
+-- Its enchant is read on the weapon: another one, or with more time left.
+local function Applied(lock)
+	local rec = ns.Tracker.WeaponRec(lock.kind, lock.slot)
+	return rec and (rec.id ~= lock.enchant or not lock.expires or rec.expires > lock.expires + 1) or false
+end
+
+-- True for a hand just done, for that kind of enchant.
+function Rebuff.HandLocked(kind, slot)
+	if not next(Rebuff.handLocks) then return false end
+	local lock = Rebuff.handLocks[kind .. ":" .. (slot or "mh")]
+	if not lock then return false end
+	if Applied(lock) or GetTime() >= lock.at + HAND_LOCK or WornItem(lock.slot) ~= lock.weapon then
+		Rebuff.handLocks[lock.key] = nil
+		return false
+	end
+	return true
+end
+
+local function IsUseOf(id, spellID)
+	local c = ns.Catalog.Get(id)
+	return spellID ~= nil and (spellID == ns.Tracker.ItemUseSpell(id) or (c ~= nil and spellID == c.b))
+end
+
+-- The preset's stone, oil or poison that a spell is the use of, or nil.
+local function PresetEnchant(spellID)
+	spellID = tonumber(ns.Public(spellID))
+	if not spellID then return nil end
+	for _, e in ipairs(ns.Presets.Enabled(ns.Presets.Active())) do
+		local c = ns.Catalog.Get(e.id)
+		if c and ns.Catalog.WEAPON_KINDS[c.k] and IsUseOf(e.id, spellID) then return e end
+	end
+end
+
+-- A stone, an oil or a poison being applied, its cast not over or not begun
+-- yet: its row, else nil. One of the preset used by hand counts too.
+function Rebuff.Applying()
+	local lock = Rebuff.applying
+	local ok, name, _, _, _, _, _, _, _, spellID = pcall(UnitCastingInfo or function() end, "player")
+	if ok and name ~= nil then
+		spellID = tonumber(ns.Public(spellID))
+		if lock and (spellID == nil or IsUseOf(lock.id, spellID)) then return ns.Tracker.Row(lock.entry) end
+		local e = PresetEnchant(spellID)
+		if e then return ns.Tracker.Row(e) end
+	end
+	if lock and not lock.started and GetTime() < lock.at + CAST_WAIT and not Applied(lock) then return ns.Tracker.Row(lock.entry) end
+end
+
+-- A line's use that must wait: an enchant being applied, or its hand just done.
+function Rebuff.HandBusy(row)
+	local c = row.c
+	if not (c and ns.Catalog.WEAPON_KINDS[c.k]) then return false end
+	return Rebuff.HandLocked(c.k, row.entry.slot) or Rebuff.Applying() ~= nil
+end
+
+-- The game's question is the last press's, and its hand is still due: its lock.
+local function AskedFor(popup)
+	local lock = Rebuff.applying
+	if not lock then return nil end
+	if not popup then
+		lock.asked = nil
+		if GetTime() >= lock.at + HAND_LOCK then Rebuff.applying = nil end -- nothing came of it
+		return nil
+	end
+	if not lock.started and GetTime() < lock.at + CAST_WAIT then lock.asked = true end
+	return lock.asked and not lock.started and WornItem(lock.slot) == lock.weapon
+		and DUE[ns.Tracker.Row(lock.entry).state] and lock or nil
+end
+
+-- What became of it, by the game's casting events.
+local function OnHandCast(event, spellID)
+	local lock = Rebuff.applying
+	if not lock or not IsUseOf(lock.id, tonumber(ns.Public(spellID))) then return end
+	if event == "UNIT_SPELLCAST_START" then
+		HoldHand(lock)
+		lock.started, lock.asked = true, nil
+	elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+		HoldHand(lock) -- the hand waits for its enchant
+		Rebuff.applying = nil
+	elseif event == "UNIT_SPELLCAST_INTERRUPTED" or not lock.started then
+		ReleaseHand(lock) -- refused, or cut short: the hand is due again
+	end -- (a failure during the cast: another press, not this one)
+end
+
 -- Moving (running back to the boss after a wipe): the weapon stones and
 -- the food wait, they need the character still (the stone's cast, sitting
 -- to eat); what works on the move comes first.
@@ -225,7 +348,7 @@ function Rebuff.Plan(p, rows)
 		if row.notLight then -- light mode: not one of its consumables
 		elseif row.entry.manual then
 			if DUE[row.state] and row.bags > 0 and Rebuff.IsMeal(row) then ownMeal = true end
-		elseif row.c and DUE[row.state] then
+		elseif row.c and DUE[row.state] and (rows or not (ns.Catalog.WEAPON_KINDS[row.c.k] and Rebuff.HandLocked(row.c.k, row.entry.slot))) then
 			if not rows and (row.bags <= 0 or ns.Stock.JujuBlocked(row.id)) then missingInBags = true
 			else table.insert(row.state == "low" and low or missing, { row = row, phase = Phase(row), index = index }) end
 		end
@@ -345,7 +468,7 @@ end
 
 -- Next action: { kind = "use", row = row, macro = ... }, { kind = "confirm",
 -- macro = ... } or nil when nothing is due; second value: why nothing
--- ("combat", "preparing", "no preset", "done", "missing in bags", "eating",
+-- ("combat", "preparing", "casting", "no preset", "done", "missing in bags", "eating",
 -- "moving", "chili"); third: the row that waits (for the end of the meal or
 -- the drink, for the character to stop, for the chili to fade), if any;
 -- fourth: the chili's row, when it waits for a meal still to eat; fifth and
@@ -356,9 +479,12 @@ function Rebuff.Next()
 	-- shopping: nothing is drunk by mistake (the 40g flask before the raid)
 	if ns.Presets.Preparing() then return nil, "preparing" end
 	local popup = Rebuff.ReplacePopup()
-	if popup then
-		return { kind = "confirm", macro = "/click StaticPopup" .. popup .. "Button1", id = Rebuff.lastId }
+	local asked = AskedFor(popup)
+	if asked then
+		return { kind = "confirm", macro = "/click StaticPopup" .. popup .. "Button1", id = asked.id, lock = asked }
 	end
+	local applying = Rebuff.Applying()
+	if applying then return nil, "casting", applying end
 	local p = ns.Presets.Active()
 	if not p then return nil, "no preset" end
 	local plan, missingInBags, ownMeal = Rebuff.Plan(p)
@@ -574,6 +700,7 @@ DoPreClick = function(self, button, down)
 		return
 	end
 	ns.Tracker.ReadMeal() -- a drink just begun: not in the last reading yet
+	ns.Tracker.ReadGear() -- nor an enchant just applied
 	local action = Rebuff.Next()
 	if Rebuff.MustAsk(action) then
 		if not Rebuff.Asking() then
@@ -590,6 +717,11 @@ DoPreClick = function(self, button, down)
 			Rebuff.askUntil, Rebuff.readyAt = nil, nil
 			Rebuff.UpdateCallout(nil) -- the note and the light gone
 		end
+	end
+	if action and action.kind == "use" then Rebuff.LockHand(action.row)
+	elseif action then
+		action.lock.asked = nil
+		HoldHand(action.lock)
 	end
 	self.action = action
 	self:SetAttribute("type1", action and "macro" or nil)
@@ -772,6 +904,9 @@ function Rebuff.Create()
 			if start > 0 and duration > 1.5 then
 				GameTooltip:AddLine(string.format(L["Cooldown: %ds"], math.ceil(start + duration - GetTime())), 1, 0.6, 0.2)
 			end
+		elseif why == "casting" then
+			GameTooltip:SetText(ns.Catalog.Name(held.id))
+			GameTooltip:AddLine(L["Waits for the end of the cast."], 1, 1, 1, true)
 		elseif why == "eating" then
 			local drinking = Rebuff.OnlyDrinking()
 			GameTooltip:SetText(held and ns.Catalog.Name(held.id) or drinking and L["Drinking"] or L["Eating"])
@@ -1038,7 +1173,7 @@ function Rebuff.UpdateVisibility(action, why)
 	if not f or ns.InCombat() or HeldForFight() then return end
 	if action == nil and why == nil then action, why = Rebuff.Next() end
 	-- with the Settings tab open: shown anyway (a placeholder), to see it
-	local show = not ns.ButtonHidden() and (action ~= nil or why == "eating" or why == "moving" or why == "chili"
+	local show = not ns.ButtonHidden() and (action ~= nil or why == "casting" or why == "eating" or why == "moving" or why == "chili"
 		or ns.ConfigUI.SettingsOpen())
 	-- with the tracker: shown with it; the tracker hidden on purpose, where
 	-- it was beside it (docked: with the character sheet)
@@ -1070,6 +1205,13 @@ function Rebuff.Refresh()
 		local label = action.kind == "confirm" and W.Color("ff9933", L["confirm"])
 			or (Rebuff.Waiting() and W.Color("999999", L["wait"])) or (Rebuff.Asking() and W.Color("ff9933", L["again?"])) or ""
 		b.label:SetText(label)
+	elseif why == "casting" then
+		-- the stone being applied, greyed under its cast's swipe
+		id = held.id
+		b.icon:SetTexture(ns.Catalog.Icon(id))
+		if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
+		b.count:SetText(held.bags or "")
+		b.label:SetText("")
 	elseif why == "eating" then
 		-- what waits for the end of the meal or the drink, greyed (no id: the
 		-- swipe is the meal's, not the item's cooldown)
@@ -1109,6 +1251,7 @@ function Rebuff.Refresh()
 		if f.preview.SetDesaturated then f.preview:SetDesaturated(greyed and true or false) end
 	end
 	b.shownId, b.shownEating = id, why == "eating"
+	b.shownCasting = why == "casting"
 	Rebuff.UpdateCallout(action)
 	Rebuff.UpdateCooldown()
 end
@@ -1154,7 +1297,7 @@ function Rebuff.OnLogin()
 	-- the tracker may have grown in combat (a buff due): its place again;
 	-- first hidden if nothing is due anymore, never seen elsewhere
 	ns.On("PLAYER_REGEN_ENABLED", function()
-		Rebuff.mealLock = nil
+		Rebuff.mealLock, Rebuff.handLocks, Rebuff.applying = nil, {}, nil
 		Rebuff.UpdateVisibility()
 		Rebuff.Place()
 	end)
@@ -1162,6 +1305,15 @@ function Rebuff.OnLogin()
 	for _, event in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED",
 		"UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_DELAYED" }) do
 		ns.OnPlayer(event, Rebuff.UpdateCooldown)
+	end
+	-- a stone being applied: its hand, and the button during its cast
+	for _, event in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_SUCCEEDED",
+		"UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED" }) do
+		ns.OnPlayer(event, function(_, _, _, spellID)
+			local mine = Rebuff.applying ~= nil
+			if mine then OnHandCast(event, spellID) end
+			if mine or Rebuff.button.shownCasting or (event == "UNIT_SPELLCAST_START" and not ns.InCombat() and PresetEnchant(spellID)) then refresh() end
+		end)
 	end
 	-- the meal pressed did not happen: the game refused its use (nothing left
 	-- the bags), the character moved, or a fight came in between

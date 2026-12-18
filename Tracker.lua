@@ -298,14 +298,11 @@ local function SpellsOf(p)
 	return spells
 end
 
--- Reads the auras and weapon enchants, out of combat only (in combat they
--- are hidden from addons: the last reading counts down).
-function Tracker.Snapshot()
-	if ns.InCombat() then return end
+-- The enchants on the weapons, into the snapshot. The game gives an enchant's
+-- time left, not its duration: the longest time left seen since it was
+-- applied, at least 30 minutes (stones, oils and poisons).
+local function SnapshotWeapons()
 	local snap = Tracker.snapshot
-	-- the game gives a weapon enchant's time left, not its duration: the
-	-- longest time left seen since it was applied, at least 30 minutes
-	-- (stones, oils and poisons)
 	local weapons, now = Tracker.ReadWeapons(), GetTime()
 	for slot, keys in pairs(weapons) do
 		for key, rec in pairs(keys) do
@@ -319,6 +316,28 @@ function Tracker.Snapshot()
 		end
 	end
 	snap.weapons = weapons
+end
+
+-- The weapons in hand and their enchants as they are now: at a press, the
+-- events' reading may be a moment late.
+function Tracker.ReadGear()
+	if ns.InCombat() then return end
+	Tracker.ReadHands()
+	SnapshotWeapons()
+end
+
+-- The enchant last read on a hand, for a kind ("weapon", "imbue"), or nil.
+function Tracker.WeaponRec(kind, slot)
+	local w = Tracker.snapshot.weapons[slot] or {}
+	return kind == "imbue" and (w.imbue or w.temp) or w.temp
+end
+
+-- Reads the auras and weapon enchants, out of combat only (in combat they
+-- are hidden from addons: the last reading counts down).
+function Tracker.Snapshot()
+	if ns.InCombat() then return end
+	local snap = Tracker.snapshot
+	SnapshotWeapons()
 	local restricted = AurasRestricted()
 	local auras, old = {}, snap.auras
 	for spellID in pairs(SpellsOf(ns.Presets.Active())) do
@@ -391,8 +410,7 @@ function Tracker.Row(e, now, entries)
 	if not Tracker.BUFF_KINDS[kind] then row.state = "stock" return row end
 	local rec
 	if ns.Catalog.WEAPON_KINDS[kind] then
-		local w = snap.weapons[e.slot or "mh"] or {}
-		rec = Alive(kind == "imbue" and (w.imbue or w.temp) or w.temp, now)
+		rec = Alive(Tracker.WeaponRec(kind, e.slot or "mh"), now)
 		-- its own enchant on the weapon: it goes on it, whatever its kind
 		if not (rec and rec.id and rec.id == c.e) then
 			row.unfit = EnchantRefused(e)

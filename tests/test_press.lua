@@ -57,10 +57,13 @@ function RUN()
 		return macro
 	end
 	eq(Press(), "/use item:" .. DENSE .. "\n/use 16", "standing: the stone")
+	-- moving cuts its cast short: the hand is due again
 	WOW.state.speed = 7
+	WOW.Fire("UNIT_SPELLCAST_INTERRUPTED", "player", "guid", ns.Catalog.Get(DENSE).b)
 	eq(Press(), "/use [@player] item:" .. MONGOOSE, "moving, no event yet: the elixir")
 	WOW.state.speed = 0
 	eq(Press(), "/use item:" .. DENSE .. "\n/use 16", "stopped: the stone again")
+	WOW.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", ns.Catalog.Get(DENSE).b)
 	WOW.state.weapon.mh = { left = 1800000, id = ns.Catalog.Get(DENSE).e }
 	WOW.Fire("UNIT_INVENTORY_CHANGED", "player"); WOW.Advance(1)
 	eq(Press(), "/use [@player] item:" .. STEW, "then the food")

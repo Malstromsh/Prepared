@@ -300,6 +300,7 @@ function RUN()
 	ns.settings.rebuffConfirmWorld = true
 	for _, id in ipairs({ MONGOOSE, RUM, STEW, TITANS, DENSE, SCROLL }) do WOW.state.bags[id] = 5 end
 	WOW.state.auras = {}
+	ns.Rebuff.handLocks, ns.Rebuff.applying = {}, nil -- the stone clicked above, forgotten
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
 	local due = ns.Rebuff.Next()
 	check(due and due.kind == "use", "something to use")

@@ -90,7 +90,9 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   preparing, on a line before the first Juju, with where it is (the bank, a bank not read yet, to get again); with
   the Cache in the open bank, that line stays on top, in green, and a click on it moves the Cache to the bags. A
   consumable is due when it is missing or has less than a share of its duration left. When the game
-  asks to replace a weapon enchant, the next press confirms it. The button shows the item's cooldown,
+  asks to replace a weapon enchant, the next press confirms it, if that hand is still due. A hand a stone or an oil was
+  just used on is done from the press on, and nothing is offered during the cast: pressed fast, the button
+  never puts a second one on the same hand. The button shows the item's cooldown,
   is shown only when something is due, hides in combat, follows the tracker (by default) or is
   dragged by its header (its cog: its settings, turning it off on this character; `/cons button` back on). Shown or not per
   character: the tracker and the button each have their checkbox in Settings; the minimap button's

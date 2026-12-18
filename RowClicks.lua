@@ -38,16 +38,22 @@ local function PreClick(self, button, down)
 		return
 	end
 	if d and d.c and d.c.k == "food" then ns.Tracker.ReadMeal() end -- a drink just begun
+	local weapon = d and d.c and ns.Catalog.WEAPON_KINDS[d.c.k]
+	if weapon then ns.Tracker.ReadGear() end
 	local usable = d and not d.raid and not d.prep and d.bags > 0 and d.state ~= "unfit"
 		and not (ns.Rebuff.MealWouldRemove() and ns.Rebuff.IsMeal(d)) -- the chili: eaten by hand
 		and not ns.Rebuff.FoodBlocked(d) -- already eating or drinking: after it
+		and not (weapon and ns.Rebuff.HandBusy(d)) -- being applied, or that hand just done
 		and not ns.Stock.JujuBlocked(d.id) -- no Cache of Mau'ari: the game refuses it
 	self:SetAttribute("type1", usable and "macro" or nil)
 	self:SetAttribute("macrotext1", usable and ns.Rebuff.Macro(d) or nil)
 	if usable then
 		ns.Rebuff.lastId, ns.Rebuff.lastAt = d.id, GetTime()
 		-- a press is two clicks, the game acts on one: only that one eats
-		if ns.Rebuff.ActingClick(down) and (button or "LeftButton") == "LeftButton" then self.used = d end
+		if ns.Rebuff.ActingClick(down) and (button or "LeftButton") == "LeftButton" then
+			self.used = d
+			ns.Rebuff.LockHand(d)
+		end
 	end
 end
 
