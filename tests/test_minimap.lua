@@ -42,6 +42,13 @@ function RUN()
 	check(ns.settings.minimap.hide and not icon.shown.ShConsums, "hidden from the settings")
 	opt.minimap:SetChecked(true); opt.minimap:Click()
 	check(not ns.settings.minimap.hide and icon.shown.ShConsums, "shown again")
+	-- /prep minimap (alias mmb): the same switch, the box follows, nothing said
+	WOW.chat = {}
+	ns.Commands.Run("minimap")
+	check(ns.settings.minimap.hide and not icon.shown.ShConsums and not opt.minimap:GetChecked(), "/prep minimap hides it, the box follows")
+	ns.Commands.Run("mmb")
+	check(not ns.settings.minimap.hide and icon.shown.ShConsums and opt.minimap:GetChecked(), "/prep mmb shows it again")
+	eq(#WOW.chat, 0, "nothing in the chat")
 	-- its tooltip: one line per click
 	local lines = {}
 	o.OnTooltipShow({ AddLine = function(_, t) lines[#lines + 1] = t end })

@@ -133,4 +133,13 @@ function RUN()
 		check = "check: ", perf = "no slow moment", ["sims list"] = "WARRIOR" }) do
 		Says("/prep " .. cmd, answer, Run(cmd))
 	end
+	-- the help: a line per command, the new ones in it; options opens the window
+	local help = Said(Run("help"))
+	check(help:find("/prep minimap: shows or hides the minimap button (alias: mmb)", 1, true)
+		and help:find("/prep (or /prep options): opens the window", 1, true) and help:find("/prep help: this list", 1, true), "the help, a line per command")
+	local _, lines = help:gsub("/prep", "")
+	check(lines >= 17, "17 commands or more: " .. lines)
+	ns.ConfigUI.Create():Hide()
+	Quiet("/prep options", Run("options"))
+	check(ShConsumsConfig:IsShown(), "/prep options opens the window")
 end

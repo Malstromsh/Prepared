@@ -31,6 +31,32 @@ local function List()
 	if not any then ns.Print(L["  nothing missing"]) end
 end
 
+-- /prep help: one line per command, as DBM's (the hidden ones left out)
+local function Help()
+	ns.Print(L["commands:"])
+	for _, line in ipairs({
+		L["/prep (or /prep options): opens the window"],
+		L["/prep shop: starts or stops preparing"],
+		L["/prep list: what the active preset is missing"],
+		L["/prep show, /prep hide: shows or hides the tracker and the rebuff button"],
+		L["/prep button: shows or hides the rebuff button"],
+		L["/prep minimap: shows or hides the minimap button (alias: mmb)"],
+		L["/prep reset: puts the rebuff button back in its place"],
+		L["/prep light: turns light mode on or off"],
+		L["/prep force <name>: uses this preset everywhere (Always)"],
+		L["/prep auto: the presets activate by their conditions again"],
+		L["/prep status: the active preset, and where you are"],
+		L["/prep check: compares the counts kept with the game's"],
+		L["/prep perf: the time the addon takes"],
+		L["/prep rename <old name>: a renamed character gets its data back"],
+		L["/prep forget <name>: forgets a deleted character"],
+		L["/prep about: version, Discord, GitHub"],
+		L["/prep help: this list"],
+	}) do
+		ns.Print("  " .. line)
+	end
+end
+
 local function Force(name)
 	name = (name or ""):lower()
 	if name == "" then return ns.Print(L["Usage: /prep force <preset name>"]) end
@@ -287,7 +313,7 @@ end
 function Commands.Run(msg)
 	local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
 	cmd = (cmd or ""):lower()
-	if cmd == "" or cmd == "config" then ns.ConfigUI.Toggle()
+	if cmd == "" or cmd == "config" or cmd == "options" then ns.ConfigUI.Toggle()
 	elseif cmd == "shop" or cmd == "prep" or cmd == "prepare" then
 		-- the preset shown in the window, else the active one; again: stop
 		if ns.char.preparing then return ns.Presets.SetPreparing(nil) end
@@ -299,6 +325,9 @@ function Commands.Run(msg)
 		ns.SetHidden(nil, not ns.ButtonHidden())
 	elseif cmd == "hide" or cmd == "show" then
 		if (cmd == "hide") ~= ns.Minimap.AllHidden() then ns.Minimap.ToggleTracker() end
+	elseif cmd == "minimap" or cmd == "mmb" then
+		ns.Minimap.SetShown(ns.settings.minimap.hide == true)
+		if ns.ConfigUI.RefreshSettings then ns.ConfigUI.RefreshSettings() end
 	elseif cmd == "reset" then ns.Rebuff.ResetPosition()
 	elseif cmd == "light" then ns.Presets.ToggleLight()
 	elseif cmd == "auto" then ns.Presets.Force(nil)
@@ -348,7 +377,7 @@ function Commands.Run(msg)
 		local p, how = ns.Presets.Active()
 		ns.Print(L["preset: %s (%s); here: %s"], p and p.name or L["none"], how and (how == "forced" and L["always"] or L[how]) or "-", ns.Context.Describe())
 	else
-		ns.Print(L["/prep, /prep shop, /prep list, /prep hide, /prep show, /prep button, /prep reset, /prep auto, /prep force <name>, /prep light, /prep status, /prep check, /prep perf, /prep rename <old name>, /prep forget <name>, /prep about"])
+		Help() -- /prep help, and any command not known
 	end
 end
 
