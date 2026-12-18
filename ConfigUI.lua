@@ -782,13 +782,13 @@ end
 
 -- After the first preset's activation: two tips. Auto, Off and Always
 -- (here, where it does not turn on, the tracker stays hidden: Always shows
--- it now), then Prepare (what to bring, before a raid).
+-- it now), then Prepare (what to bring, before a raid). The rest of the
+-- screen darkened; seen once closed, never in combat.
 function ConfigUI.FirstTips(p)
 	local f = ConfigUI.frame
-	if not (f and p and ns.Tips) then return end
+	if not (f and p and ns.Tips) or ns.InCombat() then return end
 	-- the beta note first: the tips (/prep tips too) once it is closed
 	if ConfigUI.BetaShown() then ns.settings.tipsSeen = nil; return end
-	ns.settings.tipsSeen = true
 	local where = ns.Context.IsAny(p.cond) and L["Anywhere"] or (ns.Context.DescribeCond(p.cond):gsub(", ", " · "))
 	-- a button's name: in brackets, gold (a text cannot be bold in part)
 	local function Name(label) return W.Color("ffd100", "[" .. label .. "]") end
@@ -802,10 +802,13 @@ function ConfigUI.FirstTips(p)
 		modes[#modes + 1] = W.Color(ORANGE, L["It does not turn on here, so the tracker stays hidden. To see it now, click %s."]:format("|r" .. Name(L["Always"]) .. "|cffff9933"))
 	end
 	ns.Tips.Show(f, {
-		{ target = f.mode, side = "below", text = table.concat(modes, "\n") },
-		{ target = f.shopOpen, side = "above",
+		{ target = f.mode, side = "below", veil = true, text = table.concat(modes, "\n") },
+		{ target = f.shopOpen, side = "above", veil = true,
 			text = L["%s: before a raid, the list of what to bring, from your bank, the auction house or your other characters."]:format(Name(L["Prepare"])) },
-	}, ConfigUI.ManualTipSoon)
+	}, function()
+		ns.settings.tipsSeen = true
+		ConfigUI.ManualTipSoon()
+	end)
 end
 
 -- The tips, once for everyone (those who made a preset before them too):
@@ -855,33 +858,51 @@ local function MovedText(moved)
 		.. "\n\n" .. L["To go back: right-click the line and untick Enabled."]
 end
 
--- The list scrolled so that a line shows; true when it is in its lower half.
-local function ScrollToItem(f, i)
+-- The list scrolled so that a line is in its middle, as far as it goes;
+-- true when the line is still in the lower half.
+local function ScrollToItem(f, p, i)
 	local view = math.max(ITEM_ROW_H, (tonumber(f.scroll:GetHeight()) or 0) - ns.OrderUI.Covered())
-	local top, at = (i - 1) * ITEM_ROW_H, tonumber(f.scroll:GetVerticalScroll()) or 0
-	if top < at then at = top elseif top + ITEM_ROW_H > at + view then at = top + ITEM_ROW_H - view end
-	f.scroll:SetVerticalScroll(at)
+	local top = (i - 1) * ITEM_ROW_H
+	local at = math.max(0, math.min(#p.items * ITEM_ROW_H - view, top + ITEM_ROW_H / 2 - view / 2))
+	local function Set() f.scroll.scrollTarget = at; f.scroll:SetVerticalScroll(at) end
+	-- a line just added: the scroll bar stops at the old end of the list
+	-- until the game has measured it, hence again at the next frame
+	if f.scroll.UpdateScrollChildRect then f.scroll:UpdateScrollChildRect() end
+	Set()
+	C_Timer.After(0, Set)
 	return top - at > view / 2
+end
+
+-- Where a Manual consumable (m: { preset, item }) is: its preset, its place;
+-- nil when gone, not Manual anymore, or in a preset not seen here.
+local function FindManual(m)
+	local p = m and ns.Presets.Get(m.preset)
+	if not ns.Presets.Visible(p) then return nil end
+	for i, e in ipairs(p.items) do if e.id == m.item and e.manual then return p, i end end
 end
 
 function ConfigUI.MaybeManualTip()
 	local f = ConfigUI.frame
 	if ns.settings.manualTipSeen or not (f and f:IsShown()) or ConfigUI.page ~= 1 or ns.InCombat() then return end
-	local due, moved = ConfigUI.manualDue, ns.db.manualMoved
-	if not (due or moved) then return end
 	if ConfigUI.BetaShown() or (f.ask and f.ask:IsShown()) or ns.Tips.Shown() then return end -- it follows them
+	local moved = ns.db.manualMoved
 	local list = moved and MovedText(moved)
-	if not (due or list) then ns.db.manualMoved = nil; return end -- their presets deleted since
-	ConfigUI.Refresh()
-	-- the line to show: the one just marked, else the first one moved here
-	local p, index = Selected(), nil
-	local function Find(m)
-		if index or not p or m.preset ~= p.id then return end
-		for i, e in ipairs(p.items) do if e.id == m.item and e.manual then index = i return end end
+	if moved and not list then ns.db.manualMoved, moved = nil, nil end -- their presets deleted since
+	-- always on a line: the one just marked, else the first one moved in the
+	-- preset shown, else in another this character sees (then shown). None:
+	-- it waits (another class's presets: until a character sees them).
+	local p, index = FindManual(ConfigUI.manualDue)
+	if not p then
+		ConfigUI.manualDue = nil
+		for _, m in ipairs(moved or {}) do
+			local q, i = FindManual(m)
+			if q and (not p or (q.id == ConfigUI.selected and p ~= q)) then p, index = q, i end
+		end
 	end
-	if due then Find(due) end
-	for _, m in ipairs(moved or {}) do Find(m) end
-	local low = index and ScrollToItem(f, index)
+	if not p then return end
+	ConfigUI.selected = p.id
+	ConfigUI.Refresh()
+	local row, low = ConfigUI.itemRows[index], ScrollToItem(f, p, index)
 	local text = W.Color(GOLD, "[" .. L["Manual"] .. "]") .. " "
 		.. L["Tracked and bought, never used by the rebuff button: click its line in the tracker to use it."]
 		.. "\n\n" .. L["Flasks and Blasted Lands buffs are Manual by default: they last long and cost a lot."]
@@ -890,8 +911,8 @@ function ConfigUI.MaybeManualTip()
 	-- the search box would keep the keys, Escape too
 	local box = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
 	if box and box.ClearFocus then box:ClearFocus() end
-	ns.Tips.Show(f, { { target = index and ConfigUI.itemRows[index] or f, side = not index and "center" or low and "above" or "below",
-		text = text, veil = true, width = 320 } }, function()
+	ns.Tips.Show(f, { { target = row, arrowTo = row.manualPill, side = low and "above" or "below", text = text, veil = true,
+		width = 320 } }, function()
 		ns.settings.manualTipSeen = true
 		ns.db.manualMoved, ConfigUI.manualDue = nil, nil
 	end)

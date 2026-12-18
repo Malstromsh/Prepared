@@ -347,6 +347,7 @@ function Commands.Run(msg)
 		ns.ConfigUI.MaybeBeta() -- the window already open
 	elseif cmd == "tips" then
 		-- the first preset's tips again, on the preset shown in the editor
+		if ns.InCombat() then return ns.Print(L["Not during a fight"]) end
 		ns.ConfigUI.Show()
 		ns.ConfigUI.Refresh()
 		local p = ns.ConfigUI.selected and ns.Presets.Get and ns.Presets.Get(ns.ConfigUI.selected)

@@ -89,8 +89,9 @@ local function Veil(parent)
 end
 
 -- Shows the tips one after another: list of { target, text, side, veil,
--- width } (side "below", "above" or "center": over the middle of the
--- target); onDone once the last is closed.
+-- width, arrowTo } (side "below" or "above" the target; arrowTo: the part of
+-- it, at mid-height, the arrow is level with, else near its right end);
+-- onDone once the last is closed.
 function Tips.Show(parent, list, onDone)
 	local b = Tips.box
 	if not b or b:GetParent() ~= parent then
@@ -122,23 +123,25 @@ function Tips.Show(parent, list, onDone)
 		b.next:SetText(i < #list and L["Next"] or L["Got it"])
 		b:ClearAllPoints()
 		b.arrow:ClearAllPoints()
-		b.arrow:SetShown(tip.side ~= "center")
-		if tip.side == "center" then
-			b:SetPoint("CENTER", tip.target, "CENTER", 0, 0)
-		elseif tip.side == "above" then
+		-- from the part's middle to past the target's edge
+		local part = tip.arrowTo
+		local edge = part and (tonumber(tip.target:GetHeight()) or 0) / 2 + 2
+		if tip.side == "above" then
 			b:SetPoint("BOTTOMRIGHT", tip.target, "TOPRIGHT", 0, 22)
 			b.arrow:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
-			b.arrow:SetPoint("TOP", b, "BOTTOMRIGHT", -40, 4)
+			if part then b.arrow:SetPoint("BOTTOM", part, "CENTER", 0, edge)
+			else b.arrow:SetPoint("TOP", b, "BOTTOMRIGHT", -40, 4) end
 		else
 			b:SetPoint("TOPRIGHT", tip.target, "BOTTOMRIGHT", 0, -22)
 			b.arrow:SetTexture("Interface\\Buttons\\Arrow-Up-Up")
-			b.arrow:SetPoint("BOTTOM", b, "TOPRIGHT", -40, -4)
+			if part then b.arrow:SetPoint("TOP", part, "CENTER", 0, -edge)
+			else b.arrow:SetPoint("BOTTOM", b, "TOPRIGHT", -40, -4) end
 		end
 		b.glow:ClearAllPoints()
 		b.glow:SetPoint("TOPLEFT", tip.target, "TOPLEFT", -4, 4)
 		b.glow:SetPoint("BOTTOMRIGHT", tip.target, "BOTTOMRIGHT", 4, -4)
 		b.glow:SetFrameLevel((tip.target:GetFrameLevel() or 1) + 5)
-		b.glow:SetShown(tip.side ~= "center")
+		b.glow:Show()
 		b:SetFrameStrata(tip.veil and "FULLSCREEN_DIALOG" or "DIALOG")
 		if tip.veil then
 			b.veil.hole:ClearAllPoints()

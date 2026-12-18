@@ -72,6 +72,7 @@ function RUN()
 	check(not plain:find("In use:", 1, true) and not plain:find("Nothing:", 1, true), "not the others")
 	check(plain:find("untick Enabled", 1, true), "how to go back")
 	eq(ns.Tips.current.target, Line(TITANS), "on the first line moved")
+	eq(ns.Tips.box.arrow.point[2], Line(TITANS).manualPill, "the arrow on its Manual pill")
 	-- a fight: gone, still to read
 	WOW.state.combat = true; WOW.Fire("PLAYER_REGEN_DISABLED")
 	check(not ns.Tips.Shown() and not ns.Tips.box.veil:IsShown(), "a fight closes it")
@@ -177,17 +178,28 @@ function RUN()
 	C.StartFromWowSims(sim); C.AskActivation(P.Mine()[1]); WOW.Advance(1)
 	check(f.beta:IsShown() and not ns.Tips.Shown(), "after the beta note")
 	f.beta.ok:Click(); WOW.Advance(1)
-	check(f.ask:IsShown() and not Bubble(), "after the activation question")
+	check(f.ask:IsShown() and not ns.Tips.Shown(), "after the activation question")
 	f.ask.ok:Click(); WOW.Advance(1)
-	check(ns.Tips.Shown() and not Bubble(), "after the first tips")
+	check(Bubble() and ns.Tips.current.target == f.mode, "after the first tips, darkened too")
 	ns.Tips.box.next:Click(); ns.Tips.box.next:Click(); WOW.Advance(1)
-	check(Bubble(), "then its turn")
+	check(Bubble() and ns.Tips.current.arrowTo, "then its turn")
 	ns.Tips.box.next:Click()
 	-- the line far down the list: scrolled to, the bubble above it
 	Unseen(); Fresh("Long")
 	for _, id in ipairs({ 13452, 21151, 250068, 12643, 12217, 12451, 10310 }) do P.AddItem(p, id) end
 	f.scroll.GetHeight = function() return 120 end
 	P.AddItem(p, TITANS); WOW.Advance(1)
-	eq(f.scroll.vscroll, 8 * 30 - 120, "scrolled to it")
+	eq(f.scroll.vscroll, 8 * 30 - 120, "the last line: scrolled to the end")
 	eq(ns.Tips.current.side, "above", "the bubble above")
+	Unseen(); Entry(p, RUM).manual = nil; P.Changed(); WOW.Advance(1)
+	P.MoveItem(p, 8, 5); WOW.Advance(1); Line(TITANS).manualPill:Click(); Line(TITANS).manualPill:Click(); WOW.Advance(1)
+	eq(f.scroll.vscroll, 4 * 30 + 15 - 60, "a line in the list: in the middle")
+	-- always on a line: the preset with one moved is shown
+	Unseen(); Fresh("Empty")
+	ns.db.manualMoved = { { preset = 3, item = SUPREME } }
+	Open()
+	check(not ns.Tips.Shown() and ns.db.manualMoved, "only another class's: it waits")
+	ns.db.manualMoved[2] = { preset = 1, item = ROIDS }
+	Open()
+	check(Bubble() and C.selected == 1 and ns.Tips.current.target == Line(ROIDS), "another preset shown for it")
 end
