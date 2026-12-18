@@ -1,6 +1,7 @@
 -- The bag room a preset asks for, in the editor's footer after the costs:
 -- red "+N" short, gold "just fits", green "N free" (what is carried counts).
 local TITANS, MONGOOSE, STEW = 13510, 13452, 250068
+local STONE = 12404
 
 function SETUP()
 	WOW.items[TITANS] = { name = "Flask of the Titans", stack = 1 }
@@ -27,6 +28,16 @@ function RUN()
 	check(ns.ConfigUI.BagsText(p):find("just fits"), "gold: just fits")
 	WOW.freeSlots = { [0] = 7 }
 	check(ns.ConfigUI.BagsText(p):find("66dd66.-3 free"), "green: 3 free")
+	-- an item in two entries (a hand each, one marked Light): its stacks once
+	WOW.items[STONE] = { name = "Dense Sharpening Stone", stack = 20 }
+	local function Stones(want, have)
+		local q = { items = { { id = STONE, slot = "mh", want = want, light = true }, { id = STONE, slot = "oh", want = want } } }
+		WOW.state.bags[STONE] = have
+		return ns.Stock.BagRoom(q).extra
+	end
+	eq(Stones(10, 0), 1, "10 + 10: one slot")
+	eq(Stones(20, 20), 1, "20 + 20, 20 carried: one more")
+	eq(Stones(20, 40), 0, "40 carried: none")
 	-- the editor's footer, and its tooltip
 	ns.Commands.Run("")
 	local f = ShConsumsConfig

@@ -27,20 +27,26 @@ end
 -- The bag room a preset asks for: { extra (slots to fill beyond those its
 -- consumables already take), free, items = { { id, want, have, slots,
 -- used } }, unknown = { ids without a stack size yet } }. Bags only: what
--- is in the bank or the mail would come to the bags.
+-- is in the bank or the mail would come to the bags. An item in two entries
+-- (a stone for each hand) fills its stacks together.
 function Stock.BagRoom(p)
 	local out = { extra = 0, free = Stock.FreeSlots(), items = {}, unknown = {} }
+	local wants, ids = {}, {}
 	for _, e in ipairs(ns.Presets.Enabled(p)) do
-		local want = tonumber(e.want) or 0
+		if not wants[e.id] then ids[#ids + 1] = e.id end
+		wants[e.id] = (wants[e.id] or 0) + (tonumber(e.want) or 0)
+	end
+	for _, id in ipairs(ids) do
+		local want = wants[id]
 		if want > 0 then
-			local stack = ns.Presets.StackSize(e.id)
+			local stack = ns.Presets.StackSize(id)
 			if not stack then
-				out.unknown[#out.unknown + 1] = e.id
+				out.unknown[#out.unknown + 1] = id
 			else
-				local have = Stock.Count(e.id, false)
+				local have = Stock.Count(id, false)
 				local slots, used = math.ceil(want / stack), math.ceil(have / stack)
 				out.extra = out.extra + math.max(0, slots - used)
-				out.items[#out.items + 1] = { id = e.id, want = want, have = have, slots = slots, used = used }
+				out.items[#out.items + 1] = { id = id, want = want, have = have, slots = slots, used = used }
 			end
 		end
 	end
