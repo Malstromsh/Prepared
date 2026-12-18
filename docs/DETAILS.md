@@ -117,8 +117,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   **Raid buffs** tab, for the character (not per preset): shown in the tracker or not, also without a
   preset, the buffs expected, the blessings' order (arrows), and where each stands now (on you,
   missing, nobody in the group to give it).
-  `/cons probe` tells whether the game lets addons read the player's buffs in combat (probed in the
-  first fight with a raid buff on); when it does, they are read in combat too.
+  The game hides auras from addons in combat: the section is hidden during a fight and comes back,
+  read again, at its end.
 - **Settings** (third tab, one scrolling page with a section per element: general (style, item picker), tracker,
   rebuff button; live previews of the tracker and the button in a drawer beside the window): tracker placement, refresh threshold, background and border colors, scale, width, side of the
   character sheet when docked, title, "only what needs a refresh", hidden in combat when
@@ -136,7 +136,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   "Show all consumables" lifts the filter. Other items can be added by ID or link.
 
 Commands: `/cons` or `/consumables` (editor), `/cons prep`, `/cons list`, `/cons status`, `/cons auto`,
-`/cons force <name>`, `/cons button`, `/cons reset`, `/cons probe`; `/shc` and `/sc` work too.
+`/cons force <name>`, `/cons button`, `/cons reset`; `/shc` and `/sc` work too.
 
 ## Data
 

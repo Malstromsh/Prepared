@@ -964,19 +964,23 @@ end
 
 -- A fight begins: the counts go, once; the redraw at its end writes them
 -- back. A tracker not drawn now may hold an old grouping: none in this fight.
+-- The raid buffs' section goes too: one redraw, only when it shows.
 function TrackerUI.StartFight()
 	TrackerUI.fighting = true
 	TrackerUI.lastFight = { redraws = 0, total = 0, max = 0, start = GetTime() }
 	local f = TrackerUI.frame
 	if not f:IsVisible() then TrackerUI.outKeys = nil return end
+	local raidShown = false
 	for _, row in ipairs(f.rows) do
 		local d = row.data
+		if d and d.raid and row:IsShown() then raidShown = true end
 		if d and not d.raid and not d.prep and COUNT_STATES[d.state] and row:IsShown() then
 			row.rightText = ""
 			row.right:SetText("")
 			if row.layoutKey == "list" then FitName(row) end
 		end
 	end
+	if raidShown then TrackerUI.Refresh() end
 end
 
 -- Fills a tracker frame (the real one or the preview): title, the lines
@@ -1404,7 +1408,10 @@ function Redraw()
 		f:SetWidth(Width())
 	end
 	local rows = ns.Tracker.Rows(p)
-	local raid = look.showRaid and ns.RaidBuffs and ns.RaidBuffs.Rows(p) or {}
+	-- the raid buffs: none in a fight (auras unreadable there, values from
+	-- before it would look current); the redraw at its end brings them back
+	local fight = TrackerUI.fighting or ns.InCombat()
+	local raid = look.showRaid and not fight and ns.RaidBuffs and ns.RaidBuffs.Rows(p) or {}
 	TrackerUI.NextChange(rows, raid)
 	if not TrackerUI.fighting and not ns.InCombat() then
 		-- a preset set to always, in a capital city: the place to restock,

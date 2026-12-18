@@ -1,5 +1,5 @@
 -- Raid buffs: expected from the classes present, blessings by priority,
--- unwanted blessings, healthstone, in-combat probe, tracker section.
+-- unwanted blessings, healthstone, tracker section (hidden in a fight).
 local MONGOOSE = 13452
 
 local roster = {}
@@ -9,6 +9,20 @@ function SETUP()
 	GetRaidRosterInfo = function(i) local r = roster[i]; if r then return "P" .. i, 0, r[2], 60, r[1], r[1], "", r[3] ~= "offline", r[3] == "dead" end end
 	UnitIsUnit = function(a, b) return a == "raid1" and b == "player" end
 	WOW.state.bags[MONGOOSE] = 2
+	-- older versions probed in-combat aura reading: cleared at login
+	ShConsumsDB = { probe = { combat = "readable", spellID = 10938 } }
+end
+
+-- The tracker's shown raid lines and whether their header shows.
+local function TrackerRaid(ns)
+	local n, header = 0, false
+	for _, row in ipairs(ns.TrackerUI.rows) do
+		if row:IsShown() then
+			if row.data and row.data.raid then n = n + 1 end
+			if row.name.text and row.name.text:find("Raid buffs") then header = true end
+		end
+	end
+	return n, header
 end
 
 local function rowsByKey(p)
@@ -20,6 +34,7 @@ end
 function RUN()
 	login()
 	local ns = ShConsums
+	eq(ShConsumsDB.probe, nil, "the old in-combat probe's record cleared")
 	local p = ns.Presets.New("Raid")
 	ns.Presets.AddItem(p, MONGOOSE)
 	ns.Presets.Force(p.id)
@@ -169,19 +184,28 @@ function RUN()
 	cfg = ns.RaidBuffs.Settings()
 	f.tabs[1]:Click()
 
-	-- in-combat probe
+	-- a fight: no raid buff read, their section hidden, back at its end
+	ShConsumsConfig:Hide()
+	ns.TrackerUI.Refresh()
+	local before, withHeader = TrackerRaid(ns)
+	check(before > 0 and withHeader, "out of combat: the raid buffs' section shows")
+	check(ns.RaidBuffs.snapshot.fort ~= nil, "Fortitude read out of combat")
 	WOW.state.combat = true
 	WOW.Fire("PLAYER_REGEN_DISABLED")
+	local n, h = TrackerRaid(ns)
+	check(n == 0 and not h, "fight begun: the section hidden at once")
+	WOW.state.auras[10938] = nil -- Fortitude gone in the fight
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
-	eq(ns.db.probe and ns.db.probe.combat, "readable", "probe: readable with the mock")
+	check(ns.RaidBuffs.snapshot.fort ~= nil, "in combat: auras never read")
+	ns.TrackerUI.Refresh()
+	n, h = TrackerRaid(ns)
+	check(n == 0 and not h, "a redraw in the fight: still hidden")
 	WOW.state.combat = false
-	WOW.state.secretAuras = true
-	WOW.state.combat = true
-	WOW.Fire("PLAYER_REGEN_DISABLED")
-	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
-	eq(ns.db.probe.combat, "secret", "probe: secret fields")
-	WOW.state.combat = false
-	WOW.state.secretAuras = false
+	WOW.Fire("PLAYER_REGEN_ENABLED"); WOW.Advance(1)
+	n, h = TrackerRaid(ns)
+	check(n > 0 and h, "fight over: the section back")
+	check(ns.RaidBuffs.snapshot.fort == nil, "fight over: read again")
+	eq(rowsByKey(p).fort.state, "missing", "Fortitude gone in the fight: missing after it")
 	ns.Commands.Run("probe")
-	check(chatContains("in%-combat aura reading: secret"), "/cons probe")
+	check(not chatContains("aura reading"), "/prep probe gone")
 end

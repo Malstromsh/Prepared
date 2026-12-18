@@ -130,7 +130,7 @@ function RUN()
 
 	-- the commands that ask for something answer
 	for cmd, answer in pairs({ list = "shopping list for Raid", status = "preset: Raid", help = "/prep shop",
-		check = "check: ", perf = "no slow moment", probe = "in%-combat aura reading", ["sims list"] = "WARRIOR" }) do
+		check = "check: ", perf = "no slow moment", ["sims list"] = "WARRIOR" }) do
 		Says("/prep " .. cmd, answer, Run(cmd))
 	end
 end

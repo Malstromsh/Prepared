@@ -25,8 +25,8 @@ function RUN()
 	T.Refresh()
 
 	local redraws, shopping = 0, 0
-	local rows, counts = ns.RaidBuffs.Rows, P.ShoppingCounts -- once for each redraw
-	ns.RaidBuffs.Rows = function(...) redraws = redraws + 1 return rows(...) end
+	local nextChange, counts = T.NextChange, P.ShoppingCounts -- once for each redraw
+	T.NextChange = function(...) redraws = redraws + 1 return nextChange(...) end
 	P.ShoppingCounts = function(...) shopping = shopping + 1 return counts(...) end
 	local function Redraws(fn)
 		WOW.Advance(3)

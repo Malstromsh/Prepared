@@ -86,8 +86,6 @@ ns.AddLocale("frFR", {
 	["each piece, once (ms), one per frame:"] = "chaque partie, une fois (ms), une par image :",
 	["  %s: %.3f ms"] = "  %s : %.3f ms",
 	["no preset to prepare: choose one in the window (/prep)."] = "aucun preset à préparer : en choisir un dans la fenêtre (/prep).",
-	["in-combat aura reading not probed yet: get a raid buff, then enter combat"] = "lecture des auras en combat pas encore testée : prendre un buff de raid, puis entrer en combat",
-	["in-combat aura reading: %s (spell %s)"] = "lecture des auras en combat : %s (sort %s)",
 	["check: all good"] = "vérification : tout est bon",
 	["check: %d difference(s)"] = "vérification : %d différence(s)",
 	["preset: %s (%s); here: %s"] = "preset : %s (%s) ; ici : %s",

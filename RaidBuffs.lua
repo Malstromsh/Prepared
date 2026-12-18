@@ -9,10 +9,9 @@
 -- paladins have three raid blessings: Kings, Might and Wisdom (no Light,
 -- Sanctuary or Salvation). Spell ids: the Forever client's, as EllesmereUI
 -- lists them (FOREVER_BUFF_FAMILIES).
--- Read out of combat like the consumables. Whether the game lets addons
--- read the player's own auras in combat (a battle resurrection) is probed
--- in combat and kept in ShConsumsDB.probe; when it does, they are read in
--- combat too.
+-- Read out of combat only: Forever hides auras from addons in combat. The
+-- end of a fight reads them again; in a fight the tracker hides their
+-- section rather than show values that look current.
 local _, ns = ...
 local L = ns.L -- the client's language (Locales.lua)
 
@@ -196,7 +195,7 @@ local function ReadFamily(fam)
 	end
 end
 
--- Reads every family; in combat only when the probe found it readable.
+-- Reads every family, never in combat (the end of the fight does it).
 -- Returns whether a raid buff came, went or was renewed (an aura event
 -- that touched none, a proc in combat, redraws nothing).
 local function Same(a, b)
@@ -205,7 +204,7 @@ local function Same(a, b)
 end
 function RaidBuffs.Snapshot()
 	if not (C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID) then return false end
-	if ns.InCombat() and not (ns.db.probe and ns.db.probe.combat == "readable") then return false end
+	if ns.InCombat() then return false end
 	local snap, old, changed = {}, RaidBuffs.snapshot or {}, false
 	for key, fam in pairs(FAMILIES) do
 		snap[key] = ReadFamily(fam)
@@ -214,26 +213,6 @@ function RaidBuffs.Snapshot()
 	RaidBuffs.snapshot = snap
 	RaidBuffs.at = GetTime()
 	return changed
-end
-
--- In combat, once per fight: can the player's own auras be read? Asks for a
--- buff the last reading found and records "readable", "secret" (present,
--- fields hidden), "hidden" (reads as absent) or "error".
-function RaidBuffs.Probe()
-	if not ns.InCombat() or RaidBuffs.probedThisFight then return end
-	local spellID
-	for _, rec in pairs(RaidBuffs.snapshot) do
-		if rec and rec.spellID and (not rec.expires or rec.expires == 0 or rec.expires > GetTime() + 5) then spellID = rec.spellID break end
-	end
-	if not spellID then return end
-	RaidBuffs.probedThisFight = true
-	local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, spellID)
-	local result
-	if not ok then result = "error"
-	elseif aura == nil then result = "hidden"
-	elseif ns.IsSecret(aura) or ns.IsSecret(aura.expirationTime) then result = "secret"
-	else result = "readable" end
-	ns.db.probe = { combat = result, spellID = spellID, at = time and time() or nil }
 end
 
 -------------------------------------------------------------------------------
@@ -377,13 +356,12 @@ function RaidBuffs.OnLogin()
 	local members = ns.Debounce(1, function()
 		if not ns.InCombat() and MembersChanged() then ns.Tracker.Changed() end
 	end, "group members read")
-	-- the buffs on the player only: what the others have is never read
-	ns.OnPlayer("UNIT_AURA", function()
-		if ns.InCombat() then RaidBuffs.Probe() end
-		onAura()
-	end)
-	ns.On("PLAYER_REGEN_ENABLED", function() RaidBuffs.probedThisFight = false; snapshot() end)
-	ns.On("PLAYER_REGEN_DISABLED", function() RaidBuffs.probedThisFight = false end)
+	-- the buffs on the player only: what the others have is never read; not
+	-- in combat (unreadable there): the end of the fight reads them again
+	ns.OnPlayer("UNIT_AURA", function() if not ns.InCombat() then onAura() end end)
+	-- read at once (before the tracker's redraw at the end of the fight, which
+	-- brings their section back), then the group with the rest
+	ns.On("PLAYER_REGEN_ENABLED", function() RaidBuffs.Snapshot(); snapshot() end)
 	ns.On("GROUP_ROSTER_UPDATE", function() if not ns.InCombat() then snapshot() end end)
 	-- a member logged off or back, died or came back: who gives what changed
 	local function member(_, unit)

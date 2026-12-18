@@ -295,10 +295,6 @@ function Commands.Run(msg)
 		if not p then return ns.Print(L["no preset to prepare: choose one in the window (/prep)."]) end
 		ns.Presets.SetPreparing(p.id)
 	elseif cmd == "list" then List()
-	elseif cmd == "probe" then
-		local probe = ns.db.probe
-		if not probe then ns.Print(L["in-combat aura reading not probed yet: get a raid buff, then enter combat"])
-		else ns.Print(L["in-combat aura reading: %s (spell %s)"], probe.combat, tostring(probe.spellID)) end
 	elseif cmd == "button" then
 		ns.SetHidden(nil, not ns.ButtonHidden())
 	elseif cmd == "hide" or cmd == "show" then

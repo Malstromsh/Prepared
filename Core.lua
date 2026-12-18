@@ -285,6 +285,7 @@ function ns.InitDB()
 	-- shown or not, per character: the tracker, the rebuff button
 	if char.hidden then char.trackerHidden, char.buttonHidden, char.hidden = true, true, nil end
 	if char.buttonHidden == nil and db.settings.rebuffShown == false then char.buttonHidden = true end
+	db.probe = nil -- older versions: whether auras could be read in combat
 end
 
 -- The tracker and the rebuff button hidden on this character (Settings,
