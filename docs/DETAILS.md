@@ -54,6 +54,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   as is any enchant for a hand without a melee weapon. A stone or an oil added to a preset is on Auto:
   each melee weapon in hand it goes on, a line for each hand (MH / OH) when both have one; the count to
   keep stays the total, and the preset's cost counts one for each hand. Main hand and Off hand can be chosen instead (right-click on its line);
+  the same stone in two entries, a hand each (older presets, imports), becomes one on Auto with both counts;
   the weapon is read when the equipment changes. Auras are hidden from addons in
   combat: the tracker hides during a fight, docked or floating ("Hide in combat", on by default), and comes back
   at its end once they are read again. Not while preparing. With the option off, it counts down in combat from the
@@ -112,7 +113,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   uses only those, for the trash or the first tries. A "Light" label in the header says it is on, the others
   are one line at the bottom, "N not in light mode", its tooltip lists them. Kept per character for each preset;
   back to normal when nothing is marked anymore; never switched in combat. The shopping and the costs count every
-  consumable. "Use manually" (the amber "Manual" pill on a line): the rebuff button skips it,
+  consumable, but only the first of those that do not stack in the costs. "Use manually" (the amber "Manual" pill on a line): the rebuff button skips it,
   it stays tracked, with a hand on its line, whose click uses it; a meal so
   marked still goes before the chili. Flasks and Blasted Lands buffs are added Manual (a click on
   the pill removes it, for good). The button's tooltip lists what it will use, in order, with the total at

@@ -361,6 +361,30 @@ function Presets.AutoHands(picks)
 	return out
 end
 
+-- The same stone or oil in two entries (a hand each: imports, older presets):
+-- one, on "auto", at the first one's place, carrying both counts. Entries set
+-- apart (Light, Manual, disabled) stay so. True when some were merged.
+function Presets.MergeHands(p)
+	local merged = false
+	for i = #p.items, 2, -1 do
+		local e = p.items[i]
+		local c = ns.Catalog.Get(e.id)
+		for j = 1, (c and c.k == "weapon") and i - 1 or 0 do
+			local o = p.items[j]
+			if o.id == e.id and not o.off == not e.off and not o.light == not e.light and not o.manual == not e.manual then
+				if (o.slot or "mh") ~= (e.slot or "mh") then o.slot = "auto" end
+				o.want = (o.want or 0) + (e.want or 0)
+				-- a count still to become a stack: only when both are
+				o.stackPending = o.stackPending and e.stackPending or nil
+				table.remove(p.items, i)
+				merged = true
+				break
+			end
+		end
+	end
+	return merged
+end
+
 -- Whether a preset has a stone or an oil on a set hand (none: the main one).
 local function HasFixedHand(p)
 	for _, e in ipairs(p.items) do
@@ -395,6 +419,7 @@ function Presets.ImportWowSims(p, sim)
 			added = added + 1
 		end
 	end
+	Presets.MergeHands(p)
 	if marked then ns.ConfigUI.ManualTip(p, marked) end
 	Presets.Changed()
 	return added
@@ -854,6 +879,7 @@ function Presets.OnLogin()
 	-- once the game has their tooltip, in OnItemInfo)
 	for _, p in ipairs(ns.db.presets or {}) do
 		for _, e in ipairs(p.items or {}) do Presets.CapUnique(e) end
+		if p.items then Presets.MergeHands(p) end
 	end
 	-- entering an instance ends a preparation
 	ns.Context.Listen(function()

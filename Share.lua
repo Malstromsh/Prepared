@@ -190,6 +190,7 @@ function Share.Import(data)
 			p.items[#p.items + 1] = item
 		end
 	end
+	ns.Presets.MergeHands(p)
 	if data.fromWowSims then
 		for _, e in ipairs(p.items) do
 			if e.manual then ns.ConfigUI.ManualTip(p, e.id) break end
