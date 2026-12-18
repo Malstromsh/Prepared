@@ -911,7 +911,7 @@ function ConfigUI.MaybeManualTip()
 	-- the search box would keep the keys, Escape too
 	local box = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
 	if box and box.ClearFocus then box:ClearFocus() end
-	ns.Tips.Show(f, { { target = row, arrowTo = row.manualPill, side = low and "above" or "below", text = text, veil = true,
+	ns.Tips.Show(f, { { target = row, arrowTo = row.manualPill, scroll = f.scroll, side = low and "above" or "below", text = text, veil = true,
 		width = 320 } }, function()
 		ns.settings.manualTipSeen = true
 		ns.db.manualMoved, ConfigUI.manualDue = nil, nil

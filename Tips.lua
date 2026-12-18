@@ -65,6 +65,7 @@ local function Veil(parent)
 	v:SetAllPoints(UIParent)
 	v:EnableMouse(true)
 	if v.EnableMouseWheel then v:EnableMouseWheel(true) end
+	v:SetScript("OnMouseWheel", function() end) -- without a script, the wheel goes on to what is under
 	v.hole = CreateFrame("Frame", nil, v)
 	local function Band(w, h)
 		local t = v:CreateTexture(nil, "BACKGROUND")
@@ -88,9 +89,25 @@ local function Veil(parent)
 	return v
 end
 
+-- The list the line pointed at is in, held still (its wheel, its bar) while
+-- the tip shows; nil: let go.
+local held
+local function Hold(scroll)
+	if held == scroll then return end
+	for _, s in ipairs({ held or false, scroll or false }) do
+		if s then
+			local bar = s.ScrollBar
+			s:EnableMouseWheel(s ~= scroll)
+			if bar and bar.EnableMouse then bar:EnableMouse(s ~= scroll) end
+		end
+	end
+	held = scroll
+end
+
 -- Shows the tips one after another: list of { target, text, side, veil,
--- width, arrowTo } (side "below" or "above" the target; arrowTo: the part of
--- it, at mid-height, the arrow is level with, else near its right end);
+-- width, arrowTo, scroll } (side "below" or "above" the target; arrowTo: the part of
+-- it, at mid-height, the arrow is level with, else near its right end;
+-- scroll: the scroll frame the target is in, held still);
 -- onDone once the last is closed.
 function Tips.Show(parent, list, onDone)
 	local b = Tips.box
@@ -150,6 +167,7 @@ function Tips.Show(parent, list, onDone)
 			b:SetFrameLevel((tonumber(b.veil:GetFrameLevel()) or 1) + 10)
 		end
 		b.veil:SetShown(tip.veil == true)
+		Hold(tip.scroll)
 		b:Show()
 		Tips.current = tip
 	end
@@ -161,6 +179,7 @@ end
 function Tips.Hide()
 	local b = Tips.box
 	if b then b:Hide(); b.glow:Hide(); b.veil:Hide() end
+	Hold(nil)
 end
 
 function Tips.Shown() return Tips.box ~= nil and Tips.box:IsShown() end

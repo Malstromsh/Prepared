@@ -188,9 +188,15 @@ function RUN()
 	Unseen(); Fresh("Long")
 	for _, id in ipairs({ 13452, 21151, 250068, 12643, 12217, 12451, 10310 }) do P.AddItem(p, id) end
 	f.scroll.GetHeight = function() return 120 end
+	local wheel, bar = true, true
+	function f.scroll:EnableMouseWheel(on) wheel = on end
+	f.scroll.ScrollBar = { EnableMouse = function(_, on) bar = on end }
 	P.AddItem(p, TITANS); WOW.Advance(1)
+	check(Bubble() and not wheel and not bar and ns.Tips.box.veil.scripts.OnMouseWheel, "the list held still")
 	eq(f.scroll.vscroll, 8 * 30 - 120, "the last line: scrolled to the end")
 	eq(ns.Tips.current.side, "above", "the bubble above")
+	ns.Tips.box.next:Click()
+	check(wheel and bar, "closed: it scrolls again")
 	Unseen(); Entry(p, RUM).manual = nil; P.Changed(); WOW.Advance(1)
 	P.MoveItem(p, 8, 5); WOW.Advance(1); Line(TITANS).manualPill:Click(); Line(TITANS).manualPill:Click(); WOW.Advance(1)
 	eq(f.scroll.vscroll, 4 * 30 + 15 - 60, "a line in the list: in the middle")
