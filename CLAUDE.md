@@ -50,6 +50,8 @@ reference addons' locales and the game's GlobalStrings).
   sentence case, short; the explanation goes in the tooltip or the
   section's help, not in parentheses. French: infinitive with the article
   ("Afficher le bouton de la minicarte"), "Masquer" (not "Cacher").
+- A sub-option (a box indented under another) reads alone: it never completes
+  its parent's sentence ("Show when solo", not "Also solo").
 - Menus and buttons: no article ("Move to top"). Click hints: "Click: X",
   one line per click.
 - Chat help: one line per command, "/prep x: does y" (DBM's form).

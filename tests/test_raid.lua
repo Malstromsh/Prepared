@@ -165,6 +165,14 @@ function RUN()
 	check(grey and not grey.remove:IsShown(), "Might now a grey line")
 	grey.add:Click()
 	eq(cfg.blessings[2], "might", "Might added back with +")
+	-- the sub-options read alone, solo explained in its tooltip
+	eq(o.noPreset.label:GetText(), "Show without active preset", "sub-option label: no preset")
+	eq(o.solo.label:GetText(), "Show when solo", "sub-option label: solo")
+	local tip, AddLine = nil, GameTooltip.AddLine
+	GameTooltip.AddLine = function(_, text) tip = text end
+	o.solo.scripts.OnEnter(o.solo)
+	GameTooltip.AddLine = AddLine
+	eq(tip, "Solo, only your own class's buffs are tracked.", "solo: explained in the tooltip")
 	o.show:SetChecked(false); o.show:Click()
 	check(not ns.Look().showRaid and not o.noPreset:IsEnabled(), "tracker toggle; without a preset greyed")
 	o.show:SetChecked(true); o.show:Click()

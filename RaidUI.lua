@@ -134,20 +134,27 @@ function ConfigUI.CreateRaidPage(f)
 		ns.TrackerUI.Refresh()
 		ConfigUI.RefreshRaid()
 	end))
-	o.noPreset = s:Check(W.Check(s.panel, L["Even without an active preset"], function(checked)
+	o.noPreset = s:Check(W.Check(s.panel, L["Show without active preset"], function(checked)
 		ns.settings.raidNoPreset = checked or nil
 		ns.TrackerUI.Refresh()
 	end), 20)
-	o.solo = s:Check(W.Check(s.panel, L["Also solo: your own class's buffs"], function(checked)
+	o.solo = s:Check(W.Check(s.panel, L["Show when solo"], function(checked)
 		ns.settings.raidSolo = checked or nil
 		ns.Presets.Changed()
 		ns.TrackerUI.Refresh()
 		ConfigUI.RefreshRaid()
 	end), 20)
+	o.solo:HookScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(L["Show when solo"])
+		GameTooltip:AddLine(L["Solo, only your own class's buffs are tracked."], 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	o.solo:HookScript("OnLeave", function() GameTooltip:Hide() end)
 	s:Help(L["The tracker lists the buffs below in a group, under the consumables."],
 		L["Only what the group can give: Fortitude with a priest in the group, Battle Shout with a warrior in your party."],
-		L["Without an active preset, the tracker shows only the raid buffs (Even without an active preset)."],
-		L["Also solo: only your own class's buffs that your character knows (Divine Spirit and Kings are talents)."])
+		L["Without an active preset, the tracker shows only the raid buffs (Show without active preset)."],
+		L["Show when solo: only your own class's buffs that your character knows (Divine Spirit and Kings are talents)."])
 	o.trackerReset = ResetButton(content, s, L["Raid buffs shown in the tracker, not without an active preset, not solo."],
 		function() ConfigUI.ResetRaid("tracker") end)
 	y = s:Done()
