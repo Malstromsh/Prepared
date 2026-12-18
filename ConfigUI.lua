@@ -2082,7 +2082,8 @@ function ConfigUI.Create()
 	f:SetSize(WIDTH, ns.settings.configHeight or HEIGHT)
 	f:SetPoint("CENTER")
 	-- the same layer as the game's windows: clicking one of them brings it
-	-- above, clicking this one brings it back (SetToplevel)
+	-- above, clicking this one brings it back (SetToplevel); higher over the
+	-- tracker beside the auction house (TrackerUI.SyncStrata)
 	f:SetFrameStrata("MEDIUM")
 	f:SetToplevel(true)
 	f:SetClampedToScreen(true)
@@ -2211,8 +2212,8 @@ function ConfigUI.Create()
 		for _, child in ipairs({ holder.slider, holder.minus, holder.plus }) do child:SetFrameLevel(level + 3) end
 	end
 	RaiseSlider()
-	f:SetScript("OnShow", function() RaiseSlider(); ConfigUI.Refresh(); ConfigUI.SettingsShownChanged(); ConfigUI.MaybeBeta(); ConfigUI.MaybeTips(); ConfigUI.ManualTipSoon() end)
-	f:SetScript("OnHide", function() ConfigUI.HideAbout(); ConfigUI.SettingsShownChanged() end)
+	f:SetScript("OnShow", function() RaiseSlider(); ConfigUI.Refresh(); ConfigUI.SettingsShownChanged(); ConfigUI.MaybeBeta(); ConfigUI.MaybeTips(); ConfigUI.ManualTipSoon(); ns.TrackerUI.SyncStrata() end)
+	f:SetScript("OnHide", function() ConfigUI.HideAbout(); ConfigUI.SettingsShownChanged(); ns.TrackerUI.SyncStrata() end)
 	f.header = CreateHeader(f)
 
 	-- pages, switched by the tabs under the window

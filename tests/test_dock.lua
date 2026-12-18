@@ -174,6 +174,60 @@ function RUN()
 	Layers("HIGH", "the auction house again")
 	C.Open(ids[1], nil, true)
 
+	-- the /prep window: over the tracker beside the auction house, only there
+	local cfg, raised = ns.ConfigUI.Create(), 0
+	cfg.Raise = function() raised = raised + 1 end
+	cfg.search = cfg.search or CreateFrame("Frame", nil, cfg)
+	cfg.about = cfg.about or CreateFrame("Frame", nil, cfg)
+	local function Config(want, times, msg)
+		eq(cfg:GetFrameStrata(), want, msg .. ": /prep"); eq(raised, times, msg .. ": times raised")
+	end
+	cfg:Hide()
+	Config("MEDIUM", 0, "closed")
+	cfg:Show()
+	Config("HIGH", 1, "opened beside the auction house")
+	ns.TrackerUI.Refresh(); WOW.Advance(3)
+	Config("HIGH", 1, "refreshed: not raised again")
+	Layers("HIGH", "/prep open")
+	eq(cfg.search:GetFrameStrata(), "DIALOG", "the search over it"); eq(cfg.about:GetFrameStrata(), "DIALOG", "the version panel too")
+	-- a help bubble and its veil: as the search, the veil over everything
+	ns.Tips.Show(cfg, { { target = cfg, text = "tip", veil = true } })
+	local tip = ns.Tips.box
+	-- the game gives the window's layer to its children
+	local set = cfg.SetFrameStrata
+	cfg.SetFrameStrata = function(self, v)
+		set(self, v)
+		for _, c in ipairs({ cfg.search, cfg.about, tip, tip.veil }) do c:SetFrameStrata(v) end
+	end
+	AuctionHouseFrame:SetFrameStrata("DIALOG"); ns.TrackerUI.Refresh()
+	eq(tip:GetFrameStrata(), "FULLSCREEN_DIALOG", "the tip over its veil"); eq(tip.veil:GetFrameStrata(), "FULLSCREEN_DIALOG", "the veil over all")
+	ns.Tips.Hide()
+	Config("DIALOG", 2, "an auction house higher")
+	eq(cfg.search:GetFrameStrata(), "FULLSCREEN", "the search still over it"); eq(cfg.about:GetFrameStrata(), "FULLSCREEN", "the version panel still")
+	AuctionHouseFrame:SetFrameStrata("MEDIUM"); ns.TrackerUI.Refresh()
+	Config("HIGH", 3, "a low one again")
+	eq(cfg.search:GetFrameStrata(), "DIALOG", "the search put back over it"); eq(tip:GetFrameStrata(), "DIALOG", "a tip without its veil too")
+	cfg:Hide()
+	Config("MEDIUM", 3, "closed again")
+	cfg:Show()
+	P.SetPreparing(nil); WOW.Advance(1)
+	Config("MEDIUM", 4, "no longer preparing")
+	P.SetPreparing(p.id); WOW.Advance(1)
+	Config("HIGH", 5, "preparing, /prep already open")
+	WOW.state.combat = true
+	AuctionHouseFrame:Hide(); WOW.Fire("AUCTION_HOUSE_CLOSED"); WOW.Advance(1)
+	Config("HIGH", 5, "closed in combat: unchanged")
+	WOW.state.combat = false
+	WOW.Fire("PLAYER_REGEN_ENABLED"); WOW.Advance(1)
+	Config("MEDIUM", 5, "after the fight")
+	MailFrame:Show(); WOW.Fire("MAIL_SHOW"); WOW.Advance(1)
+	Config("MEDIUM", 5, "at the mailbox")
+	MailFrame:Hide(); WOW.Fire("MAIL_CLOSED"); WOW.Advance(1)
+	AuctionHouseFrame:Show(); WOW.Fire("AUCTION_HOUSE_SHOW"); WOW.Advance(1)
+	Config("HIGH", 6, "the auction house opened after /prep")
+	cfg:Hide()
+	C.Open(ids[1], nil, true)
+
 	-- dragged: where it is put, the tracker whole again
 	f.GetLeft = function() return 1300 end
 	f.GetTop = function() return 700 end

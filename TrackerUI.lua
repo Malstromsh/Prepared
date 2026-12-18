@@ -621,6 +621,23 @@ local function SetLayer(frame, want)
 	if frame:GetFrameStrata() ~= want then frame:SetFrameStrata(want) end
 end
 
+-- The /prep window, shown with the tracker raised beside the auction house:
+-- the tracker's layer, brought over it once (raised again at each refresh, it
+-- would cover what the player opens since). Its usual layer otherwise.
+-- Its children follow a change of its layer: its panels put back above.
+local function SyncConfig(layer)
+	local f = ns.ConfigUI and ns.ConfigUI.frame
+	if not f then return end
+	local want = layer and f:IsShown() and layer or "MEDIUM"
+	if f:GetFrameStrata() == want then return end
+	f:SetFrameStrata(want)
+	if want ~= "MEDIUM" then f:Raise() end
+	local panels = want == "DIALOG" and "FULLSCREEN" or "DIALOG"
+	if f.search then SetLayer(f.search, panels) end
+	if f.about then SetLayer(f.about, panels) end
+	ns.Tips.SyncStrata(f, panels)
+end
+
 function TrackerUI.SyncStrata()
 	local f = TrackerUI.frame
 	if not f or ns.InCombat() then return end
@@ -634,6 +651,7 @@ function TrackerUI.SyncStrata()
 	SetLayer(f, high or usual)
 	local craft = ns.CraftUI and ns.CraftUI.frame
 	if craft then SetLayer(craft, high or "MEDIUM") end
+	SyncConfig(dock and TrackerUI.DockKind(dock) == "auction" and f:IsShown() and high or nil)
 end
 
 function TrackerUI.Place()

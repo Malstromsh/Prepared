@@ -182,6 +182,16 @@ function Tips.Hide()
 	Hold(nil)
 end
 
+-- The window's layer changed, its children's with it: the tip's and its
+-- veil's put back (layer: the one of the window's panels, for a tip without
+-- a veil).
+function Tips.SyncStrata(parent, layer)
+	local b = Tips.box
+	if not b or b:GetParent() ~= parent then return end
+	b.veil:SetFrameStrata("FULLSCREEN_DIALOG")
+	b:SetFrameStrata(b.veil:IsShown() and "FULLSCREEN_DIALOG" or layer)
+end
+
 function Tips.Shown() return Tips.box ~= nil and Tips.box:IsShown() end
 
 -- a fight starts: the screen back at once (the tip is then still to read)
