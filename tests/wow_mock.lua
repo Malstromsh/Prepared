@@ -277,6 +277,7 @@ MenuUtil = { CreateContextMenu = function(owner, generator)
 			table.insert(root.entries, e)
 			local element = Describe(setmetatable({}, FrameMT), text)
 			element.SetTooltip = function(_, fn) e.tooltip = fn end
+			element.SetEnabled = function(_, on) e.disabled = not on end
 			element.SetScrollMode = function() end
 			return element
 		end
@@ -309,7 +310,9 @@ end
 WOW.libs = {
 	["LibDataBroker-1.1"] = { objects = {}, NewDataObject = function(self, name, o) self.objects[name] = o; return o end },
 	["LibDBIcon-1.0"] = { registered = {}, shown = {},
-		Register = function(self, name, o, db) self.registered[name] = { object = o, db = db }; self.shown[name] = not db.hide end,
+		Register = function(self, name, o, db) self.registered[name] = { object = o, db = db }; self.shown[name] = not db.hide
+			self.registered[name].icon = CreateFrame("Frame"):CreateTexture() end,
+		GetMinimapButton = function(self, name) return self.registered[name] end,
 		Show = function(self, name) self.shown[name] = true end,
 		Hide = function(self, name) self.shown[name] = false end },
 }

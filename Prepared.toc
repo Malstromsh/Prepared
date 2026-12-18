@@ -10,6 +10,8 @@
 ## IconTexture: Interface\Icons\INV_Potion_62
 ## OptionalDeps: EllesmereUI
 ## AddonCompartmentFunc: ShConsums_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: ShConsums_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: ShConsums_OnAddonCompartmentLeave
 
 Libs\LibStub\LibStub.lua
 Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua

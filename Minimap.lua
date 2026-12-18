@@ -7,6 +7,7 @@
 -- button by the minimap has the addon too (AddonCompartmentFunc in the toc).
 local _, ns = ...
 local L = ns.L -- the client's language (Locales.lua)
+local W = ns.Widgets
 
 local Minimap = { name = "Minimap" }
 ns.Minimap = Minimap
@@ -17,21 +18,32 @@ function Minimap.Text()
 	return p and p.name or L["no preset"]
 end
 
+-- What is hidden on this character, or nil.
+local function HiddenText()
+	local tracker, button = ns.TrackerHidden(), ns.ButtonHidden()
+	if tracker and button then return L["Tracker and rebuff button hidden"] end
+	return (tracker and L["Tracker hidden"]) or (button and L["Rebuff button hidden"]) or nil
+end
+
 function Minimap.Tooltip(tooltip)
 	tooltip:AddLine(ns.DISPLAY_NAME)
 	tooltip:AddLine(Minimap.Text(), 1, 1, 1)
-	local hidden = Minimap.AllHidden()
-	if hidden then tooltip:AddLine(L["Tracker and rebuff button hidden"], 1, 0.6, 0.2) end
+	local hidden = HiddenText()
+	if hidden then tooltip:AddLine(hidden, 1, 0.6, 0.2) end
 	-- one line per click, as Details! and most minimap buttons
 	tooltip:AddLine(L["Click: open presets"], 0.6, 0.6, 0.6)
-	tooltip:AddLine(hidden and L["Right-click: show tracker and rebuff button"]
-		or L["Right-click: hide tracker and rebuff button"], 0.6, 0.6, 0.6)
+	tooltip:AddLine(L["Right-click: menu"], 0.6, 0.6, 0.6)
 end
 
 -- Click: the window on its Presets tab (closed when already there).
--- Right-click: the tracker and the rebuff button hidden or shown.
-function Minimap.OnClick(_, button)
-	if button == "RightButton" then return Minimap.ToggleTracker() end
+-- Right-click: the menu.
+function Minimap.OnClick(owner, button)
+	if button == "RightButton" then
+		GameTooltip:Hide()
+		local tip = Minimap.icon and Minimap.icon.tooltip -- LibDBIcon's own
+		if tip then tip:Hide() end
+		return W.OpenMenu(owner, Minimap.Menu)
+	end
 	local ConfigUI = ns.ConfigUI
 	local f = ConfigUI.frame
 	if f and f:IsShown() and ConfigUI.page == 1 then return f:Hide() end
@@ -39,21 +51,71 @@ function Minimap.OnClick(_, button)
 	ConfigUI.SelectPage(1)
 end
 
-function Minimap.AllHidden() return ns.TrackerHidden() and ns.ButtonHidden() end
+-- An entry greyed in combat, its tooltip saying why. (Its action checks
+-- again: a fight may start with the menu open.)
+local function NotInCombat(entry, label)
+	if not (entry and ns.InCombat()) then return end
+	if entry.SetEnabled then entry:SetEnabled(false) end
+	if entry.SetTooltip then
+		entry:SetTooltip(function(tooltip)
+			tooltip:SetText(label)
+			tooltip:AddLine(L["Not during a fight"], 1, 0.6, 0.2, true)
+		end)
+	end
+end
 
--- Hides both the tracker and the rebuff button (this character), or shows
--- both when both are hidden. Each is also set on its own in the settings.
-function Minimap.ToggleTracker()
-	local hide = not Minimap.AllHidden()
-	ns.SetHidden(hide, hide)
+-- The right-click's menu: the tracker and the rebuff button each on its own
+-- (the Settings tab's boxes), the active preset's light mode and preparation.
+function Minimap.Menu(_, root)
+	local P = ns.Presets
+	local p, preparing = P.Active(), P.Preparing()
+	root:CreateTitle(ns.DISPLAY_NAME .. " " .. ns.VERSION)
+	root:CreateCheckbox(L["Tracker"], function() return not ns.TrackerHidden() end,
+		function() ns.SetHidden(not ns.TrackerHidden(), nil) end)
+	NotInCombat(root:CreateCheckbox(L["Rebuff button"], function() return not ns.ButtonHidden() end, function()
+		if not ns.InCombat() then ns.SetHidden(nil, not ns.ButtonHidden()) end
+	end), L["Rebuff button"])
+	if P.HasLight(p) then
+		NotInCombat(root:CreateCheckbox(L["Light mode"], function() return P.LightMode(p) end, function()
+			if not ns.InCombat() and P.HasLight(p) then P.ToggleLight(p) end
+		end), L["Light mode"])
+	end
+	-- stopping stays possible without an active preset (a bank character)
+	if preparing then
+		root:CreateButton(L["Stop preparing"], function() P.SetPreparing(nil) end)
+	elseif p then
+		root:CreateButton(L["Prepare"], function() P.SetPreparing(p.id) end)
+	end
+	root:CreateDivider()
+	root:CreateButton(L["Settings"], function() ns.ConfigUI.OpenSettings() end)
+	-- already hidden: the menu opened from a broker bar or the addon compartment
+	if ns.settings.minimap.hide then
+		root:CreateButton(L["Show minimap button"], function() Minimap.SetShown(true) end)
+		return
+	end
+	local hide = root:CreateButton(L["Hide minimap button"], function() Minimap.SetShown(false) end)
+	if hide and hide.SetTooltip then
+		hide:SetTooltip(function(tooltip)
+			tooltip:SetText(L["Hide minimap button"])
+			tooltip:AddLine(L["Back with /prep minimap, or in Settings (Show minimap button)."], 1, 1, 1, true)
+		end)
+	end
+end
+
+-- The broker's text, and the icon greyed while the tracker or the rebuff
+-- button is hidden.
+function Minimap.Update()
+	if Minimap.object then Minimap.object.text = Minimap.Text() end
+	local button = Minimap.icon and Minimap.icon:GetMinimapButton("ShConsums")
+	if button and button.icon and button.icon.SetDesaturated then button.icon:SetDesaturated(HiddenText() ~= nil) end
 end
 
 -- Shown or hidden from the setting (account-wide, with its place).
 function Minimap.SetShown(shown)
 	ns.settings.minimap.hide = not shown
 	local icon = Minimap.icon
-	if not icon then return end
-	if shown then icon:Show("ShConsums") else icon:Hide("ShConsums") end
+	if icon and shown then icon:Show("ShConsums") elseif icon then icon:Hide("ShConsums") end
+	ns.ConfigUI.RefreshSettings() -- its box
 end
 
 function Minimap.OnLogin()
@@ -73,12 +135,9 @@ function Minimap.OnLogin()
 		Minimap.icon = icon
 		icon:Register("ShConsums", Minimap.object, ns.settings.minimap)
 	end
-	-- the broker's text follows the tracker
-	local function update()
-		if Minimap.object then Minimap.object.text = Minimap.Text() end
-	end
-	ns.Tracker.Listen(update)
-	ns.Presets.Listen(update)
-	update()
+	-- the broker follows the tracker (and ns.SetHidden)
+	ns.Tracker.Listen(Minimap.Update)
+	ns.Presets.Listen(Minimap.Update)
+	Minimap.Update()
 end
 ns.RegisterModule(Minimap)

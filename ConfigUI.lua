@@ -3220,7 +3220,7 @@ function ConfigUI.CreateSettingsPage(f)
 
 	-- tracker: where, when, and how it looks
 	s = Section(content, L["Tracker"], y, sw)
-	-- shown or not (the minimap button's right-click does both)
+	-- shown or not (also in the minimap button's menu)
 	o.trackerShown = s:Check(W.Check(s.panel, L["Show tracker on this character"], function(checked)
 		ns.SetHidden(not checked, nil)
 	end))

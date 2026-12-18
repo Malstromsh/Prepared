@@ -35,10 +35,11 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   welcomes a class without a preset with one button per WoWSims setup of the class (a preset with its
   consumables, active everywhere until told where) or an empty preset.
 - **Minimap button** (LibDBIcon, hidden from Settings > General): click opens the window on its
-  presets (closes it when already there), right-click hides or shows the tracker and the rebuff button
-  for this character (`/cons hide`, `/cons show`). Minimap button collectors (SexyMap, EllesmereUI...) gather it; info bars (Titan Panel,
+  presets (closes it when already there), right-click opens a menu: the tracker and the rebuff button
+  each shown or not on this character (both: `/prep hide`, `/prep show`), light mode, Prepare, Settings, and hiding the
+  minimap button. Its icon is greyed while the tracker or the rebuff button is hidden, and its tooltip says which. Minimap button collectors (SexyMap, EllesmereUI...) gather it; info bars (Titan Panel,
   ChocolateBar...) show the active preset and what is due (LibDataBroker). Also in the game's addons
-  button by the minimap. Embedded libraries in `Libs/`: LibStub, CallbackHandler-1.0,
+  button by the minimap, with the same clicks. Embedded libraries in `Libs/`: LibStub, CallbackHandler-1.0,
   LibDataBroker-1.1, LibDBIcon-1.0.
 - **Tracker**: the active preset's consumables with the time left, floating (by default) or beside
   the character sheet. A missing consumable stays in the list, greyed, with the count in the bags. Those with none
@@ -91,7 +92,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   is shown only when something is due, hides in combat, follows the tracker (by default) or is
   dragged by its header (its cog: its settings, turning it off on this character; `/cons button` back on). Shown or not per
   character: the tracker and the button each have their checkbox in Settings; the minimap button's
-  right-click hides or shows both (a hidden one stays hidden with the Settings tab open: its preview
+  menu has the same two (a hidden one stays hidden with the Settings tab open: its preview
   shows it). With the tracker hidden, a button set to follow it stands alone in its own place.
 - **Order** (a small arrow button above the editor's footer, on the drawer's edge once open): a drawer over the bottom of the list shows the preset's consumables
   as the rebuff button would use them, from no buff at all, step by step (instant, standing still, seated, after

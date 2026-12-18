@@ -289,7 +289,7 @@ function ns.InitDB()
 end
 
 -- The tracker and the rebuff button hidden on this character (Settings,
--- the minimap button's right-click, /cons hide). Hidden means hidden, the
+-- the minimap button's menu, /prep hide). Hidden means hidden, the
 -- Settings tab open or not: its previews show them.
 function ns.TrackerHidden() return ns.char and ns.char.trackerHidden or false end
 function ns.ButtonHidden() return ns.char and ns.char.buttonHidden or false end
@@ -301,6 +301,7 @@ function ns.SetHidden(tracker, button)
 	end
 	if ns.TrackerUI then ns.TrackerUI.Refresh(); ns.TrackerUI.UpdateShown() end
 	if ns.Rebuff then ns.Rebuff.Place(); ns.Rebuff.Refresh() end
+	if ns.Minimap then ns.Minimap.Update() end
 	if ns.ConfigUI and ns.ConfigUI.RefreshSettings then ns.ConfigUI.RefreshSettings() end
 end
 

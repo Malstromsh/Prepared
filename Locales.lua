@@ -905,8 +905,11 @@ ns.AddLocale("frFR", {
 	["Buffs"] = "Buffs",
 	["compact"] = "compacte",
 	["Click: open presets"] = "Clic : ouvrir les presets",
-	["Right-click: show tracker and rebuff button"] = "Clic droit : afficher le tracker et le bouton de rebuff",
-	["Right-click: hide tracker and rebuff button"] = "Clic droit : masquer le tracker et le bouton de rebuff",
+	["Right-click: menu"] = "Clic droit : menu",
+	["Tracker hidden"] = "Tracker masqué",
+	["Rebuff button hidden"] = "Bouton de rebuff masqué",
+	["Hide minimap button"] = "Masquer le bouton de la minicarte",
+	["Back with /prep minimap, or in Settings (Show minimap button)."] = "Il revient avec /prep minimap, ou dans l'onglet Réglages (Afficher le bouton de la minicarte).",
 	-- /prep help
 	["commands:"] = "commandes :",
 	["/prep (or /prep options): opens the window"] = "/prep (ou /prep options) : ouvre la fenêtre",

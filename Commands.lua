@@ -324,10 +324,9 @@ function Commands.Run(msg)
 	elseif cmd == "button" then
 		ns.SetHidden(nil, not ns.ButtonHidden())
 	elseif cmd == "hide" or cmd == "show" then
-		if (cmd == "hide") ~= ns.Minimap.AllHidden() then ns.Minimap.ToggleTracker() end
+		ns.SetHidden(cmd == "hide", cmd == "hide")
 	elseif cmd == "minimap" or cmd == "mmb" then
 		ns.Minimap.SetShown(ns.settings.minimap.hide == true)
-		if ns.ConfigUI.RefreshSettings then ns.ConfigUI.RefreshSettings() end
 	elseif cmd == "reset" then ns.Rebuff.ResetPosition()
 	elseif cmd == "light" then ns.Presets.ToggleLight()
 	elseif cmd == "auto" then ns.Presets.Force(nil)
@@ -505,6 +504,17 @@ function Commands.OnLogin()
 	end
 end
 
--- The addon compartment (the game's addons button by the minimap).
-function ShConsums_OnAddonCompartmentClick() ns.ConfigUI.Toggle() end
+-- The addon compartment (the game's addons button by the minimap): the same
+-- clicks and tooltip as the minimap button. Its own menu closes on the
+-- click: ours opens on the next frame, under the compartment.
+function ShConsums_OnAddonCompartmentClick(_, button)
+	if button ~= "RightButton" then return ns.Minimap.OnClick(nil, button) end
+	C_Timer.After(0, function() ns.Minimap.OnClick(AddonCompartmentFrame or UIParent, button) end)
+end
+function ShConsums_OnAddonCompartmentEnter(_, frame)
+	GameTooltip:SetOwner(frame or UIParent, "ANCHOR_LEFT")
+	ns.Minimap.Tooltip(GameTooltip)
+	GameTooltip:Show()
+end
+function ShConsums_OnAddonCompartmentLeave() GameTooltip:Hide() end
 ns.RegisterModule(Commands)
