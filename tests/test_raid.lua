@@ -33,6 +33,7 @@ end
 
 function RUN()
 	login()
+	ShConsums.Look().hideInCombat = false -- the tracker kept in fights
 	local ns = ShConsums
 	eq(ShConsumsDB.probe, nil, "the old in-combat probe's record cleared")
 	local p = ns.Presets.New("Raid")

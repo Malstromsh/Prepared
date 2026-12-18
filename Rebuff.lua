@@ -973,13 +973,20 @@ function Rebuff.DrawPreview(pv, room)
 	return h * scale
 end
 
+-- With a tracker hidden for a fight: the button is left as it is, where it
+-- is, from the very start of the fight (combat not yet locked) until the
+-- tracker is back.
+local function HeldForFight()
+	return ns.settings.rebuffPlacement == "tracker" and ns.TrackerUI and ns.TrackerUI.HiddenForFight() or false
+end
+
 -- Free: where the player dragged it. Tracker: under the tracker, docked to
 -- the character sheet or floating, placed (not anchored: anchoring a
 -- protected frame to the character sheet would make the sheet protected in
 -- combat) each time the tracker shows, moves or changes height.
 function Rebuff.Place()
 	local f = Rebuff.frame
-	if not f or ns.InCombat() then return end
+	if not f or ns.InCombat() or HeldForFight() then return end
 	f:ClearAllPoints()
 	local tracker = ns.TrackerUI and ns.TrackerUI.frame
 	if ns.settings.rebuffPlacement == "tracker" and tracker then
@@ -1028,7 +1035,7 @@ end
 -- a meal to wait for) and, docked, while the character sheet is open.
 function Rebuff.UpdateVisibility(action, why)
 	local f = Rebuff.frame
-	if not f or ns.InCombat() then return end
+	if not f or ns.InCombat() or HeldForFight() then return end
 	if action == nil and why == nil then action, why = Rebuff.Next() end
 	-- with the Settings tab open: shown anyway (a placeholder), to see it
 	local show = not ns.ButtonHidden() and (action ~= nil or why == "eating" or why == "moving" or why == "chili"
@@ -1144,8 +1151,13 @@ function Rebuff.OnLogin()
 	ns.Presets.Listen(refresh)
 	ns.Stock.Listen(refresh)
 	ns.On("PLAYER_REGEN_ENABLED", soon)
-	-- the tracker may have grown in combat (a buff due): its place again
-	ns.On("PLAYER_REGEN_ENABLED", function() Rebuff.Place() end)
+	-- the tracker may have grown in combat (a buff due): its place again;
+	-- first hidden if nothing is due anymore, never seen elsewhere
+	ns.On("PLAYER_REGEN_ENABLED", function()
+		Rebuff.mealLock = nil
+		Rebuff.UpdateVisibility()
+		Rebuff.Place()
+	end)
 	ns.On("BAG_UPDATE_COOLDOWN", function() Rebuff.UpdateCooldown(); refresh() end)
 	for _, event in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED",
 		"UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_DELAYED" }) do
@@ -1163,7 +1175,6 @@ function Rebuff.OnLogin()
 		end
 	end)
 	ns.On("PLAYER_STARTED_MOVING", function() if not ns.InCombat() then Rebuff.mealLock = nil end end)
-	ns.On("PLAYER_REGEN_ENABLED", function() Rebuff.mealLock = nil end)
 	ns.On("PLAYER_STARTED_MOVING", refresh)
 	ns.On("PLAYER_STOPPED_MOVING", refresh)
 	-- the game refused the scroll just pressed: a stronger buff is on; skip

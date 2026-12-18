@@ -6,6 +6,7 @@ function SETUP() WOW.state.bags[MONGOOSE], WOW.state.bags[RUM] = 5, 5 end
 
 function RUN()
 	login()
+	ShConsums.Look().hideInCombat = false -- the tracker kept in fights
 	local ns = ShConsums
 	local P, T = ns.Presets, ns.TrackerUI
 	ns.Look().onlyDue = false

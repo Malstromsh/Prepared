@@ -12,6 +12,7 @@ end
 
 function RUN()
 	login()
+	ShConsums.Look().hideInCombat = false -- the tracker kept in fights: what it redraws there
 	local ns = ShConsums
 	local T, P = ns.TrackerUI, ns.Presets
 	ns.Look().onlyDue, ns.Look().shopCapitalOnly = false, false

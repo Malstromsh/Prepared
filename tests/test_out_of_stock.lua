@@ -9,6 +9,7 @@ end
 
 function RUN()
 	login()
+	ShConsums.Look().hideInCombat = false -- the tracker kept in fights
 	local ns = ShConsums
 	local T, P = ns.TrackerUI, ns.Presets
 	local look = ns.Look()

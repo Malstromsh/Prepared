@@ -55,7 +55,9 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   each melee weapon in hand it goes on, a line for each hand (MH / OH) when both have one; the count to
   keep stays the total. Main hand and Off hand can be chosen instead (right-click on its line);
   the weapon is read when the equipment changes. Auras are hidden from addons in
-  combat: the tracker reads them out of combat and counts down in combat.
+  combat: the tracker hides during a fight, docked or floating ("Hide in combat", on by default), and comes back
+  at its end once they are read again. Not while preparing. With the option off, it counts down in combat from the
+  last reading.
 - **Shopping list**: what is missing in the bags and where to find it: the bank, the mailbox, the
   other characters of the account (same realm and faction: their bags, bank and mailbox), then what
   is left to get. Each character's bags are remembered as they change, its bank and mailbox when
@@ -123,8 +125,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   read again, at its end.
 - **Settings** (third tab, one scrolling page with a section per element: general (style, item picker), tracker,
   rebuff button; live previews of the tracker and the button in a drawer beside the window): tracker placement, refresh threshold, background and border colors, scale, width, side of the
-  character sheet when docked, title, "only what needs a refresh", hidden in combat when
-  floating, compact mode (icons and times in a grid), shopping line in capital cities only (and while the bank is open); rebuff button size, side of the tracker it sits on, header, and a small icon of the
+  character sheet when docked, title, "only what needs a refresh", hidden in combat,
+  compact mode (icons and times in a grid), shopping line in capital cities only (and while the bank is open); rebuff button size, side of the tracker it sits on, header, and a small icon of the
   consumable after the next one.
 - **Version panel** (a click on the name or the version in the window's title bar, or `/prep about`): the version, the author's
   Discord name and the GitHub link in read-only boxes to copy from. Its logos: `Media/`, drawn by `tools/gen_media.py`

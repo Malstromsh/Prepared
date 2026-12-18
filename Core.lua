@@ -68,7 +68,8 @@ ns.DEFAULT_SETTINGS = {
 ns.LOOK_DEFAULTS = {
 	bg = { 0, 0, 0, 0.75 }, border = { 0.4, 0.4, 0.4, 0.9 }, borderShown = true,
 	scale = 1, width = 214, side = "right", -- side of the character sheet when docked
-	showTitle = true, showRaid = true, onlyDue = true, hideInCombat = false,
+	showTitle = true, showRaid = true, onlyDue = true,
+	hideInCombat = true,    -- docked or floating, not while preparing (auras unreadable in combat)
 	compact = false,        -- icons and times in a grid, no names
 	grow = "down",          -- floating tracker: the edge that stays when its height changes
 	shopCapitalOnly = true, -- the shopping line only in capital cities
@@ -266,6 +267,12 @@ function ns.InitDB()
 	Defaults(db.settings, ns.DEFAULT_SETTINGS)
 	db.settings.look = db.settings.look or {}
 	Defaults(db.settings.look, ns.LOOK_DEFAULTS)
+	-- once per account: hiding in combat, off by default before, is now on.
+	-- The old default was saved as a choice is: on for everyone.
+	if not db.hideInCombatMigrated then
+		db.hideInCombatMigrated = true
+		db.settings.look.hideInCombat = true
+	end
 	if db.settings.rebuffPlacement == "sheet" then db.settings.rebuffPlacement = "tracker" end -- 0.4 name
 	db.chars = db.chars or {}
 	ns.keyOverride = OwnKey(db, UnitGUID and UnitGUID("player"))

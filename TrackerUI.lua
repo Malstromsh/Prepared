@@ -688,8 +688,15 @@ function TrackerUI.Place()
 	if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
 end
 
--- Hidden without an active preset (option), and floating in combat
--- (option); shown otherwise. Returns whether it is shown.
+-- Hidden in combat (option), docked or floating: a buff put back there would
+-- not show. Until the auras are read again after it (EndFight). Not while
+-- preparing: its counts in the bags stay right in a fight.
+function TrackerUI.HiddenForFight()
+	return (ns.Look().hideInCombat and (TrackerUI.fighting or ns.InCombat()) and not ns.Presets.Preparing()) and true or false
+end
+
+-- Hidden without an active preset (option), and in combat (option); shown
+-- otherwise. Returns whether it is shown.
 function TrackerUI.UpdateShown(p)
 	local f = TrackerUI.frame
 	if not f then return false end
@@ -700,7 +707,7 @@ function TrackerUI.UpdateShown(p)
 	if ns.settings.hideNoPreset and not p and not TrackerUI.raidOnly and not settingsOpen then want = false end
 	if TrackerUI.allUp and not settingsOpen then want = false end
 	if ns.TrackerHidden() then want = false end -- hidden on this character
-	if ns.settings.placement == "float" and ns.Look().hideInCombat and ns.InCombat() then want = false end
+	if TrackerUI.HiddenForFight() then want = false end
 	if want ~= (f:IsShown() and true or false) then
 		f:SetShown(want)
 		-- the rebuff button docked to it: placed again from its new state
@@ -983,11 +990,14 @@ end
 -- A fight begins: the counts go, once; the redraw at its end writes them
 -- back. A tracker not drawn now may hold an old grouping: none in this fight.
 -- The raid buffs' section goes too: one redraw, only when it shows.
+-- Hidden in combat (option): only that, nothing is redrawn.
 function TrackerUI.StartFight()
 	TrackerUI.fighting = true
 	TrackerUI.lastFight = { redraws = 0, total = 0, max = 0, start = GetTime() }
 	local f = TrackerUI.frame
-	if not f:IsVisible() then TrackerUI.outKeys = nil return end
+	if not f:IsVisible() then TrackerUI.outKeys = nil end
+	if TrackerUI.HiddenForFight() then TrackerUI.UpdateShown() return end
+	if not f:IsVisible() then return end
 	local raidShown = false
 	for _, row in ipairs(f.rows) do
 		local d = row.data
@@ -999,6 +1009,28 @@ function TrackerUI.StartFight()
 		end
 	end
 	if raidShown then TrackerUI.Refresh() end
+end
+
+-- A fight ends: the weapons and the auras read at once, then the tracker drawn
+-- from them, never from what was known before the fight. Hidden in it and the
+-- auras not readable yet: it waits for them, a moment at most once out of
+-- combat (they may stay restricted there). Another fight ends the wait.
+local READ_AGAIN = 0.3
+local function EndFight(retried)
+	ns.Tracker.ReadHands()
+	ns.Tracker.Snapshot()
+	local inCombat = ns.InCombat()
+	if TrackerUI.HiddenForFight() and (inCombat or (ns.Tracker.snapshot.restricted and not retried)) then
+		local fight = TrackerUI.lastFight
+		C_Timer.After(READ_AGAIN, function()
+			if TrackerUI.fighting and TrackerUI.lastFight == fight then ns.SafeCall("end of the fight", EndFight, not inCombat) end
+		end)
+		return
+	end
+	TrackerUI.fighting = false
+	TrackerUI.Refresh() -- the counts back, those out of stock grouped
+	-- after a wait: the rebuff button, left as it was until then
+	if retried ~= nil and ns.Rebuff then ns.Rebuff.Refresh(); ns.Rebuff.Place() end
 end
 
 -- Fills a tracker frame (the real one or the preview): title, the lines
@@ -1341,6 +1373,7 @@ function TrackerUI.Tick()
 	if not f then return end
 	-- preparing: nothing moves with time (the counts change by events)
 	if ns.Presets.Preparing() then return end
+	if TrackerUI.HiddenForFight() then return end
 	local now = GetTime()
 	if not TrackerUI.nextChange or now >= TrackerUI.nextChange then return TrackerUI.Refresh() end
 	-- hidden (all buffs up, a closed sheet...): nothing to write until then
@@ -1418,6 +1451,8 @@ function Redraw()
 		f.light, f.notInMode = nil, nil -- it counts every consumable, whatever the mode
 		return TrackerUI.DrawPreparing(f, prep, look)
 	end
+	-- hidden in combat: nothing worked out until its end
+	if TrackerUI.HiddenForFight() then TrackerUI.UpdateShown(p or false) return end
 	f.light = ns.Presets.HasLight(p) and (ns.Presets.LightMode(p) and "on" or "off") or nil
 	f.accent:Hide(); f.tag:Hide() -- preparing's color, also when nothing is drawn
 	if f.lookPrep then ApplyFrameLook(f, look, false) end
@@ -1688,17 +1723,14 @@ function TrackerUI.OnLogin()
 	local itemData = ns.Debounce(0.3, TrackerUI.Refresh, "tracker redraw (item data)")
 	ns.On("GET_ITEM_INFO_RECEIVED", function(_, id) if Concerns(tonumber(id)) then itemData() end end)
 	TrackerUI.ApplyLook()
-	-- the floating tracker can hide in combat (it is not a protected frame)
-	ns.On("PLAYER_REGEN_DISABLED", function()
-		TrackerUI.StartFight()
-		if ns.Look().hideInCombat and ns.settings.placement == "float" then TrackerUI.frame:Hide() end
-	end)
+	-- the tracker can hide in combat, docked too: it is not a protected frame,
+	-- and nothing protected is anchored to it
+	ns.On("PLAYER_REGEN_DISABLED", TrackerUI.StartFight)
 	ns.On("PLAYER_REGEN_ENABLED", function()
 		local fight = TrackerUI.lastFight
 		if fight and not fight.length then fight.length = GetTime() - fight.start end
 		TrackerUI.SyncStrata() -- the auction house closed in the fight
-		TrackerUI.fighting = false
-		TrackerUI.Refresh() -- the counts back, those out of stock grouped
+		EndFight()
 	end)
 	-- the auction house's window is shown once the event is handled
 	ns.On("AUCTION_HOUSE_SHOW", function()
