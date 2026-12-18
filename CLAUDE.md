@@ -41,6 +41,50 @@ with `check`, `eq`, `login()`, `WOW.*` from `tests/wow_mock.lua`).
 - Never push, tag or publish without an explicit go. `.github/workflows` is
   edited by the user only.
 
+## Wording
+
+Every new label follows this glossary (from `docs/wording-audit.md`, the
+reference addons' locales and the game's GlobalStrings).
+
+- Boxes: "Show X" / "Hide X" without an article ("Show minimap button"),
+  sentence case, short; the explanation goes in the tooltip or the
+  section's help, not in parentheses. French: infinitive with the article
+  ("Afficher le bouton de la minicarte"), "Masquer" (not "Cacher").
+- Menus and buttons: no article ("Move to top"). Click hints: "Click: X",
+  one line per click.
+- Chat help: one line per command, "/prep x: does y" (DBM's form).
+
+| Notion | EN | FR |
+|--------|----|----|
+| the buff list on screen | tracker | tracker |
+| the one button | rebuff button | bouton de rebuff |
+| a buff to put back | rebuff, due ("rebuffs due") | rebuff, à rebuff |
+| the orange limit | rebuff threshold | seuil de rebuff |
+| minimap | minimap button | bouton de la minicarte |
+| preset | preset | preset |
+| consumable | consumable | consommable (never "conso") |
+| character | character, alts (short) | personnage (never "perso"), rerolls (short) |
+| before a raid | Prepare, preparing | Préparer, en préparation |
+| light mode | light mode, pill "Light" | mode light, pill "Light" |
+| skipped by the button | Manual | Manuel |
+| preset activation | Auto / Never / Always | Auto / Jamais / Toujours |
+| the drawer of the order | Rebuff order preview, title "Rebuff order" | aperçu de l'ordre de rebuff, "Ordre de rebuff" |
+| craft window | Craft or buy | Fabriquer ou acheter |
+| to craft, a craft | craft | fabriquer, fabrication |
+| reagent | reagent | composant |
+| group buffs | raid buffs | buffs de raid |
+| settings | Settings | Réglages |
+| key binding | key binding (label: Key) | raccourci (in a sentence: touche) |
+| shopping | shopping list, shopping line | liste d'achats, ligne d'achats |
+| auction house | auction house (AH) | hôtel des ventes (HV) |
+| bags, bank, mail | bags, bank, mail | sacs, banque, courrier |
+| docked / floating | docked / floating | ancré / flottant |
+| lock | lock | verrouiller |
+| slider in percent | scale | échelle |
+| slider in pixels | size | taille |
+| look | appearance | apparence |
+| compact | compact layout | disposition compacte |
+
 ## Pitfalls seen before
 
 - A `local function` used above its definition is nil at runtime: move it or
