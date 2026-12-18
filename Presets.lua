@@ -325,8 +325,23 @@ end
 
 -- The hands of a setup's picks ({ id, slot }): a stone or an oil set up for
 -- one hand only, or the same one for both, is one pick on "auto" (the weapons
--- in hand decide). With another enchant on the other hand, and for the
--- poisons and imbues, the hands are kept.
+-- in hand decide). So are a stone for blades and one for blunt weapons, a hand
+-- each: never both on one weapon, they follow the weapons when they change.
+-- With another enchant on the other hand, and for the poisons and imbues, the
+-- hands are kept.
+local OPPOSITE = { blade = "blunt", blunt = "blade" }
+local function PairedWith(id, other)
+	local opposite, found = OPPOSITE[ns.Catalog.StoneKind(id)], false
+	for o in pairs(opposite and other or {}) do
+		local c = ns.Catalog.Get(o)
+		if not c then return false end -- unknown: its hand kept, this one's too
+		if c.k == "weapon" then -- (a poison goes beside a stone)
+			if ns.Catalog.StoneKind(o) ~= opposite then return false end
+			found = true
+		end
+	end
+	return found
+end
 function Presets.AutoHands(picks)
 	local hands = { mh = {}, oh = {} }
 	for _, pick in ipairs(picks) do
@@ -337,7 +352,7 @@ function Presets.AutoHands(picks)
 		local id, slot = pick[1], pick[2]
 		local c = ns.Catalog.Get(id)
 		local other = hands[slot] and hands[slot == "mh" and "oh" or "mh"]
-		if other and c and c.k == "weapon" and (other[id] or next(other) == nil) then
+		if other and c and c.k == "weapon" and (other[id] or next(other) == nil or PairedWith(id, other)) then
 			if not done[id] then done[id] = true; out[#out + 1] = { id, "auto" } end
 		else
 			out[#out + 1] = pick

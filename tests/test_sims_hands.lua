@@ -1,6 +1,8 @@
 -- The hand of the stones and oils a WoWSims import adds: "auto" when the setup
--- has one hand only or the same enchant on both, else the setup's hands.
+-- has one hand only, the same enchant on both, or a stone for blades and one for
+-- blunt weapons; else the setup's hands.
 local SHARP, WEIGHT, OIL, SPELLSTONE = 12404, 12643, 20750, 13603
+local SOLID, ELEMENTAL = 7964, 18262
 local DEADLY, INSTANT = 20844, 8928
 local SWORD, MACE = 1, 2
 local KINDS = { [SWORD] = { 2, 7 }, [MACE] = { 2, 4 } }
@@ -46,7 +48,11 @@ function RUN()
 	eq(added, 1, "counted once")
 
 	-- two different ones
-	eq(Import({ WEIGHT, "mh" }, { SHARP, "oh" }), WEIGHT .. "/mh " .. SHARP .. "/oh", "two stones: their hands")
+	eq(Import({ WEIGHT, "mh" }, { SHARP, "oh" }), WEIGHT .. "/auto " .. SHARP .. "/auto", "a stone for blades, one for blunt weapons: auto")
+	eq(Import({ SHARP, "mh" }, { SOLID, "oh" }), SHARP .. "/mh " .. SOLID .. "/oh", "two for blades: their hands")
+	eq(Import({ ELEMENTAL, "mh" }, { WEIGHT, "oh" }), ELEMENTAL .. "/mh " .. WEIGHT .. "/oh", "one for any weapon: their hands")
+	eq(Import({ WEIGHT, "mh" }, { SHARP, "oh" }, { INSTANT, "mh" }, { DEADLY, "oh" }),
+		WEIGHT .. "/auto " .. SHARP .. "/auto " .. INSTANT .. "/mh " .. DEADLY .. "/oh", "with poisons beside: the stones only")
 	eq(Import({ INSTANT, "mh" }, { DEADLY, "oh" }), INSTANT .. "/mh " .. DEADLY .. "/oh", "two poisons: their hands")
 	eq(Import({ INSTANT, "mh" }, { SHARP, "oh" }), INSTANT .. "/mh " .. SHARP .. "/oh", "a poison and a stone: their hands")
 
@@ -65,7 +71,27 @@ function RUN()
 	worn = { [16] = SWORD, [17] = SWORD }
 	eq(Stones(), SHARP .. "/auto", "merged, two swords: one auto entry")
 	worn = { [16] = MACE, [17] = SWORD }
-	eq(Stones(), WEIGHT .. "/mh " .. SHARP .. "/oh", "merged, a mace and a sword: a stone a hand")
+	eq(Stones(), WEIGHT .. "/auto " .. SHARP .. "/auto", "merged, a mace and a sword: both on auto")
+
+	-- they follow the weapons, each hand with its stone
+	for class, name in pairs({ [1] = "warrior", [4] = "rogue" }) do
+		worn = { [16] = MACE, [17] = SWORD }
+		local q = ns.Presets.New(name)
+		ns.Presets.ImportWowSims(q, ns.Presets.WowSimsForClass(class)[1])
+		local function Lines(mh, oh)
+			worn = { [16] = mh, [17] = oh }
+			WOW.Fire("PLAYER_EQUIPMENT_CHANGED", 16); WOW.Advance(1)
+			local out = {}
+			for _, r in ipairs(ns.Tracker.Rows(q)) do
+				if r.c.k == "weapon" and r.state ~= "unfit" then out[#out + 1] = r.id .. "/" .. r.entry.slot end
+			end
+			return table.concat(out, " ")
+		end
+		eq(Lines(MACE, SWORD), WEIGHT .. "/mh " .. SHARP .. "/oh", name .. ": a mace and a sword")
+		eq(Lines(SWORD, MACE), WEIGHT .. "/oh " .. SHARP .. "/mh", name .. ": the other way round")
+		eq(Lines(SWORD, SWORD), SHARP .. "/mh " .. SHARP .. "/oh", name .. ": two swords")
+		eq(Lines(MACE), WEIGHT .. "/mh", name .. ": a mace alone")
+	end
 
 	-- added to an existing preset: its entries kept, no auto over its hands
 	local p = ns.Presets.New("Mine")
@@ -82,6 +108,7 @@ function RUN()
 	-- the JSON export: the same rules
 	eq(Hands(Export('"mhImbueId": 12404')), SHARP .. "/auto", "JSON, one hand: auto")
 	eq(Hands(Export('"mhImbueId": 12404, "ohImbueId": 12404')), SHARP .. "/auto", "JSON, the same on both: one auto entry")
+	eq(Hands(Export('"mhImbueId": 12643, "ohImbueId": 12404')), WEIGHT .. "/auto " .. SHARP .. "/auto", "JSON, blades and blunt: auto")
 	eq(Hands(Export('"mhImbueId": 8928, "ohImbueId": 20844')), INSTANT .. "/mh " .. DEADLY .. "/oh", "JSON, two poisons: their hands")
 	local data = Export('"mhImbueId": 12404, "ohImbueId": 999999')
 	eq(Hands(data), SHARP .. "/mh", "JSON, an unknown one on the other hand: the hand kept")

@@ -75,7 +75,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   then the others, then to buy.
 - **WoWSims setups**: "From WoWSims" adds to a preset the consumables the simulator sets up for a spec
   or build of the class, with a default count to keep per kind, to adjust. A stone or an oil set up for one hand, or the
-  same one for both, is added on Auto; with two different enchants, each keeps its hand. The same for a
+  same one for both, is added on Auto, and so are a sharpening stone and a weightstone, one a hand (they follow the
+  weapons); with two other enchants, each keeps its hand. The same for a
   WoWSims export. A preset that already sets a hand for a stone or an oil gets the setup's hands.
 - **Rebuff button** (and key binding, set in the Settings tab or Key Bindings > AddOns > Consumables): one press per consumable,
   out of combat, in order: the instant buffs that would cancel a meal (scrolls, rums, Jujus),
