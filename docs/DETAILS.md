@@ -53,7 +53,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   Sharpening Stone any melee weapon): one that does not fit is greyed with the reason and never offered,
   as is any enchant for a hand without a melee weapon. A stone or an oil added to a preset is on Auto:
   each melee weapon in hand it goes on, a line for each hand (MH / OH) when both have one; the count to
-  keep stays the total. Main hand and Off hand can be chosen instead (right-click on its line);
+  keep stays the total, and the preset's cost counts one for each hand. Main hand and Off hand can be chosen instead (right-click on its line);
   the weapon is read when the equipment changes. Auras are hidden from addons in
   combat: the tracker hides during a fight, docked or floating ("Hide in combat", on by default), and comes back
   at its end once they are read again. Not while preparing. With the option off, it counts down in combat from the

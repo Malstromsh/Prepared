@@ -2711,7 +2711,7 @@ function ConfigUI.CostTooltip(owner)
 			return a.id < b.id
 		end)
 		for _, line in ipairs(lines) do
-			GameTooltip:AddDoubleLine(W.IconName(line.id), m(line.price), 1, 1, 1, 1, 1, 1)
+			GameTooltip:AddDoubleLine(W.IconName(line.id) .. (line.n > 1 and " x" .. line.n or ""), m(line.price), 1, 1, 1, 1, 1, 1)
 		end
 	end
 	if #cost.unknown > 0 then
@@ -3802,6 +3802,7 @@ function ConfigUI.OnLogin()
 	ns.Presets.Listen(refreshSoon)
 	ns.Stock.Listen(refreshSoon)
 	ns.Context.Listen(refreshSoon)
+	ns.Tracker.OnHands(refreshSoon) -- the costs: a stone for each hand it goes on
 	ns.On("GET_ITEM_INFO_RECEIVED", refreshSoon)
 	ns.On("PLAYER_TALENT_UPDATE", refreshSoon) -- the trees named in the activation
 	ns.On("UPDATE_BINDINGS", refreshSoon) -- changed in the game's window too

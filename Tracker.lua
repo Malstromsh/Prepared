@@ -227,9 +227,18 @@ end
 -- stones, oils and poisons. Read out of combat, when the equipment changes; a hand not read is
 -- nil: nothing is refused on it.
 Tracker.hands = {}
+local handListeners = {}
+function Tracker.OnHands(fn) table.insert(handListeners, fn) end -- called when they change
 function Tracker.ReadHands()
 	if ns.InCombat() or not GetInventoryItemID then return end
-	for _, slot in ipairs({ "mh", "oh" }) do Tracker.hands[slot] = ns.Presets.WeaponKind(slot) or "none" end
+	local changed = false
+	for _, slot in ipairs({ "mh", "oh" }) do
+		local kind = ns.Presets.WeaponKind(slot) or "none"
+		changed = changed or Tracker.hands[slot] ~= kind
+		Tracker.hands[slot] = kind
+	end
+	if not changed then return end
+	for _, fn in ipairs(handListeners) do ns.SafeCall("weapons changed", fn) end
 end
 
 -- Why a weapon enchant (a stone, an oil, a poison) cannot go on its hand:

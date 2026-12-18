@@ -319,28 +319,46 @@ function Auction.BuyPrice(id)
 	return price, source
 end
 
--- { buff, death, hour (copper), lines = { { id, price, source, length,
--- staysOnDeath } }, unknown = { ids }, untradable = { ids } }: what buying
--- costs (crafting: the Craft or buy window)
+-- What a full rebuff uses, for the costs: the entries whose buff is bought, a
+-- stone or an oil once for each hand it goes on (the weapons in hand now), and
+-- of those that do not stack (two flasks) the first of the preset only.
+local function CostEntries(p)
+	local out, entries = {}, ns.Tracker.Entries(p)
+	for _, e in ipairs(entries) do
+		local c = ns.Catalog.Get(e.id)
+		local used = c and COST_KINDS[c.k] ~= nil
+			and not (ns.Catalog.WEAPON_KINDS[c.k] and ns.Tracker.Row(e, nil, entries).state == "unfit")
+		for _, o in ipairs(used and out or {}) do
+			if ns.Presets.Clash(e, o) then used = false break end
+		end
+		if used then out[#out + 1] = e end
+	end
+	return out
+end
+
+-- { buff, death, hour (copper), lines = { { id, n (2: one a hand), price (of
+-- the n), source, length, stays (on death) } }, unknown = { ids }, untradable =
+-- { ids } }: what buying costs (crafting: the Craft or buy window)
 function Auction.PresetCost(p)
 	local out = { buff = 0, death = 0, hour = 0, lines = {}, unknown = {}, untradable = {} }
-	for _, e in ipairs(ns.Presets.Enabled(p)) do
-		local c = ns.Catalog.Get(e.id)
-		if c and COST_KINDS[c.k] then
-			local price, source = Auction.BuyPrice(e.id)
-			if source == "untradable" then
-				table.insert(out.untradable, e.id)
-			else
-				if not price then
-					table.insert(out.unknown, e.id)
-				else
-					local length, stays = BuffLength(c), COST_KINDS[c.k][2] == true
-					out.buff = out.buff + price
-					if not stays then out.death = out.death + price end
-					out.hour = out.hour + price * 3600 / length
-					table.insert(out.lines, { id = e.id, price = price, source = source, length = length, stays = stays })
-				end
-			end
+	local count, ids = {}, {}
+	for _, e in ipairs(CostEntries(p)) do
+		if not count[e.id] then ids[#ids + 1] = e.id end
+		count[e.id] = (count[e.id] or 0) + 1
+	end
+	for _, id in ipairs(ids) do
+		local c, n = ns.Catalog.Get(id), count[id]
+		local each, source = Auction.BuyPrice(id)
+		if source == "untradable" then
+			table.insert(out.untradable, id)
+		elseif not each then
+			table.insert(out.unknown, id)
+		else
+			local price, length, stays = each * n, BuffLength(c), COST_KINDS[c.k][2] == true
+			out.buff = out.buff + price
+			if not stays then out.death = out.death + price end
+			out.hour = out.hour + price * 3600 / length
+			table.insert(out.lines, { id = id, n = n, price = price, source = source, length = length, stays = stays })
 		end
 	end
 	return out
