@@ -388,17 +388,35 @@ local function Grouped(plan, light)
 	return out
 end
 
+-- How many of a row's item are left for the presses to come, taken from the
+-- bags one by one: left(row) takes one, false when none is left. The one being
+-- applied is still in the bags: gone already.
+local function Supply()
+	local lock, taken = Rebuff.applying, {}
+	if lock then taken[lock.id] = 1 end
+	return function(row)
+		local n = (taken[row.id] or 0) + 1
+		if n > (row.bags or 0) then return false end
+		taken[row.id] = n
+		return true
+	end
+end
+
 -- What the button will use from now on, in order (its tooltip): the plan
--- without what another one of it will cover (the second flask), what is being
--- eaten, and the meal the chili on keeps it from eating. Rows.
+-- without what another one of it will cover (the second flask), what the bags
+-- run out of (one stone for two hands: the next stone takes the other), what is
+-- being eaten, and the meal the chili on keeps it from eating. Rows.
 function Rebuff.Upcoming(p)
-	local plan, out = {}, {}
+	local used, out, left = {}, {}, Supply()
 	local chili, mealId = Rebuff.MealWouldRemove(), Rebuff.Eating() and Rebuff.MealId()
 	for _, step in ipairs((Rebuff.Plan(p))) do
-		if not (chili and Rebuff.IsMeal(step.row)) then plan[#plan + 1] = step end
-	end
-	for _, step in ipairs(Grouped(plan)) do
-		if not (mealId and step.row.id == mealId) then out[#out + 1] = step.row end
+		local row = step.row
+		local covered = chili and Rebuff.IsMeal(row)
+		for _, o in ipairs(used) do covered = covered or ns.Presets.Clash(row.entry, o.entry) end
+		if not covered and left(row) then
+			used[#used + 1] = row
+			if not (mealId and row.id == mealId) then out[#out + 1] = row end
+		end
 	end
 	return out
 end
@@ -451,7 +469,8 @@ local function UpcomingLines(p)
 end
 
 -- The consumable after the next one, for the small preview icon: not one
--- that does not stack with it (the second flask of the preset). plan,
+-- that does not stack with it (the second flask of the preset), nor one the
+-- bags will have run out of. plan,
 -- ownMeal: those the action comes from (Rebuff.Next).
 function Rebuff.AfterNext(action, plan, ownMeal)
 	local p = ns.Presets.Active()
@@ -460,9 +479,11 @@ function Rebuff.AfterNext(action, plan, ownMeal)
 		local _
 		plan, _, ownMeal = Rebuff.Plan(p)
 	end
+	local left = Supply()
+	left(action.row)
 	for _, step in ipairs(plan) do
 		local e, next = step.row.entry, action.row.entry
-		if not (ownMeal and step.phase == PHASE_AFTER_MEAL) and (e.id ~= next.id or e.slot ~= next.slot) and not ns.Presets.Clash(e, next) then return e.id end
+		if not (ownMeal and step.phase == PHASE_AFTER_MEAL) and (e.id ~= next.id or e.slot ~= next.slot) and not ns.Presets.Clash(e, next) and left(step.row) then return e.id end
 	end
 end
 
