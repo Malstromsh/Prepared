@@ -211,6 +211,7 @@ local function Demo()
 					local c = ns.Catalog.Get(pick[1])
 					if not (c and (c.n or ""):find("Healthstone")) then
 						items[#items + 1] = { id = pick[1], slot = pick[2], want = DemoWant(pick[1]) }
+						ns.Presets.SetDefaultManual(items[#items])
 					end
 				end
 				break
@@ -229,7 +230,7 @@ local function Demo()
 		local function Copy(keep, extra)
 			local out = {}
 			for _, e in ipairs(items) do
-				if not keep or keep(e.id) then out[#out + 1] = { id = e.id, slot = e.slot, want = e.want } end
+				if not keep or keep(e.id) then out[#out + 1] = { id = e.id, slot = e.slot, want = e.want, manual = e.manual } end
 			end
 			if extra then out[#out + 1] = { id = extra, want = 5 } end
 			return out

@@ -678,6 +678,7 @@ function ConfigUI.MaybeBeta()
 			ns.settings.betaSeen = true
 			s:Hide()
 			ConfigUI.MaybeTips() -- they waited for it
+			ConfigUI.MaybeManualTip()
 		end)
 	end
 	-- above the pages, their drop zone and the activation question
@@ -769,7 +770,7 @@ function ConfigUI.AskActivation(p)
 		end)
 		a:EnableKeyboard(true)
 		-- closed: the dropdown back to its own text
-		a:SetScript("OnHide", function() ConfigUI.Refresh() end)
+		a:SetScript("OnHide", function() ConfigUI.Refresh(); ConfigUI.ManualTipSoon() end)
 		f.ask = a
 	end
 	a.preset, a.choice = p, 1
@@ -804,7 +805,7 @@ function ConfigUI.FirstTips(p)
 		{ target = f.mode, side = "below", text = table.concat(modes, "\n") },
 		{ target = f.shopOpen, side = "above",
 			text = L["%s: before a raid, the list of what to bring, from your bank, the auction house or your other characters."]:format(Name(L["Prepare"])) },
-	})
+	}, ConfigUI.ManualTipSoon)
 end
 
 -- The tips, once for everyone (those who made a preset before them too):
@@ -815,6 +816,85 @@ function ConfigUI.MaybeTips()
 	if ConfigUI.BetaShown() or (f.ask and f.ask:IsShown()) then return end
 	local p = ConfigUI.selected and ns.Presets.Get(ConfigUI.selected)
 	if p and not p.unset then ConfigUI.FirstTips(p) end
+end
+
+-- What Manual does, once per account (settings.manualTipSeen), the rest of
+-- the screen darkened: the first time a consumable is marked so (added with
+-- the mark, or by its pill), or as the window opens after the migration
+-- turned some on (db.manualMoved, then listed). Seen once closed by Got it
+-- or Escape; cut short by a fight or with the window, it comes back.
+function ConfigUI.ManualTip(p, id)
+	if ns.settings.manualTipSeen then return end
+	ConfigUI.manualDue = { preset = p.id, item = id }
+	ConfigUI.ManualTipSoon()
+end
+-- once the line is drawn, and what is being opened or closed is done
+function ConfigUI.ManualTipSoon()
+	if ns.settings.manualTipSeen or not (ConfigUI.manualDue or ns.db.manualMoved) then return end
+	C_Timer.After(0, function() ns.SafeCall("Manual tip", ConfigUI.MaybeManualTip) end)
+end
+
+-- "Raid: Flask of the Titans, Gizzard Gum", a line per preset
+local MOVED_LINES = 8
+local function MovedText(moved)
+	local names, order = {}, {}
+	for _, m in ipairs(moved) do
+		local p = ns.Presets.Get(m.preset)
+		if p then
+			if not names[p] then names[p] = {}; order[#order + 1] = p end
+			table.insert(names[p], ns.Catalog.Name(m.item))
+		end
+	end
+	if #order == 0 then return nil end
+	local lines = {}
+	for i = 1, math.min(#order, MOVED_LINES) do
+		lines[i] = L["%s: %s"]:format(W.Color(GOLD, order[i].name), table.concat(names[order[i]], ", "))
+	end
+	if #order > MOVED_LINES then lines[#lines + 1] = L["and %d more presets"]:format(#order - MOVED_LINES) end
+	return L["These were disabled, they are now enabled and Manual:"] .. "\n" .. table.concat(lines, "\n")
+		.. "\n\n" .. L["To go back: right-click the line and untick Enabled."]
+end
+
+-- The list scrolled so that a line shows; true when it is in its lower half.
+local function ScrollToItem(f, i)
+	local view = math.max(ITEM_ROW_H, (tonumber(f.scroll:GetHeight()) or 0) - ns.OrderUI.Covered())
+	local top, at = (i - 1) * ITEM_ROW_H, tonumber(f.scroll:GetVerticalScroll()) or 0
+	if top < at then at = top elseif top + ITEM_ROW_H > at + view then at = top + ITEM_ROW_H - view end
+	f.scroll:SetVerticalScroll(at)
+	return top - at > view / 2
+end
+
+function ConfigUI.MaybeManualTip()
+	local f = ConfigUI.frame
+	if ns.settings.manualTipSeen or not (f and f:IsShown()) or ConfigUI.page ~= 1 or ns.InCombat() then return end
+	local due, moved = ConfigUI.manualDue, ns.db.manualMoved
+	if not (due or moved) then return end
+	if ConfigUI.BetaShown() or (f.ask and f.ask:IsShown()) or ns.Tips.Shown() then return end -- it follows them
+	local list = moved and MovedText(moved)
+	if not (due or list) then ns.db.manualMoved = nil; return end -- their presets deleted since
+	ConfigUI.Refresh()
+	-- the line to show: the one just marked, else the first one moved here
+	local p, index = Selected(), nil
+	local function Find(m)
+		if index or not p or m.preset ~= p.id then return end
+		for i, e in ipairs(p.items) do if e.id == m.item and e.manual then index = i return end end
+	end
+	if due then Find(due) end
+	for _, m in ipairs(moved or {}) do Find(m) end
+	local low = index and ScrollToItem(f, index)
+	local text = W.Color(GOLD, "[" .. L["Manual"] .. "]") .. " "
+		.. L["Tracked and bought, never used by the rebuff button: click its line in the tracker to use it."]
+		.. "\n\n" .. L["Flasks and Blasted Lands buffs are Manual by default: they last long and cost a lot."]
+		.. "\n\n" .. L["To remove it: click Manual on the line."]
+	if list then text = text .. "\n\n" .. list end
+	-- the search box would keep the keys, Escape too
+	local box = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+	if box and box.ClearFocus then box:ClearFocus() end
+	ns.Tips.Show(f, { { target = index and ConfigUI.itemRows[index] or f, side = not index and "center" or low and "above" or "below",
+		text = text, veil = true, width = 320 } }, function()
+		ns.settings.manualTipSeen = true
+		ns.db.manualMoved, ConfigUI.manualDue = nil, nil
+	end)
 end
 
 -- The answer ticked while the question is open, for the Activation
@@ -1431,12 +1511,18 @@ end
 local NAME_RIGHT = 120
 
 -- Another consumable in place of one, keeping its place in the list, its
--- count to keep, its hand and whether it is in use.
+-- count to keep, its hand and whether it is in use. Its Manual mark too,
+-- unless only one of the two has it by default: then the new one's.
 function ConfigUI.ReplaceItem(p, index, newId)
 	local e = p and p.items[index]
 	if not e or e.id == newId then return end
 	for _, o in ipairs(p.items) do if o.id == newId then return end end
 	local old = ns.Catalog.Get(e.id)
+	if ns.Catalog.ManualByDefault(e.id) ~= ns.Catalog.ManualByDefault(newId) then
+		local was = e.manual
+		e.manual = ns.Catalog.ManualByDefault(newId) or nil
+		if e.manual and not was then ConfigUI.ManualTip(p, newId) end
+	end
 	e.id = newId
 	local c, weapons = ns.Catalog.Get(newId), ns.Catalog.WEAPON_KINDS
 	if not (c and weapons[c.k]) then e.slot = nil
@@ -1632,6 +1718,7 @@ local function CreatePill(row, field, label, rgb, title, about, mark)
 		e[field] = not e[field] or nil
 		row[field] = e[field]
 		ConfigUI.DrawPills(row)
+		if field == "manual" and e.manual then ConfigUI.ManualTip(p, e.id) end
 		ns.Presets.Changed()
 	end)
 	pill:SetScript("OnReceiveDrag", function() ConfigUI.DropCursorItem() end)
@@ -2103,7 +2190,7 @@ function ConfigUI.Create()
 		for _, child in ipairs({ holder.slider, holder.minus, holder.plus }) do child:SetFrameLevel(level + 3) end
 	end
 	RaiseSlider()
-	f:SetScript("OnShow", function() RaiseSlider(); ConfigUI.Refresh(); ConfigUI.SettingsShownChanged(); ConfigUI.MaybeBeta(); ConfigUI.MaybeTips() end)
+	f:SetScript("OnShow", function() RaiseSlider(); ConfigUI.Refresh(); ConfigUI.SettingsShownChanged(); ConfigUI.MaybeBeta(); ConfigUI.MaybeTips(); ConfigUI.ManualTipSoon() end)
 	f:SetScript("OnHide", function() ConfigUI.HideAbout(); ConfigUI.SettingsShownChanged() end)
 	f.header = CreateHeader(f)
 
@@ -2526,6 +2613,7 @@ function ConfigUI.SelectPage(i)
 	ConfigUI.Refresh()
 	ConfigUI.FitEscape()
 	ConfigUI.SettingsShownChanged()
+	ConfigUI.ManualTipSoon()
 end
 
 -- What the preset costs, at a glance: "Buff 12 30   Death 8 15   Hour 6 2"

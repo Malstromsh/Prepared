@@ -123,7 +123,11 @@ function Share.DecodeWowSims(text)
 	-- the hands chosen with the unknown items too: one is still on its hand
 	for _, pick in ipairs(ns.Presets.AutoHands(picks)) do
 		local id = pick[1]
-		if Known(id) then data.items[#data.items + 1] = { id = id, slot = pick[2] } else data.unknown[#data.unknown + 1] = id end
+		if Known(id) then
+			local e = { id = id, slot = pick[2] }
+			ns.Presets.SetDefaultManual(e)
+			data.items[#data.items + 1] = e
+		else data.unknown[#data.unknown + 1] = id end
 	end
 	if #data.items == 0 and #data.unknown == 0 then return nil, L["this WoWSims export has no consumables set"] end
 	return data
@@ -170,7 +174,8 @@ function Share.Decode(text)
 end
 
 -- A new preset from decoded data: this character's, shared with its class
--- like a preset it makes. A name already taken gets "(imported)".
+-- like a preset it makes. A name already taken gets "(imported)". The marks
+-- are the export's, Manual too (WoWSims has none: the default ones).
 function Share.Import(data)
 	local name = data.name
 	for _, q in ipairs(ns.Presets.Mine()) do
@@ -183,6 +188,11 @@ function Share.Import(data)
 			local item = { id = e.id, want = e.want, slot = e.slot, off = e.off, light = e.light, manual = e.manual }
 			if not item.want then ns.Presets.SetDefaultWant(item) end -- WoWSims: a stack
 			p.items[#p.items + 1] = item
+		end
+	end
+	if data.fromWowSims then
+		for _, e in ipairs(p.items) do
+			if e.manual then ns.ConfigUI.ManualTip(p, e.id) break end
 		end
 	end
 	ns.Presets.Changed()

@@ -21,7 +21,7 @@ function RUN()
 	check(ns.settings.flaskAfterMeal == true, "the flask after the meal by default")
 	local p = ns.Presets.New("Raid")
 	-- the flask listed first
-	for _, id in ipairs({ TITANS, MONGOOSE, STEW, SCROLL }) do ns.Presets.AddItem(p, id) end
+	for _, id in ipairs({ TITANS, MONGOOSE, STEW, SCROLL }) do ns.Presets.AddItem(p, id).manual = nil end -- the flask left to the button
 	ns.Presets.Changed()
 	WOW.Advance(1)
 	eq(Order(ns, p), table.concat({ SCROLL, STEW, MONGOOSE, TITANS }, ","), "scroll, food, elixir, then the flask")

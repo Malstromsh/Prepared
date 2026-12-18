@@ -575,6 +575,13 @@ end
 local BLASTED_LANDS = { [8410] = true, [8411] = true, [8412] = true, [8423] = true, [8424] = true }
 Catalog.BLASTED_LANDS = BLASTED_LANDS
 
+-- Long and costly (a flask lasts a whole raid, the Blasted Lands' buffs go
+-- on once): added to a preset as Manual, for the player to use.
+function Catalog.ManualByDefault(id)
+	local c = Catalog.Get(id)
+	return BLASTED_LANDS[id] == true or (c ~= nil and c.k == "flask")
+end
+
 local SECTIONED = { elixir = true, scroll = true, food = true, potion = true, other = true }
 function Catalog.Section(c)
 	if not SECTIONED[c.k] then return nil end

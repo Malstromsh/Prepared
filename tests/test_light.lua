@@ -18,7 +18,7 @@ local function Changed() P.Changed(); WOW.Advance(1) end
 local function Preset(...)
 	WOW.state.auras, WOW.state.weapon = {}, {}
 	p = P.New("Raid")
-	for _, id in ipairs({ ... }) do P.AddItem(p, id) end
+	for _, id in ipairs({ ... }) do P.AddItem(p, id).manual = nil end -- the flasks left to the button
 	P.Force(p.id); Read()
 	return p
 end
@@ -272,7 +272,7 @@ function RUN()
 	check(marked.manualPill:IsShown() and marked.lightPill:IsShown(), "both marks at once")
 	marked.lightPill:Click(); WOW.Advance(1)
 	marked.manualPill:Click(); WOW.Advance(1)
-	check(not P.AddItem(P.New("New"), TITANS).manual, "a flask added: not marked by itself")
+	check(not P.AddItem(P.New("New"), MONGOOSE).manual, "an elixir added: not marked by itself")
 	P.Force(p.id); WOW.Advance(1)
 	ns.ConfigUI.frame:Hide()
 	-- a meal eaten by hand: the chili waits for it all the same

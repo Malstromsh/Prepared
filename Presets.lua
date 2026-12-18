@@ -10,7 +10,7 @@
 -- light    : part of the light mode (below), where the rebuff button uses
 --            only these
 -- manual   : never used by the rebuff button (tracked, used by a click on
---            its line)
+--            its line); the flasks and the Blasted Lands' are added so
 -- The active preset is the one the character forced, else the first
 -- automatic preset of its class (list order = priority) whose condition
 -- matches.
@@ -164,9 +164,17 @@ function Presets.AddItem(p, itemID, at)
 			if oc and oc.k == c.k and o.slot == "mh" then e.slot = "oh" end
 		end
 	end
+	if Presets.SetDefaultManual(e) then ns.ConfigUI.ManualTip(p, itemID) end
 	table.insert(p.items, math.min(at or math.huge, #p.items + 1), e)
 	Presets.Changed()
 	return e
+end
+
+-- The mark a new entry starts with; only as it is made: taken off by the
+-- player, nothing puts it back. True when marked.
+function Presets.SetDefaultManual(e)
+	e.manual = ns.Catalog.ManualByDefault(e.id) or nil
+	return e.manual == true
 end
 
 -- Stack size of an item, or nil while the client has not loaded it.
@@ -348,7 +356,7 @@ local function HasFixedHand(p)
 end
 
 function Presets.ImportWowSims(p, sim)
-	local added = 0
+	local added, marked = 0, nil
 	local picks = {}
 	for _, pick in ipairs(sim.items) do picks[#picks + 1] = pick end
 	-- a merged setup: the stones for the weapons in hand
@@ -367,10 +375,12 @@ function Presets.ImportWowSims(p, sim)
 		if not exists then
 			local e = { id = id, slot = slot }
 			Presets.SetDefaultWant(e)
+			if Presets.SetDefaultManual(e) then marked = marked or id end
 			table.insert(p.items, e)
 			added = added + 1
 		end
 	end
+	if marked then ns.ConfigUI.ManualTip(p, marked) end
 	Presets.Changed()
 	return added
 end
@@ -799,8 +809,31 @@ function Presets.DropHealthstones()
 	return removed
 end
 
+-- Once per account (the presets are the account's): a flask or a Blasted
+-- Lands consumable turned off, to keep the button from using it, is on again
+-- and Manual. One in use is left to the button, as the player chose. Several
+-- in a preset all move: they share an exclusive group (Catalog.SameGroup),
+-- one or the other for the tracker and the button.
+-- db.manualMoved: what moved, until the help bubble has told it.
+function Presets.MigrateManual()
+	local db = ns.db
+	if db.manualMigrated then return end
+	db.manualMigrated = true
+	local moved = {}
+	for _, p in ipairs(db.presets) do
+		for _, e in ipairs(p.items or {}) do
+			if e.off and ns.Catalog.ManualByDefault(e.id) then
+				e.off, e.manual = nil, true
+				moved[#moved + 1] = { preset = p.id, item = e.id }
+			end
+		end
+	end
+	db.manualMoved = #moved > 0 and moved or nil
+end
+
 function Presets.OnLogin()
 	Presets.DropHealthstones()
+	Presets.MigrateManual()
 	Presets.DropLightModes()
 	-- unique items carried by the stack in older presets: one (the others
 	-- once the game has their tooltip, in OnItemInfo)

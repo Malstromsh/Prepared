@@ -18,7 +18,7 @@ function RUN()
 	ns.settings.rebuffConfirmWorld = false -- the asking outside instances: tested at the end
 	ns.TrackerUI.Place(); ns.Rebuff.Place()
 	local p = ns.Presets.New("Raid")
-	for _, id in ipairs({ MONGOOSE, RUM, STEW, TITANS, DENSE, SCROLL }) do ns.Presets.AddItem(p, id) end
+	for _, id in ipairs({ MONGOOSE, RUM, STEW, TITANS, DENSE, SCROLL }) do ns.Presets.AddItem(p, id).manual = nil end -- the flask left to the button
 	ns.Presets.Changed()
 	local b = ShConsumsRebuffButton
 	local frame = ShConsumsRebuff

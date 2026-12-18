@@ -1,6 +1,7 @@
 -- Prepared - tips: a yellow box with an arrow pointing at a part of the
 -- window (lit, pulsing), as the game shows its own new things; Next goes to
 -- the next tip, Got it closes them. Only in the editor, a step after another.
+-- A tip may darken the rest of the screen (tip.veil): never in combat.
 local _, ns = ...
 local L = ns.L
 local W = ns.Widgets
@@ -10,6 +11,7 @@ ns.Tips = Tips
 
 local GOLD = { 1, 0.82, 0 }
 local WIDTH = 240
+local HUGE = 4000 -- past any screen's edges
 
 -- The lit frame around the part pointed at: a gold border, pulsing while
 -- shown (an OnUpdate only then).
@@ -54,12 +56,46 @@ local function Box(parent)
 	return b
 end
 
--- Shows the tips one after another: list of { target, text, side }
--- (side "below" or "above" the target); onDone once the last is closed.
+-- The dark veil over the whole screen but the part pointed at: four bands
+-- around it. It takes the clicks and the wheel; Escape is Got it, the other
+-- keys go on to the game.
+local function Veil(parent)
+	local v = CreateFrame("Frame", nil, parent)
+	v:SetFrameStrata("FULLSCREEN_DIALOG")
+	v:SetAllPoints(UIParent)
+	v:EnableMouse(true)
+	if v.EnableMouseWheel then v:EnableMouseWheel(true) end
+	v.hole = CreateFrame("Frame", nil, v)
+	local function Band(w, h)
+		local t = v:CreateTexture(nil, "BACKGROUND")
+		t:SetColorTexture(0, 0, 0, 0.7)
+		t:SetSize(w, h)
+		return t
+	end
+	Band(HUGE, 2 * HUGE):SetPoint("RIGHT", v.hole, "LEFT")
+	Band(HUGE, 2 * HUGE):SetPoint("LEFT", v.hole, "RIGHT")
+	local top, bottom = Band(1, HUGE), Band(1, HUGE)
+	top:SetPoint("BOTTOMLEFT", v.hole, "TOPLEFT")
+	top:SetPoint("BOTTOMRIGHT", v.hole, "TOPRIGHT")
+	bottom:SetPoint("TOPLEFT", v.hole, "BOTTOMLEFT")
+	bottom:SetPoint("TOPRIGHT", v.hole, "BOTTOMRIGHT")
+	v:SetScript("OnKeyDown", function(self, key)
+		if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(key ~= "ESCAPE") end
+		if key == "ESCAPE" then self.close() end
+	end)
+	v:EnableKeyboard(true)
+	v:Hide()
+	return v
+end
+
+-- Shows the tips one after another: list of { target, text, side, veil,
+-- width } (side "below", "above" or "center": over the middle of the
+-- target); onDone once the last is closed.
 function Tips.Show(parent, list, onDone)
 	local b = Tips.box
 	if not b or b:GetParent() ~= parent then
 		b = Box(parent)
+		b.veil = Veil(parent)
 		Tips.box = b
 		-- the window closed: the tips go (not shown again when it opens)
 		if parent.HookScript then parent:HookScript("OnHide", Tips.Hide) end
@@ -69,18 +105,27 @@ function Tips.Show(parent, list, onDone)
 		i = i + 1
 		local tip = list[i]
 		if not tip then
-			b:Hide(); b.glow:Hide()
+			Tips.Hide()
 			if onDone then onDone() end
 			return
 		end
 		if not (tip.target and tip.target:IsShown()) then return Step() end
+		local width = tip.width or WIDTH
+		b:SetWidth(width)
+		b.text:SetWidth(width - 24)
 		b.text:SetText(tip.text)
-		b:SetHeight((tonumber(b.text:GetStringHeight()) or 40) + 48)
+		-- as tall as its text, measured again once drawn
+		local function Fit() b:SetHeight((tonumber(b.text:GetStringHeight()) or 40) + 48) end
+		Fit()
+		C_Timer.After(0, Fit)
 		b.step:SetText(#list > 1 and ("%d/%d"):format(i, #list) or "")
 		b.next:SetText(i < #list and L["Next"] or L["Got it"])
 		b:ClearAllPoints()
 		b.arrow:ClearAllPoints()
-		if tip.side == "above" then
+		b.arrow:SetShown(tip.side ~= "center")
+		if tip.side == "center" then
+			b:SetPoint("CENTER", tip.target, "CENTER", 0, 0)
+		elseif tip.side == "above" then
 			b:SetPoint("BOTTOMRIGHT", tip.target, "TOPRIGHT", 0, 22)
 			b.arrow:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
 			b.arrow:SetPoint("TOP", b, "BOTTOMRIGHT", -40, 4)
@@ -93,14 +138,31 @@ function Tips.Show(parent, list, onDone)
 		b.glow:SetPoint("TOPLEFT", tip.target, "TOPLEFT", -4, 4)
 		b.glow:SetPoint("BOTTOMRIGHT", tip.target, "BOTTOMRIGHT", 4, -4)
 		b.glow:SetFrameLevel((tip.target:GetFrameLevel() or 1) + 5)
-		b.glow:Show()
+		b.glow:SetShown(tip.side ~= "center")
+		b:SetFrameStrata(tip.veil and "FULLSCREEN_DIALOG" or "DIALOG")
+		if tip.veil then
+			b.veil.hole:ClearAllPoints()
+			b.veil.hole:SetPoint("TOPLEFT", tip.target, "TOPLEFT", -4, 4)
+			b.veil.hole:SetPoint("BOTTOMRIGHT", tip.target, "BOTTOMRIGHT", 4, -4)
+			b:SetFrameLevel((tonumber(b.veil:GetFrameLevel()) or 1) + 10)
+		end
+		b.veil:SetShown(tip.veil == true)
 		b:Show()
 		Tips.current = tip
 	end
 	b.next:SetScript("OnClick", Step)
+	b.veil.close = Step
 	Step()
 end
 
 function Tips.Hide()
-	if Tips.box then Tips.box:Hide(); Tips.box.glow:Hide() end
+	local b = Tips.box
+	if b then b:Hide(); b.glow:Hide(); b.veil:Hide() end
 end
+
+function Tips.Shown() return Tips.box ~= nil and Tips.box:IsShown() end
+
+-- a fight starts: the screen back at once (the tip is then still to read)
+ns.On("PLAYER_REGEN_DISABLED", function()
+	if Tips.box and Tips.box.veil:IsShown() then Tips.Hide() end
+end)

@@ -24,6 +24,7 @@ An addon for **World of Warcraft Forever**.
 - **Light mode.** For the trash or the first tries: mark some of a preset's consumables Light, and
   a switch in the tracker's header (or a key, or `/prep light`) limits the rebuff button to them. A
   consumable marked Manual is tracked too, but only you use it: the button always skips it.
+  Flasks and Blasted Lands buffs are Manual by default.
 - **Raid buffs.** In a group, the tracker shows the class buffs your group can give you
   (Fortitude, Mark of the Wild, Arcane Intellect, blessings...) and which ones you are missing.
 - **Shopping, before the raid.** Click Prepare at the bottom of the tracker: it lists
