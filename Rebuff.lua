@@ -24,7 +24,7 @@
 -- not go on the weapon in hand, or an enchant for a hand without a weapon,
 -- is never offered. Items not in the bags are
 -- skipped, the Jujus too without the Cache of Mau'ari they need. So are those
--- marked "Use manually" and, in light mode, those not marked Light
+-- marked "Manual" and, in light mode, those not marked Light
 -- (Presets.LightMode). When the
 -- game asks to replace a weapon enchant, the next press confirms it.
 --
@@ -282,7 +282,7 @@ end
 
 -- The order of a full rebuff, no buff on and everything in the bags (the
 -- editor's drawer, OrderUI.lua): { { row, phase, others, notLight }, ... };
--- second value: the rows "Use manually", in the preset's order. In light mode,
+-- second value: the rows "Manual", in the preset's order. In light mode,
 -- those it skips are there too (notLight). What leaves no buff (potions...)
 -- is in neither: the button never uses it.
 function Rebuff.Order(p)
@@ -842,13 +842,13 @@ function Rebuff.Menu(_, root)
 		root:CreateTitle(L["Side of the tracker"])
 		C.ChoiceMenu("rebuffAnchor", C.LOOK_CHOICES.rebuffAnchor)(_, root)
 	else
-		root:CreateCheckbox(L["Lock the position"], function() return s.rebuffLocked and true or false end, function()
+		root:CreateCheckbox(L["Lock position"], function() return s.rebuffLocked and true or false end, function()
 			s.rebuffLocked = not s.rebuffLocked
 			C.RefreshSettings()
 		end)
 	end
-	root:CreateTitle(L["Look"])
-	root:CreateCheckbox(L["Show the consumable after it too (small icon)"], function() return ns.Look().rebuffPreview and true or false end,
+	root:CreateTitle(L["Appearance"])
+	root:CreateCheckbox(L["Show next consumable (small icon)"], function() return ns.Look().rebuffPreview and true or false end,
 		function()
 			ns.Look().rebuffPreview = not ns.Look().rebuffPreview
 			C.LookChanged()
@@ -859,13 +859,13 @@ function Rebuff.Menu(_, root)
 		C.LookChanged()
 	end, SIZES, function(v) return ("%d px"):format(v) end, SIZE)
 	root:CreateDivider()
-	local off = root:CreateButton(L["Turn it off on this character"], function()
+	local off = root:CreateButton(L["Hide on this character"], function()
 		ns.SetHidden(nil, true)
 	end)
 	if off and off.SetTooltip then
 		off:SetTooltip(function(tooltip)
-			tooltip:SetText(L["Turn it off on this character"])
-			tooltip:AddLine(L["Back with /prep button, or in the Settings tab (Show the rebuff button on this character)."], 1, 1, 1, true)
+			tooltip:SetText(L["Hide on this character"])
+			tooltip:AddLine(L["Back with /prep button, or in Settings (Show rebuff button on this character)."], 1, 1, 1, true)
 		end)
 	end
 	root:CreateButton(L["All settings..."], function() C.OpenSettings() end)
@@ -1132,8 +1132,8 @@ end
 
 function Rebuff.OnLogin()
 	_G.BINDING_HEADER_SHCONSUMS = ns.DISPLAY_NAME
-	_G["BINDING_NAME_CLICK ShConsumsRebuffButton:LeftButton"] = L["Use the next consumable"]
-	_G.BINDING_NAME_SHCONSUMS_LIGHT = L["Light mode on or off"]
+	_G["BINDING_NAME_CLICK ShConsumsRebuffButton:LeftButton"] = L["Rebuff (next consumable)"]
+	_G.BINDING_NAME_SHCONSUMS_LIGHT = L["Toggle light mode"]
 	Rebuff.Create()
 	Rebuff.Refresh()
 	local soon = ns.Debounce(0.2, Rebuff.Refresh, "rebuff button")

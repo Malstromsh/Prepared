@@ -73,9 +73,9 @@ function RUN()
 	prices[FREE_ACTION], prices[OIL], prices[FISH] = 12345, 3000, 900
 	local place = C.Place
 	C.Place = function() f:SetWidth(300); C.Refresh() end
-	for _, words in ipairs({ { "Quantity", "Each", "All I can make" }, { "Quantite", "A l'unite", "Le maximum faisable" } }) do
+	for _, words in ipairs({ { "Quantity", "Each", "Make all" }, { "Quantite", "A l'unite", "Le maximum faisable" } }) do
 		f.countLabel:SetText(words[1]); f.each:SetText(words[2])
-		rawset(ns.L, "All I can make", words[3])
+		rawset(ns.L, "Make all", words[3])
 		for _, char in ipairs({ NARROW, 6, WIDE }) do
 			WOW.charWidth = char
 			for _, count in ipairs({ 1, 20, 9999 }) do
@@ -99,7 +99,7 @@ function RUN()
 			end
 		end
 	end
-	rawset(ns.L, "All I can make", nil)
+	rawset(ns.L, "Make all", nil)
 	-- the hammer at the end of the line, every text stopped before it
 	local way = f.reagents[1].way
 	check(way:IsShown() and way.points.TOPRIGHT[4] == -10, "the oil's hammer at the right edge")

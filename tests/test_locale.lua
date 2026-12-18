@@ -37,7 +37,7 @@ function RUN()
 		ns.Commands.Run("demo")
 		ns.Commands.Run("")
 		local f = ShConsumsConfig
-		check(f.beta.title.text == "Prepared est en bêta" and f.beta.text.text:find("Il suffit de désactiver la conso", 1, true), "the beta note in French")
+		check(f.beta.title.text == "Prepared est en bêta" and f.beta.text.text:find("Il suffit de désactiver le consommable", 1, true), "the beta note in French")
 		eq(f.beta.ok.text, "Compris", "its button")
 		f.beta.ok:Click()
 		f.welcome.sims[1]:Click()

@@ -794,7 +794,7 @@ function ConfigUI.FirstTips(p)
 	-- each button, then what it does; where it is not on now, why nothing shows
 	local modes = {
 		L["%s: turns on by itself where you chose (%s)."]:format(Name(L["Auto"]), where),
-		L["%s: never turns on by itself."]:format(Name(L["Off"])),
+		L["%s: never turns on by itself."]:format(Name(L["Never"])),
 		L["%s: on everywhere, whatever the conditions."]:format(Name(L["Always"])),
 	}
 	if ns.Presets.Active() ~= p then
@@ -1032,10 +1032,10 @@ function ConfigUI.RefreshNoPreset()
 		or L["No preset on this character yet"])
 end
 
--- "active", "forced", "auto: raid instance", "manual only"
+-- "active", "forced", "auto: raid instance", "never auto"
 local function PresetState(q, active, how)
 	if q == active then return how == "forced" and W.Color(ORANGE, L["always"]) or W.Color(GREEN, L["active"]) end
-	if not q.auto then return W.Color(GREY, L["manual only"]) end
+	if not q.auto then return W.Color(GREY, L["never auto"]) end
 	return W.Color(GREY, ns.Context.DescribeCond(q.cond))
 end
 
@@ -1101,7 +1101,7 @@ local function IconMenu(_, root)
 			end
 		end
 	end
-	root:CreateTitle(L["Themes"])
+	root:CreateTitle(L["Icons"])
 	for _, c in ipairs(ICON_CHOICES) do Choice(c[1], c[2]) end
 end
 
@@ -1377,8 +1377,8 @@ function ConfigUI.StatsTooltip(owner)
 	GameTooltip:AddLine(L["On each line, under the mouse:"], 1, 0.82, 0)
 	local P = ns.Presets
 	GameTooltip:AddLine(W.Color(P.LIGHT_COLOR, L["Light"]) .. "  " .. L["in light mode, the rebuff button uses only these"], 0.7, 0.7, 0.7, true)
-	GameTooltip:AddLine(W.Color(P.MANUAL_COLOR, L["Manual"]) .. "  " .. L["the rebuff button skips it, you use it yourself"], 0.7, 0.7, 0.7, true)
-	GameTooltip:AddLine(W.Color("ffffff", L["Disable"]) .. "  " .. L["right-click, Enabled: kept in the list, ignored everywhere"], 0.7, 0.7, 0.7, true)
+	GameTooltip:AddLine(W.Color(P.MANUAL_COLOR, L["Manual"]) .. "  " .. L["the rebuff button skips it: use it yourself"], 0.7, 0.7, 0.7, true)
+	GameTooltip:AddLine(W.Color("ffffff", L["Enabled"]) .. "  " .. L["right-click, Enabled: kept in the list, ignored everywhere"], 0.7, 0.7, 0.7, true)
 	GameTooltip:Show()
 end
 
@@ -1518,8 +1518,8 @@ local function ItemMenu(owner, root)
 	end
 	root:CreateDivider()
 	local n = #p.items
-	local top = root:CreateButton(TO_TOP .. L["Move to the top"], function() ns.Presets.MoveItem(p, index, 1) end)
-	local bottom = root:CreateButton(TO_BOTTOM .. L["Move to the bottom"], function() ns.Presets.MoveItem(p, index, n) end)
+	local top = root:CreateButton(TO_TOP .. L["Move to top"], function() ns.Presets.MoveItem(p, index, 1) end)
+	local bottom = root:CreateButton(TO_BOTTOM .. L["Move to bottom"], function() ns.Presets.MoveItem(p, index, n) end)
 	if index == 1 and top.SetEnabled then top:SetEnabled(false) end
 	if index == n and bottom.SetEnabled then bottom:SetEnabled(false) end
 	root:CreateDivider()
@@ -1720,7 +1720,7 @@ local function CreateItemRow(parent, i)
 		L["Part of the light mode: for the trash or the first tries, the tracker's header, a key or /prep light limits the rebuff button to the consumables marked Light."],
 		L["Click: mark it Light"])
 	row.lightPill:SetPoint("RIGHT", row, "RIGHT", -NAME_RIGHT, 0)
-	row.manualPill = CreatePill(row, "manual", L["Manual"], ns.Presets.MANUAL_RGB, L["Use manually"], ns.Presets.MANUAL_TEXT,
+	row.manualPill = CreatePill(row, "manual", L["Manual"], ns.Presets.MANUAL_RGB, L["Manual"], ns.Presets.MANUAL_TEXT,
 		L["Click: mark it Manual"])
 	row.manualPill:SetPoint("RIGHT", row.lightPill, "LEFT", -PILL_GAP, 0)
 	row.info = W.Text(row, "GameFontDisableSmall")
@@ -2075,7 +2075,7 @@ function ConfigUI.Create()
 	f.titleDesc:SetPoint("RIGHT", f.sizeSlider, "LEFT", -8, 0)
 	f.sizeSlider.slider:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-		GameTooltip:SetText(L["Window size"])
+		GameTooltip:SetText(L["Window scale"])
 		GameTooltip:AddLine(L["This window only; the tracker has its own scale (Settings)."], 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
@@ -2158,10 +2158,10 @@ function ConfigUI.Create()
 	f.mode = W.Segmented(page, {
 		{ key = "auto", label = L["Auto"], color = { 0.4, 0.87, 0.4 },
 			tooltip = { L["Auto"], L["Activates by itself where its conditions match."] } },
-		{ key = "off", label = L["Off"], color = { 1, 1, 1 },
-			tooltip = { L["Off"], L["Never activates by itself (Always still works)."] } },
+		{ key = "off", label = L["Never"], color = { 1, 1, 1 },
+			tooltip = { L["Never"], L["Never activates by itself. It can still be forced by hand: Always, or /prep force."] } },
 		{ key = "forced", label = L["Always"], color = { 1, 0.6, 0.2 },
-			tooltip = { L["Always"], L["Used everywhere, whatever the conditions, until you pick Auto or Off."] } },
+			tooltip = { L["Always"], L["Used everywhere, whatever the conditions, until you pick Auto or Never."] } },
 	}, 174, 22, function(key) ConfigUI.SetMode(key) end)
 
 	-- row 1: the presets (dropdown), its state, the link button; row 2: its
@@ -2668,7 +2668,7 @@ function ConfigUI.Refresh()
 	elseif p == active then
 		label, color = how == "forced" and L["Always"] or L["Active"], how == "forced" and { 1, 0.6, 0.2 } or { 0.4, 0.87, 0.4 }
 	elseif not p.auto then
-		label, color = L["Off"], { 0.6, 0.6, 0.6 }
+		label, color = L["Never"], { 0.6, 0.6, 0.6 }
 	elseif ns.Context.Matches(p.cond) then
 		label, color = L["Behind another preset"], { 0.85, 0.85, 0.5 }
 	else
@@ -2830,7 +2830,7 @@ local SHARE_LABEL = { [20] = L["1/20 of its duration"], [12] = L["1/12 of its du
 local MINIMUMS = { { 0, L["no minimum"] }, { 60, L["1 min"] }, { 120, L["2 min"] }, { 180, L["3 min"] }, { 300, L["5 min"] } }
 
 local function WarnMenu(_, root)
-	root:CreateTitle(L["Due again (orange, rebuff button) under"])
+	root:CreateTitle(L["Rebuff when under (orange, rebuff button)"])
 	for _, m in ipairs(SHARES) do
 		root:CreateRadio(m[2], function() return (ns.settings.refreshShare or 12) == m[1] end, function()
 			ns.settings.refreshShare = m[1]; ns.TrackerUI.Refresh(); ns.Rebuff.Refresh(); ConfigUI.RefreshSettings()
@@ -2869,7 +2869,7 @@ local function ChoiceMenu(field, choices)
 end
 
 local LOOK_CHOICES = {
-	side = { { "right", L["Right of the character sheet"] }, { "left", L["Left of the character sheet"] } },
+	side = { { "right", L["Right of character sheet"] }, { "left", L["Left of character sheet"] } },
 	rebuffAnchor = { { "below", L["Below the tracker"] }, { "above", L["Above the tracker"] },
 		{ "left", L["Left of the tracker"] }, { "right", L["Right of the tracker"] } },
 	prepLines = { { 10, "10" }, { 15, "15" }, { 20, "20" }, { 0, L["All"] } },
@@ -2943,9 +2943,9 @@ function ConfigUI.ResetAll(all)
 end
 local function ResetAllMenu(_, root)
 	root:CreateTitle(L["Reset all settings"])
-	local kept = "\n" .. L["Kept: the General section (look, minimap button, consumables offered), the rebuff key and the raid buffs."]
-	root:CreateButton(L["Look and position"], function()
-		W.Confirm(L["Back to the default look and position of the tracker, the rebuff button and the Craft or buy window?"] .. kept,
+	local kept = "\n" .. L["Kept: the General section (appearance, minimap button, consumables offered), the rebuff key and the raid buffs."]
+	root:CreateButton(L["Appearance and position"], function()
+		W.Confirm(L["Back to the default appearance and position of the tracker, the rebuff button and the Craft or buy window?"] .. kept,
 			function() ConfigUI.ResetAll(false) end)
 	end)
 	root:CreateButton(L["Everything"], function()
@@ -2957,8 +2957,8 @@ end
 local function ResetMenu(which, name, lookText, allText)
 	return function(_, root)
 		root:CreateTitle(L["Reset the %s"]:format(name))
-		root:CreateButton(L["Look and position"], function()
-			W.Confirm(L["Back to the default look and position of the %s?"]:format(name) .. "\n" .. lookText,
+		root:CreateButton(L["Appearance and position"], function()
+			W.Confirm(L["Back to the default appearance and position of the %s?"]:format(name) .. "\n" .. lookText,
 				function() ConfigUI.ResetSection(which, false) end)
 		end)
 		if not allText then return end
@@ -3080,7 +3080,7 @@ function ConfigUI.BindKey(command, key)
 	if key then
 		SetBinding(key, command)
 		if previous and previous ~= "" and previous ~= command then
-			ns.Print(command == LIGHT_COMMAND and L["%s was bound to %s, now to the light mode"]
+			ns.Print(command == LIGHT_COMMAND and L["%s was bound to %s, now to light mode"]
 				or L["%s was bound to %s, now to the rebuff button"], KeyText(key), (GetBindingName and GetBindingName(previous)) or previous)
 		end
 	end
@@ -3192,20 +3192,20 @@ function ConfigUI.CreateSettingsPage(f)
 		end)
 		if ns.Skin.Unavailable() and eui and eui.SetEnabled then eui:SetEnabled(false) end
 	end)
-	s:Row(L["Look"], o.style)
+	s:Row(L["Appearance"], o.style)
 	o.reload = W.Button(s.panel, L["Reload UI"], 100, 22)
 	o.reload:SetPoint("LEFT", o.style, "RIGHT", 6, 0)
 	o.reload:SetScript("OnClick", function() ReloadUI() end)
 	o.styleHint = s:Add(W.Text(s.panel, "GameFontDisableSmall"), 30)
 	o.styleHint:SetWidth(sw - 24) -- no preview in this section: the full width
 	o.styleHint:SetJustifyH("LEFT")
-	o.minimap = s:Check(W.Check(s.panel, L["Show the minimap button"], function(checked)
+	o.minimap = s:Check(W.Check(s.panel, L["Show minimap button"], function(checked)
 		ns.Minimap.SetShown(checked)
 	end))
 	s:Sep(L["Consumables offered"])
 	o.roles = W.DropButton(s.panel, DROP_W, RolesMenu)
-	s:Row(L["For the roles"], o.roles)
-	o.showAll = s:Check(W.Check(s.panel, L["Show all consumables (every class, role, rank and level)"], function(checked)
+	s:Row(L["Roles"], o.roles)
+	o.showAll = s:Check(W.Check(s.panel, L["Show all consumables (no filter)"], function(checked)
 		ns.char.showAll = checked or nil
 		ConfigUI.RefreshSettings()
 	end))
@@ -3213,18 +3213,18 @@ function ConfigUI.CreateSettingsPage(f)
 		ns.char.allLevels = checked or nil
 		ConfigUI.RefreshSettings()
 	end))
-	o.generalHelp = s:Help(L["Look: the classic look, or EllesmereUI's for its users."],
-		L["Consumables offered: the list behind Add consumable in the Presets tab. It offers what suits your roles (from your talents, or chosen here) and the best ranks for your level; Show all lifts every filter."],
-		L["Minimap button: also in minimap button collectors and info bars (Titan Panel...)."])
+	o.generalHelp = s:Help(L["Appearance: the classic one, or EllesmereUI's for its users."],
+		L["Consumables offered: the list behind Add consumable in the Presets tab. It offers what suits your roles (from your talents, or chosen here) and the best ranks for your level; Show all consumables lifts every filter."],
+		L["Minimap button: also in button bags and broker bars (Titan Panel, ChocolateBar...)."])
 	y = s:Done()
 
 	-- tracker: where, when, and how it looks
 	s = Section(content, L["Tracker"], y, sw)
 	-- shown or not (the minimap button's right-click does both)
-	o.trackerShown = s:Check(W.Check(s.panel, L["Show the tracker on this character"], function(checked)
+	o.trackerShown = s:Check(W.Check(s.panel, L["Show tracker on this character"], function(checked)
 		ns.SetHidden(not checked, nil)
 	end))
-	o.hideNoPreset = s:Check(W.Check(s.panel, L["Hide the tracker and the rebuff button when no preset is active"], function(checked)
+	o.hideNoPreset = s:Check(W.Check(s.panel, L["Hide tracker and rebuff button without an active preset"], function(checked)
 		ns.settings.hideNoPreset = checked or nil
 		ns.TrackerUI.Refresh()
 		ns.Rebuff.Refresh()
@@ -3235,9 +3235,9 @@ function ConfigUI.CreateSettingsPage(f)
 	o.placement = W.DropButton(s.panel, DROP_W, PlacementMenu)
 	s:Row(L["Placement"], o.placement)
 	o.side = W.DropButton(s.panel, DROP_W, ChoiceMenu("side", LOOK_CHOICES.side))
-	s:Row(L["Docked on the"], o.side)
+	s:Row(L["Side"], o.side)
 	o.grow = W.DropButton(s.panel, DROP_W, function(_, root)
-		for _, c in ipairs({ { "down", L["Downward"] }, { "up", L["Upward"] } }) do
+		for _, c in ipairs({ { "down", L["Down"] }, { "up", L["Up"] } }) do
 			root:CreateRadio(c[2], function() return ns.Look().grow == c[1] end, function()
 				ns.Look().grow = c[1]
 				ns.TrackerUI.SavePosition() -- same place on screen, held by the other edge
@@ -3245,28 +3245,28 @@ function ConfigUI.CreateSettingsPage(f)
 			end)
 		end
 	end)
-	s:Row(L["Floating tracker grows"], o.grow)
-	o.lock = s:Check(W.Check(s.panel, L["Lock the floating tracker"], function(checked)
+	s:Row(L["Growth direction"], o.grow)
+	o.lock = s:Check(W.Check(s.panel, L["Lock floating tracker"], function(checked)
 		ns.settings.trackerLocked = checked
 		ConfigUI.RefreshSettings()
 	end))
-	o.hideInCombat = s:Check(Look(s.panel, L["Hide the floating tracker in combat"], "hideInCombat"))
+	o.hideInCombat = s:Check(Look(s.panel, L["Hide floating tracker in combat"], "hideInCombat"))
 	-- what it lists
 	s:Sep(L["Content"])
-	o.onlyDue = s:Check(Look(s.panel, L["Show only what needs a refresh (hides when all is up)"], "onlyDue"))
+	o.onlyDue = s:Check(Look(s.panel, L["Show only rebuffs due (hidden when all is up)"], "onlyDue"))
 	o.warn = W.DropButton(s.panel, DROP_W, WarnMenu)
-	s:Row(L["Refresh a buff under"], o.warn)
-	o.showTitle = s:Check(Look(s.panel, L["Show the title (preset name, settings button)"], "showTitle"))
+	s:Row(L["Rebuff threshold"], o.warn)
+	o.showTitle = s:Check(Look(s.panel, L["Show title (preset name, settings button)"], "showTitle"))
 	o.showTitle:HookScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(L["Show the title (preset name, settings button)"])
+		GameTooltip:SetText(L["Show title (preset name, settings button)"])
 		GameTooltip:AddLine(L["Always shown while preparing."], 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	o.showTitle:HookScript("OnLeave", function() GameTooltip:Hide() end)
 	-- the setting stays "in capital cities only" (on by default); the box
 	-- says what ticking it adds, the line outside them
-	o.shopCapital = s:Check(W.Check(s.panel, L["Show the Prepare button outside capital cities too"], function(checked)
+	o.shopCapital = s:Check(W.Check(s.panel, L["Show Prepare button outside capitals"], function(checked)
 		ns.Look().shopCapitalOnly = not checked
 		LookChanged()
 	end))
@@ -3277,10 +3277,10 @@ function ConfigUI.CreateSettingsPage(f)
 		L["Switches the active preset between normal and light mode, once it has consumables marked Light."])
 	s:Row(L["Light mode key"], o.lightKey)
 	-- how it looks
-	s:Sep(L["Look"])
-	o.compact = s:Check(Look(s.panel, L["Use the compact layout (icons and times only)"], "compact"))
+	s:Sep(L["Appearance"])
+	o.compact = s:Check(Look(s.panel, L["Compact layout (icons and timers only)"], "compact"))
 	o.scale = LookSlider(s.panel, "scale", 0.5, 2, 0.05, function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
-	s:Row(L["Size"], o.scale)
+	s:Row(L["Scale"], o.scale)
 	o.width = LookSlider(s.panel, "width", 150, 360, 2, function(v) return string.format("%d px", math.floor(v + 0.5)) end)
 	s:Row(L["Width"], o.width)
 	o.bg = W.Swatch(s.panel, function() return ns.Look().bg end, function(c) ns.Look().bg = c; ns.TrackerUI.ApplyLook() end)
@@ -3289,28 +3289,28 @@ function ConfigUI.CreateSettingsPage(f)
 	o.prepBg = W.Swatch(s.panel, function() return ns.Look().prepBg or ns.Look().bg end, function(c) ns.Look().prepBg = c; ns.TrackerUI.ApplyLook() end)
 	s:Row(L["Background while preparing"], o.prepBg)
 	o.border = W.Swatch(s.panel, function() return ns.Look().border end, function(c) ns.Look().border = c; ns.TrackerUI.ApplyLook() end)
-	o.borderShown = Look(s.panel, L["shown"], "borderShown")
+	o.borderShown = Look(s.panel, L["Show"], "borderShown")
 	o.borderShown:SetPoint("LEFT", o.border, "RIGHT", 10, 0)
 	s:Row(L["Border color"], o.border)
 	o.trackerReset = s:Reset(ResetMenu("tracker", L["tracker"],
 		L["Colors, border, scale, width, docked side, growth, title, compact layout, floating position."],
-		L["Its look and position, and placement, lock, refresh threshold, only what needs a refresh, hiding in combat or without a preset, shopping line. The raid buffs keep their tab's choices."]))
+		L["Its appearance and position, and placement, lock, rebuff threshold, only rebuffs due, hiding in combat or without a preset, shopping line. The raid buffs keep their tab's choices."]))
 	o.trackerHelp = s:Help(L["The active preset's consumables with their time left, and the raid buffs in a group."],
 		L["Docked to the character sheet (shown with it) or floating anywhere. A missing consumable stays greyed with the count in your bags; click a line to use it out of combat."],
-		L["A buff turns orange when it needs a refresh (Refresh a buff under)."])
+		L["A buff turns orange when a rebuff is due (Rebuff threshold)."])
 	y = s:Done()
 
 	-- rebuff button
 	s = Section(content, L["Rebuff button"], y, sw)
-	o.rebuff = s:Check(W.Check(s.panel, L["Show the rebuff button on this character"], function(checked)
+	o.rebuff = s:Check(W.Check(s.panel, L["Show rebuff button on this character"], function(checked)
 		ns.SetHidden(nil, not checked)
 	end))
-	o.bindKey = KeyBinder(s.panel, REBUFF_COMMAND, DROP_W, L["Rebuff key"])
+	o.bindKey = KeyBinder(s.panel, REBUFF_COMMAND, DROP_W, L["Rebuff key binding"])
 	s:Row(L["Key"], o.bindKey)
-	o.rebuffConfirm = s:Check(W.Check(s.panel, L["Outside instances, ask before the first use (misclick protection)"], function(checked)
+	o.rebuffConfirm = s:Check(W.Check(s.panel, L["Confirm first use outside instances"], function(checked)
 		ns.settings.rebuffConfirmWorld = checked
 	end))
-	o.flaskAfter = s:Check(W.Check(s.panel, L["The flask after the meal (else with the elixirs, while eating)"], function(checked)
+	o.flaskAfter = s:Check(W.Check(s.panel, L["Flask after the meal (else while eating)"], function(checked)
 		ns.settings.flaskAfterMeal = checked
 		ns.Rebuff.Refresh()
 	end))
@@ -3319,21 +3319,22 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Row(L["Placement"], o.rebuffPlace)
 	o.anchor = W.DropButton(s.panel, DROP_W, ChoiceMenu("rebuffAnchor", LOOK_CHOICES.rebuffAnchor))
 	s:Row(L["Side of the tracker"], o.anchor)
-	o.rebuffLock = s:Check(W.Check(s.panel, L["Lock the position"], function(checked) ns.settings.rebuffLocked = checked end))
+	o.rebuffLock = s:Check(W.Check(s.panel, L["Lock position"], function(checked) ns.settings.rebuffLocked = checked end))
 	o.rebuffResetPos = W.Button(s.panel, L["Reset position"], 120, 22)
 	o.rebuffResetPos:SetPoint("LEFT", o.rebuffLock, "LEFT", CONTROL_X - 8, 0)
 	o.rebuffResetPos:SetScript("OnClick", function() ns.Rebuff.ResetPosition() end)
-	s:Sep(L["Look"])
+	s:Sep(L["Appearance"])
 	o.size = LookSlider(s.panel, "rebuffSize", 24, 80, 2, function(v) return string.format("%d px", math.floor(v + 0.5)) end)
 	s:Row(L["Size"], o.size)
-	o.header = s:Check(Look(s.panel, L["Show the header (drag, close); without it, right-drag moves it"], "rebuffHeader"))
-	o.preview = s:Check(Look(s.panel, L["Show the consumable after it too (small icon)"], "rebuffPreview"))
+	o.header = s:Check(Look(s.panel, L["Show header (drag, close)"], "rebuffHeader"))
+	o.preview = s:Check(Look(s.panel, L["Show next consumable (small icon)"], "rebuffPreview"))
 	o.rebuffReset = s:Reset(ResetMenu("rebuff", L["rebuff button"],
-		L["Size, side of the tracker, header, icon of the one after, floating position."],
-		L["Its look and position, and enabled, asking outside instances, placement and lock. The key stays bound."]))
+		L["Size, side of the tracker, header, next consumable icon, floating position."],
+		L["Its appearance and position, and enabled, asking outside instances, placement and lock. The key stays bound."]))
 	o.rebuffHelp = s:Help(L["One button, or its key, for all the rebuffs: each press uses the next consumable due in the active preset, out of combat."],
 		L["Order: first the instant buffs that would cancel a meal (scrolls, rums...), then weapon stones and oils (standing), then the food, then the elixirs while eating; after the meal, Dragonbreath Chili (any food eaten removes it, a drink does not), and the flask last."],
-		L["Shown only when something is due. The cooldown on the icon tells when a press works again; when the game asks to replace a weapon enchant, the next press confirms it."])
+		L["Shown only when something is due. The cooldown on the icon tells when a press works again; when the game asks to replace a weapon enchant, the next press confirms it."],
+		L["Without the header, a right-drag moves the button."])
 	y = s:Done()
 
 	-- Craft or buy: its size and where it sits (its cog has the same)
@@ -3343,7 +3344,7 @@ function ConfigUI.CreateSettingsPage(f)
 	o.craftScale = W.Slider(s.panel, DROP_W, 0.5, 2, 0.05, function() return ns.CraftUI.GetScale() end,
 		function(v) ns.CraftUI.SetScale(v) end,
 		function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
-	s:Row(L["Size"], o.craftScale)
+	s:Row(L["Scale"], o.craftScale)
 	o.craftReset = s:Reset(ResetMenu("craft", L["Craft or buy"], L["Size and placement (under the tracker)."]))
 	o.craftHelp = s:Help(L["Buy a consumable or craft it: what each costs, what you can make with what you have, the reagents to buy."],
 		L["A click on the price of buying or crafting it chooses, for each consumable. At the end of a reagent's line, the hammer (made) or the coin (bought ready made): a click changes it, in every recipe."],
@@ -3421,7 +3422,7 @@ function ConfigUI.RefreshSettings()
 	o.lock:SetEnabled(s.placement == "float")
 	o.hideInCombat:SetChecked(look.hideInCombat)
 	o.hideInCombat:SetEnabled(s.placement == "float")
-	o.grow:SetText(look.grow == "up" and L["Upward"] or L["Downward"])
+	o.grow:SetText(look.grow == "up" and L["Up"] or L["Down"])
 	o.grow:SetEnabled(s.placement == "float")
 	o.hideNoPreset:SetChecked(s.hideNoPreset)
 	local minimum = s.refreshMin or 120

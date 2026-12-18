@@ -130,7 +130,7 @@ function ConfigUI.ShowImport(data, from)
 	f.actHead:SetPoint("TOPLEFT", other and f.warn or f.icon, "BOTTOMLEFT", 0, other and -12 or -14)
 
 	local cond = ns.Context.DescribeCond(data.cond)
-	f.activation:SetText((data.auto and L["Automatic, "] or W.Color(GREY, L["Not automatic (forced by hand), "])) .. cond
+	f.activation:SetText((data.auto and L["Automatic, "] or W.Color(GREY, L["Never automatic, "])) .. cond
 		.. (data.fromWowSims and W.Color(GREY, L[" (to set after the import)"]) or ""))
 
 	f.itemsHead:SetText(L["Consumables (%d)"]:format(#data.items))
@@ -148,7 +148,7 @@ function ConfigUI.ShowImport(data, from)
 		elseif e.slot == "auto" then notes[#notes + 1] = L["Auto"] end
 		if e.off then notes[#notes + 1] = L["disabled"] end
 		if e.light then notes[#notes + 1] = W.Color(ns.Presets.LIGHT_COLOR, L["Light"]) end
-		if e.manual then notes[#notes + 1] = W.Color(ns.Presets.MANUAL_COLOR, L["Use manually"]) end
+		if e.manual then notes[#notes + 1] = W.Color(ns.Presets.MANUAL_COLOR, L["Manual"]) end
 		if not ns.Presets.ForMyClass(e.id) then notes[#notes + 1] = W.Color(ORANGE, L["not for your class"]) end
 		row.note:SetText(table.concat(notes, ", "))
 		row:SetAlpha(e.off and 0.5 or 1)

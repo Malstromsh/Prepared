@@ -23,11 +23,11 @@ function RUN()
 	check(not f.ask:IsShown(), "closed")
 	check(p.auto and not p.unset and p.cond.instance and p.cond.instance.dungeon and not p.cond.instance.raid, "dungeons, automatic")
 	check(not f.activation.pulse, "set: no more pulsing")
-	-- then two tips: Auto / Off / Always (not here: the tracker hidden), then Prepare
+	-- then two tips: Auto / Never / Always (not here: the tracker hidden), then Prepare
 	local tips = ns.Tips.box
-	check(tips and tips:IsShown() and ns.Tips.current.target == f.mode, "a tip on Auto / Off / Always")
+	check(tips and tips:IsShown() and ns.Tips.current.target == f.mode, "a tip on Auto / Never / Always")
 	check(tips.text.text:find("does not turn on here") and tips.text.text:find("click .-%[Always%]") and tips.text.text:find("Dungeon"), "where it turns on, and not here: " .. tips.text.text)
-	check(tips.text.text:find("Off.-: never turns on by itself") and tips.text.text:find("Always.-: on everywhere"), "each button, then what it does")
+	check(tips.text.text:find("Never.-: never turns on by itself") and tips.text.text:find("Always.-: on everywhere"), "each button, then what it does")
 	check(tips.glow:IsShown(), "the buttons lit")
 	eq(tips.next.text, "Next", "Next")
 	tips.next:Click()

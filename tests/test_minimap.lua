@@ -42,4 +42,8 @@ function RUN()
 	check(ns.settings.minimap.hide and not icon.shown.ShConsums, "hidden from the settings")
 	opt.minimap:SetChecked(true); opt.minimap:Click()
 	check(not ns.settings.minimap.hide and icon.shown.ShConsums, "shown again")
+	-- its tooltip: one line per click
+	local lines = {}
+	o.OnTooltipShow({ AddLine = function(_, t) lines[#lines + 1] = t end })
+	check(lines[#lines - 1] == "Click: open presets" and lines[#lines] == "Right-click: hide tracker and rebuff button", "a line per click: " .. table.concat(lines, " / "))
 end

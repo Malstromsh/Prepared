@@ -49,7 +49,7 @@ local function IconTooltip(b)
 		GameTooltip:AddLine(row.entry.slot == "oh" and L["Off hand"] or L["Main hand"], 1, 1, 1)
 	end
 	if b.manual then
-		GameTooltip:AddLine(L["Use manually"], unpack(ns.Presets.MANUAL_RGB))
+		GameTooltip:AddLine(L["Manual"], unpack(ns.Presets.MANUAL_RGB))
 		GameTooltip:AddLine(ns.Presets.MANUAL_TEXT, 1, 1, 1, true)
 	elseif b.insteadOf then
 		GameTooltip:AddLine(L["Instead of %s, when that one cannot be used."]:format(ns.Catalog.Name(b.insteadOf)), 1, 1, 1, true)
@@ -459,7 +459,7 @@ function OrderUI.CreateTab(f)
 	b:SetScript("OnClick", function() GameTooltip:Hide(); OrderUI.Toggle() end)
 	b:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText(L["Order of the rebuff button"])
+		GameTooltip:SetText(L["Rebuff order"])
 		GameTooltip:AddLine(L["What each press uses, from the first to the last, for a full rebuff with no buff on."], 1, 1, 1, true)
 		GameTooltip:Show()
 	end)

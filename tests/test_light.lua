@@ -1,5 +1,5 @@
 -- The light mode: the consumables marked Light, the only ones the rebuff
--- button uses in that mode; "Use manually"; the button's tooltip.
+-- button uses in that mode; "Manual"; the button's tooltip.
 local DENSE, STEW, MONGOOSE, TITANS, SUPREME, RUM, SCROLL, CHILI, JUJU = 12643, 250068, 13452, 13510, 13512, 21151, 10310, 12217, 12451
 local ALL = { DENSE, STEW, MONGOOSE, TITANS, SUPREME, RUM, SCROLL, CHILI, JUJU }
 local worn = { [16] = 1 }
@@ -79,7 +79,7 @@ function RUN()
 		end
 	end
 	local line = Menu(MONGOOSE)
-	check(not WOW.MenuEntry("Light") and not WOW.MenuEntry("Use manually"), "the marks are on the line, not in its menu")
+	check(not WOW.MenuEntry("Light") and not WOW.MenuEntry("Manual"), "the marks are on the line, not in its menu")
 	local pill = line.lightPill
 	local over
 	ns.ConfigUI.ItemRowUnderMouse = function() return over end
@@ -110,7 +110,7 @@ function RUN()
 	pill:Click(); WOW.Advance(1)
 	pill:Click("RightButton")
 	check(Entry(MONGOOSE).light and WOW.MenuEntry("Enabled"), "a right-click opens the line's menu")
-	check(Tooltip(ns.ConfigUI.frame.statsInfo):find("in light mode, the rebuff button uses only these") and Tooltip(ns.ConfigUI.frame.statsInfo):find("Manual.*Disable"), "the (i) lists the marks")
+	check(Tooltip(ns.ConfigUI.frame.statsInfo):find("in light mode, the rebuff button uses only these") and Tooltip(ns.ConfigUI.frame.statsInfo):find("Manual.*Enabled"), "the (i) lists the marks")
 	ns.ConfigUI.frame:Hide()
 	check(f.lightBtn:IsShown() and f.lightBtn.icon:IsShown() and not f.lightBtn.text:IsShown(), "the switch in the header, a feather")
 	check(not f.accent:IsShown() and Plan() == full, "normal mode: the same plan")
@@ -319,7 +319,7 @@ function RUN()
 	o.lightKey.scripts.OnKeyDown(o.lightKey, "L")
 	IsControlKeyDown = ctrl
 	check(WOW.bindings["CTRL-L"] == CMD and WOW.bindingsSaved > 0 and o.lightKey.text == "CTRL-L", "Ctrl-L bound, saved, shown")
-	check(chatContains("CTRL%-L was bound to Toggle Autorun, now to the light mode"), "the action it replaces is said")
+	check(chatContains("CTRL%-L was bound to Toggle Autorun, now to light mode"), "the action it replaces is said")
 	check(Tooltip(f.lightBtn):find("Key: CTRL%-L"), "the switch's tooltip names the key")
 	o.lightKey:Click("LeftButton")
 	o.lightKey.scripts.OnKeyDown(o.lightKey, "ESCAPE")
@@ -330,6 +330,6 @@ function RUN()
 	o.lightKey:Click("RightButton")
 	check(GetBindingKey(CMD) == nil and o.lightKey.text:find("Not bound"), "a right-click unbinds")
 	check(o.bindKey.text:find("Not bound"), "the rebuff key left alone")
-	check(BINDING_NAME_SHCONSUMS_LIGHT == "Light mode on or off", "the key's name in the game's window")
+	check(BINDING_NAME_SHCONSUMS_LIGHT == "Toggle light mode", "the key's name in the game's window")
 	check(not chatContains("error in"), "no error caught by SafeCall")
 end

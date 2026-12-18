@@ -31,7 +31,7 @@ function RUN()
 	local macro, lock = b:GetAttribute("macrotext1"), ns.Rebuff.mealLock
 	Perf()
 	check(chatContains("last fight %(30 s%): 2 tracker redraws"), "said")
-	for _, part in ipairs({ "button, a press:", "a press in light mode", "button's tooltip", "Order drawer" }) do
+	for _, part in ipairs({ "button, a press:", "a press in light mode", "button's tooltip", "Rebuff order preview" }) do
 		check(chatContains(part), "timed: " .. part)
 	end
 	check(not chatContains("Craft or buy window"), "Craft or buy closed: left out")

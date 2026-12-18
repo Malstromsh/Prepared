@@ -195,7 +195,7 @@ function RUN()
 	f.max.scripts.OnEnter(f.max)
 	check(GameTooltip.text:find("65"), "the button's tooltip says how many")
 	f.max:Click()
-	eq(f.count:GetText(), "65", "All I can make")
+	eq(f.count:GetText(), "65", "Make all")
 	-- left open in a fight: frozen until it ends (a potion drunk changes the bags)
 	local draws = 0
 	local draw = C.Draw

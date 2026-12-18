@@ -125,7 +125,7 @@ function RUN()
 
 	-- an item turned off stays in the list but is ignored
 	row.hover.scripts.OnMouseUp(row.hover, "RightButton")
-	check(WOW.MenuEntry("Move to the top") and WOW.MenuEntry("Link in chat"), "right-click menu")
+	check(WOW.MenuEntry("Move to top") and WOW.MenuEntry("Link in chat"), "right-click menu")
 	local handled
 	IsModifiedClick = function() return WOW.shift end
 	HandleModifiedItemClick = function(link) handled = link; return true end
@@ -240,7 +240,7 @@ function RUN()
 	f.mode.off:Click()
 	check(p.auto == false and ns.char.forced == nil, "Off: not automatic, no longer forced")
 	WOW.Advance(1)
-	eq(f.statePill.text.text, "Off", "state: off")
+	eq(f.statePill.text.text, "Never", "state: off")
 	f.mode.auto:Click()
 	check(p.auto == true, "Auto again")
 
@@ -298,13 +298,13 @@ function RUN()
 	check(not WOW.MenuEntry("Keep in bags"), "the count is on the line, not in the menu")
 	-- the order in a group of its own, icons before it
 	local list, at = WOW.lastMenu.entries
-	for i, e in ipairs(list) do if e.text and e.text:find("Move to the top", 1, true) then at = i end end
-	check(list[at - 1].kind == "divider" and list[at + 1].text:find("Move to the bottom", 1, true) and list[at + 2].kind == "divider",
+	for i, e in ipairs(list) do if e.text and e.text:find("Move to top", 1, true) then at = i end end
+	check(list[at - 1].kind == "divider" and list[at + 1].text:find("Move to bottom", 1, true) and list[at + 2].kind == "divider",
 		"moves between two dividers")
 	check(list[at].text:find("^|T") and list[at + 1].text:find("^|T"), "an arrow before each")
 	local movedId = p.items[1].id
 	row1.hover.scripts.OnMouseUp(row1.hover, "RightButton")
-	WOW.MenuClick("Move to the bottom")
+	WOW.MenuClick("Move to bottom")
 	eq(p.items[#p.items].id, movedId, "moved to the bottom")
 	WOW.Advance(1)
 

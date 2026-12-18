@@ -22,8 +22,10 @@ function Minimap.Tooltip(tooltip)
 	tooltip:AddLine(Minimap.Text(), 1, 1, 1)
 	local hidden = Minimap.AllHidden()
 	if hidden then tooltip:AddLine(L["Tracker and rebuff button hidden"], 1, 0.6, 0.2) end
-	tooltip:AddLine(hidden and L["Click: presets. Right-click: show the tracker and the button."]
-		or L["Click: presets. Right-click: hide the tracker and the button."], 0.6, 0.6, 0.6)
+	-- one line per click, as Details! and most minimap buttons
+	tooltip:AddLine(L["Click: open presets"], 0.6, 0.6, 0.6)
+	tooltip:AddLine(hidden and L["Right-click: show tracker and rebuff button"]
+		or L["Right-click: hide tracker and rebuff button"], 0.6, 0.6, 0.6)
 end
 
 -- Click: the window on its Presets tab (closed when already there).

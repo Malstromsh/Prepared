@@ -103,7 +103,7 @@ local function CreateRow(parent, i)
 			local lines = { { string.format(L["In bags: %d (keep %d)"], d.bags, d.want), 0.7, 0.7, 0.7 } }
 			for _, h in ipairs(d.how) do lines[#lines + 1] = { h[1], 1, 0.6, 0.2 } end
 			if ns.Auction.IsOpen() then
-				lines[#lines + 1] = { ns.CraftUI.Has(d.id) and not ns.Auction.Buying(d.id) and L["Click: search it and its reagents at the auction house, craft or buy"]
+				lines[#lines + 1] = { ns.CraftUI.Has(d.id) and not ns.Auction.Buying(d.id) and L["Click: Craft or buy, and search at the auction house"]
 					or L["Click: search it at the auction house"], 0.4, 0.87, 0.4 }
 			end
 			for _, l in ipairs(ns.Auction.CraftLines(d.id)) do lines[#lines + 1] = l end
@@ -112,7 +112,7 @@ local function CreateRow(parent, i)
 		local d, lines = self.data, {}
 		if d.entry.manual then
 			local rgb = ns.Presets.MANUAL_RGB
-			lines[#lines + 1] = { L["Use manually"], rgb[1], rgb[2], rgb[3] }
+			lines[#lines + 1] = { L["Manual"], rgb[1], rgb[2], rgb[3] }
 			lines[#lines + 1] = { ns.Presets.MANUAL_TEXT, 1, 1, 1 }
 		end
 		if d.via then lines[#lines + 1] = { L["Covered by %s (they do not stack)"]:format(ns.Catalog.Name(d.via)), 0.4, 0.87, 0.4 } end
@@ -523,27 +523,27 @@ function TrackerUI.Menu(_, root)
 	local C, s = ns.ConfigUI, ns.settings
 	root:CreateTitle(L["Placement"])
 	C.PlacementMenu(_, root)
-	local lock = root:CreateCheckbox(L["Lock the floating tracker"], function() return s.trackerLocked and true or false end,
+	local lock = root:CreateCheckbox(L["Lock floating tracker"], function() return s.trackerLocked and true or false end,
 		function()
 			s.trackerLocked = not s.trackerLocked
 			C.RefreshSettings()
 		end)
 	if lock and lock.SetEnabled then lock:SetEnabled(s.placement == "float") end
 	root:CreateTitle(L["Content"])
-	root:CreateCheckbox(L["Show only what needs a refresh (hides when all is up)"], function() return ns.Look().onlyDue and true or false end,
+	root:CreateCheckbox(L["Show only rebuffs due (hidden when all is up)"], function() return ns.Look().onlyDue and true or false end,
 		function()
 			ns.Look().onlyDue = not ns.Look().onlyDue
 			C.LookChanged()
 		end)
 	root:CreateTitle(L["Lines while preparing"])
 	C.ChoiceMenu("prepLines", C.LOOK_CHOICES.prepLines)(_, root)
-	root:CreateTitle(L["Look"])
-	root:CreateCheckbox(L["Use the compact layout (icons and times only)"], function() return ns.Look().compact and true or false end,
+	root:CreateTitle(L["Appearance"])
+	root:CreateCheckbox(L["Compact layout (icons and timers only)"], function() return ns.Look().compact and true or false end,
 		function()
 			ns.Look().compact = not ns.Look().compact
 			C.LookChanged()
 		end)
-	root:CreateTitle(L["Size"])
+	root:CreateTitle(L["Scale"])
 	W.SizeRadios(root, function() return ns.Look().scale end, function(v)
 		ns.Look().scale = v
 		C.LookChanged()
@@ -765,7 +765,7 @@ function TrackerUI.ApplyLook()
 	if ConfigPreview then ConfigPreview() end
 end
 
--- Lines worth showing with "only what needs a refresh".
+-- Lines worth showing with "only rebuffs due".
 local DUE_STATES = { missing = true, low = true, other = true, notwanted = true, healthstone = true }
 
 -- A line: icon, name, time on the right. A compact cell: bigger icon, the
@@ -992,7 +992,7 @@ end
 -- what needs a refresh) all buffs up.
 local EMPTY = {
 	setup = { L["No preset yet: click to set one up"], GOLD, "Interface\\Icons\\INV_Potion_62" },
-	nopreset = { L["No preset for here"], GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
+	nopreset = { L["No active preset here"], GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
 	noitems = { L["No consumable in this preset"], GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
 	allup = { L["All buffs up"], GREEN, "Interface\\RaidFrame\\ReadyCheck-Ready" },
 	prepnone = { L["Nothing to keep: set the counts in the preset"], GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
@@ -1419,7 +1419,7 @@ function Redraw()
 		local apart = how == "forced" and TrackerUI.InCapital()
 		TrackerUI.outKeys = not apart and OutKeys(rows) or nil
 	end
-	-- "only what needs a refresh" and nothing needs it: hidden (shown with
+	-- "only rebuffs due" and nothing needs it: hidden (shown with
 	-- an "All buffs up" line while the Settings tab is open)
 	local due = false
 	for _, d in ipairs(rows) do if DUE_STATES[d.state] then due = true break end end
@@ -1458,7 +1458,7 @@ end
 -- Preparing a preset (the Prepare button): its consumables with the count in
 -- the bags against the count to keep and, under each one missing, where the
 -- rest comes from (bank, mail, other characters, to get). Every line shows,
--- "only what needs a refresh" or not; no raid buffs.
+-- "only rebuffs due" or not; no raid buffs.
 function TrackerUI.PrepRows(p)
 	local rows = {}
 	for _, r in ipairs(ns.Presets.Shopping(p, ns.Presets.PreparingFor())) do

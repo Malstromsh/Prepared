@@ -207,14 +207,14 @@ function RUN()
 	ns.Presets.Changed(); WOW.Advance(1)
 	-- the cog on its header: its settings; turning it off there, /cons button brings it back
 	frame.header.gear:Click()
-	for _, text in ipairs({ "Docked to the tracker", "Floating", "Show the consumable after it too", "40 px", "All settings..." }) do
+	for _, text in ipairs({ "Docked to the tracker", "Floating", "Show next consumable", "40 px", "All settings..." }) do
 		check(WOW.MenuEntry(text), "in its menu: " .. text)
 	end
 	WOW.MenuClick("56 px")
 	eq(ns.Look().rebuffSize, 56, "its size from the cog")
 	ns.Look().rebuffSize = 40; ns.Rebuff.ApplyLook()
 	frame.header.gear:Click()
-	WOW.MenuClick("Turn it off on this character")
+	WOW.MenuClick("Hide on this character")
 	check(not frame:IsShown() and ns.ButtonHidden(), "turned off from its cog")
 	ns.Commands.Run("button")
 	check(not ns.ButtonHidden() and frame:IsShown(), "/cons button brings it back")

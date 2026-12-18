@@ -15,21 +15,21 @@ function RUN()
 	-- the cog: a menu, not the editor
 	t.gear:Click()
 	check(not (C.frame and C.frame:IsShown()), "the cog does not open the editor")
-	for _, text in ipairs({ "Floating", "Lock the floating tracker", "Show only what needs a refresh", "Use the compact layout",
+	for _, text in ipairs({ "Floating", "Lock floating tracker", "Show only rebuffs due", "Compact layout",
 		"100%", "All settings..." }) do
 		check(WOW.MenuEntry(text), "in the tracker's menu: " .. text)
 	end
-	WOW.MenuClick("Use the compact layout")
+	WOW.MenuClick("Compact layout")
 	eq(ns.Look().compact, true, "compact from the cog")
 	t.gear:Click()
-	WOW.MenuClick("Use the compact layout")
+	WOW.MenuClick("Compact layout")
 	eq(ns.Look().compact, false, "and back")
 	t.gear:Click()
 	WOW.MenuClick("120%")
 	eq(ns.Look().scale, 1.2, "the size, the Settings tab's value")
 	eq(t:GetScale(), 1.2, "applied")
 	t.gear:Click()
-	WOW.MenuClick("Lock the floating tracker")
+	WOW.MenuClick("Lock floating tracker")
 	eq(ns.settings.trackerLocked, true, "locked from the cog")
 	-- a size set by the slider: shown checked among the steps
 	ns.Look().scale = 0.95

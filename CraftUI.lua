@@ -561,7 +561,7 @@ local function WayTooltip(self)
 	end
 	GameTooltip:AddLine(" ")
 	local chosen = ns.Auction.ReagentWay(id)
-	GameTooltip:AddLine(chosen and L["Your choice, in every recipe."] or L["The cheaper, until you choose."], 0.7, 0.7, 0.7, true)
+	GameTooltip:AddLine(chosen and L["Your choice, in every recipe."] or L["The cheaper one, until you choose."], 0.7, 0.7, 0.7, true)
 	GameTooltip:AddLine(self.way == "make" and L["Click: buy it ready made."] or L["Click: make it."], 0.4, 0.87, 0.4)
 	if chosen then GameTooltip:AddLine(L["Right-click: the cheaper again."], 0.4, 0.87, 0.4) end
 	GameTooltip:Show()
@@ -656,7 +656,7 @@ local function Create()
 	f.sameTitle = Text(f, "GameFontNormalSmall")
 	f.sameTitle:SetText(L["Same buff"])
 	f.sameHead = {}
-	for j, text in ipairs({ L["Buy"], L["Craft"], L["You can make"] }) do
+	for j, text in ipairs({ L["Buy"], L["Craft"], L["Can make"] }) do
 		f.sameHead[j] = Text(f, "GameFontDisableSmall", "RIGHT")
 		f.sameHead[j]:SetText(text)
 	end
@@ -695,7 +695,7 @@ local function Create()
 		GameTooltip:Show()
 	end)
 	f.count:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	f.max = SmallButton(f, L["All I can make"], 50)
+	f.max = SmallButton(f, L["Make all"], 50)
 	f.max:SetPoint("LEFT", f.count, "RIGHT", 8, 0)
 	f.max:SetScript("OnClick", function()
 		local most = f.id and CraftUI.CanMake(f.id)
@@ -706,13 +706,13 @@ local function Create()
 	end)
 	f.max:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(L["All I can make (%d)"]:format(f.id and CraftUI.CanMake(f.id) or 0))
+		GameTooltip:SetText(L["Make all (%d)"]:format(f.id and CraftUI.CanMake(f.id) or 0))
 		GameTooltip:Show()
 	end)
 	f.max:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	-- for that count: buying, crafting at market prices, what you spend
 	f.totHead, f.totals = {}, {}
-	for j, text in ipairs({ L["Buy"], L["Craft"], L["You spend"] }) do
+	for j, text in ipairs({ L["Buy"], L["Craft"], L["Total cost"] }) do
 		f.totHead[j] = Text(f, "GameFontDisableSmall", "RIGHT")
 		f.totHead[j]:SetText(j == 3 and W.Color(GOLD, text) or text)
 		f.totals[j] = Text(f, "GameFontHighlightSmall", "RIGHT")
@@ -737,7 +737,7 @@ local function Create()
 	end
 
 	-- the searches, shown at the auction house only
-	f.searchItem = SmallButton(f, L["Search it"], 100)
+	f.searchItem = SmallButton(f, L["Search"], 100)
 	f.searchItem:SetScript("OnClick", function() CraftUI.SearchItem() end)
 	f.searchReagents = SmallButton(f, L["Search reagents"], 100)
 	f.searchReagents:SetScript("OnClick", function() CraftUI.SearchReagents() end)
@@ -934,7 +934,7 @@ function CraftUI.Draw(f)
 
 	-- the count: Quantity [n] [All I can make], shorter when the width runs out
 	f.max:SetShown(not buying)
-	f.max:SetText(L["All I can make"])
+	f.max:SetText(L["Make all"])
 	if f.max:GetWidth() > width - 2 * PAD - W.TextWidth(f.countLabel) - 10 - COUNT_W - 8 then f.max:SetText(L["Max"]) end
 	f.countLabel:ClearAllPoints()
 	f.countLabel:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y - 3)
@@ -1183,7 +1183,7 @@ end
 function CraftUI.Menu(_, root)
 	root:CreateTitle(L["Placement"])
 	CraftUI.PlacementMenu(_, root)
-	root:CreateTitle(L["Size"])
+	root:CreateTitle(L["Scale"])
 	W.SizeRadios(root, CraftUI.GetScale, CraftUI.SetScale)
 	root:CreateDivider()
 	root:CreateButton(L["All settings..."], function() ns.ConfigUI.OpenSettings() end)

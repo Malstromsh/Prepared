@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Prepared |cff999999Consumables checklist & one-button rebuff|r
-## Title-frFR: Prepared |cff999999Checklist des consommables et rebuff en un bouton|r
+## Title-frFR: Prepared |cff999999Liste des consommables et rebuff en un bouton|r
 ## Notes: Consumables checklist & one-button rebuff
-## Notes-frFR: Checklist des consommables et rebuff en un bouton
+## Notes-frFR: Liste des consommables et rebuff en un bouton
 ## Author: Malström
 ## Version: 0.6.0-beta.9
 ## SavedVariables: ShConsumsDB

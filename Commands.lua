@@ -33,7 +33,7 @@ end
 
 local function Force(name)
 	name = (name or ""):lower()
-	if name == "" then return ns.Print(L["usage: /prep force <preset name>"]) end
+	if name == "" then return ns.Print(L["Usage: /prep force <preset name>"]) end
 	for _, p in ipairs(ns.Presets.Mine()) do
 		if p.name:lower():sub(1, #name) == name then return ns.Presets.Force(p.id) end
 	end
@@ -103,7 +103,7 @@ local function Perf()
 			table.insert(pieces, { L["rebuff button, a press in light mode"], function() NextInLight(p) end, 1, true })
 		end
 		table.insert(pieces, { L["rebuff button's tooltip"], function() ns.Rebuff.UpcomingPrices(p) end, 1, true })
-		table.insert(pieces, { L["Order drawer (a preset changed)"], function() ns.Rebuff.Order(p) end, 1, true })
+		table.insert(pieces, { L["Rebuff order preview (a preset changed)"], function() ns.Rebuff.Order(p) end, 1, true })
 	end
 	if craft and craft:IsShown() then table.insert(pieces, { L["Craft or buy window"], ns.CraftUI.Refresh, 1, true }) end
 	ns.Print(L["each piece, once (ms), one per frame:"])
