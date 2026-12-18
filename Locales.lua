@@ -299,7 +299,7 @@ ns.AddLocale("frFR", {
 	["Growth direction"] = "Sens d'agrandissement",
 	["Lock floating tracker"] = "Verrouiller le tracker flottant",
 	["Hide in combat"] = "Masquer en combat",
-	["Auras cannot be read in combat: a consumable used there would not show. Still shown while preparing."] = "Les auras ne sont pas lisibles en combat : un consommable utilisé n'y apparaîtrait pas. Toujours affiché en préparation.",
+	["Consumables used in combat would not appear in the tracker until the fight ends. Still shown while preparing."] = "Les consommables utilisés en combat n'apparaîtraient dans le tracker qu'à la fin du combat. Toujours affiché en préparation.",
 	["Content"] = "Contenu",
 	["Show only rebuffs due (hidden when all is up)"] = "N'afficher que les rebuffs à faire (masqué quand tout est actif)",
 	["Rebuff threshold"] = "Seuil de rebuff",
