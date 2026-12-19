@@ -439,13 +439,13 @@ local function Attachments(id)
 	return out
 end
 
--- Those to take for a count: the nearest to it without passing it or, over,
--- the smallest total that reaches it (all of them when none does); as few as
+-- Those to take for a count: its exact total when some make it, else the
+-- smallest that passes it (all of them when none reaches it); as few as
 -- possible. Returns them and their total.
-local function Pick(list, need, over)
+local function Pick(list, need)
 	local most = 0
 	for _, att in ipairs(list) do most = math.max(most, att.n) end
-	local top = over and need + most or need
+	local top = need + most
 	local best = { [0] = { k = 0 } } -- [total] = { k = how many, att, from = the total before }
 	for _, att in ipairs(list) do
 		for total = top, att.n, -1 do
@@ -456,8 +456,8 @@ local function Pick(list, need, over)
 		end
 	end
 	local found
-	if over then for total = need, top do if best[total] then found = total break end end end
-	if not found then for total = math.min(need, top), 0, -1 do if best[total] then found = total break end end end
+	for total = need, top do if best[total] then found = total break end end
+	if not found then for total = need, 0, -1 do if best[total] then found = total break end end end
 	local out, node = {}, best[found]
 	while node.att do
 		out[#out + 1] = node.att
@@ -485,17 +485,17 @@ function Transfer.HereMail(r, forKey) return (forKey and r.fromHereMail or not f
 -- What taking n of an item from the open mailbox gives, past it if it must:
 -- the total, and how many too many.
 function Transfer.MailTotal(id, n)
-	local _, total = Pick(Attachments(id), n, true)
+	local _, total = Pick(Attachments(id), n)
 	return total, math.max(0, total - n)
 end
 
--- The attachments to take, how many free bag slots lack, and the counts by
--- item { { id, n } }. Without over, what would pass the need stays.
-function Transfer.PlanMail(id, over)
+-- The attachments to take, how many free bag slots lack, the surplus by item
+-- { { id, n } } and all of it.
+function Transfer.PlanMail(id)
 	local needs = Transfer.MailItems(id)
-	local room, list, items, missing = Room(Bags(), needs), {}, {}, 0
+	local room, list, extras, missing, extra = Room(Bags(), needs), {}, {}, 0, 0
 	for _, item in ipairs(needs) do
-		local picked, total = Pick(Attachments(item.id), item.n, over)
+		local picked, total = Pick(Attachments(item.id), item.n)
 		for _, att in ipairs(picked) do
 			list[#list + 1] = att
 			-- it lands in a free slot, then completes the others (TakeFromMail)
@@ -505,9 +505,12 @@ function Transfer.PlanMail(id, over)
 			end
 			Place(room, att.id, att.n, function() end)
 		end
-		if total > 0 then items[#items + 1] = { id = item.id, n = total } end
+		if total > item.n then
+			extras[#extras + 1] = { id = item.id, n = total - item.n }
+			extra = extra + total - item.n
+		end
 	end
-	return list, missing, items
+	return list, missing, extras, extra
 end
 
 local ARRIVE_WAIT = 5
@@ -516,9 +519,9 @@ local function MailOpen() return Stock.mailOpen end
 -- From the player's click. The mailbox is read again for each attachment: a
 -- mail emptied goes and the others move up, another addon may take some. The
 -- goal is a count in the bags, wherever they came from.
-function Transfer.TakeFromMail(id, over)
+function Transfer.TakeFromMail(id)
 	if not Ready() then return end
-	local list, missing = Transfer.PlanMail(id, over)
+	local list, missing = Transfer.PlanMail(id)
 	if missing > 0 then return ns.Print(L["Not enough bag room: %d more free slot(s) needed."], missing) end
 	if #list == 0 then return end
 	local goals = Transfer.MailItems(id)
@@ -527,7 +530,7 @@ function Transfer.TakeFromMail(id, over)
 	local function Next()
 		for _, g in ipairs(goals) do
 			local had = Stock.Bags(g.id)
-			local att = g.goal > had and Pick(Attachments(g.id), g.goal - had, over)[1]
+			local att = g.goal > had and Pick(Attachments(g.id), g.goal - had)[1]
 			if att then
 				if #Room(Bags()).free == 0 then
 					-- the stacks just taken, regrouped, may free one

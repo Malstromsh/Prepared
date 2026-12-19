@@ -39,7 +39,7 @@ function RUN()
 	T.TakeFromMail(); WOW.Advance(10)
 	eq(Stacks(MONGOOSE), "20+5", "15 and 10 from the mail")
 	Set({ { MONGOOSE, 8 }, { MONGOOSE, 5 } }, nil, { { { MONGOOSE, 4 } }, { { MONGOOSE, 8 } } })
-	T.TakeFromMail(MONGOOSE, true); WOW.Advance(10)
+	T.TakeFromMail(MONGOOSE); WOW.Advance(10)
 	eq(Stacks(MONGOOSE), "20+5", "four stacks, a line's click")
 	check(not WOW.cursor and not T.Busy() and #WOW.chat == 0, "over")
 

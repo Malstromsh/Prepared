@@ -23,7 +23,7 @@ function RUN()
 		WOW.Fire("BAG_UPDATE_DELAYED")
 		WOW.Mail(true)
 	end
-	local function Take(id, over) T.TakeFromMail(id, over); WOW.Advance(20) end
+	local function Take(id) T.TakeFromMail(id); WOW.Advance(20) end
 	local function Line(id) for i, r in ipairs(ns.TrackerUI.rows) do if r:IsShown() and r.data and r.data.id == id then return r, i end end end
 	local function Lines(id)
 		ns.TrackerUI.Refresh()
@@ -42,34 +42,48 @@ function RUN()
 	eq(WOW.inbox[1][1][2], 15, "the 15 left there")
 	Take(); eq(WOW.taken, 3, "nothing more to take")
 
-	-- too many in one: not taken by the button, the line says it, its click takes it
+	-- too many in one: the line and the button say it, each takes it
+	local B = ShConsumsTracker.moveBtns[1]
 	S[0][1] = { MONGOOSE, 15 }
 	Inbox({ { MONGOOSE, 20 } }); S[0][1] = { MONGOOSE, 15 }; WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
 	check(Where(MONGOOSE):find("20 mail, +15 extra", 1, true), "the line: " .. Where(MONGOOSE))
-	Take(); eq(WOW.taken, 0, "not taken with the others")
+	check(B:IsShown() and B:GetText():find("(+15", 1, true), "the button stays, with the surplus: " .. tostring(B:GetText()))
+	local tip, add, title = {}, GameTooltip.AddLine, GameTooltip.SetText
+	GameTooltip.AddLine = function(_, l) tip[#tip + 1] = l end
+	GameTooltip.SetText = function(_, l) tip[#tip + 1] = l end
+	B.scripts.OnEnter(B); B.scripts.OnLeave(B)
+	GameTooltip.AddLine, GameTooltip.SetText = add, title
+	tip = table.concat(tip, " / ")
+	check(tip:find("^Take from mail %(%+15 extra%)") and tip:find("20 .*Mongoose") and tip:find("+15 extra: Elixir", 1, true), "its tooltip: the attachments: " .. tip)
 	eq(Lines(MONGOOSE), "Click: take 20 from mail", "the click told")
 	local _, i = Line(MONGOOSE)
 	ns.RowClicks.PreClick({ index = i, SetAttribute = function() end }, "LeftButton", true)
 	ns.RowClicks.PreClick({ index = i, SetAttribute = function() end }, "LeftButton", false)
 	WOW.Advance(2)
 	eq(WOW.Have(MONGOOSE), 35, "its click takes it")
+	-- the button alone too, with what makes its count
+	Inbox({ { MONGOOSE, 20 } }, { { TITANS, 2 } }); S[0][1] = { MONGOOSE, 13 }; WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
+	check(B:GetText():find("(+13", 1, true), "13 too many")
+	B:Click(); WOW.Advance(10)
+	eq(WOW.Have(MONGOOSE) .. "/" .. WOW.Have(TITANS), "33/2", "one click, all of it")
 	-- the smallest surplus: 25 alone rather than 15 + 20
 	Inbox({ { MONGOOSE, 15 } }, { { MONGOOSE, 18 } }, { { MONGOOSE, 8 } })
 	eq((T.MailTotal(MONGOOSE, 20)), 23, "15 + 8")
 	check(Where(MONGOOSE):find("23 mail, +3 extra", 1, true), "said on the line")
-	Take(MONGOOSE, true)
+	Take(MONGOOSE)
 	eq(WOW.Have(MONGOOSE), 23, "taken")
 	-- an exact count: nothing about a surplus
 	Inbox({ { MONGOOSE, 20 } })
 	check(Where(MONGOOSE):find("20 mail", 1, true) and not Where(MONGOOSE):find("extra", 1, true), "no surplus")
+	eq(B:GetText(), "Take from mail", "the button neither")
 	WOW.Mail(false)
 	check(Where(MONGOOSE):find("20 mail", 1, true) and Lines(MONGOOSE) == "", "the mailbox closed: no click")
 
 	-- cash on delivery: never
 	Inbox({ { MONGOOSE, 20 }, cod = 500 })
-	Take(); Take(MONGOOSE, true)
+	Take(); Take(MONGOOSE)
 	eq(WOW.taken, 0, "cash on delivery: not taken")
-	check(Lines(MONGOOSE):find("Cash on delivery", 1, true), "said")
+	check(Lines(MONGOOSE):find("Cash on delivery", 1, true) and not B:IsShown(), "said, no button")
 
 	-- no bag room: nothing
 	Inbox({ { MONGOOSE, 20 } }, { { TITANS, 2 } })
@@ -113,7 +127,7 @@ function RUN()
 	Inbox({ { MONGOOSE, 20 } }, { { TITANS, 2 } })
 	check(Where(MONGOOSE):find("mail, +15 extra", 1, true), "its line: " .. Where(MONGOOSE))
 	Take()
-	eq(WOW.Have(MONGOOSE) .. "/" .. WOW.Have(TITANS), "0/2", "what makes no surplus")
+	eq(WOW.Have(MONGOOSE) .. "/" .. WOW.Have(TITANS), "20/2", "taken for it")
 
 	-- a mail returned: counted at once in its sender's mailbox
 	P.SetPreparing(nil)

@@ -1237,12 +1237,18 @@ end
 local function FooterButtons(f)
 	return { (TrackerUI.footerButton == "list" and f.listBtn) or (TrackerUI.footerButton == "mail" and f.mailBtn) or nil }
 end
-local function MoveButtons(f)
-	local out = {}
-	for i, key in ipairs(f == TrackerUI.frame and ns.TransferUI.Actions() or {}) do
-		f.moveBtns[i]:SetAction(key)
-		out[i] = f.moveBtns[i]
+-- room: the width they may take; their short texts when the whole ones do not
+-- fit (longer in French). Kept for Draw: f.moves.
+local function MoveButtons(f, room)
+	local out, keys = {}, ns.TransferUI.Actions()
+	for _, short in ipairs({ false, true }) do
+		for i, key in ipairs(keys) do
+			out[i] = f.moveBtns[i]
+			out[i]:SetAction(key, short)
+		end
+		if ButtonsWidth(out) - BUTTON_GAP <= room then break end
 	end
+	f.moves = out
 	return out
 end
 -- One row of them, from the footer's right edge.
@@ -1435,7 +1441,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			f.footer.text:Show()
 			lineH = SUMMARY_H
 			-- the list or the mail at the bottom right, beside Stop preparing
-			local btns, moves = FooterButtons(f), MoveButtons(f)
+			local btns, moves = FooterButtons(f), f.moves or {}
 			if #moves > 0 and (tonumber(f.prepBtn:GetWidth()) or 90) + ButtonsWidth(btns) + ButtonsWidth(moves) > Inner() then
 				secondH = 22
 				PlaceButtons(f, moves, -lineH - secondH - 1)
@@ -1768,12 +1774,13 @@ function TrackerUI.DrawPreparing(f, p, look, away)
 	local minWidth = ((look and look.width) or 214) + (howW > 0 and howW + HOW_GAP or 0)
 	if c.total > 0 then
 		f.prepBtn:SetText(PrepText("stop"))
-		local btns, moves = FooterButtons(f), MoveButtons(f)
+		f.measureSummary:SetText(shopText)
+		minWidth = math.max(minWidth, 2 * PAD + W.TextWidth(f.measureSummary))
+		local btns, moves = FooterButtons(f), MoveButtons(f, minWidth - 2 * PAD)
 		for _, btn in ipairs(btns) do btn:SetText(btn:GetText()) end -- fitted again, in its own font and at today's scale
 		local buttons = (tonumber(f.prepBtn:GetWidth()) or 90) + ButtonsWidth(btns)
 		buttons = math.max(buttons, ButtonsWidth(moves) - BUTTON_GAP)
-		f.measureSummary:SetText(shopText)
-		minWidth = math.max(minWidth, 2 * PAD + math.ceil(buttons), 2 * PAD + W.TextWidth(f.measureSummary))
+		minWidth = math.max(minWidth, 2 * PAD + math.ceil(buttons))
 	end
 	TrackerUI.howWidth, TrackerUI.countWidth = howW, countW
 	if TrackerUI.minWidth ~= minWidth then

@@ -100,7 +100,7 @@ end
 function TransferUI.RowClick(d)
 	local from = TransferUI.Takes(d)
 	if from == "bank" then ns.Transfer.TakeFromBank(d.id)
-	elseif from == "mail" then ns.Transfer.TakeFromMail(d.id, true) end
+	elseif from == "mail" then ns.Transfer.TakeFromMail(d.id) end
 end
 
 local GREEN, RED = { 0.4, 0.87, 0.4 }, { 1, 0.25, 0.25 }
@@ -114,7 +114,7 @@ function TransferUI.RowLines(d)
 		local n, missing, _ = d.bank, nil, nil
 		if from == "bank" then _, missing = ns.Transfer.PlanBank(d.id)
 		else
-			_, missing = ns.Transfer.PlanMail(d.id, true)
+			_, missing = ns.Transfer.PlanMail(d.id)
 			n = ns.Transfer.MailTotal(d.id, d.mail)
 		end
 		if n == 0 then Add(L["Cash on delivery: to take by hand."], { 1, 0.6, 0.2 })
@@ -143,8 +143,10 @@ local function NoRoom(missing)
 	if missing > 0 then Line(L["Not enough bag room: %d more free slot(s) needed."]:format(missing), RED) end
 end
 
+-- label: the button's text, and a short one for a tracker too narrow for it
+-- (its tooltip has the whole text as its title).
 local ACTIONS = {
-	takeBank = { text = L["Take from bank"],
+	takeBank = { label = function() return L["Take from bank"], L["Take"] end,
 		click = function() ns.Transfer.TakeFromBank() end,
 		tip = function()
 			local _, missing, items = ns.Transfer.PlanBank()
@@ -152,24 +154,22 @@ local ACTIONS = {
 			Items(items)
 			NoRoom(missing)
 		end },
-	takeMail = { text = L["Take from mail"],
+	takeMail = { label = function()
+			local extra = select(4, ns.Transfer.PlanMail())
+			if extra == 0 then return L["Take from mail"], L["Take"] end
+			return L["Take from mail (+%d extra)"]:format(extra), L["Mail (+%d)"]:format(extra)
+		end,
 		click = function() ns.Transfer.TakeFromMail() end,
 		tip = function()
-			local _, missing, items = ns.Transfer.PlanMail()
-			Line(L["What the preset lacks, without a surplus:"], { 1, 1, 1 })
-			Items(items)
-			NoRoom(missing)
-			-- what would pass the need: by its line only
-			local taken = {}
-			for _, item in ipairs(items) do taken[item.id] = item.n end
-			for _, item in ipairs(ns.Transfer.MailItems()) do
-				local _, extra = ns.Transfer.MailTotal(item.id, item.n)
-				if extra > 0 and (taken[item.id] or 0) < item.n then
-					Line(L["%s: too many in one go, click its line in the tracker."]:format(ns.Catalog.Name(item.id)), ORANGE)
-				end
+			local list, missing, extras = ns.Transfer.PlanMail()
+			Line(L["What the preset lacks, the attachments taken:"], { 1, 1, 1 })
+			Items(list)
+			for _, item in ipairs(extras) do
+				Line(L["+%d extra"]:format(item.n) .. ": " .. ns.Catalog.Name(item.id), ORANGE)
 			end
+			NoRoom(missing)
 		end },
-	store = { text = L["Store"],
+	store = { label = function() return L["Store"] end,
 		click = function() ns.Transfer.Store() end,
 		tip = function()
 			local _, missing, items = ns.Transfer.PlanStore()
@@ -177,7 +177,7 @@ local ACTIONS = {
 			Items(items)
 			if missing > 0 then Line(L["Not everything fits in the bank: %d more free slot(s) needed."]:format(missing), ORANGE) end
 		end },
-	fill = { text = L["Fill mail"],
+	fill = { label = function() return L["Fill mail"] end,
 		click = function()
 			if ns.Stock.BankAlt() then ns.MailPrep.Fill() else ns.ConfigUI.OpenSettings() end
 		end,
@@ -239,7 +239,7 @@ function TransferUI.CreateButton(parent)
 		local a = ACTIONS[b.action]
 		if not a then return end
 		W.TooltipAbove(b)
-		GameTooltip:SetText(a.text)
+		GameTooltip:SetText((a.label()))
 		a.tip()
 		GameTooltip:Show()
 	end
@@ -247,9 +247,10 @@ function TransferUI.CreateButton(parent)
 	b:SetScript("OnEnter", function() b.hover = true; Tip() end)
 	b:SetScript("OnLeave", function() b.hover = nil; GameTooltip:Hide() end)
 	b:SetScript("OnHide", function() if b.hover then b.hover = nil; GameTooltip:Hide() end end)
-	function b:SetAction(key)
+	function b:SetAction(key, short)
 		b.action = key
-		b:SetText(ACTIONS[key].text)
+		local full, brief = ACTIONS[key].label()
+		b:SetText(short and brief or full)
 		if b.hover then Tip() end -- what is left, as it moves
 	end
 	b:Hide()

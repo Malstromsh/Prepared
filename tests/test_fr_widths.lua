@@ -62,4 +62,36 @@ function RUN()
 	ns.ConfigUI.ItemRowUnderMouse = function() return line end
 	ns.ConfigUI.HighlightRows()
 	eq(line.name.points.RIGHT[4], -120 - light:GetWidth() - 4 - hand:GetWidth() - 6, "the name stops before both")
+
+	-- the tracker's bank and mail buttons: on their row at the default width,
+	-- which they do not widen; short when the whole text does not fit
+	local t, TUI = ShConsumsTracker, ns.TransferUI
+	ns.settings.placement = "float"; ns.TrackerUI.Place()
+	t.prepBtn.GetWidth = function() return 130 end
+	ns.Presets.SetPreparing(p.id)
+	local plan, actions = ns.Transfer.PlanMail, TUI.Actions
+	local function Row(extra, ...)
+		local keys = { ... }
+		TUI.Actions = function() return keys end
+		ns.Transfer.PlanMail = function() return {}, 0, {}, extra end
+		ns.TrackerUI.Refresh()
+		local w, texts = -6, {}
+		for i in ipairs(keys) do
+			local b = t.moveBtns[i]
+			check(b:IsShown() and Width(b) + 20 <= b:GetWidth(), "shown, its text inside: " .. b.text)
+			w, texts[i] = w + 6 + b:GetWidth(), b.text
+		end
+		check(w <= t.width - 20, table.concat(texts, " + ") .. " on one row: " .. w .. " of " .. (t.width - 20))
+		return table.concat(texts, " + ")
+	end
+	TUI.Actions = function() return {} end; ns.TrackerUI.Refresh()
+	local alone = t.width
+	eq(Row(0, "takeMail"), "Prendre au courrier", "the whole text when it fits")
+	eq(Row(17, "takeMail"), "Prendre au courrier (+17 en trop)", "a surplus: whole, the lines are wide enough")
+	eq(Row(0, "takeBank"), "Prendre à la banque", "the bank's")
+	eq(t.width, alone, "the tracker not widened by them")
+	ns.Look().width = 150; ns.TrackerUI.ApplyLook()
+	eq(Row(17, "takeMail"), "Courrier (+17)", "a narrow tracker: short")
+	ns.Look().width = 214; ns.TrackerUI.ApplyLook()
+	ns.Transfer.PlanMail, TUI.Actions = plan, actions
 end
