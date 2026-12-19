@@ -14,19 +14,21 @@ An addon for **World of Warcraft Forever**.
   consumables to keep up and how many to carry. It switches on by itself where it applies (raid,
   dungeon, a given place), or by hand.
 - **A tracker.** The active preset's buffs with their time left, what is missing, what needs a
-  rebuff soon, and how many you have in your bags.
+  rebuff soon, and how many you have in your bags. It hides in combat by default, where the game
+  does not let addons read your buffs, and comes back after the fight (Settings: Hide in combat).
 - **One rebuff button** (or a key). Each press uses the next consumable due, in the right order:
   the buffs that would cancel a meal first, then weapon stones and oils, then the food, then the
-  elixirs while you eat, and **the flask last**. The editor's **Order** drawer (the small arrow at
+  elixirs while you eat, and **the flask last** (unless it is Manual, the default: see below). The editor's **Order** drawer (the small arrow at
   its bottom) shows that order, step by step. Running back to the boss after a wipe? It offers
   what works on the move first. Outside instances it asks before the first use, so a misclick in
   town does not drink a flask.
 - **Light mode.** For the trash or the first tries: mark some of a preset's consumables Light, and
   a switch in the tracker's header (or a key, or `/prep light`) limits the rebuff button to them. A
   consumable marked Manual is tracked too, but only you use it: the button always skips it.
-  Flasks and Blasted Lands buffs are Manual by default.
+  Flasks and Blasted Lands buffs are Manual when added; click Manual on their line in the editor to
+  let the button use them.
 - **Raid buffs.** In a group, the tracker shows the class buffs your group can give you
-  (Fortitude, Mark of the Wild, Arcane Intellect, blessings...) and which ones you are missing.
+  (Fortitude, Mark of the Wild, Arcane Intellect, blessings...) and which ones you are missing. Out of combat only.
 - **Shopping, before the raid.** Click Prepare at the bottom of the tracker: it lists
   each consumable you lack and where to find it: your bank, your mailbox, your other characters,
   or to buy. With [Auctionator](https://www.curseforge.com/wow/addons/auctionator), one click makes
@@ -59,7 +61,8 @@ in your Forever installation, or open [its page](https://www.curseforge.com/wow/
 2. Unzip it into `World of Warcraft\_forever_\Interface\AddOns` (it makes a `Prepared` folder).
 3. Restart the game completely (a `/reload` is not enough for a new addon).
 
-Then type `/prep`, or click the minimap button.
+Then type `/prep`, or click the minimap button. Its right-click opens a menu: tracker, rebuff button,
+light mode, Prepare, Settings.
 
 Optional: [Auctionator](https://www.curseforge.com/wow/addons/auctionator) (shopping lists),
 EllesmereUI (its look for the windows), BugSack + BugGrabber (to report errors).
@@ -68,17 +71,19 @@ EllesmereUI (its look for the windows), BugSack + BugGrabber (to report errors).
 
 | Command | What it does |
 | --- | --- |
-| `/prep` | Opens the window (presets, raid buffs, settings) |
+| `/prep` (or `/prep options`) | Opens the window (presets, raid buffs, settings) |
 | `/prep shop` | Starts or stops preparing the selected preset |
 | `/prep force <name>` / `/prep auto` | Forces a preset everywhere / back to automatic |
 | `/prep light` | Turns the active preset's light mode on or off |
 | `/prep hide` / `/prep show` | Hides or shows the tracker and the rebuff button |
 | `/prep button` | Hides or shows the rebuff button on this character |
+| `/prep minimap` (or `/prep mmb`) | Hides or shows the minimap button |
 | `/prep rename <old name>` | After a character rename: its presets and data follow |
 | `/prep forget <name>` | Forgets a deleted character |
 | `/prep check` | Compares what the addon knows of your bags, bank and mail with the game |
 | `/prep status` | The active preset, and where you are |
 | `/prep about` | The version, and where to report bugs and ideas |
+| `/prep help` | Lists all the commands |
 
 ## Reporting a bug
 

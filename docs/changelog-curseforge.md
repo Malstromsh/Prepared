@@ -1,32 +1,45 @@
-## 0.6.0-beta.9: light mode and rebuff order preview
+## 0.6.0-beta.10: manual flasks, a minimap menu and clearer settings
 
-**Light mode**
-- Mark a preset's consumables Light with the "Light" pill on their line in the editor. Once one is marked, a switch in the tracker's header (for the active preset) and in the order preview (for the preset you edit) turns light mode on or off. The mode is saved for each preset, on each character.
-- In light mode the rebuff button uses only what is marked Light. The rest leaves the tracker for one line at the bottom, "N not in light mode", and its tooltip lists them. Shopping and costs still count everything.
-- Never switched during a fight. A key can be bound in the Settings (shown in the switch's tooltip), or type /prep light.
+**Manual by default**
+- Flasks and Blasted Lands buffs are now Manual when added: tracked and bought, never used by the rebuff button. Click their tracker line to use them. To remove the mark, click Manual on their line in the preset editor.
+- Your presets: a flask or Blasted Lands buff you had disabled is now enabled and Manual. Those in use do not change. A help bubble lists what changed and how to go back.
 
-**Manual consumables**
-- A consumable marked "Manual" (amber pill in the editor) is tracked and bought as usual, but the rebuff button never uses it: a click on its line in the tracker does. A hand marks it in the tracker.
+**Minimap button**
+- Right-click opens a menu: Tracker, Rebuff button, Light mode (when the active preset has Light consumables), Prepare, Settings, Hide minimap button. It no longer hides everything at once.
+- The icon greys out when the tracker or the rebuff button is hidden, and its tooltip says which.
+- The game's addon menu by the minimap has the same clicks and tooltip.
+- /prep minimap (or /prep mmb) shows or hides the minimap button.
+
+**In combat**
+- The tracker now hides in combat by default, docked or floating, for existing players too, and comes back once your buffs are read again. It stays shown while preparing. Settings: Hide in combat.
+- Raid buffs are no longer read in combat (the game does not allow it): if you keep the tracker shown, their section hides during a fight.
+
+**Weapon stones and oils**
+- A hand just done is never done twice: pressing the rebuff button quickly no longer wastes a stone or an oil. During the cast, the button waits.
+- WoWSims import: a sharpening stone and a weightstone are set to Auto, so each weapon gets the right one whatever you hold.
+- The same stone or oil listed twice is merged into one Auto line, counts added (unless their Light, Manual or disabled marks differ).
+- The tracker shows each hand clearly: MH / OH on both lines (on the icon in compact layout), one line per hand once its stone is on, the count in red when it is short for both hands.
+- Preset cost counts one stone per weapon that gets it.
+- The rebuff button's tooltip and small icon count what is really left in your bags: with one stone for two hands, the next stone of the preset shows for the other hand.
+
+**Costs and bag room**
+- Preset cost counts only the first of the consumables that do not stack (two flasks included).
+- Bag room: the same item on two lines fills its stacks together.
 
 **Rebuff order preview**
-- A small arrow at the bottom of the preset editor opens a row of icons: the preset's consumables that give a buff, in the order the rebuff button uses them, a thin line between two steps, the manual ones last behind an amber line. Each icon's tooltip gives its step and why.
-- In light mode, what the button skips is greyed in its place.
-- The rebuff order is simpler: each step whole, no more elixir slipped between two scrolls.
+- Only the stones and oils that fit the weapons you hold, redrawn when you change weapons.
+- What the button skips while you move turns pale on any preset, not only the active one.
 
-**Performance**
-- In a fight, the tracker is no longer redrawn when a group member is stunned, dies or disconnects, when the group changes or when your bags change (unless you are preparing). It catches up at the end of the fight. Out of combat, a group member's state counts only for a real death, return or disconnection.
-- Items the game loads for another addon no longer redraw the tracker, in a fight or not.
-- Your auras, casts and equipment are asked of the game for you alone, no longer for every unit in sight.
-- Less work at each redraw and at each press of the rebuff button.
-- /prep perf also times a press, the button's tooltip, the order preview and Craft or buy (when its window is open), and counts the tracker's redraws in the last fight.
+**Preparing**
+- What is left to get shows in full color; complete lines fade with a tick. The background is darker, unless you chose your own.
+- /prep stays above the tracker beside the auction house.
 
-**Tooltips**
-- The rebuff button's tooltip lists what it will use, with the buying prices and their total.
-- Consumables listed in a tooltip show their icon (preset cost, rebuff button, out of stock, not in light mode, WoWSims setup, Fill mail).
-- The preset cost shows buying prices only, and the editor's lines no longer show craft prices. They are in Craft or buy.
+**Wording**
+- Settings, menus and tooltips use the terms of other addons: "Show X", Scale, Appearance, Auto / Never / Always for activation (Never was Off). French: Manuel, Fabriquer ou acheter.
+- /prep help lists one line per command; /prep options opens the window.
+- Craft or buy: the reagent tooltip shows the hammer and coin icons, Craft / Buy, and shorter click hints.
+- Tooltips of the elements at the bottom of a window open just above them.
+- The first help bubbles darken the rest of the screen.
 
-**Editor**
-- Right-click on a line: "Add similar" adds a related consumable just under it. The menu is regrouped, without "Keep in bags": the count is on the line itself.
-
-**Chat**
-- Prepared writes much less in the chat: only failures and refusals, answers to the /prep commands that ask for something, and what shows nowhere else. The bank reminder is gone: the tracker's Prepare button now shows while the bank is open, outside the capitals too, and its tooltip says what is missing and where.
+**Fixes**
+- Many consumables (Rough stones, Jujus, low-level food, explosives...) were not offered until a higher level than they require. The level used is now the one required.

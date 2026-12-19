@@ -30,26 +30,33 @@ Coche ce que tu as essayé, note ce qui t'a surpris. Pas besoin de tout faire.
 - [ ] Il montre tes buffs avec le temps restant, ce qui manque, et combien tu en as dans tes sacs.
 - [ ] Un buff passe en orange quand il faut le rebuff.
 - [ ] Clic sur une ligne (hors combat) : utilise le consommable.
-- [ ] Réglages : position (ancré à la fiche du personnage ou flottant), taille, couleurs.
+- [ ] Réglages : position (ancré à la fiche du personnage ou flottant), échelle, couleurs.
+- [ ] En combat : le tracker se masque, puis revient à jour à la fin du combat (Réglages > Masquer en
+      combat). En préparation, il reste affiché.
+- [ ] Clic droit sur le bouton de la minicarte : un menu (tracker, bouton de rebuff, mode light,
+      Préparer, Réglages). L'icône est grisée quand le tracker ou le bouton de rebuff est masqué.
+- [ ] `/prep minimap` affiche ou masque le bouton de la minicarte, `/prep help` liste les commandes.
 
 **3. Le bouton de rebuff**
 - [ ] Chaque appui utilise le consommable suivant. Ordre attendu : parchemins / rhums,
       puis pierres et huiles d'arme, puis la nourriture, puis les élixirs pendant le repas, puis le
-      chili après le repas, et le **flacon en dernier**.
+      chili après le repas, et le **flacon en dernier** (s'il n'est pas marqué « Manuel »).
 - [ ] Dans l'éditeur, la petite flèche en bas ouvre le tiroir d'ordre : les icônes suivent l'ordre
       réel des appuis.
 - [ ] Mode light : marquer des consommables « Light » (sur leur ligne dans l'éditeur), puis cliquer
       sur la plume dans l'en-tête du tracker. Le bouton n'utilise plus que ceux-là, les autres
       passent dans une ligne « hors du mode light ».
-- [ ] Un consommable marqué « Main » : le bouton le saute, un clic sur sa ligne dans le tracker
-      l'utilise.
+- [ ] Un consommable marqué « Manuel » : le bouton le saute, un clic sur sa ligne dans le tracker
+      l'utilise. Les flacons et les buffs des Terres foudroyées le sont dès leur ajout ; un clic sur
+      « Manuel » (sur leur ligne dans l'éditeur) l'enlève.
 - [ ] En marchant : la nourriture et les pierres / huiles attendent (icône grisée « à l'arrêt »).
 - [ ] Hors instance : le premier appui demande une confirmation (protection contre les clics par
       erreur).
-- [ ] Associe-lui une touche (Réglages > Bouton de rebuff > Touche).
+- [ ] Associe-lui une touche (Réglages > Bouton de rebuff > Raccourci).
 
 **4. Les buffs de raid** (en groupe)
 - [ ] Onglet « Buffs de raid » : les buffs que ton groupe peut donner, et ce qui te manque.
+- [ ] En combat, si le tracker reste affiché : leur section disparaît, puis revient à la fin.
 - [ ] Avec des paladins : les bénédictions attendues selon leur nombre.
 
 **5. Préparer un raid** (en capitale ou banque ouverte, avec un preset actif)
