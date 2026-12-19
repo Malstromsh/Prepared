@@ -584,6 +584,7 @@ ns.AddLocale("frFR", {
 	["You write who it goes to, then click Send."] = "Le destinataire est à écrire, puis cliquer sur Envoyer.",
 	["Click: add %d to a mail"] = "Clic : en mettre %d dans un courrier",
 	["mail"] = "courrier",
+	["Bank alt: %s"] = "Reroll banque : %s",
 	["Bank alt"] = "Reroll banque",
 	["More than one mail: the next one is filled once this one is sent."] = "Plus d'un courrier : le suivant se remplit une fois celui-ci envoyé.",
 	["Bound: it cannot be mailed, only stored in the bank"] = "Lié : ne peut pas partir par courrier, seulement aller à la banque",

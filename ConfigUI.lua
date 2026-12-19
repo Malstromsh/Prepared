@@ -3286,7 +3286,12 @@ local function KeyBinder(parent, command, width, title, about)
 end
 
 -- The bank alt's choices (here, and the Mail window's cog).
+function ConfigUI.BankAltText()
+	local alt = ns.Stock.BankAlt()
+	return alt and (ns.Stock.FullName(alt) or alt) or L["By hand"]
+end
 function ConfigUI.BankAltMenu(root)
+	if root.SetScrollMode then root:SetScrollMode(300) end -- many characters
 	local function Choice(text, key)
 		root:CreateRadio(text, function() return ns.Stock.BankAlt() == key end, function()
 			ns.Stock.SetBankAlt(key)
@@ -3573,8 +3578,7 @@ function ConfigUI.RefreshSettings()
 	o.roles:SetText(ns.char.roles == nil and L["My talents"] or (#names > 0 and table.concat(names, ", ") or L["nothing"]))
 	o.showAll:SetChecked(ns.char.showAll)
 	o.minimap:SetChecked(not (ns.settings.minimap and ns.settings.minimap.hide))
-	local alt = ns.Stock.BankAlt()
-	o.bankAlt:SetText(alt and (ns.Stock.FullName(alt) or alt) or L["By hand"])
+	o.bankAlt:SetText(ConfigUI.BankAltText())
 	o.lower:SetChecked(ns.char.allLevels)
 	o.lower:SetEnabled(not ns.char.showAll) -- "Show all" includes the lower ranks
 	-- tracker

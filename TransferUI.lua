@@ -371,8 +371,9 @@ end
 
 -- The cog: the mails' default recipient, the place, the size, all the settings.
 local function CogMenu(_, root)
-	root:CreateTitle(L["Bank alt"])
-	ns.ConfigUI.BankAltMenu(root)
+	-- in a menu of its own: an account may have twenty characters
+	ns.ConfigUI.BankAltMenu(root:CreateButton(L["Bank alt: %s"]:format(ns.ConfigUI.BankAltText())))
+	root:CreateDivider()
 	root:CreateTitle(L["Placement"])
 	local pos = ns.settings.transferPos
 	local kind = Kind()

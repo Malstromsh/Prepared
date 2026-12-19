@@ -147,7 +147,9 @@ function RUN()
 	ns.ConfigUI.OpenSettings()
 	local o = ns.ConfigUI.options
 	eq(o.bankAlt.text, "By hand", "none chosen")
-	U.frame.gear:Click(); WOW.MenuClick("Mule"); WOW.Advance(0.1)
+	U.frame.gear:Click()
+	eq(WOW.MenuEntry("Mule").parent, "Bank alt: By hand", "the cog: a menu of its own, the choice in its name")
+	WOW.MenuClick("Mule"); WOW.Advance(0.1)
 	check(ns.Stock.BankAlt() == "Mule-Bite" and ns.char.bankAlt == "Mule-Bite" and o.bankAlt.text == "Mule", "chosen, for this character")
 	ShConsumsConfig:Hide()
 	ns.db.chars["Mule-Bite"].fullName = "Mule Hurlenfer"
