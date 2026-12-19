@@ -760,3 +760,112 @@ function W.Slider(parent, width, min, max, step, get, set, fmt)
 	end
 	return holder
 end
+
+-------------------------------------------------------------------------------
+-- A frame of the addon in another window (the mailbox, the bank), as its child:
+-- the game brings both to the front at a click on either, and other windows over
+-- both. (Which one is in front does not show in GetFrameLevel: it cannot be
+-- followed.) frame.overWindow marks them.
+-------------------------------------------------------------------------------
+local OVER_WINDOW, TOP_LEVEL = 10, 9900 -- the game's highest is 10000
+-- The highest level in a window: its border, portrait, title and close button
+-- are some 500 over the window itself on the modern client. Read again when the
+-- window's level changes, and every second (a tab, a panel shown).
+local tops = setmetatable({}, { __mode = "k" })
+local function TopLevel(window)
+	local level, now, top = tonumber(window:GetFrameLevel()) or 1, GetTime(), tops[window]
+	if top and top.level == level and now - top.at < 1 then return top.highest end
+	local highest, strata = level, window:GetFrameStrata()
+	local function Visit(...)
+		for i = 1, select("#", ...) do
+			local child = select(i, ...)
+			if not rawget(child, "overWindow") and not (child.IsForbidden and child:IsForbidden() == true) and child:IsShown() then
+				if child:GetFrameStrata() == strata then highest = math.max(highest, tonumber(child:GetFrameLevel()) or 1) end
+				Visit(child:GetChildren())
+			end
+		end
+	end
+	Visit(window:GetChildren())
+	tops[window] = { level = level, at = now, highest = highest }
+	return highest
+end
+
+-- The highest of what the window holds; window nil: its own level again.
+function W.SyncOver(f, window)
+	if window then
+		f.ownLevel = f.ownLevel or tonumber(f:GetFrameLevel()) or 1
+		local want = math.min(TopLevel(window) + OVER_WINDOW, TOP_LEVEL)
+		if f:GetFrameLevel() ~= want then f:SetFrameLevel(want) end
+	elseif f.ownLevel then
+		f:SetFrameLevel(f.ownLevel)
+		f.ownLevel = nil
+	end
+end
+
+-- The scale that keeps a frame at its own size in a window (nil: UIParent).
+function W.ScaleIn(window, own)
+	if not window then return own end
+	return own * (tonumber(UIParent:GetEffectiveScale()) or 1) / (tonumber(window:GetEffectiveScale()) or 1)
+end
+
+-------------------------------------------------------------------------------
+-- The shell of a window that sits beside one of the game's (Craft or buy, the
+-- bank and the mail): its backdrop, its title as the tracker's (an icon, a name,
+-- a line under it), a close button, a cog. Drawn by its owner, with
+-- TrackerUI.PaintLike for its colors.
+-------------------------------------------------------------------------------
+-- menu: the cog's. dragged(f): once dropped. pad: its inner margin.
+function W.SideWindow(name, width, pad, menu, dragged)
+	local f = CreateFrame("Frame", name, UIParent, "BackdropTemplate")
+	ns.Skin.Track("frame", f)
+	if f.SetBackdrop then
+		f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+			edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+	end
+	f:SetSize(width, 100)
+	f:SetFrameStrata("MEDIUM")
+	f:SetClampedToScreen(true)
+	f:SetMovable(true)
+	f:EnableMouse(true)
+	f:RegisterForDrag("LeftButton")
+	f:SetScript("OnDragStart", f.StartMoving)
+	f:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		dragged(self)
+	end)
+	local function Text(template)
+		local t = W.Text(f, template)
+		t:SetJustifyH("LEFT")
+		if t.SetWordWrap then t:SetWordWrap(false) end
+		return t
+	end
+	f.titleIcon = f:CreateTexture(nil, "ARTWORK")
+	f.titleIcon:SetSize(14, 14)
+	f.titleIcon:SetPoint("TOPLEFT", pad, -pad + 1)
+	f.titleIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	f.name = Text("GameFontNormal")
+	f.name:SetPoint("TOPLEFT", pad + 18, -pad)
+	f.name:SetPoint("RIGHT", f, "RIGHT", -46, 0)
+	f.sub = Text("GameFontDisableSmall")
+	f.sub:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -2)
+	f.sub:SetPoint("RIGHT", f, "RIGHT", -pad, 0)
+	f.titleDesc = f.sub
+	-- closed by itself (the game's way is refused in combat)
+	f.close = ns.Skin.Track("close", CreateFrame("Button", nil, f, "UIPanelCloseButton"))
+	f.close:SetSize(20, 20)
+	f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2)
+	f.close:SetScript("OnClick", function() f:Hide() end)
+	f.CloseButton = f.close
+	f.gear = CreateFrame("Button", nil, f)
+	f.gear:SetSize(14, 14)
+	f.gear:SetPoint("RIGHT", f.close, "LEFT", -2, 0)
+	f.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
+	f.gear:SetScript("OnClick", function(self) W.OpenMenu(self, menu) end)
+	f.gear:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(ns.L["Settings"])
+		GameTooltip:Show()
+	end)
+	f.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	return f
+end

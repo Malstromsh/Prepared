@@ -333,6 +333,7 @@ function TrackerUI.Create()
 	if TrackerUI.frame then return TrackerUI.frame end
 	local f = CreateFrame("Frame", "ShConsumsTracker", UIParent, "BackdropTemplate")
 	TrackerUI.frame = f
+	f.overWindow = true -- W.SyncOver
 	BuildFrame(f)
 	TrackerUI.rows = f.rows
 	f:SetFrameStrata("MEDIUM")
@@ -690,51 +691,15 @@ end
 -- brings both to the front at a click on either, and the bags over both. (Which
 -- window is in front does not show in GetFrameLevel: it cannot be followed.)
 -- Among what the window holds, it is the highest.
-local OVER_WINDOW, TOP_LEVEL = 10, 9900 -- the game's highest is 10000
--- The highest level in a window: its border, portrait, title and close button
--- are some 500 over the window itself on the modern client. Read again when the
--- window's level changes, and every second (a tab, a panel shown).
-local top = {}
 -- The window the tracker is in, or nil.
 function TrackerUI.InWindow()
 	local dock = TrackerUI.docked
 	if dock and TrackerUI.DockKind(dock) ~= "auction" then return dock end
 end
 -- Its size stays its own there, whatever the window's scale.
-local function Scale()
-	local window, own = TrackerUI.InWindow(), ns.Look().scale or 1
-	if not window then return own end
-	return own * (tonumber(UIParent:GetEffectiveScale()) or 1) / (tonumber(window:GetEffectiveScale()) or 1)
-end
-local function TopLevel(window)
-	local level, now = tonumber(window:GetFrameLevel()) or 1, GetTime()
-	if top.window == window and top.level == level and now - top.at < 1 then return top.highest end
-	local highest, strata = level, window:GetFrameStrata()
-	local function Visit(...)
-		for i = 1, select("#", ...) do
-			local child = select(i, ...)
-			if child ~= TrackerUI.frame and not (child.IsForbidden and child:IsForbidden() == true) and child:IsShown() then
-				if child:GetFrameStrata() == strata then highest = math.max(highest, tonumber(child:GetFrameLevel()) or 1) end
-				Visit(child:GetChildren())
-			end
-		end
-	end
-	Visit(window:GetChildren())
-	top.window, top.level, top.at, top.highest = window, level, now, highest
-	return highest
-end
+local function Scale() return W.ScaleIn(TrackerUI.InWindow(), ns.Look().scale or 1) end
 function TrackerUI.SyncLevel()
-	local f = TrackerUI.frame
-	if not f or ns.InCombat() then return end
-	local window = TrackerUI.InWindow()
-	if window then
-		TrackerUI.ownLevel = TrackerUI.ownLevel or tonumber(f:GetFrameLevel()) or 1
-		local want = math.min(TopLevel(window) + OVER_WINDOW, TOP_LEVEL)
-		if f:GetFrameLevel() ~= want then f:SetFrameLevel(want) end
-	elseif TrackerUI.ownLevel then
-		f:SetFrameLevel(TrackerUI.ownLevel)
-		TrackerUI.ownLevel = nil
-	end
+	if TrackerUI.frame and not ns.InCombat() then W.SyncOver(TrackerUI.frame, TrackerUI.InWindow()) end
 end
 
 function TrackerUI.SyncStrata()
@@ -762,37 +727,12 @@ function TrackerUI.SyncStrata()
 	SyncConfig((dock or storage) and f:IsShown() and (high or usual) or nil)
 end
 
--- How far the bank's tabs stick out of its window's right edge, on the screen:
--- what starts about there and goes a little past it. 0 without any.
-local TAB_START, TAB_MOST = 12, 120
-local function BankTabsWidth(window)
-	local scale = tonumber(window:GetEffectiveScale()) or 1
-	local edge, most = tonumber(window:GetRight()), 0
-	if not edge then return 0 end
-	edge = edge * scale
-	local function Visit(...)
-		for i = 1, select("#", ...) do
-			local child = select(i, ...)
-			if child ~= TrackerUI.frame and not (child.IsForbidden and child:IsForbidden() == true) and child:IsShown() then
-				local s = tonumber(child:GetEffectiveScale()) or 1
-				local left, right = tonumber(child:GetLeft()), tonumber(child:GetRight())
-				if left and right and left * s >= edge - TAB_START * scale and right * s <= edge + TAB_MOST * scale then
-					most = math.max(most, right * s - edge)
-				end
-				Visit(child:GetChildren())
-			end
-		end
-	end
-	Visit(window:GetChildren())
-	return math.floor(most + 0.5)
-end
-
 -- Beside the game's bank (not another addon's) at its default place: past the tabs, which may come a little
 -- after the window (Redraw places it again then).
 local function DockShift()
 	local window = TrackerUI.InWindow()
 	if not window or window ~= rawget(_G, "BankFrame") or (ns.settings.dockOffsets or {}).bank then return 0 end
-	local ok, width = pcall(BankTabsWidth, window)
+	local ok, width = pcall(ns.TransferUI.BankTabsWidth, window)
 	return ok and width or 0
 end
 

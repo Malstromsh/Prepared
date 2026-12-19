@@ -604,62 +604,17 @@ local function WayButton(f)
 end
 
 local function Create()
-	local f = CreateFrame("Frame", "PreparedCraftOrBuy", UIParent, "BackdropTemplate")
-	CraftUI.frame = f
-	ns.Skin.Track("frame", f)
-	if f.SetBackdrop then
-		f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-			edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-	end
-	f:SetSize(FREE_W, 100)
 	-- with the tracker, under the game's own windows; higher while preparing
-	-- at the auction house (TrackerUI.SyncStrata)
-	f:SetFrameStrata("MEDIUM")
-	f:SetClampedToScreen(true)
-	f:SetMovable(true)
-	f:EnableMouse(true)
-	f:RegisterForDrag("LeftButton")
-	f:SetScript("OnDragStart", f.StartMoving)
-	-- dragged: it stays where it is put, from now on (Placement in its menu)
-	f:SetScript("OnDragStop", function(self)
-		self:StopMovingOrSizing()
+	-- at the auction house (TrackerUI.SyncStrata). Dragged: it stays where it is
+	-- put, from now on (Placement in its menu). Its title: the consumable's icon
+	-- and name; under it the addon, the feature, how fresh the prices are.
+	local f = W.SideWindow("PreparedCraftOrBuy", FREE_W, PAD, function(...) return CraftUI.Menu(...) end, function(self)
 		ns.settings.craftPos = { self:GetLeft(), self:GetTop() }
 		CraftUI.Place()
 		if ns.ConfigUI.RefreshSettings then ns.ConfigUI.RefreshSettings() end
 	end)
+	CraftUI.frame = f
 	table.insert(UISpecialFrames, "PreparedCraftOrBuy")
-
-	-- the title, as the tracker's: the consumable's icon and name; under
-	-- it the addon, the feature, how fresh the prices are
-	f.titleIcon = f:CreateTexture(nil, "ARTWORK")
-	f.titleIcon:SetSize(14, 14)
-	f.titleIcon:SetPoint("TOPLEFT", PAD, -PAD + 1)
-	f.titleIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-	f.name = Text(f, "GameFontNormal")
-	f.name:SetPoint("TOPLEFT", PAD + 18, -PAD)
-	f.name:SetPoint("RIGHT", f, "RIGHT", -46, 0)
-	f.sub = Text(f, "GameFontDisableSmall")
-	f.sub:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -2)
-	f.sub:SetPoint("RIGHT", f, "RIGHT", -PAD, 0)
-	f.titleDesc = f.sub
-	-- closed by itself (the game's way is refused in combat)
-	f.close = ns.Skin.Track("close", CreateFrame("Button", nil, f, "UIPanelCloseButton"))
-	f.close:SetSize(20, 20)
-	f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2)
-	f.close:SetScript("OnClick", function() f:Hide() end)
-	f.CloseButton = f.close
-	-- its settings, at hand at the auction house: size, position
-	f.gear = CreateFrame("Button", nil, f)
-	f.gear:SetSize(14, 14)
-	f.gear:SetPoint("RIGHT", f.close, "LEFT", -2, 0)
-	f.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
-	f.gear:SetScript("OnClick", function(self) W.OpenMenu(self, CraftUI.Menu) end)
-	f.gear:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(L["Settings"])
-		GameTooltip:Show()
-	end)
-	f.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 	-- one of it: bought, crafted (a click chooses); what you can make
 	f.each = Text(f)

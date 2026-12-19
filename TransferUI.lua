@@ -69,6 +69,31 @@ function TransferUI.Window(kind)
 	return found and Follow(found)
 end
 
+-- How far the bank's tabs stick out of its window's right edge, on the screen:
+-- what starts about there and goes a little past it. 0 without any.
+local TAB_START, TAB_MOST = 12, 120
+function TransferUI.BankTabsWidth(window)
+	local scale = tonumber(window:GetEffectiveScale()) or 1
+	local edge, most = tonumber(window:GetRight()), 0
+	if not edge then return 0 end
+	edge = edge * scale
+	local function Visit(...)
+		for i = 1, select("#", ...) do
+			local child = select(i, ...)
+			if not child.overWindow and not (child.IsForbidden and child:IsForbidden() == true) and child:IsShown() then
+				local s = tonumber(child:GetEffectiveScale()) or 1
+				local left, right = tonumber(child:GetLeft()), tonumber(child:GetRight())
+				if left and right and left * s >= edge - TAB_START * scale and right * s <= edge + TAB_MOST * scale then
+					most = math.max(most, right * s - edge)
+				end
+				Visit(child:GetChildren())
+			end
+		end
+	end
+	Visit(window:GetChildren())
+	return math.floor(most + 0.5)
+end
+
 -- The recipient and the subject of the mail being filled, in the window that
 -- sends it: the game's and, when it is in use, Kerzo Postal Suite's own, which
 -- sends from its own boxes. Opened empty when it is not yet (before anything is

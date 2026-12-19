@@ -172,7 +172,7 @@ function RUN()
 	eq(t:GetFrameStrata(), "HIGH", "a higher mailbox (another addon's): with it")
 	-- in its window: the game brings both to the front, the bags over both
 	local function Frame() t.scripts.OnUpdate(t, 0.01) end
-	local own = ns.TrackerUI.ownLevel
+	local own = t.ownLevel
 	check(t:GetParent() == MailFrame, "the mailbox's child")
 	check(not ns.RowClicks.frame:IsShown(), "no button over the lines: they would stay behind")
 	MailFrame:SetFrameLevel(5); Frame()
