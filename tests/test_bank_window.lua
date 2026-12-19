@@ -125,6 +125,9 @@ function RUN()
 	f.scripts.OnDragStop(f)
 	check(f.point[2] == UIParent and f.point[4] == 300 and ns.settings.transferPos.bank, "where it is put")
 	f.gear:Click()
+	local order = {}
+	for _, e in ipairs(WOW.lastMenu.entries) do if e.kind == "title" or e.kind == "divider" or e.text == "Settings" then order[#order + 1] = e.text or "-" end end
+	eq(table.concat(order, ", "), "Settings, -, Placement, Mail, Scale", "the cog: in the tracker's order")
 	check(WOW.MenuEntry("By hand") and WOW.MenuEntry("Where I drag it").isSelected(), "the cog: the bank alt, the place")
 	WOW.MenuClick("Beside its window"); check(f.point[2] == BankFrame, "beside it again")
 	Visit(false)

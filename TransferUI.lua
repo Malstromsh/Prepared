@@ -376,8 +376,8 @@ end
 
 -- The cog: the mails' default recipient, the place, the size, all the settings.
 local function CogMenu(_, root)
-	-- in a menu of its own: an account may have twenty characters
-	ns.ConfigUI.BankAltMenu(root:CreateButton(L["Bank alt: %s"]:format(ns.ConfigUI.BankAltText())))
+	-- in the tracker's cog's order: the settings first, the place, its own, the size
+	root:CreateButton(L["Settings"], function() ns.ConfigUI.OpenSettings() end)
 	root:CreateDivider()
 	root:CreateTitle(L["Placement"])
 	local pos = ns.settings.transferPos
@@ -389,13 +389,14 @@ local function CogMenu(_, root)
 	root:CreateRadio(L["Where I drag it"], function() return pos ~= nil and pos[kind] ~= nil end, function()
 		TransferUI.KeepPlace()
 	end)
+	root:CreateTitle(L["Mail"])
+	-- in a menu of its own: an account may have twenty characters
+	ns.ConfigUI.BankAltMenu(root:CreateButton(L["Bank alt: %s"]:format(ns.ConfigUI.BankAltText())))
 	root:CreateTitle(L["Scale"])
 	W.SizeRadios(root, function() return ns.settings.transferScale or 1 end, function(v)
 		ns.settings.transferScale = math.abs(v - 1) > 0.001 and v or nil
 		TransferUI.Update()
 	end)
-	root:CreateDivider()
-	root:CreateButton(L["Settings"], function() ns.ConfigUI.OpenSettings() end)
 end
 
 -- Every preset of the character; first, the one prepared for another one.
