@@ -183,7 +183,7 @@ function RUN()
 	-- the mail to another character: the same place
 	ns.db.chars["Mule-Bite"] = { faction = ns.char.faction, realm = "Bite", name = "Mule", class = "DRUID", classID = 11, bags = {}, bank = {}, mail = {} }
 	local plan = ns.MailPrep.Plan
-	ns.MailPrep.Plan = function() return { { id = MONGOOSE, n = 1 } }, 0, p end
+	ns.MailPrep.Plan = function() return { { id = MONGOOSE, n = 1 } }, "Mule-Bite", 0 end
 	P.SetPreparing(p.id, "Mule-Bite")
 	ns.Stock.mailOpen = true
 	T.Refresh()

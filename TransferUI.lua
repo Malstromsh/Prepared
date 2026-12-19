@@ -95,9 +95,12 @@ end
 -------------------------------------------------------------------------------
 -- The surplus of the bags that can leave them where the character is: to the
 -- open bank, or by the open mailbox.
+local function Choice() return (ns.Transfer.ModeChoice()) end
 function TransferUI.ExtraHere()
-	if ns.Stock.bankOpen then return ns.Transfer.ExtraItems() end
-	if ns.Stock.mailOpen then return ns.Transfer.Mailable(ns.Transfer.ExtraItems()) end
+	local choice = Choice()
+	if not choice then return {} end
+	if ns.Stock.bankOpen then return ns.Transfer.ExtraItems(choice) end
+	if ns.Stock.mailOpen then return ns.Transfer.Mailable(ns.Transfer.ExtraItems(choice)) end
 	return {}
 end
 
@@ -113,10 +116,10 @@ end
 -- At the mailbox, the surplus too: the line says how many, the click accepts it.
 function TransferUI.RowClick(d)
 	local from = TransferUI.Takes(d)
-	if from == "bank" then ns.Transfer.TakeFromBank(d.id)
-	elseif from == "mail" then ns.Transfer.TakeFromMail(d.id)
-	elseif from == "store" then ns.Transfer.Store(d.id)
-	elseif from == "fill" then ns.MailPrep.Fill(nil, d.id) end
+	if from == "bank" then ns.Transfer.TakeFromBank(Choice(), d.id)
+	elseif from == "mail" then ns.Transfer.TakeFromMail(Choice(), d.id)
+	elseif from == "store" then ns.Transfer.Store(Choice(), false, d.id)
+	elseif from == "fill" then ns.MailPrep.Fill(Choice(), false, d.id) end
 end
 
 local GREEN, RED = { 0.4, 0.87, 0.4 }, { 1, 0.25, 0.25 }
@@ -127,7 +130,7 @@ function TransferUI.RowLines(d)
 	local lines, from = {}, TransferUI.Takes(d)
 	local function Add(text, color) lines[#lines + 1] = { text, color[1], color[2], color[3] } end
 	if from == "store" then
-		local moves, missing = ns.Transfer.PlanStore(d.id)
+		local moves, missing = ns.Transfer.PlanStore(Choice(), false, d.id)
 		if #moves > 0 then Add(L["Click: store %d in the bank"]:format(d.extra), GREEN) end
 		if missing > 0 then Add(L["Not everything fits in the bank: %d more free slot(s) needed."]:format(missing), { 1, 0.6, 0.2 }) end
 	elseif from == "fill" then
@@ -135,9 +138,9 @@ function TransferUI.RowLines(d)
 		Add(alt and L["Click: fill a mail to %s with %d"]:format(ns.Stock.FullName(alt) or alt, d.extra) or L["Click: add %d to a mail"]:format(d.extra), GREEN)
 	elseif from then
 		local n, missing, _ = d.bank, nil, nil
-		if from == "bank" then _, missing = ns.Transfer.PlanBank(d.id)
+		if from == "bank" then _, missing = ns.Transfer.PlanBank(Choice(), d.id)
 		else
-			_, missing = ns.Transfer.PlanMail(d.id)
+			_, missing = ns.Transfer.PlanMail(Choice(), d.id)
 			n = ns.Transfer.MailTotal(d.id, d.mail)
 		end
 		if n == 0 then Add(L["Cash on delivery: to take by hand."], { 1, 0.6, 0.2 })
@@ -170,21 +173,21 @@ end
 -- (its tooltip has the whole text as its title).
 local ACTIONS = {
 	takeBank = { label = function() return L["Take from bank"], L["Take"] end,
-		click = function() ns.Transfer.TakeFromBank() end,
+		click = function() ns.Transfer.TakeFromBank(Choice()) end,
 		tip = function()
-			local _, missing, items = ns.Transfer.PlanBank()
+			local _, missing, items = ns.Transfer.PlanBank(Choice())
 			Line(L["What the preset lacks, to the exact count:"], { 1, 1, 1 })
 			Items(items)
 			NoRoom(missing)
 		end },
 	takeMail = { label = function()
-			local extra = select(4, ns.Transfer.PlanMail())
+			local extra = select(4, ns.Transfer.PlanMail(Choice()))
 			if extra == 0 then return L["Take from mail"], L["Take"] end
 			return L["Take from mail (+%d extra)"]:format(extra), L["Mail (+%d)"]:format(extra)
 		end,
-		click = function() ns.Transfer.TakeFromMail() end,
+		click = function() ns.Transfer.TakeFromMail(Choice()) end,
 		tip = function()
-			local list, missing, extras = ns.Transfer.PlanMail()
+			local list, missing, extras = ns.Transfer.PlanMail(Choice())
 			Line(L["What the preset lacks, the attachments taken:"], { 1, 1, 1 })
 			Items(list)
 			for _, item in ipairs(extras) do
@@ -197,9 +200,9 @@ local ACTIONS = {
 -- Store, Store soulbound, Store extra: the same, with their own words.
 local function StoreAction(label, text, bound)
 	return { label = label,
-		click = function() ns.Transfer.Store(nil, bound) end,
+		click = function() ns.Transfer.Store(Choice(), select(2, ns.Transfer.ModeChoice()), nil, bound) end,
 		tip = function()
-			local _, missing, items = ns.Transfer.PlanStore(nil, bound)
+			local _, missing, items = ns.Transfer.PlanStore(Choice(), select(2, ns.Transfer.ModeChoice()), nil, bound)
 			Line(text, { 1, 1, 1 })
 			Items(items)
 			if missing > 0 then Line(L["Not everything fits in the bank: %d more free slot(s) needed."]:format(missing), ORANGE) end
@@ -213,10 +216,9 @@ ACTIONS.storeExtra = StoreAction(function() return L["Store extra"], L["Extra"] 
 -- Fill mail, putting away or for the surplus: what goes in it, and to whom.
 local function FillAction(short, text)
 	return { label = function() return L["Fill mail"], short end,
-		click = function() ns.MailPrep.Fill() end,
+		click = function() ns.MailPrep.Fill(ns.Transfer.ModeChoice()) end,
 		tip = function()
-			local items, _, _, key = ns.MailPrep.PlanAway()
-			if not items then return end
+			local items, key = ns.MailPrep.Plan(ns.Transfer.ModeChoice())
 			Line(text, { 1, 1, 1 })
 			Items(items)
 			if key then Line(L["To %s, your bank alt. You check, then click Send."]:format(ns.Stock.FullName(key) or key), { 1, 1, 1 })
@@ -238,16 +240,16 @@ function TransferUI.Actions()
 	if ns.Presets.PuttingAway() then
 		if ns.Stock.bankOpen then
 			-- some soulbound, some not: a button for the first alone too
-			local all, bound = #(select(3, ns.Transfer.PlanStore())), #(select(3, ns.Transfer.PlanStore(nil, true)))
+			local all, bound = #(select(3, ns.Transfer.PlanStore(Choice(), true))), #(select(3, ns.Transfer.PlanStore(Choice(), true, nil, true)))
 			Add("store", all > 0)
 			Add("storeBound", bound > 0 and bound < all)
-		elseif ns.Stock.mailOpen then Add("fill", #(ns.MailPrep.PlanAway()) > 0) end
+		elseif ns.Stock.mailOpen then Add("fill", #(ns.MailPrep.Plan(Choice(), true)) > 0) end
 	elseif ns.Presets.Preparing() then
 		if ns.Stock.bankOpen then
-			Add("takeBank", #(ns.Transfer.PlanBank()) > 0)
+			Add("takeBank", #(ns.Transfer.PlanBank(Choice())) > 0)
 			Add("storeExtra", #TransferUI.ExtraHere() > 0)
 		elseif ns.Stock.mailOpen then
-			Add("takeMail", #(ns.Transfer.PlanMail()) > 0)
+			Add("takeMail", #(ns.Transfer.PlanMail(Choice())) > 0)
 			Add("fillExtra", #TransferUI.ExtraHere() > 0)
 		end
 	end

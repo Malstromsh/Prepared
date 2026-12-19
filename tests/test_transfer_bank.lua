@@ -13,6 +13,7 @@ end
 function RUN()
 	login()
 	local ns = ShConsums
+	local function Choice() return (ns.Transfer.ModeChoice()) end
 	local P, T, S = ns.Presets, ns.Transfer, WOW.slots
 	local p = P.New("Raid")
 	P.AddItem(p, MONGOOSE).want = 25
@@ -23,14 +24,11 @@ function RUN()
 		Fill(0); Fill(1); Fill(BANK); Fill(5)
 		WOW.moves = 0
 	end
-	local function Take(id) T.TakeFromBank(id); WOW.Advance(10) end
+	local function Take(id) T.TakeFromBank(Choice(), id); WOW.Advance(10) end
 
 	-- 7 in an incomplete stack, 18 to take: no slot needed for 13 of them
 	Fill(0, { MONGOOSE, 7 }); Fill(BANK, { MONGOOSE, 20 }, { MONGOOSE, 20 }, { TITANS, 5 })
 	WOW.Bank(true)
-	eq(#T.BankItems(), 0, "not preparing: nothing to take")
-	T.TakeFromBank(); WOW.Advance(5)
-	eq(WOW.moves, 0, "not preparing: nothing moves")
 	P.SetPreparing(p.id); WOW.Advance(1)
 	Take()
 	eq(WOW.Have(MONGOOSE), 25, "the exact count of Mongoose")
@@ -54,7 +52,7 @@ function RUN()
 	for i = 1, 4 do S[0][i] = { 99, 1 }; S[1][i] = { 99, 1 } end
 	S[1][4] = nil
 	WOW.Advance(1)
-	local _, missing = T.PlanBank()
+	local _, missing = T.PlanBank(Choice())
 	eq(missing, 2, "3 slots needed, one free")
 	Take()
 	eq(WOW.moves, 0, "nothing moved")
@@ -68,7 +66,7 @@ function RUN()
 	for i = 1, 4 do S[0][i] = { 99, 1 } end
 	WOW.families[1] = 32
 	WOW.Advance(1)
-	eq(select(2, T.PlanBank()), 1, "its free slots do not count")
+	eq(select(2, T.PlanBank(Choice())), 1, "its free slots do not count")
 	WOW.families[1] = nil
 
 	-- the line of the tracker: its tooltip, its click
@@ -97,9 +95,9 @@ function RUN()
 
 	-- a locked stack: waited for
 	Reset(); Fill(BANK, { TITANS, 2, locked = true }); WOW.Advance(1)
-	T.TakeFromBank(); WOW.Advance(1)
+	T.TakeFromBank(Choice()); WOW.Advance(1)
 	eq(WOW.moves, 0, "locked: waits")
-	T.TakeFromBank(); check(T.Busy(), "a second click: ignored")
+	T.TakeFromBank(Choice()); check(T.Busy(), "a second click: ignored")
 	S[BANK][1].locked = nil; WOW.Advance(2)
 	eq(WOW.Have(TITANS), 2, "then taken")
 	-- locked for good, then a move that never lands: said, and over
@@ -113,7 +111,7 @@ function RUN()
 
 	-- the bags fill during it: stops
 	Reset(); Fill(BANK, { MONGOOSE, 20 }, { MONGOOSE, 5 }, { TITANS, 2 }); WOW.Advance(1); WOW.chat = {}
-	T.TakeFromBank()
+	T.TakeFromBank(Choice())
 	for bag = 0, 1 do for i = 1, 4 do S[bag][i] = S[bag][i] or { 99, 1 } end end
 	WOW.Advance(10)
 	check(chatContains("did not move") and not T.Busy() and not WOW.cursor, "no room any more: stops and says so")
@@ -125,10 +123,10 @@ function RUN()
 	check(WOW.moves == 0 and WOW.cursor, "the player's item stays on the cursor")
 	WOW.cursor = nil
 	WOW.state.combat = true; Take(); eq(WOW.moves, 0, "nothing in combat"); WOW.state.combat = false
-	T.TakeFromBank(); WOW.state.combat = true; WOW.Advance(10)
+	T.TakeFromBank(Choice()); WOW.state.combat = true; WOW.Advance(10)
 	eq(WOW.moves, 1, "a fight starts: stops there")
 	WOW.state.combat = false
-	T.TakeFromBank(); WOW.Bank(false); WOW.Advance(10)
+	T.TakeFromBank(Choice()); WOW.Bank(false); WOW.Advance(10)
 	eq(WOW.moves, 2, "the bank closed: stops there")
 	eq(#WOW.chat, 0, "neither says anything")
 
@@ -147,17 +145,17 @@ function RUN()
 	Take()
 	eq(WOW.Have(CACHE) .. "/" .. WOW.Have(TITANS), "0/2", "no Juju: the Cache stays")
 	P.AddItem(p, POWER).want = 5; P.Changed()
-	eq(#T.BankItems(), 1, "a Juju: the Cache alone left to take")
+	eq(#T.BankItems(Choice()), 1, "a Juju: the Cache alone left to take")
 	WOW.Advance(1)
 	check(ShConsumsTracker.moveBtns[1]:IsShown(), "the button for it alone")
 	for bag = 0, 1 do for i = 1, 4 do S[bag][i] = S[bag][i] or { 99, 1 } end end
-	eq(select(2, T.PlanBank()), 1, "its slot counted")
+	eq(select(2, T.PlanBank(Choice())), 1, "its slot counted")
 	S[1][4] = nil; Take()
 	eq(WOW.Have(CACHE), 1, "taken")
-	eq(#T.BankItems(), 0, "in the bags: nothing more")
+	eq(#T.BankItems(Choice()), 0, "in the bags: nothing more")
 	S[BANK][1] = { CACHE, 1 }; S[1][4] = nil; WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
 	P.SetPreparing(p.id, "Mule-Bite"); WOW.Advance(1)
-	for _, item in ipairs(T.BankItems()) do check(item.id ~= CACHE, "not for another character") end
+	for _, item in ipairs(T.BankItems(Choice())) do check(item.id ~= CACHE, "not for another character") end
 	P.RemoveItem(p, 3)
 
 	-- the source open comes first

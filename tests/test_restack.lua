@@ -12,6 +12,7 @@ end
 function RUN()
 	login()
 	local ns = ShConsums
+	local function Choice() return (ns.Transfer.ModeChoice()) end
 	local P, T, S = ns.Presets, ns.Transfer, WOW.slots
 	local p = P.New("Raid")
 	P.AddItem(p, MONGOOSE).want = 25
@@ -36,10 +37,10 @@ function RUN()
 	-- the mailbox
 	WOW.Mail(true)
 	Set({ { MONGOOSE, 15 } }, nil, { { { MONGOOSE, 10 } } })
-	T.TakeFromMail(); WOW.Advance(10)
+	T.TakeFromMail(Choice()); WOW.Advance(10)
 	eq(Stacks(MONGOOSE), "20+5", "15 and 10 from the mail")
 	Set({ { MONGOOSE, 8 }, { MONGOOSE, 5 } }, nil, { { { MONGOOSE, 4 } }, { { MONGOOSE, 8 } } })
-	T.TakeFromMail(MONGOOSE); WOW.Advance(10)
+	T.TakeFromMail(Choice(), MONGOOSE); WOW.Advance(10)
 	eq(Stacks(MONGOOSE), "20+5", "four stacks, a line's click")
 	check(not WOW.cursor and not T.Busy() and #WOW.chat == 0, "over")
 
@@ -47,18 +48,18 @@ function RUN()
 	local bags = Full(6); bags[7] = { MONGOOSE, 1 }
 	Set(bags, nil, { { { MONGOOSE, 8 } }, { { MONGOOSE, 8 } }, { { MONGOOSE, 3 } } })
 	p.items[1].want = 20; P.Changed()
-	eq(select(2, T.PlanMail()), 0, "enough with one free slot")
-	T.TakeFromMail(); WOW.Advance(20)
+	eq(select(2, T.PlanMail(Choice())), 0, "enough with one free slot")
+	T.TakeFromMail(Choice()); WOW.Advance(20)
 	eq(Stacks(MONGOOSE), "20", "all in one stack")
 	-- none free, nothing to regroup: refused
 	bags = Full(7); bags[8] = { MONGOOSE, 12 }
 	Set(bags, nil, { { { MONGOOSE, 8 } } })
-	T.TakeFromMail(); WOW.Advance(5)
+	T.TakeFromMail(Choice()); WOW.Advance(5)
 	check(WOW.taken == 0 and chatContains("1 more free slot"), "no slot to land in: refused")
 	-- none free, two stacks to regroup: that frees one
 	bags = Full(6); bags[7], bags[8] = { MONGOOSE, 6 }, { MONGOOSE, 6 }
 	Set(bags, nil, { { { MONGOOSE, 8 } } })
-	T.TakeFromMail(); WOW.Advance(10)
+	T.TakeFromMail(Choice()); WOW.Advance(10)
 	eq(Stacks(MONGOOSE), "20", "regrouped first, then taken")
 	WOW.Mail(false)
 
@@ -67,26 +68,26 @@ function RUN()
 	WOW.Bank(true)
 	bags = Full(5); bags[6], bags[7], bags[8] = { MONGOOSE, 8 }, { MONGOOSE, 4 }, { MONGOOSE, 3 }
 	Set(bags, { { MONGOOSE, 10 }, { TITANS, 5 } })
-	eq(select(2, T.PlanBank()), 0, "three stacks in one: room for the rest")
-	T.TakeFromBank(); WOW.Advance(20)
+	eq(select(2, T.PlanBank(Choice())), 0, "three stacks in one: room for the rest")
+	T.TakeFromBank(Choice()); WOW.Advance(20)
 	eq(Stacks(MONGOOSE) .. "/" .. Stacks(TITANS), "20+5/2", "taken, regrouped")
 	-- other items left alone
 	Set({ { MONGOOSE, 8 }, { MONGOOSE, 8 }, { TITANS, 1 }, { TITANS, 1 } }, { { MONGOOSE, 9 } })
-	T.TakeFromBank(); WOW.Advance(10)
+	T.TakeFromBank(Choice()); WOW.Advance(10)
 	eq(Stacks(MONGOOSE) .. "/" .. Stacks(TITANS), "20+5/1+1", "only the items moved")
 
 	-- an equivalent item: in stacks of its own
 	local same = ns.Catalog.Equivalents
 	ns.Catalog.Equivalents = function(id) if id == MONGOOSE or id == TWIN then return { MONGOOSE, TWIN } end return same(id) end
 	Set({ { MONGOOSE, 5 }, { MONGOOSE, 5 }, { TWIN, 4 }, { TWIN, 4 } }, { { TWIN, 7 } })
-	T.TakeFromBank(); WOW.Advance(10)
+	T.TakeFromBank(Choice()); WOW.Advance(10)
 	eq(Stacks(MONGOOSE) .. "/" .. Stacks(TWIN), "10/15", "never mixed")
 	ns.Catalog.Equivalents = same
 
 	-- a locked stack is not touched; a fight stops it
 	Set({ { MONGOOSE, 5, locked = true }, { MONGOOSE, 5 }, { MONGOOSE, 5 } }, { { MONGOOSE, 10 } })
 	S[0][4] = { 99, 1 }
-	T.TakeFromBank(); WOW.Advance(0.2)
+	T.TakeFromBank(Choice()); WOW.Advance(0.2)
 	eq(S[0][1][2], 5, "the locked one waits")
 	WOW.state.combat = true; WOW.Advance(5); WOW.state.combat = false
 	check(not T.Busy() and #WOW.chat == 0, "a fight: stops, nothing said")

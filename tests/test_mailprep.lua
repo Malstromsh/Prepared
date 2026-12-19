@@ -108,7 +108,7 @@ function RUN()
 	-- refused by the game, so not filled
 	local realm = GetRealmName
 	GetRealmName = function() return "" end
-	ns.MailPrep.Fill()
+	ns.MailPrep.Fill({ p = raid, forKey = "Garrosh-Bite" })
 	check(chatContains("full name is not known yet") and next(WOW.sendMail) == nil, "no full name yet: nothing filled")
 	ns.db.chars["Garrosh-Bite"].fullName = "Garrosh Hurlenfer"
 
@@ -131,13 +131,13 @@ function RUN()
 	for _, r in ipairs(P.Shopping(raid, "Garrosh-Bite")) do rows[r.id] = r end
 	check(rows[MONGOOSE].fromHere == 4 and rows[MONGOOSE].toGet == 0, "the attached Mongoose count as here")
 	check(rows[TITANS].fromHere == 1 and rows[TITANS].toGet == 1, "the attached Titans too")
-	local plan = ns.MailPrep.Plan()
+	local plan = ns.MailPrep.Plan({ p = raid, forKey = "Garrosh-Bite" })
 	eq(#plan, 0, "nothing more to attach")
 
 	-- a second click with items attached: nothing more
 	local n = 0
 	for _ in pairs(WOW.sendMail) do n = n + 1 end
-	ns.MailPrep.Fill()
+	ns.MailPrep.Fill({ p = raid, forKey = "Garrosh-Bite" })
 	WOW.Advance(2)
 	local m = 0
 	for _ in pairs(WOW.sendMail) do m = m + 1 end

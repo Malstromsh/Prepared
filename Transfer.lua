@@ -49,28 +49,15 @@ local function Attached()
 	return false
 end
 
--- What to send from the bags: { id, n } per item, and how many wait in
--- this character's own mailbox (bought at the auction house: to take first).
-function MailPrep.Plan()
-	local p, key = ns.Presets.Preparing(), ns.Presets.PreparingFor()
-	if not (p and key) then return nil end
-	local out, inMail = {}, 0
-	for _, r in ipairs(ns.Presets.Shopping(p, key)) do
-		-- what is already attached is not taken again
-		local fromBags = math.min(math.max(0, (r.fromHereBags or 0) - ns.Stock.Attached(r.id)), ns.Stock.Bags(r.id))
-		if fromBags > 0 then out[#out + 1] = { id = r.id, n = fromBags } end
-		inMail = inMail + (r.fromHereMail or 0)
-	end
-	return out, inMail, p, key
-end
+-- What everything below is asked for: choice = { p, forKey }, a preset and, when
+-- it is prepared for another of the account's characters, that one's key.
 
--- Preparing for oneself: what the bags hold past the count to keep, { { id, n } },
--- all of it or one item's. Preparing for another character, the counts are its
--- own: nothing here is too many.
-function Transfer.ExtraItems(id)
-	local p, out = ns.Presets.Preparing(), {}
-	if not p or ns.Presets.PreparingFor() then return out end
-	for _, r in ipairs(ns.Presets.Shopping(p)) do
+-- What the bags hold past the count to keep, { { id, n } }, all of it or one
+-- item's. For another character, the counts are its own: nothing here is too many.
+function Transfer.ExtraItems(choice, id)
+	local out = {}
+	if choice.forKey then return out end
+	for _, r in ipairs(ns.Presets.Shopping(choice.p)) do
 		local n = (r.want or 0) > 0 and r.bags - r.want or 0
 		if n > 0 and not r.source and (id == nil or r.id == id) and select(2, ns.Catalog.Tradable(r.id)) ~= "conjured" then
 			out[#out + 1] = { id = r.id, n = n }
@@ -79,27 +66,42 @@ function Transfer.ExtraItems(id)
 	return out
 end
 
--- What leaves the bags: putting away, all that they hold of the list;
--- preparing, what is past the count.
-function Transfer.Leaving(id)
-	local p = ns.Presets.PuttingAway()
-	if p then return ns.Presets.InBags(p) end
-	return Transfer.ExtraItems(id)
+-- What leaves the bags: all that they hold of the preset's list, or what is past
+-- the counts.
+function Transfer.Leaving(choice, all, id)
+	if not all then return Transfer.ExtraItems(choice, id) end
+	local out = {}
+	for _, item in ipairs(choice.forKey and {} or ns.Presets.InBags(choice.p)) do
+		if id == nil or item.id == id then out[#out + 1] = item end
+	end
+	return out
 end
 
--- All of that which can be mailed, and to whom: the bank alt, or nil when the
--- player writes the name. nil out of a mode, or preparing for another character.
-function MailPrep.PlanAway(id)
-	local p = ns.Presets.Mode()
-	if not p or ns.Presets.PreparingFor() then return nil end
-	return Transfer.Mailable(Transfer.Leaving(id)), 0, p, Stock.BankAlt()
-end
+-- Those that can be mailed.
 function Transfer.Mailable(items)
 	local out = {}
 	for _, item in ipairs(items) do
 		if ns.Catalog.Tradable(item.id) ~= false then out[#out + 1] = item end
 	end
 	return out
+end
+
+-- What goes in a mail, { { id, n } }, and to whom (a character's key, or nil: the
+-- player writes the name). For another character: what the bags hold of what it
+-- needs, and how many wait in this one's own mailbox (bought at the auction
+-- house: to take first). Else what leaves the bags, to the bank alt if any.
+function MailPrep.Plan(choice, all, id)
+	if not choice.forKey then
+		return Transfer.Mailable(Transfer.Leaving(choice, all, id)), Stock.BankAlt(), 0
+	end
+	local out, inMail = {}, 0
+	for _, r in ipairs(ns.Presets.Shopping(choice.p, choice.forKey)) do
+		-- what is already attached is not taken again
+		local fromBags = math.min(math.max(0, (r.fromHereBags or 0) - ns.Stock.Attached(r.id)), ns.Stock.Bags(r.id))
+		if fromBags > 0 then out[#out + 1] = { id = r.id, n = fromBags } end
+		inMail = inMail + (r.fromHereMail or 0)
+	end
+	return out, choice.forKey, inMail
 end
 
 -- The stacks to take a count from: whole ones, the largest first, then a part
@@ -416,25 +418,25 @@ end
 -- Regroups them, then after() (at once when there is nothing to).
 local function Restack(items, open, after) Run(RestackMoves(items), open, after) end
 
--- What the preparation takes from this character's bank: { { id, n } }, all of
--- it or one item's.
-function Transfer.BankItems(id)
-	local p, forKey = ns.Presets.Preparing(), ns.Presets.PreparingFor()
+-- What is missing that this character's bank has: { { id, n } }, all of it or
+-- one item's.
+function Transfer.BankItems(choice, id)
 	local out = {}
-	for _, r in ipairs(p and Stock.bankOpen and ns.Presets.Shopping(p, forKey) or {}) do
-		local n = Transfer.HereBank(r, forKey)
+	if not Stock.bankOpen then return out end
+	for _, r in ipairs(ns.Presets.Shopping(choice.p, choice.forKey)) do
+		local n = Transfer.HereBank(r, choice.forKey)
 		if n > 0 and (id == nil or r.id == id) then out[#out + 1] = { id = r.id, n = n } end
 	end
 	-- the Cache of Mau'ari too: the preset's Jujus need it, and it is there
 	local cache = ns.Catalog.MAUARI_CACHE
-	if p and Stock.bankOpen and (id == nil or id == cache) and ns.TrackerUI.CacheMissing(p) and Stock.CacheWhere() == "bank" then
+	if not choice.forKey and (id == nil or id == cache) and Stock.CacheMissing(choice.p) and Stock.CacheWhere() == "bank" then
 		out[#out + 1] = { id = cache, n = 1 }
 	end
 	return out
 end
 
-function Transfer.PlanBank(id)
-	local items = Transfer.BankItems(id)
+function Transfer.PlanBank(choice, id)
+	local items = Transfer.BankItems(choice, id)
 	local moves, missing = Moves(items, Stock.BankIds(), Bags(), true)
 	return moves, missing, items
 end
@@ -443,9 +445,9 @@ local function BankOpen() return Stock.bankOpen end
 
 -- From the player's click: the exact count, or nothing when it does not fit.
 -- Regrouped before, for the room, and after.
-function Transfer.TakeFromBank(id)
+function Transfer.TakeFromBank(choice, id)
 	if not Ready() then return end
-	local _, missing, items = Transfer.PlanBank(id)
+	local _, missing, items = Transfer.PlanBank(choice, id)
 	if missing > 0 then return ns.Print(L["Not enough bag room: %d more free slot(s) needed."], missing) end
 	Restack(items, BankOpen, function()
 		Run((Moves(items, Stock.BankIds(), Bags())), BankOpen, function() Restack(items, BankOpen) end)
@@ -497,13 +499,13 @@ local function Pick(list, need)
 	return out, found
 end
 
--- What the preparation takes from this character's mailbox: { { id, n } }, all
--- of it or one item's.
-function Transfer.MailItems(id)
-	local p, forKey = ns.Presets.Preparing(), ns.Presets.PreparingFor()
+-- What is missing that this character's mailbox has: { { id, n } }, all of it or
+-- one item's.
+function Transfer.MailItems(choice, id)
 	local out = {}
-	for _, r in ipairs(p and Stock.mailOpen and ns.Presets.Shopping(p, forKey) or {}) do
-		local n = Transfer.HereMail(r, forKey)
+	if not Stock.mailOpen then return out end
+	for _, r in ipairs(ns.Presets.Shopping(choice.p, choice.forKey)) do
+		local n = Transfer.HereMail(r, choice.forKey)
 		if n > 0 and (id == nil or r.id == id) then out[#out + 1] = { id = r.id, n = n } end
 	end
 	return out
@@ -522,8 +524,8 @@ end
 
 -- The attachments to take, how many free bag slots lack, the surplus by item
 -- { { id, n } } and all of it.
-function Transfer.PlanMail(id)
-	local needs = Transfer.MailItems(id)
+function Transfer.PlanMail(choice, id)
+	local needs = Transfer.MailItems(choice, id)
 	local room, list, extras, missing, extra = Room(Bags(), needs), {}, {}, 0, 0
 	for _, item in ipairs(needs) do
 		local picked, total = Pick(Attachments(item.id), item.n)
@@ -550,12 +552,12 @@ local function MailOpen() return Stock.mailOpen end
 -- From the player's click. The mailbox is read again for each attachment: a
 -- mail emptied goes and the others move up, another addon may take some. The
 -- goal is a count in the bags, wherever they came from.
-function Transfer.TakeFromMail(id)
+function Transfer.TakeFromMail(choice, id)
 	if not Ready() then return end
-	local list, missing = Transfer.PlanMail(id)
+	local list, missing = Transfer.PlanMail(choice, id)
 	if missing > 0 then return ns.Print(L["Not enough bag room: %d more free slot(s) needed."], missing) end
 	if #list == 0 then return end
-	local goals = Transfer.MailItems(id)
+	local goals = Transfer.MailItems(choice, id)
 	for _, g in ipairs(goals) do g.goal = Stock.Bags(g.id) + g.n end
 	local Wait, Begin
 	local function Next()
@@ -625,18 +627,17 @@ local function AttachPart(step, done)
 	C_Timer.After(SPLIT_POLL, Landed)
 end
 
--- From the player's click: the mail to the character prepared for or, putting
--- away, to the bank alt, or to nobody yet: the player writes the name. again: the
--- next one, once the last is sent (to: the same name), only what one mail could
--- not hold; it says nothing. id: a single item's surplus.
-local batch -- { key, p, id }: the mail filled, when some is left for another
-function MailPrep.Fill(again, id, to)
+-- From the player's click: MailPrep.Plan's mail. again: the next one, once the
+-- last is sent (to: the same name), only what one mail could not hold; it says
+-- nothing.
+local batch -- { choice, all, id }: the mail filled, when some is left for another
+function MailPrep.Forget() batch = nil end
+function MailPrep.Fill(choice, all, id, again, to)
 	batch = nil
 	if ns.InCombat() or not Stock.mailOpen then return end
-	local plan, inMail, p, key = MailPrep.Plan()
-	local owed = plan ~= nil -- for another character: to it and no one else
-	if not plan then plan, inMail, p, key = MailPrep.PlanAway(id) end
-	if not plan or (again and (#plan == 0 or Attached())) then return end
+	local plan, key, inMail = MailPrep.Plan(choice, all, id)
+	local owed, p = choice.forKey ~= nil, choice.p -- for another character: to it and no one else
+	if again and (#plan == 0 or Attached()) then return end
 	local name = key and (ns.db.chars[key].name or key)
 	local recipient = to or key and Stock.FullName(key)
 	if Attached() then return ns.Print(L["the mail already holds items: send it or take them out first."]) end
@@ -656,7 +657,7 @@ function MailPrep.Fill(again, id, to)
 		if MailFrameTab2 and MailFrameTab2.Click then MailFrameTab2:Click() end
 		ns.TransferUI.WriteMail(recipient, ns.DISPLAY_NAME .. ": " .. p.name)
 		local steps, more = Steps(plan)
-		if more then batch = { key = owed and key, p = p, id = id } end
+		if more then batch = { choice = choice, all = all, id = id } end
 		local i = 0
 		local function Next()
 			i = i + 1
@@ -677,21 +678,25 @@ end
 
 -- The player sent it: the next one filled a moment later, once the game has
 -- emptied the mail, to whom this one went. Filled for another character and sent
--- elsewhere, the mode changed or the mailbox closed: no more.
+-- elsewhere, another preset chosen (MailPrep.Forget) or the mailbox closed: no more.
 local AFTER_SEND, sentTo = 0.5, nil
 local function OnSent()
 	local last, to = batch, sentTo
-	batch, sentTo = nil, nil
-	if not last or not to or (last.key and Stock.KeyByName(to) ~= last.key) then return end
+	sentTo = nil
+	local forKey = last and last.choice.forKey
+	if not last or not to or (forKey and Stock.KeyByName(to) ~= forKey) then batch = nil return end
 	C_Timer.After(AFTER_SEND, function()
-		if ns.Presets.Mode() ~= last.p then return end
-		ns.SafeCall("next mail", MailPrep.Fill, true, last.id, to)
+		if batch ~= last then return end
+		ns.SafeCall("next mail", MailPrep.Fill, last.choice, last.all, last.id, true, to)
 	end)
 end
 
 -- The tracker's footer button (TrackerUI): what it fills.
 function MailPrep.Tooltip(owner)
-	local plan, inMail, p = MailPrep.Plan()
+	local choice = Transfer.ModeChoice()
+	if not (choice and choice.forKey) then return end
+	local plan, _, inMail = MailPrep.Plan(choice)
+	local p = choice.p
 	ns.Widgets.TooltipAbove(owner)
 	GameTooltip:SetText(L["Fill mail"])
 	GameTooltip:AddLine(L["To the character you prepare %s for: its name, a subject, and what your bags hold of what it needs. You check, then click Send."]:format(p and p.name or ""), 1, 1, 1, true)
@@ -725,25 +730,25 @@ local function BoundFirst(items, only)
 	return first
 end
 
--- What a click on Store or Store extra moves to the bank (Transfer.Leaving).
+-- What a click moves to the bank (Transfer.Leaving).
 -- Returns the moves that fit, how many free slots lack for the rest, the items.
 -- bound: the soulbound ones alone (Store soulbound).
-function Transfer.PlanStore(id, bound)
-	local items = Stock.bankOpen and BoundFirst(Transfer.Leaving(id), bound) or {}
-	local all, missing = Moves(items, Stock.BagIds(), Stock.BankIds())
+function Transfer.PlanStore(choice, all, id, bound)
+	local items = Stock.bankOpen and BoundFirst(Transfer.Leaving(choice, all, id), bound) or {}
+	local every, missing = Moves(items, Stock.BagIds(), Stock.BankIds())
 	local moves = {}
-	for _, m in ipairs(all) do if not m.to.lost then moves[#moves + 1] = m end end
+	for _, m in ipairs(every) do if not m.to.lost then moves[#moves + 1] = m end end
 	return moves, missing, items
 end
 
 -- From the player's click. Not all of it fits: asks first.
-function Transfer.Store(id, bound)
+function Transfer.Store(choice, all, id, bound)
 	if not Ready() then return end
-	local moves, missing, items = Transfer.PlanStore(id, bound)
+	local moves, missing, items = Transfer.PlanStore(choice, all, id, bound)
 	-- as things are then: the bank may be closed. Regrouped, then stored.
 	local function Go()
 		if not (Stock.bankOpen and Ready()) then return end
-		Restack(items, BankOpen, function() Run((Transfer.PlanStore(id, bound)), BankOpen) end)
+		Restack(items, BankOpen, function() Run((Transfer.PlanStore(choice, all, id, bound)), BankOpen) end)
 	end
 	if missing == 0 then return Go() end
 	if #moves == 0 then return ns.Print(L["The bank is full: %d more free slot(s) needed."], missing) end
@@ -759,6 +764,12 @@ local function EndAway()
 	if p and #ns.Presets.InBags(p) == 0 then ns.Presets.SetPuttingAway(nil) end
 end
 
+-- The choice of the mode running, and whether it takes all out of the bags.
+function Transfer.ModeChoice()
+	local p, mode = ns.Presets.Mode()
+	if p then return { p = p, forKey = mode == "prepare" and ns.Presets.PreparingFor() or nil }, mode == "away" end
+end
+
 function Transfer.OnLogin()
 	C_Timer.After(3, function()
 		Transfer.ready = true
@@ -766,6 +777,7 @@ function Transfer.OnLogin()
 	end)
 	Stock.Listen(EndAway)
 	ns.Presets.Listen(EndAway)
+	ns.Presets.Listen(function() if batch and ns.Presets.Mode() ~= batch.choice.p then batch = nil end end)
 	if hooksecurefunc and SendMail then
 		hooksecurefunc("SendMail", function(recipient) sentTo = recipient end)
 	end

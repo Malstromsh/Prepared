@@ -11,6 +11,7 @@ end
 function RUN()
 	login()
 	local ns = ShConsums
+	local function Choice() return (ns.Transfer.ModeChoice()) end
 	local P, T, S = ns.Presets, ns.Transfer, WOW.slots
 	local p = P.New("Raid")
 	P.AddItem(p, MONGOOSE).want = 20
@@ -23,7 +24,7 @@ function RUN()
 		WOW.Fire("BAG_UPDATE_DELAYED")
 		WOW.Mail(true)
 	end
-	local function Take(id) T.TakeFromMail(id); WOW.Advance(20) end
+	local function Take(id) T.TakeFromMail(Choice(), id); WOW.Advance(20) end
 	local function Line(id) for i, r in ipairs(ns.TrackerUI.rows) do if r:IsShown() and r.data and r.data.id == id then return r, i end end end
 	local function Lines(id)
 		ns.TrackerUI.Refresh()
@@ -100,7 +101,7 @@ function RUN()
 	WOW.lost = true; Take(); WOW.lost = nil
 	check(chatContains("did not arrive") and not T.Busy(), "said, over")
 	Inbox({ { TITANS, 2 } }, { { MONGOOSE, 10 } }, { { MONGOOSE, 10 } })
-	T.TakeFromMail()
+	T.TakeFromMail(Choice())
 	for m = 1, #WOW.inbox do if WOW.inbox[m] and WOW.inbox[m][1][1] == MONGOOSE then TakeInboxItem(m, 1) end end -- another addon
 	WOW.Advance(20)
 	eq(WOW.Have(MONGOOSE) .. "/" .. WOW.Have(TITANS), "20/2", "the count all the same, no more")
@@ -108,7 +109,7 @@ function RUN()
 	-- a fight, the mailbox closed
 	Inbox({ { TITANS, 2 } }, { { MONGOOSE, 10 } }, { { MONGOOSE, 10 } })
 	WOW.state.combat = true; Take(); eq(WOW.taken, 0, "nothing in combat"); WOW.state.combat = false
-	T.TakeFromMail(); WOW.Mail(false); WOW.Advance(10)
+	T.TakeFromMail(Choice()); WOW.Mail(false); WOW.Advance(10)
 	check(WOW.taken == 1 and not T.Busy(), "closed: stops")
 
 	-- expiring: only under 3 days, the mailbox closed too

@@ -393,7 +393,7 @@ function TrackerUI.Create()
 		GameTooltip:Show()
 	end)
 	f.listBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	f.mailBtn:SetScript("OnClick", function() ns.MailPrep.Fill() end)
+	f.mailBtn:SetScript("OnClick", function() ns.MailPrep.Fill((ns.Transfer.ModeChoice())) end)
 	f.mailBtn:SetScript("OnEnter", function(self) ns.MailPrep.Tooltip(self) end)
 	f.mailBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
@@ -1803,11 +1803,7 @@ end
 -- A Juju in the preset and no Cache of Mau'ari in the bags: it could not be
 -- used. Not for another character: its bags are not known to hold one or not.
 function TrackerUI.CacheMissing(p)
-	if ns.Presets.PreparingFor() then return false end
-	for _, e in ipairs(ns.Presets.Enabled(p)) do
-		if ns.Stock.JujuBlocked(e.id) then return true end
-	end
-	return false
+	return not ns.Presets.PreparingFor() and ns.Stock.CacheMissing(p)
 end
 
 -- Its line: as a consumable's, 0/1 and where it is.
@@ -1887,8 +1883,8 @@ function TrackerUI.DrawPreparing(f, p, look, away)
 	-- else the Auctionator list
 	TrackerUI.footerButton = nil
 	if ns.Stock.mailOpen and forKey then
-		local plan, inMail = ns.MailPrep.Plan()
-		if plan and (#plan > 0 or inMail > 0) then
+		local plan, _, inMail = ns.MailPrep.Plan({ p = p, forKey = forKey })
+		if (#plan > 0 or inMail > 0) then
 			TrackerUI.footerButton = "mail"
 		end
 	end

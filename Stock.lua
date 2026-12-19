@@ -79,6 +79,14 @@ function Stock.JujuBlocked(id)
 	return ns.Catalog.JUJUS[id] == true and Stock.Bags(ns.Catalog.MAUARI_CACHE) == 0
 end
 
+-- A Juju in the preset and no Cache of Mau'ari in the bags: it could not be used.
+function Stock.CacheMissing(p)
+	for _, e in ipairs(ns.Presets.Enabled(p)) do
+		if Stock.JujuBlocked(e.id) then return true end
+	end
+	return false
+end
+
 -- Where the Cache of Mau'ari is (bound to the character: its bags or its
 -- bank, or thrown away): "bags", "bank", "unknown" (a bank never read, or not
 -- since the addon looks for the Cache in it) or "none".

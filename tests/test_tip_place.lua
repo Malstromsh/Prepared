@@ -38,7 +38,6 @@ function RUN()
 	ns.TrackerUI.footerAction = "prepare"
 	Above(t.prepBtn, "the tracker's Prepare")
 	Above(t.listBtn, "its Auctionator list")
-	Above(t.mailBtn, "its Fill mail")
 
 	ns.CraftUI.Open(MONGOOSE)
 	Above(ns.CraftUI.frame.searchItem, "Craft or buy: Search")
