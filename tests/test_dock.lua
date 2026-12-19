@@ -166,51 +166,8 @@ function RUN()
 	Layers("MEDIUM", "after the fight")
 	MailFrame = CreateFrame("Frame", "MailFrame")
 	WOW.Fire("MAIL_SHOW"); WOW.Advance(1)
-	check(ns.TrackerUI.docked == MailFrame, "beside the mailbox")
-	eq(t:GetFrameStrata(), "MEDIUM", "at the mailbox: its window's layer")
-	MailFrame:SetFrameStrata("HIGH"); ns.TrackerUI.Refresh()
-	eq(t:GetFrameStrata(), "HIGH", "a higher mailbox (another addon's): with it")
-	-- in its window: the game brings both to the front, the bags over both
-	local function Frame() t.scripts.OnUpdate(t, 0.01) end
-	local own = t.ownLevel
-	check(t:GetParent() == MailFrame, "the mailbox's child")
-	check(not ns.RowClicks.frame:IsShown(), "no button over the lines: they would stay behind")
-	MailFrame:SetFrameLevel(5); Frame()
-	eq(t:GetFrameLevel(), 15, "over it")
-	-- the modern window: its border 500 over it, deep in it; a panel shown later;
-	-- what is hidden or on another layer does not count
-	local border = CreateFrame("Frame", nil, CreateFrame("Frame", nil, MailFrame)); border:SetFrameLevel(590)
-	local menu = CreateFrame("Frame", nil, MailFrame); menu:SetFrameStrata("DIALOG"); menu:SetFrameLevel(800)
-	local panel = CreateFrame("Frame", nil, MailFrame); panel:SetFrameLevel(700); panel:Hide()
-	border:SetFrameStrata("HIGH"); panel:SetFrameStrata("HIGH"); border.parent:SetFrameStrata("HIGH")
-	WOW.now = WOW.now + 4; Frame()
-	eq(t:GetFrameLevel(), 600, "over its border too")
-	WOW.now = WOW.now + 4; Frame()
-	eq(t:GetFrameLevel(), 600, "not over itself each time")
-	panel:Show(); WOW.now = WOW.now + 4; Frame()
-	eq(t:GetFrameLevel(), 710, "and a panel shown since")
-	panel:Hide(); border:Hide()
-	-- its own size, whatever the window's
-	MailFrame.GetEffectiveScale, UIParent.GetEffectiveScale = function() return 0.8 end, function() return 0.4 end
-	ns.Look().scale = 1.2; ns.TrackerUI.ApplyLook()
-	eq(string.format("%.2f", t:GetScale()), "0.60", "its own size, whatever the window's scale")
-	ns.Look().scale = 1; MailFrame.GetEffectiveScale, UIParent.GetEffectiveScale = nil, nil; ns.TrackerUI.ApplyLook()
-	-- a line takes the click itself
-	local clicked, plain = nil, ns.RowClicks.Plain
-	ns.RowClicks.Plain = function(d) clicked = d; return true end
-	ns.TrackerUI.rows[2].scripts.OnClick(ns.TrackerUI.rows[2], "LeftButton")
-	check(clicked and clicked == ns.TrackerUI.rows[2].data, "a line's click")
-	ns.RowClicks.Plain = plain
-	-- not preparing: its own place
-	P.SetPreparing(nil); WOW.Advance(1)
-	check(ns.TrackerUI.docked == nil, "not docked")
-	eq(t:GetFrameStrata(), "MEDIUM", "its own layer")
-	eq(t:GetFrameLevel(), own, "its own level again")
-	check(t:GetParent() == UIParent, "out of the window")
-	check((ns.RowClicks.frame:IsShown() or false) == t:IsVisible(), "its lines' buttons as it shows")
-	P.SetPreparing(p.id); WOW.Advance(1)
-	MailFrame:SetFrameStrata("MEDIUM"); ns.TrackerUI.Refresh()
-	eq(t:GetFrameStrata(), "MEDIUM", "back")
+	check(not ns.TrackerUI.docked and t.point[2] ~= MailFrame, "at the mailbox: at its own place")
+	Layers("MEDIUM", "at the mailbox")
 	MailFrame:Hide(); WOW.Fire("MAIL_CLOSED"); WOW.Advance(1)
 	Layers("MEDIUM", "anywhere else")
 	AuctionHouseFrame:Show(); WOW.Fire("AUCTION_HOUSE_SHOW"); WOW.Advance(1)

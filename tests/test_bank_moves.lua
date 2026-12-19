@@ -3,7 +3,7 @@
 local MONGOOSE, TITANS = 13452, 13510
 
 function SETUP()
-	ShConsumsDB = { settings = { dockOffsets = { bank = { 1, 2 }, mail = { 3, 4 } } }, chars = { ["Chat-Bite"] = { name = "Chat", realm = "Bite", puttingAway = 1 },
+	ShConsumsDB = { settings = { dockOffsets = { bank = { 1, 2 }, mail = { 3, 4 }, auction = { 5, 6 } } }, chars = { ["Chat-Bite"] = { name = "Chat", realm = "Bite", puttingAway = 1 },
 		["Old-Bite"] = { name = "Old", realm = "Bite", puttingAway = 2 } } }
 	WOW.UseBags({ [0] = 16, [1] = 16, [-1] = 4, [5] = 2 })
 	WOW.items[MONGOOSE] = { name = "Elixir of the Mongoose", stack = 5 }
@@ -20,7 +20,7 @@ function RUN()
 	local P, U, S = ns.Presets, ns.TransferUI, WOW.slots
 	-- a mode of an earlier version, saved: gone without a word
 	for key, c in pairs(ns.db.chars) do eq(c.puttingAway, nil, key .. ": the old mode cleared") end
-	check(ns.settings.dockOffsets.bank == nil and ns.settings.dockOffsets.mail, "the tracker's place beside the bank too")
+	check(ns.settings.dockOffsets.bank == nil and ns.settings.dockOffsets.mail == nil and ns.settings.dockOffsets.auction, "the tracker's places beside the bank and the mailbox too, not the auction house's")
 	eq(#WOW.chat, 0, "without a word")
 	ns.db.chars["Old-Bite"] = nil
 

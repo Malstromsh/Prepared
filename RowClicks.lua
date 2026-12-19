@@ -129,9 +129,7 @@ function RowClicks.Update()
 	local f = RowClicks.frame
 	if not f or ns.InCombat() then return end
 	local tracker = ns.TrackerUI.frame
-	-- in the mailbox's window: they would stay behind it. The lines take the
-	-- clicks themselves, none uses an item there (preparing).
-	if not (tracker and tracker:IsVisible()) or ns.TrackerUI.InWindow() then
+	if not (tracker and tracker:IsVisible()) then
 		f:Hide()
 		lastLayout = nil
 		return

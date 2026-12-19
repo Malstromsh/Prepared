@@ -3056,7 +3056,7 @@ function ConfigUI.ResetSection(which, all)
 	for _, k in ipairs(r.look) do look[k] = DefaultOf(ns.LOOK_DEFAULTS[k]) end
 	for _, k in ipairs(r.settings or {}) do settings[k] = DefaultOf(ns.DEFAULT_SETTINGS[k]) end
 	settings[r.pos] = nil
-	-- the tracker's places beside the auction house and the mailbox too
+	-- the tracker's place beside the auction house too
 	if which == "tracker" then settings.dockOffsets = nil end
 	-- and the bank and mail window's, with the other window's
 	if which == "craft" then settings.transferPos, settings.transferScale = nil, nil end

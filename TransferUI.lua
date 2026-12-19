@@ -33,13 +33,12 @@ local function InSight(f)
 	return alpha == nil or alpha > 0
 end
 
--- Shown or hidden: the tracker follows. Hooked once, when first seen.
+-- Shown or hidden: ours follows. Hooked once, when first seen.
 local hooked = {}
 local function Follow(f)
 	if hooked[f] or not f.HookScript then return f end
 	hooked[f] = true
 	local function Changed()
-		ns.TrackerUI.RequestRefresh()
 		TransferUI.RequestUpdate()
 	end
 	f:HookScript("OnShow", Changed)
@@ -147,7 +146,7 @@ local function Line(text, color) GameTooltip:AddLine(text, color[1], color[2], c
 -- too much.
 -------------------------------------------------------------------------------
 local PAD, ROW_H, MIN_WIDTH, MAX_WIDTH = 10, 18, 170, 360
-local MAX_ROWS, MAX_UNDER = 12, 8 -- lines before it scrolls; fewer under the tracker
+local LEAST_ROWS, AROUND = 12, 200 -- lines before it scrolls: these at least, all that the screen has room for (less that much)
 local ICON_W, GAP, BUTTON_H = 18, 8, 20 -- an icon and its gap; between a line's columns
 local GREEN_HEX, ORANGE_HEX = "66dd66", "ff9933"
 local WHITE, GREY = { 1, 1, 1 }, { 0.7, 0.7, 0.7 }
@@ -485,20 +484,12 @@ local function Create()
 		since = 0
 		W.SyncOver(self, self.host)
 	end)
-	f:SetScript("OnHide", function(self)
-		self.drawnHeight = nil
-		if self.underTracker then -- the tracker gets its room back
-			self.underTracker = false
-			ns.TrackerUI.RequestRefresh()
-		end
-	end)
 	f:Hide()
 	return f
 end
 
--- Beside the window of the bank or the mailbox, in it (W.SyncOver); preparing at
--- the mailbox, under the tracker that sits there, as Craft or buy at the auction
--- house; where the player dragged it; unknown windows: the middle of the screen.
+-- Beside the window of the bank or the mailbox, in it (W.SyncOver); where the
+-- player dragged it; an unknown window: the middle of the screen.
 local function Place(f, kind)
 	local host = TransferUI.Window(kind) or nil
 	f.host = host
@@ -508,13 +499,8 @@ local function Place(f, kind)
 	f:SetFrameStrata(host and host:GetFrameStrata() or "HIGH")
 	f:ClearAllPoints()
 	local pos = (ns.settings.transferPos or {})[kind]
-	local tracker = ns.TrackerUI.frame
-	f.underTracker = false
 	if pos then
 		f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos[1], pos[2])
-	elseif kind == "mail" and tracker and ns.TrackerUI.docked and tracker:IsVisible() then
-		f:SetPoint("TOPLEFT", tracker, "BOTTOMLEFT", 0, -4)
-		f.underTracker = true
 	elseif host then
 		-- past the tabs of the game's bank
 		local tabs = 0
@@ -531,12 +517,6 @@ local function Place(f, kind)
 		f:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
 	end
 	W.SyncOver(f, host)
-end
-
--- The window when it is under the tracker (it leaves it room), else nil.
-function TransferUI.Docked()
-	local f = TransferUI.frame
-	return f and f:IsShown() and f.underTracker and f or nil
 end
 
 local function CountText(d) return d.want > 0 and d.bags .. "/" .. d.want or tostring(d.bags) end
@@ -569,10 +549,16 @@ local function Measure(f, kind)
 	return #visit.lines > 0 and ICON_W + w.name + w.count + w.move + 2 * GAP or 0
 end
 
+-- How many lines the screen has room for.
+local function Rows(f)
+	local height = (tonumber(UIParent:GetHeight()) or 0) * (tonumber(UIParent:GetEffectiveScale()) or 1) / (tonumber(f:GetEffectiveScale()) or 1)
+	return math.max(LEAST_ROWS, math.floor((height - AROUND) / ROW_H))
+end
+
 -- The lines in sight, from visit.offset; returns the y under them.
 local function DrawLines(f, kind)
 	local lines = visit.lines
-	local most = f.underTracker and MAX_UNDER or MAX_ROWS
+	local most = Rows(f)
 	local shown = math.min(#lines, most)
 	visit.offset = math.max(0, math.min(visit.offset or 0, #lines - shown))
 	local top = -PAD - 48
@@ -601,7 +587,7 @@ end
 function TransferUI.Scroll(offset)
 	local f, kind = TransferUI.frame, Kind()
 	if not (visit and visit.lines and kind and f and f:IsShown()) then return end
-	offset = math.max(0, math.min(offset, #visit.lines - (f.underTracker and MAX_UNDER or MAX_ROWS)))
+	offset = math.max(0, math.min(offset, #visit.lines - Rows(f)))
 	if offset == visit.offset then return end
 	visit.offset = offset
 	DrawLines(f, kind)
@@ -654,10 +640,6 @@ local function DrawWindow(f, kind)
 	f.empty:SetShown(nothing)
 	if nothing then y = y - 20 end
 	f:SetHeight(-y + PAD - 4)
-	if f.underTracker and f.drawnHeight ~= f:GetHeight() then
-		f.drawnHeight = f:GetHeight()
-		ns.TrackerUI.RequestRefresh()
-	end
 end
 
 -- Everything from here: what is open, the preset, opened or not, drawn.

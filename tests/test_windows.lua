@@ -18,22 +18,22 @@ function RUN()
 	MailFrame:Show()
 	eq(Window("mail"), nil, "no event: not open")
 	WOW.Fire("MAIL_SHOW"); WOW.Advance(1)
-	check(Window("mail") == MailFrame and t.point[2] == MailFrame, "the game's mailbox")
+	local U = ns.TransferUI
+	check(Window("mail") == MailFrame and U.frame.point[2] == MailFrame and t.point[2] ~= MailFrame, "the game's mailbox: the Mail window beside it, the tracker at its place")
 	-- Kerzo: the game's one shown at alpha 0, its own over it
 	WOW.Fire("MAIL_CLOSED"); MailFrame:SetAlpha(0)
 	local kerzo = CreateFrame("Frame", "KPE_BandejaEntrada")
 	WOW.Fire("MAIL_SHOW"); WOW.Advance(1)
-	check(Window("mail") == kerzo and t.point[2] == kerzo, "Kerzo's window: the tracker beside it")
-	local U = ns.TransferUI
+	check(Window("mail") == kerzo and U.frame.point[2] == kerzo, "Kerzo's window: beside it")
 	check(U.frame:IsVisible() and U.frame:GetParent() == kerzo, "the Mail window with it")
 	-- opened later, closed, opened again: followed
 	kerzo:Hide(); WOW.Advance(0.1)
-	check(Window("mail") == nil and t.point[2] ~= kerzo and t.point[2] ~= MailFrame, "none in sight: its own place, not an invisible window")
+	check(Window("mail") == nil and U.frame.point[2] ~= MailFrame, "none in sight: its own place, not an invisible window")
 	check(U.frame:IsVisible() and U.frame:GetParent() == UIParent and U.frame.point[1] == "CENTER", "an unknown window: the Mail window all the same")
 	kerzo:Show(); WOW.Advance(0.1)
-	check(t.point[2] == kerzo, "back beside it")
+	check(U.frame.point[2] == kerzo, "back beside it")
 	WOW.Fire("MAIL_CLOSED"); WOW.Advance(0.1)
-	check(not U.frame:IsVisible() and t.point[2] ~= kerzo, "closed")
+	check(not U.frame:IsVisible(), "closed")
 
 	-- the game's window hidden, no event: asked to the game
 	local at = true

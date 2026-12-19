@@ -83,9 +83,7 @@ local function CreateRow(parent, i)
 	row.sub:SetJustifyH("LEFT")
 	row.sub:Hide()
 	-- the empty tracker's line opens the window (a new install: set up)
-	row:SetScript("OnClick", function(self, button)
-		-- in the bank's or the mailbox's window: no button over the lines there
-		if self.data and TrackerUI.InWindow() then return ns.RowClicks.Plain(self.data, button, false) end
+	row:SetScript("OnClick", function(self)
 		if self.empty == "setup" or self.empty == "nopreset" then ns.ConfigUI.Show() end
 	end)
 	row:SetScript("OnEnter", function(self)
@@ -302,7 +300,6 @@ function TrackerUI.Create()
 	if TrackerUI.frame then return TrackerUI.frame end
 	local f = CreateFrame("Frame", "ShConsumsTracker", UIParent, "BackdropTemplate")
 	TrackerUI.frame = f
-	f.overWindow = true -- W.SyncOver
 	BuildFrame(f)
 	TrackerUI.rows = f.rows
 	f:SetFrameStrata("MEDIUM")
@@ -357,7 +354,7 @@ function TrackerUI.Create()
 	f:EnableMouse(true)
 	f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", function(self)
-		-- floating, or beside the auction house or the mailbox (its place
+		-- floating, or beside the auction house (its place
 		-- there is kept, relative to that window)
 		if (ns.settings.placement == "float" or TrackerUI.docked) and not ns.settings.trackerLocked then
 			self:StartMoving()
@@ -380,7 +377,6 @@ function TrackerUI.Create()
 	f:SetScript("OnUpdate", function(self, dt)
 		-- while dragged, the rebuff button placed under it follows every frame
 		if self.dragging and ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
-		if TrackerUI.docked then TrackerUI.SyncLevel() end
 		-- the line buttons and the rebuff button keep to the tracker's layer
 		if ns.RowClicks then ns.RowClicks.SyncLayer() end
 		if ns.Rebuff then ns.Rebuff.SyncLayer() end
@@ -571,9 +567,9 @@ function TrackerUI.SavePosition()
 	f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
 end
 
--- Preparing at the auction house or the mailbox: the tracker beside its
--- window (the shopping list next to the shop), back to its own place when
--- the window closes or preparing stops.
+-- Preparing at the auction house: the tracker beside its window (the shopping
+-- list next to the shop), back to its own place when the window closes or
+-- preparing stops. (At the bank and the mailbox: the Bank / Mail window.)
 function TrackerUI.Dock()
 	if not ns.Presets.Preparing() then return nil end
 	if TrackerUI.auctionOpen then
@@ -581,17 +577,8 @@ function TrackerUI.Dock()
 		if AuctionHouseFrame and AuctionHouseFrame:IsShown() then return AuctionHouseFrame end
 		if AuctionFrame and AuctionFrame:IsShown() then return AuctionFrame end
 	end
-	-- the mailbox in sight: the game's or another addon's (a mail being read:
-	-- beside that one)
-	return ns.TransferUI.Window("mail")
 end
 TrackerUI.AuctionDock = TrackerUI.Dock
-
--- "auction" or "mail": the place kept beside each kind of window.
-function TrackerUI.DockKind(dock)
-	if dock and (dock == AuctionFrame or dock == AuctionHouseFrame) then return "auction" end
-	return "mail"
-end
 
 -- Dragged while beside a window: its place from that window's top right
 -- corner, in its own units (as its anchor offsets are).
@@ -605,15 +592,14 @@ function TrackerUI.SaveDockOffset()
 	local x = (left * mine - right * theirs) / mine
 	local y = (top * mine - dockTop * theirs) / mine
 	ns.settings.dockOffsets = ns.settings.dockOffsets or {}
-	ns.settings.dockOffsets[TrackerUI.DockKind(dock)] = { math.floor(x + 0.5), math.floor(y + 0.5) }
+	ns.settings.dockOffsets.auction = { math.floor(x + 0.5), math.floor(y + 0.5) }
 	TrackerUI.Place()
 end
 
 -- The layer of the tracker and of the Craft or buy window. Preparing at the
 -- auction house: at least its window's, over the other addons' bars and frames,
--- under the menus and the tooltips. Beside the mailbox: its window's
--- (SyncLevel). Else their usual one.
--- Never changed in combat (after it, then). The strata only, never SetToplevel: a
+-- under the menus and the tooltips. Else their usual one. Never changed in
+-- combat (after it, then). The strata only, never SetToplevel: a
 -- raised tracker may reach the highest level there is, where its buttons and
 -- the lines' (RowClicks, 10 levels over it) no longer fit above it.
 local function SetLayer(frame, want)
@@ -637,17 +623,6 @@ local function SyncConfig(layer)
 	ns.Tips.SyncStrata(f, panels)
 end
 
--- The window the tracker is in, beside the mailbox (its child: W.SyncOver), or nil.
-function TrackerUI.InWindow()
-	local dock = TrackerUI.docked
-	if dock and TrackerUI.DockKind(dock) ~= "auction" then return dock end
-end
--- Its size stays its own there, whatever the window's scale.
-local function Scale() return W.ScaleIn(TrackerUI.InWindow(), ns.Look().scale or 1) end
-function TrackerUI.SyncLevel()
-	if TrackerUI.frame and not ns.InCombat() then W.SyncOver(TrackerUI.frame, TrackerUI.InWindow()) end
-end
-
 function TrackerUI.SyncStrata()
 	local f = TrackerUI.frame
 	if not f or ns.InCombat() then return end
@@ -659,10 +634,9 @@ function TrackerUI.SyncStrata()
 		high = over and "HIGH" or "DIALOG"
 	end
 	SetLayer(f, high or usual)
-	TrackerUI.SyncLevel()
 	local craft = ns.CraftUI and ns.CraftUI.frame
 	if craft then SetLayer(craft, high or "MEDIUM") end
-	SyncConfig(dock and f:IsShown() and (high or usual) or nil)
+	SyncConfig(dock and f:IsShown() and high or nil)
 end
 
 function TrackerUI.Place()
@@ -671,13 +645,10 @@ function TrackerUI.Place()
 	f:ClearAllPoints()
 	local dock = TrackerUI.Dock()
 	TrackerUI.docked = dock
-	local window = TrackerUI.InWindow()
-	if f.SetIgnoreParentAlpha then f:SetIgnoreParentAlpha(window ~= nil) end
 	if dock then
-		f:SetParent(window or UIParent)
-		-- where it was dragged last beside this kind of window, else on its right
-		local off = (ns.settings.dockOffsets or {})[TrackerUI.DockKind(dock)]
-		f:SetScale(Scale()) -- the offsets are in its own units
+		f:SetParent(UIParent)
+		-- where it was dragged last beside it, else on its right
+		local off = (ns.settings.dockOffsets or {}).auction
 		f:SetPoint("TOPLEFT", dock, "TOPRIGHT", off and off[1] or 4, off and off[2] or 0)
 		TrackerUI.UpdateShown()
 	elseif ns.settings.placement == "sheet" and CharacterFrame then
@@ -696,8 +667,6 @@ function TrackerUI.Place()
 		else f:SetPoint("CENTER", UIParent, "CENTER", 0, 0) end -- a new install: in sight, to move
 		TrackerUI.UpdateShown()
 	end
-	f:SetScale(Scale())
-	ns.TransferUI.RequestUpdate() -- the Mail window under it, or no longer
 	W.FitBorders() -- its parent, thus its scale, may have changed
 	TrackerUI.SyncStrata()
 	if ns.RowClicks and not ns.InCombat() then ns.RowClicks.Update() end
@@ -810,7 +779,7 @@ function TrackerUI.ApplyLook()
 	if not f then return end
 	local look = ns.Look()
 	ApplyFrameLook(f, look, ns.Presets.Preparing() ~= nil)
-	f:SetScale(Scale())
+	f:SetScale(look.scale or 1)
 	W.FitBorders()
 	TrackerUI.Refresh()
 	if ConfigPreview then ConfigPreview() end
@@ -1110,14 +1079,6 @@ local AH_TABS = 30 -- the auction house's tabs, under its frame
 local AH_BELOW = 60 -- how far under those tabs the two may go
 local SCREEN_MARGIN = 10 -- kept free at the bottom of the screen
 function TrackerUI.PrepMaxHeight(f)
-	-- at the mailbox, the Mail window under it: what the screen leaves
-	local mail = ns.TransferUI.Docked()
-	if mail then
-		local top, fs = tonumber(f:GetTop()), tonumber(f:GetEffectiveScale()) or 1
-		local screen = tonumber(UIParent:GetEffectiveScale()) or 1
-		local under = ((tonumber(mail:GetHeight()) or 0) + 6) * (tonumber(mail:GetEffectiveScale()) or 1)
-		return top and (top * fs - SCREEN_MARGIN * screen - under) / fs or nil
-	end
 	if not ns.Auction.IsOpen() then return nil end
 	local craft, ah = ns.CraftUI and ns.CraftUI.Docked(), TrackerUI.docked
 	local moved = not ah or (ns.settings.dockOffsets or {}).auction ~= nil
@@ -1777,7 +1738,7 @@ function TrackerUI.OnLogin()
 		TrackerUI.auctionOpen = false
 		TrackerUI.Refresh()
 	end)
-	-- (its window shown or hidden later, a mail opened: TransferUI.Window)
+	-- what is too many, told on its lines there
 	ns.On("MAIL_SHOW", function() C_Timer.After(0, TrackerUI.Refresh) end)
 	ns.On("MAIL_CLOSED", function() TrackerUI.Refresh() end)
 	if CharacterFrame and CharacterFrame.HookScript then

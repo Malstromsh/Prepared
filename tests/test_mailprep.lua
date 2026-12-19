@@ -73,36 +73,20 @@ function RUN()
 	WOW.Advance(0.5)
 	check(t.point[2] ~= MailFrame, "no docking without a preparation")
 
-	-- preparing for Garrosh: beside the mailbox, the Mail window under it
+	-- preparing for Garrosh: the Mail window beside the mailbox, not the tracker
 	P.SetPreparing(900, "Garrosh-Bite")
 	WOW.Advance(0.5)
 	ns.TrackerUI.Refresh()
-	check(t.point[1] == "TOPLEFT" and t.point[2] == MailFrame, "the tracker beside the mailbox")
-	local b = ns.TransferUI.frame.extra
-	check(b:IsVisible() and b.text == "Fill mail to Garrosh" and t.sub.text:find("Garrosh"), "its button, the name under the tracker's title: " .. tostring(b.text))
-	-- dragged elsewhere beside the mailbox (another addon's panel there):
-	-- kept, relative to it, the next time
-	function MailFrame:GetRight() return 400 end
-	function MailFrame:GetTop() return 700 end
-	function MailFrame:GetEffectiveScale() return 1 end
-	function t:GetLeft() return 420 end
-	function t:GetTop() return 500 end
-	function t:GetEffectiveScale() return 1 end
-	t.scripts.OnDragStart(t)
-	t.scripts.OnDragStop(t)
-	local off = ns.settings.dockOffsets and ns.settings.dockOffsets.mail
-	check(off and off[1] == 20 and off[2] == -200, "the place beside the mailbox kept")
-	check(t.point[2] == MailFrame and t.point[4] == 20 and t.point[5] == -200, "anchored there")
-	check(ns.settings.trackerPos == nil or ns.settings.trackerPos[3] ~= 420, "its own place untouched")
-
+	check(t.point[2] ~= MailFrame and t.sub.text:find("Garrosh"), "the tracker where it is, the name under its title")
+	local w = ns.TransferUI.frame
+	local b = w.extra
+	check(w.point[2] == MailFrame and b:IsVisible() and b.text == "Fill mail to Garrosh", "the window and its button: " .. tostring(b.text))
 	-- a mail being read opens on the right: beside that one
 	OpenMailFrame = CreateFrame("Frame", "OpenMailFrame")
-	OpenMailFrame:Show()
-	ns.TrackerUI.Refresh()
-	check(t.point[2] == OpenMailFrame, "beside the mail being read")
-	OpenMailFrame:Hide()
-	WOW.Advance(0.1)
-	check(t.point[2] == MailFrame, "back beside the mailbox")
+	OpenMailFrame:Show(); ns.TransferUI.Update()
+	check(w.point[2] == OpenMailFrame, "beside the mail being read")
+	OpenMailFrame:Hide(); WOW.Advance(0.1)
+	check(w.point[2] == MailFrame, "back beside the mailbox")
 
 	-- Forever: no realm, a first name and a surname; a first name alone is
 	-- refused by the game, so not filled
@@ -143,11 +127,6 @@ function RUN()
 	for _ in pairs(WOW.sendMail) do m = m + 1 end
 	eq(m, n, "the mail already holds items: left as it is")
 
-	-- the mailbox's window hidden: back to its place at once, before the
-	-- event (an addon may hide that window: test_windows.lua)
-	MailFrame:Hide()
-	WOW.Advance(0.1)
-	check(t.point[2] ~= MailFrame, "its place again at once")
 	WOW.Fire("MAIL_CLOSED"); WOW.Advance(0.1)
 	check(not b:IsVisible(), "closed: no button")
 end

@@ -149,13 +149,21 @@ function RUN()
 	WOW.MenuClick("Beside its window"); check(f.point[2] == BankFrame, "beside it again")
 	Visit(false)
 
-	-- the mailbox, preparing: under the tracker, which leaves it room
+	-- the mailbox, preparing: beside it, the tracker at its place
 	Set({ { TITANS, 1 } }, nil, { { { TITANS, 5 } } }); WOW.Mail(true)
 	check(Shown() and f.name.text == "Mail", "the Mail window")
-	check(t.point[2] == MailFrame and f.point[2] == t and U.Docked() == f and f:GetParent() == MailFrame, "under the tracker")
-	t.GetTop = function() return 700 end
-	check(ns.TrackerUI.PrepMaxHeight(t) and ns.TrackerUI.PrepMaxHeight(t) < 700 - f:GetHeight(), "the tracker keeps to the room left")
-	t.GetTop = nil
+	check(f.point[2] == MailFrame and f:GetParent() == MailFrame and not ns.TrackerUI.docked and t:GetParent() == UIParent, "in its window, the tracker not")
+	-- over the window's border, 500 above it on the modern client, and what it shows
+	-- later; at its own size
+	local function Level() WOW.now = WOW.now + 4; f.scripts.OnUpdate(f, 1); return f:GetFrameLevel() end
+	MailFrame:SetFrameLevel(5)
+	local border = CreateFrame("Frame", nil, CreateFrame("Frame", nil, MailFrame)); border:SetFrameLevel(590)
+	local menu = CreateFrame("Frame", nil, MailFrame); menu:SetFrameStrata("DIALOG"); menu:SetFrameLevel(800)
+	eq(Level(), 600, "over its border, not counting another layer"); eq(Level(), 600, "nor itself")
+	border:Hide(); eq(Level(), 15, "the border gone")
+	MailFrame.GetEffectiveScale, UIParent.GetEffectiveScale = function() return 0.8 end, function() return 0.4 end
+	U.Update(); eq(string.format("%.2f", f:GetScale()), "0.50", "its own size, whatever the window's scale")
+	MailFrame.GetEffectiveScale, UIParent.GetEffectiveScale = nil, nil; U.Update()
 	eq(f.take.text, "Take what's missing (+4)", "a surplus: in the text")
 	check(Line(TITANS).move.text:find("+5", 1, true) and Tip(Line(TITANS)):find("Attachments taken: 5", 1, true) and Tip(Line(TITANS)):find("In the mail: 5", 1, true), "the line: what comes, its detail")
 	check(Tip(f.take):find("5 .*Titans") and Tip(f.take):find("+4 extra", 1, true), "its attachments")
@@ -222,6 +230,11 @@ function RUN()
 	f.bar.scripts.OnMouseUp(f.bar); eq(f.bar.scripts.OnUpdate, nil, "dropped")
 	eq(worked, 0, "nothing worked out again")
 	P.Shopping, f.SetPoint = shopping, place
+	-- a taller screen: as tall as it needs
+	UIParent.GetHeight = function() return 1000 end
+	U.Update(); n = 0; for _, r in ipairs(f.rows) do if r:IsShown() then n = n + 1 end end
+	check(n == 20 and not f.bar:IsShown(), "every line when the screen has room: " .. n)
+	UIParent.GetHeight = nil; U.Update()
 	-- an item the game cannot load: no drawing without end
 	local drawn, lines = 0, U.Lines
 	U.Lines = function(...) drawn = drawn + 1; return lines(...) end
