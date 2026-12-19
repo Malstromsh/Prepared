@@ -228,31 +228,32 @@ local function Finish(text, ...)
 	Stock.Changed()
 end
 
-local function Run(moves, open, done)
-	if #moves == 0 or not Ready() then return end
+-- Starts a transfer: Wait(test, after, id, limit, text) goes on with after()
+-- once test() is true, or ends it saying text about the item.
+local function Start(open)
 	local me = {}
 	running = me
-	local i = 0
-	local Next
-	local function Alive()
-		if running ~= me then return false end
-		if ns.InCombat() or not open() then Finish() return false end
-		return true
-	end
-	local function Wait(test, after, waited)
-		if not Alive() then return end
+	local function Wait(test, after, id, limit, text, waited)
+		waited = waited or 0
+		if running ~= me then return end
+		if ns.InCombat() or not open() then return Finish() end
 		if test() then return after() end
-		if waited >= LAND_WAIT then return Finish(L["%s did not move: try again."], ns.Catalog.Name(moves[i].id)) end
-		C_Timer.After(LAND_POLL, function() Wait(test, after, waited + LAND_POLL) end)
+		if waited >= limit then return Finish(text, ns.Catalog.Name(id)) end
+		C_Timer.After(LAND_POLL, function()
+			ns.SafeCall("transfer", Wait, test, after, id, limit, text, waited + LAND_POLL)
+		end)
 	end
-	function Next()
+	return Wait
+end
+
+local STUCK = L["%s did not move: try again."]
+local function Run(moves, open)
+	if #moves == 0 or not Ready() then return end
+	local Wait, i = Start(open), 0
+	local function Next()
 		i = i + 1
 		local m = moves[i]
-		if not m then
-			Finish()
-			return done and done()
-		end
-		local before
+		if not m then return Finish() end
 		Wait(function()
 			local _, _, fromLocked = SlotInfo(m.from.bag, m.from.slot)
 			local _, _, toLocked = SlotInfo(m.to.bag, m.to.slot)
@@ -261,10 +262,10 @@ local function Run(moves, open, done)
 			local id, count = SlotInfo(m.from.bag, m.from.slot)
 			local there, n = SlotInfo(m.to.bag, m.to.slot)
 			local stack = ns.Presets.StackSize(m.id)
-			before = there and n or 0
+			local before = there and n or 0
 			-- moved by the player or another addon since: not guessed again
 			if id ~= m.id or count < m.n or (there and (there ~= m.id or not stack or n + m.n > stack)) or GetCursorInfo() then
-				return Finish(L["%s did not move: try again."], ns.Catalog.Name(m.id))
+				return Finish(STUCK, ns.Catalog.Name(m.id))
 			end
 			if count == m.n then Pickup(m.from.bag, m.from.slot) else Split(m.from.bag, m.from.slot, m.n) end
 			Pickup(m.to.bag, m.to.slot)
@@ -272,8 +273,8 @@ local function Run(moves, open, done)
 			Wait(function()
 				local now, total, locked = SlotInfo(m.to.bag, m.to.slot)
 				return now == m.id and total >= before + m.n and not locked
-			end, Next, 0)
-		end, 0)
+			end, Next, m.id, LAND_WAIT, STUCK)
+		end, m.id, LAND_WAIT, STUCK)
 	end
 	Next()
 end
@@ -291,7 +292,7 @@ function Transfer.BankItems(id)
 	local p, forKey = ns.Presets.Preparing(), ns.Presets.PreparingFor()
 	local out = {}
 	for _, r in ipairs(p and Stock.bankOpen and ns.Presets.Shopping(p, forKey) or {}) do
-		local n = (forKey and r.fromHereBank or not forKey and r.fromBank) or 0
+		local n = Transfer.HereBank(r, forKey)
 		if n > 0 and (id == nil or r.id == id) then out[#out + 1] = { id = r.id, n = n } end
 	end
 	return out
@@ -311,6 +312,120 @@ function Transfer.TakeFromBank(id)
 	local moves, missing = Transfer.PlanBank(id)
 	if missing > 0 then return ns.Print(L["Not enough bag room: %d more free slot(s) needed."], missing) end
 	Run(moves, BankOpen)
+end
+
+-------------------------------------------------------------------------------
+-- The mailbox: whole attachments only, the game gives no part of one.
+-------------------------------------------------------------------------------
+-- The attachments of an item { i, a, id, n } (its mail, its place in it).
+-- Never those of a mail with cash on delivery: taking them pays it.
+local function Attachments(id)
+	local ids, out = ItemIds(id), {}
+	for i = 1, (GetInboxNumItems and GetInboxNumItems() or 0) do
+		local cod = GetInboxHeaderInfo and tonumber((select(6, GetInboxHeaderInfo(i)))) or 0
+		for a = 1, (cod == 0 and (ATTACHMENTS_MAX_RECEIVE or 16) or 0) do
+			local _, itemID, _, count = GetInboxItem(i, a)
+			itemID = tonumber(itemID)
+			if itemID and ids[itemID] then out[#out + 1] = { i = i, a = a, id = itemID, n = tonumber(count) or 1 } end
+		end
+	end
+	return out
+end
+
+-- Those to take for a count: the nearest to it without passing it or, over,
+-- the smallest total that reaches it (all of them when none does); as few as
+-- possible. Returns them and their total.
+local function Pick(list, need, over)
+	local most = 0
+	for _, att in ipairs(list) do most = math.max(most, att.n) end
+	local top = over and need + most or need
+	local best = { [0] = { k = 0 } } -- [total] = { k = how many, att, from = the total before }
+	for _, att in ipairs(list) do
+		for total = top, att.n, -1 do
+			local from = best[total - att.n]
+			if from and (not best[total] or from.k + 1 < best[total].k) then
+				best[total] = { k = from.k + 1, att = att, from = from }
+			end
+		end
+	end
+	local found
+	if over then for total = need, top do if best[total] then found = total break end end end
+	if not found then for total = math.min(need, top), 0, -1 do if best[total] then found = total break end end end
+	local out, node = {}, best[found]
+	while node.att do
+		out[#out + 1] = node.att
+		node = node.from
+	end
+	return out, found
+end
+
+-- What the preparation takes from this character's mailbox: { { id, n } }, all
+-- of it or one item's.
+function Transfer.MailItems(id)
+	local p, forKey = ns.Presets.Preparing(), ns.Presets.PreparingFor()
+	local out = {}
+	for _, r in ipairs(p and Stock.mailOpen and ns.Presets.Shopping(p, forKey) or {}) do
+		local n = Transfer.HereMail(r, forKey)
+		if n > 0 and (id == nil or r.id == id) then out[#out + 1] = { id = r.id, n = n } end
+	end
+	return out
+end
+
+-- A shopping row's part in this character's own bank and mailbox.
+function Transfer.HereBank(r, forKey) return (forKey and r.fromHereBank or not forKey and r.fromBank) or 0 end
+function Transfer.HereMail(r, forKey) return (forKey and r.fromHereMail or not forKey and r.fromMail) or 0 end
+
+-- What taking n of an item from the open mailbox gives, past it if it must:
+-- the total, and how many too many.
+function Transfer.MailTotal(id, n)
+	local _, total = Pick(Attachments(id), n, true)
+	return total, math.max(0, total - n)
+end
+
+-- The attachments to take, how many free bag slots lack, and the counts by
+-- item { { id, n } }. Without over, what would pass the need stays.
+function Transfer.PlanMail(id, over)
+	local room, list, items = Room(Bags()), {}, {}
+	for _, item in ipairs(Transfer.MailItems(id)) do
+		local picked, total = Pick(Attachments(item.id), item.n, over)
+		for _, att in ipairs(picked) do
+			list[#list + 1] = att
+			Place(room, att.id, att.n, function() end)
+		end
+		if total > 0 then items[#items + 1] = { id = item.id, n = total } end
+	end
+	return list, room.missing or 0, items
+end
+
+local ARRIVE_WAIT = 5
+local function MailOpen() return Stock.mailOpen end
+
+-- From the player's click. The mailbox is read again for each attachment: a
+-- mail emptied goes and the others move up, another addon may take some. The
+-- goal is a count in the bags, wherever they came from.
+function Transfer.TakeFromMail(id, over)
+	if not Ready() then return end
+	local list, missing = Transfer.PlanMail(id, over)
+	if missing > 0 then return ns.Print(L["Not enough bag room: %d more free slot(s) needed."], missing) end
+	if #list == 0 then return end
+	local goals = Transfer.MailItems(id)
+	for _, g in ipairs(goals) do g.goal = Stock.Bags(g.id) + g.n end
+	local Wait = Start(MailOpen)
+	local function Next()
+		for _, g in ipairs(goals) do
+			local had = Stock.Bags(g.id)
+			local att = g.goal > had and Pick(Attachments(g.id), g.goal - had, over)[1]
+			if att then
+				local room = Room(Bags())
+				Place(room, att.id, att.n, function() end)
+				if room.missing then return Finish(L["Not enough bag room: %d more free slot(s) needed."], room.missing) end
+				TakeInboxItem(att.i, att.a)
+				return Wait(function() return Stock.Bags(g.id) > had end, Next, g.id, ARRIVE_WAIT, L["%s did not arrive from the mail: try again."])
+			end
+		end
+		Finish()
+	end
+	Next()
 end
 
 -- A whole stack: picked up, attached.

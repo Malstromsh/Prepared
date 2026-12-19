@@ -758,6 +758,12 @@ function Presets.HowToGet(r)
 	local function add(n, kind, short, full, whose)
 		if (n or 0) > 0 then out[#out + 1] = { full:format(n, whose), kind, short:format(n, whose) } end
 	end
+	-- the open mailbox's attachments come whole: "20 mail, +15 extra"
+	local function Extra()
+		if (r.mailExtra or 0) == 0 then return end
+		local h, more = out[#out], L[", +%d extra"]:format(r.mailExtra)
+		h[1], h[3] = h[1] .. more, h[3] .. more
+	end
 	-- preparing for another character: every place named by whose it is
 	-- ("2 Chat bank", "4 Mule bags"), the two characters being in play
 	if r.forName then
@@ -766,7 +772,8 @@ function Presets.HowToGet(r)
 		add(r.fromMail, "mail", L["%d %s mail"], L["%d in %s's mailbox"], them)
 		add(r.fromHereBags, "here", L["%d %s bags"], L["%d in %s's bags (this character)"], me)
 		add(r.fromHereBank, "here", L["%d %s bank"], L["%d in %s's bank (this character)"], me)
-		add(r.fromHereMail, "here", L["%d %s mail"], L["%d in %s's mailbox (this character)"], me)
+		add(r.mailTotal or r.fromHereMail, "here", L["%d %s mail"], L["%d in %s's mailbox (this character)"], me)
+		Extra()
 		for _, a in ipairs(r.alts or {}) do
 			if a.where == "mail" then add(a.n, "alt", L["%d %s mail"], L["%d in %s's mailbox"], a.name)
 			elseif a.where == "bank" then add(a.n, "alt", L["%d %s bank"], L["%d in %s's bank"], a.name)
@@ -777,7 +784,8 @@ function Presets.HowToGet(r)
 		return out
 	end
 	add(r.fromBank, "bank", L["%d bank"], L["%d from the bank"])
-	add(r.fromMail, "mail", L["%d mail"], L["%d in the mail"])
+	add(r.mailTotal or r.fromMail, "mail", L["%d mail"], L["%d in the mail"])
+	Extra()
 	add(r.fromHere, "here", L["%d here"], L["%d here (this character)"])
 	add(r.fromHereMail, "here", L["%d mail here"], L["%d in this character's mail"])
 	for _, a in ipairs(r.alts or {}) do

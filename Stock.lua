@@ -371,24 +371,42 @@ function Stock.ScanBags()
 end
 
 -- The mailbox while open: every attachment of a tracked item.
--- The mailbox's tracked items, read from the game (nil without the API).
+-- The mailbox's tracked items, read from the game (nil without the API), and
+-- when the first mail holding each expires.
 function Stock.ReadMail()
 	if not (GetInboxNumItems and GetInboxItem) then return nil end
-	local tracked, mail = TrackedIds(), {}
+	local tracked, mail, expires = TrackedIds(), {}, {}
 	for i = 1, (GetInboxNumItems() or 0) do
+		local days = GetInboxHeaderInfo and tonumber((select(7, GetInboxHeaderInfo(i))))
+		local ends = days and time and time() + days * 86400
 		for a = 1, (ATTACHMENTS_MAX_RECEIVE or 16) do
 			local _, itemID, _, count = GetInboxItem(i, a)
 			itemID = tonumber(itemID)
-			if itemID and tracked[itemID] then mail[itemID] = (mail[itemID] or 0) + (tonumber(count) or 1) end
+			if itemID and tracked[itemID] then
+				mail[itemID] = (mail[itemID] or 0) + (tonumber(count) or 1)
+				if ends then expires[itemID] = math.min(expires[itemID] or ends, ends) end
+			end
 		end
 	end
-	return mail
+	return mail, expires
+end
+
+-- The days left to the first mail holding an item, of a character's mailbox as
+-- last read: nil when not known, or already over.
+function Stock.MailDays(key, id)
+	local char, first = ns.db.chars[key], nil
+	for _, i in ipairs(ns.Catalog.Equivalents(id)) do
+		local ends = char and char.mailExpires and char.mailExpires[i]
+		if ends and ((char.mail or {})[i] or 0) > 0 then first = math.min(first or ends, ends) end
+	end
+	local days = first and (first - time()) / 86400
+	return days and days > 0 and days or nil
 end
 
 function Stock.ScanMail()
-	local mail = Stock.ReadMail()
+	local mail, expires = Stock.ReadMail()
 	if not mail then return end
-	ns.char.mail = mail
+	ns.char.mail, ns.char.mailExpires = mail, expires
 	ns.char.mailSeen = time and time() or nil
 	Stock.Changed()
 end

@@ -334,7 +334,7 @@ function ns.TakeOverChar(oldKey)
 	local old = db.chars[oldKey]
 	if not old or oldKey == key then return false end
 	local char = ns.char
-	local kept = { bank = char.bank, bankSeen = char.bankSeen, mail = char.mail, mailSeen = char.mailSeen }
+	local kept = { bank = char.bank, bankSeen = char.bankSeen, mail = char.mail, mailSeen = char.mailSeen, mailExpires = char.mailExpires }
 	local fill = not ns.charIsNew
 	for k, v in pairs(old) do
 		if not FRESH[k] and not (fill and char[k] ~= nil and not (type(char[k]) == "table" and next(char[k]) == nil)) then
@@ -343,7 +343,9 @@ function ns.TakeOverChar(oldKey)
 	end
 	-- the bank and the mailbox: the latest reading
 	if (kept.bankSeen or 0) > (old.bankSeen or 0) then char.bank, char.bankSeen = kept.bank, kept.bankSeen end
-	if (kept.mailSeen or 0) > (old.mailSeen or 0) then char.mail, char.mailSeen = kept.mail, kept.mailSeen end
+	if (kept.mailSeen or 0) > (old.mailSeen or 0) then
+		char.mail, char.mailSeen, char.mailExpires = kept.mail, kept.mailSeen, kept.mailExpires
+	end
 	char.bank = char.bank or {}
 	for _, p in ipairs(db.presets) do
 		if p.owner == oldKey then p.owner = key end

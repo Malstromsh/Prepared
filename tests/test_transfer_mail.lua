@@ -1,0 +1,117 @@
+-- Preparing at the open mailbox: whole attachments, none too many unless the
+-- line is clicked (Transfer.lua).
+local MONGOOSE, TITANS = 13452, 13510
+
+function SETUP()
+	WOW.UseBags({ [0] = 4, [1] = 4, [-1] = 8 })
+	WOW.items[MONGOOSE] = { name = "Elixir of the Mongoose", stack = 20 }
+	WOW.items[TITANS] = { name = "Flask of the Titans", stack = 5 }
+end
+
+function RUN()
+	login()
+	local ns = ShConsums
+	local P, T, S = ns.Presets, ns.Transfer, WOW.slots
+	local p = P.New("Raid")
+	P.AddItem(p, MONGOOSE).want = 20
+	P.AddItem(p, TITANS).want = 2
+	P.Changed()
+	P.SetPreparing(p.id)
+	local function Inbox(...)
+		for bag = 0, 1 do for i = 1, 4 do S[bag][i] = nil end end
+		WOW.inbox, WOW.taken, WOW.chat = { ... }, 0, {}
+		WOW.Fire("BAG_UPDATE_DELAYED")
+		WOW.Mail(true)
+	end
+	local function Take(id, over) T.TakeFromMail(id, over); WOW.Advance(20) end
+	local function Line(id) for i, r in ipairs(ns.TrackerUI.rows) do if r:IsShown() and r.data and r.data.id == id then return r, i end end end
+	local function Lines(id)
+		ns.TrackerUI.Refresh()
+		local out = {}
+		for _, l in ipairs(ns.TransferUI.RowLines(Line(id).data)) do out[#out + 1] = l[1] end
+		return table.concat(out, " / ")
+	end
+	local function Where(id) ns.TrackerUI.Refresh(); return Line(id).sub.text end
+
+	-- the set that makes the count, not the biggest first; mails emptied go
+	Inbox({ { MONGOOSE, 15 } }, { { MONGOOSE, 10 }, { TITANS, 2 } }, { { MONGOOSE, 10 } })
+	Take()
+	eq(WOW.Have(MONGOOSE) .. "/" .. WOW.Have(TITANS), "20/2", "10 + 10, and the flasks")
+	eq(WOW.taken, 3, "three attachments")
+	eq(#WOW.inbox, 1, "the mails moved up meanwhile")
+	eq(WOW.inbox[1][1][2], 15, "the 15 left there")
+	Take(); eq(WOW.taken, 3, "nothing more to take")
+
+	-- too many in one: not taken by the button, the line says it, its click takes it
+	S[0][1] = { MONGOOSE, 15 }
+	Inbox({ { MONGOOSE, 20 } }); S[0][1] = { MONGOOSE, 15 }; WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
+	check(Where(MONGOOSE):find("20 mail, +15 extra", 1, true), "the line: " .. Where(MONGOOSE))
+	Take(); eq(WOW.taken, 0, "not taken with the others")
+	eq(Lines(MONGOOSE), "Click: take 20 from mail", "the click told")
+	local _, i = Line(MONGOOSE)
+	ns.RowClicks.PreClick({ index = i, SetAttribute = function() end }, "LeftButton", true)
+	ns.RowClicks.PreClick({ index = i, SetAttribute = function() end }, "LeftButton", false)
+	WOW.Advance(2)
+	eq(WOW.Have(MONGOOSE), 35, "its click takes it")
+	-- the smallest surplus: 25 alone rather than 15 + 20
+	Inbox({ { MONGOOSE, 15 } }, { { MONGOOSE, 18 } }, { { MONGOOSE, 8 } })
+	eq((T.MailTotal(MONGOOSE, 20)), 23, "15 + 8")
+	check(Where(MONGOOSE):find("23 mail, +3 extra", 1, true), "said on the line")
+	Take(MONGOOSE, true)
+	eq(WOW.Have(MONGOOSE), 23, "taken")
+	-- an exact count: nothing about a surplus
+	Inbox({ { MONGOOSE, 20 } })
+	check(Where(MONGOOSE):find("20 mail", 1, true) and not Where(MONGOOSE):find("extra", 1, true), "no surplus")
+	WOW.Mail(false)
+	check(Where(MONGOOSE):find("20 mail", 1, true) and Lines(MONGOOSE) == "", "the mailbox closed: no click")
+
+	-- cash on delivery: never
+	Inbox({ { MONGOOSE, 20 }, cod = 500 })
+	Take(); Take(MONGOOSE, true)
+	eq(WOW.taken, 0, "cash on delivery: not taken")
+	check(Lines(MONGOOSE):find("Cash on delivery", 1, true), "said")
+
+	-- no bag room: nothing
+	Inbox({ { MONGOOSE, 20 } }, { { TITANS, 2 } })
+	for s = 1, 4 do S[0][s] = { 99, 1 }; S[1][s] = { 99, 1 } end
+	S[0][1] = nil
+	Take()
+	eq(WOW.taken, 0, "nothing taken")
+	check(chatContains("1 more free slot"), "how many slots lack")
+	S[0][1] = { 99, 1 }
+	check(Lines(TITANS):find("1 more free slot", 1, true), "the line too")
+
+	-- one that does not arrive; then taken by another addon
+	Inbox({ { TITANS, 2 } })
+	WOW.lost = true; Take(); WOW.lost = nil
+	check(chatContains("did not arrive") and not T.Busy(), "said, over")
+	Inbox({ { TITANS, 2 } }, { { MONGOOSE, 10 } }, { { MONGOOSE, 10 } })
+	T.TakeFromMail()
+	for m = 1, #WOW.inbox do if WOW.inbox[m] and WOW.inbox[m][1][1] == MONGOOSE then TakeInboxItem(m, 1) end end -- another addon
+	WOW.Advance(20)
+	eq(WOW.Have(MONGOOSE) .. "/" .. WOW.Have(TITANS), "20/2", "the count all the same, no more")
+	eq(#WOW.chat, 0, "nothing said")
+	-- a fight, the mailbox closed
+	Inbox({ { TITANS, 2 } }, { { MONGOOSE, 10 } }, { { MONGOOSE, 10 } })
+	WOW.state.combat = true; Take(); eq(WOW.taken, 0, "nothing in combat"); WOW.state.combat = false
+	T.TakeFromMail(); WOW.Mail(false); WOW.Advance(10)
+	check(WOW.taken == 1 and not T.Busy(), "closed: stops")
+
+	-- expiring: only under 3 days, the mailbox closed too
+	Inbox({ { TITANS, 2 }, days = 2.5 }, { { MONGOOSE, 20 }, days = 3.5 })
+	check(Lines(TITANS):find("expires in 2 day", 1, true), "under 3 days: " .. Lines(TITANS))
+	check(not Lines(MONGOOSE):find("expires", 1, true), "more: nothing")
+	WOW.Mail(false)
+	check(Lines(TITANS):find("expires in 2 day", 1, true), "remembered")
+	WOW.Advance(2 * 86400)
+	check(Lines(TITANS):find("less than a day", 1, true), "as time goes")
+
+	-- preparing for another character: from this one's mailbox for it
+	ns.db.chars["Mule-Bite"] = { faction = ns.char.faction, realm = "Bite", name = "Mule", class = "DRUID", classID = 11,
+		bags = { [MONGOOSE] = 15 }, bank = {}, mail = {} }
+	P.SetPreparing(p.id, "Mule-Bite")
+	Inbox({ { MONGOOSE, 20 } }, { { TITANS, 2 } })
+	check(Where(MONGOOSE):find("mail, +15 extra", 1, true), "its line: " .. Where(MONGOOSE))
+	Take()
+	eq(WOW.Have(MONGOOSE) .. "/" .. WOW.Have(TITANS), "0/2", "what makes no surplus")
+end

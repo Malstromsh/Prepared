@@ -1581,9 +1581,15 @@ function TrackerUI.PrepRows(p)
 	local forKey = ns.Presets.PreparingFor()
 	for _, r in ipairs(ns.Presets.Shopping(p, forKey)) do
 		if (r.want or 0) > 0 then
+			local mail = ns.Transfer.HereMail(r, forKey)
+			if mail > 0 and ns.Stock.mailOpen then
+				local total, extra = ns.Transfer.MailTotal(r.id, mail)
+				if extra > 0 then r.mailTotal, r.mailExtra = total, extra end
+			end
 			rows[#rows + 1] = { prep = true, id = r.id, bags = r.bags, want = r.want, need = r.need,
-				-- in this character's bank: a click takes it there
-				bank = (forKey and r.fromHereBank or not forKey and r.fromBank) or 0,
+				-- in this character's bank and mailbox: a click takes it there;
+				-- in the mailbox of the one prepared for
+				bank = ns.Transfer.HereBank(r, forKey), mail = mail, theirMail = forKey and r.fromMail or 0,
 				how = ns.Presets.HowToGet(r), state = r.need > 0 and "missing" or "active" }
 		end
 	end
