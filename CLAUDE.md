@@ -38,6 +38,10 @@ with `check`, `eq`, `login()`, `WOW.*` from `tests/wow_mock.lua`).
 - Mail: the addon may fill a mail, it never sends one. The player clicks Send.
 - Anonymity: no real name anywhere. Public identity: Malström. Keep the git
   author configured in the repository.
+- The tracker is the raid checklist. A feature tied to a window of the game has
+  its own Prepared window beside it, as Craft or buy at the auction house and
+  Bank / Mail at the bank and the mailbox: no bank or mail action in the tracker
+  nor in the editor's footer, which takes nothing more.
 - When the user asks a question, answer it; do not implement until asked.
 - Never push, tag or publish without an explicit go. `.github/workflows` is
   edited by the user only.
@@ -68,12 +72,12 @@ reference addons' locales and the game's GlobalStrings).
 | consumable | consumable | consommable (never "conso") |
 | character | character, alts (short) | personnage (never "perso"), rerolls (short) |
 | before a raid | Prepare, preparing | Préparer, en préparation |
-| after a raid | Put away, putting away | Ranger, rangement |
-| take out of the bank, the mail | Take from bank, Take from mail | Prendre à la banque, Prendre au courrier |
-| put in the bank | Store | Déposer |
-| only what cannot be mailed | Store soulbound (short: Soulbound) | Déposer les objets liés (Liés) |
-| past the count to keep | extra (+15 extra), Store extra | en trop (+15 en trop), Déposer le surplus |
-| fill a mail (both modes) | Fill mail | Remplir le courrier |
+| the window beside the bank, the mailbox | Bank window, Mail window (titles: Bank, Mail) | fenêtre Banque, fenêtre Courrier |
+| up to the count to keep | Take what's missing (+17: the surplus) | Prendre ce qui manque |
+| past the count to keep | extra (+15 extra) | en trop (+15 en trop) |
+| into the bank | Store extra, Store all | Déposer le surplus, Tout déposer |
+| into a mail | Fill mail: extra, Fill mail: all | Joindre le surplus, Tout joindre |
+| a mail to the character prepared for | Fill mail to Mule | Remplir le courrier pour Mule |
 | the default recipient of Fill mail, by character | bank alt | reroll banque |
 | light mode | light mode, pill "Light" | mode light, pill "Light" |
 | skipped by the button | Manual | Manuel |
@@ -124,7 +128,7 @@ alternatives), Context (where the player is), Presets (presets, activation,
 conflicts), Stock (counts, bag room), Transfer (moves between bags, bank and mail, Fill
 mail), Auction (prices, costs), Tracker (buff
 states), RaidBuffs, Stacking, Widgets (W.* helpers), Tips (help bubbles),
-Skin (EllesmereUI), TransferUI (bank and mail buttons, their windows),
+Skin (EllesmereUI), TransferUI (the Bank / Mail window, the windows it sits by),
 TrackerUI, Rebuff (the button, its order), RowClicks,
 ConfigUI (the /prep window, large), OrderUI (its Order drawer), CraftUI (Craft
 or buy), ImportUI,

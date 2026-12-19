@@ -36,7 +36,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   consumables, active everywhere until told where) or an empty preset.
 - **Minimap button** (LibDBIcon, hidden from Settings > General): click opens the window on its
   presets (closes it when already there), right-click opens a menu: the tracker and the rebuff button
-  each shown or not on this character (both: `/prep hide`, `/prep show`), light mode, Prepare and Put away (each with the character's presets), Settings, and hiding the
+  each shown or not on this character (both: `/prep hide`, `/prep show`), light mode, Prepare (with the
+  character's presets), the Bank or Mail window while one is open, Settings, and hiding the
   minimap button. Its icon is greyed while the tracker or the rebuff button is hidden, and its tooltip says which. Minimap button collectors (SexyMap, EllesmereUI...) gather it; info bars (Titan Panel,
   ChocolateBar...) show the active preset and what is due (LibDataBroker). Also in the game's addons
   button by the minimap, with the same clicks. Embedded libraries in `Libs/`: LibStub, CallbackHandler-1.0,
@@ -75,31 +76,34 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   Prepare for (presets menu): another character's preset prepared from this one, a bank character
   say: that character's bags and counts, its bank and mail first, then what this one has ("here"),
   then the others, then to buy.
-  At the open bank, "Take from bank" takes what is missing (and the Cache of Mau'ari when the preset has Jujus), to the exact count: incomplete stacks in the bags are
-  filled first, the last stack is split. Without the bag room nothing moves, and the number of slots lacking is said.
-  At the open mailbox (counted before the bank there), "Take from mail" takes the attachments that make the exact
-  count or, as they come whole, the smallest surplus: told in the button ("+17 extra", its tooltip lists them) and on
-  the line ("20 mail, +15 extra"). Cash on delivery is never taken. A click on a line takes that one alone.
-  More in the bags than the count to keep: "Store extra" at the bank, "Fill mail" at the mailbox leave
-  only that count, or a click on the line ("+15 extra") for one; not when preparing for another character.
-  The stacks are regrouped in the bags after each take, and before storing or filling a mail (the game leaves 15 and
-  10 apart): an attachment needs a free slot to land in, counted with it. The tooltip of a mail line tells when it expires within
-  3 days.
-- **Putting away** (Put away in the tracker's footer, at the open bank or mailbox with something of a preset in the bags:
-  the tracker shows for it, without an active preset too; or in the minimap button's menu; each lists the presets with
-  something to put away): the contrary of preparing, after a raid. The tracker lists what the bags still hold of that preset's consumables (the disabled ones
-  and the healthstones are left out) and where it goes. At the bank, "Store" puts all of it there, the soulbound
-  items first, "Store soulbound" those alone (the others can be mailed); when it does not
-  fit, it asks before storing what does. At the mailbox, "Fill mail" puts it in a mail,
-  whose recipient the player writes, or the bank alt: a default one, set for each character in Settings; past 12 stacks the next mail is filled once the player has sent the last.
-  The addon never sends a mail. It ends when nothing is left, with Stop putting away, or on entering an instance.
-  Starting one of the two modes stops the other, and out of them there is no bank or mail button. A mail sent to, or
-  returned to, another character of the account counts in its mailbox at once.
-- **Bank and mail buttons**: in the tracker's footer, on a second row when they do not fit beside Stop, shorter in a
-  narrow tracker (the whole text in the tooltip). In both modes the tracker sits beside the window of the bank or the
-  mailbox when it is recognized: the game's, Baganator, EllesmereUI Bags, Bagnon, ElvUI (these two not checked on
-  Forever), Kerzo Postal Suite. It goes with that window: just in front of it, behind the bags when they are clicked,
-  back when the window or the tracker is. Nothing moves in combat.
+  At the open bank or mailbox, what is past the count to keep is told on its line ("+15 extra"). The tooltip of a mail
+  line tells when it expires within 3 days. What moves is in the Bank / Mail window.
+- **Bank / Mail window**: a window of its own beside the bank's or the mailbox's (under the tracker when preparing at
+  the mailbox), draggable, its place kept for each. On top, the preset: the one prepared, else the active one, else the
+  first with something to do here; another can be chosen, which neither prepares nor activates it. A line for each of
+  its consumables: in the bags against the count to keep, what the bank or the mail has, what is too many. A click on a
+  line takes what is missing of it, or puts its surplus away.
+  - "Take what's missing": to the exact count at the bank, the last stack split (and the Cache of Mau'ari when the preset
+    has Jujus). In the mail the attachments come whole: the exact count when some make it, else the smallest surplus,
+    told in the button ("+17"), its tooltip lists them. Cash on delivery is never taken. Without the bag room nothing
+    moves, and the number of slots lacking is said.
+  - "Store extra", "Store all": past the count to keep, or all that the bags hold of the list. The soulbound items go
+    first; when it does not all fit, it asks before storing what does.
+  - At the mailbox, "Fill mail: extra" and "Fill mail: all" put it in a mail. The recipient is the player's to write, or the
+    bank alt: a default one, set for each character (Settings, or the window's cog). Past 12 stacks the next mail is
+    filled once the player has sent the last. Preparing for another character: "Fill mail to <name>", what it needs.
+    The addon never sends a mail.
+
+  A button with nothing to do is greyed, its tooltip says why. It opens by itself when the preset prepared or active has
+  something to take here or a surplus (without either, when a preset has anything in the bags or to take here); closed by
+  its cross, it stays so until the next visit. `/prep bank` (or mail) and the minimap button's menu open it too. Hidden in
+  combat, closed with the bank or the mailbox.
+  The stacks are regrouped in the bags after each take, and before storing or filling a mail (the game leaves 15 and 10
+  apart): an attachment needs a free slot to land in, counted with it. A mail sent to, or returned to, another character
+  of the account counts in its mailbox at once.
+  The windows it knows: the game's, Baganator, EllesmereUI Bags, Bagnon, ElvUI (these two not checked on Forever), Kerzo
+  Postal Suite. It goes with that window: behind the bags when they are clicked, back when either is. With an unknown one
+  it opens in the middle of the screen.
 - **WoWSims setups**: "From WoWSims" adds to a preset the consumables the simulator sets up for a spec
   or build of the class, with a default count to keep per kind, to adjust. A stone or an oil set up for one hand, or the
   same one for both, is added on Auto, and so are a sharpening stone and a weightstone, one a hand (they follow the
@@ -115,8 +119,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   tooltip. During a mage's water the game refuses Sage's Tea: the button waits for the end of the drink. No food
   or drink is offered just after one was pressed either, until its effect shows.
   The Jujus need the Cache of Mau'ari in the bags: without it they are skipped, and the tracker says so while
-  preparing, on a line before the first Juju, with where it is (the bank, a bank not read yet, to get again); with
-  the Cache in the open bank, that line stays on top, in green, and a click on it moves the Cache to the bags. A
+  preparing, on a line before the first Juju, with where it is (the bank, a bank not read yet, to get again); the
+  Bank window takes it. A
   consumable is due when it is missing or has less than a share of its duration left. When the game
   asks to replace a weapon enchant, the next press confirms it, if that hand is still due. A hand a stone or an oil was
   just used on is done from the press on, and nothing is offered during the cast: pressed fast, the button
