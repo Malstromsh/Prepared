@@ -183,6 +183,11 @@ local function NewObject(kind, name, parent)
 	function f:SetShown(v) if v then self:Show() else self:Hide() end end
 	function f:SetParent(p) self.parent = p end
 	function f:GetParent() return self.parent end
+	function f:GetChildren()
+		local out = {}
+		for _, c in ipairs(WOW.frames) do if c.parent == self and c.kind ~= "Texture" and c.kind ~= "FontString" then out[#out + 1] = c end end
+		return unpack(out)
+	end
 	function f:SetText(t) self.text = t end
 	function f:Insert(t) self.text = (self.text or "") .. t end
 	function f:GetText() return self.text end

@@ -174,24 +174,35 @@ function RUN()
 	local function Frame(_) t.scripts.OnUpdate(t, 0.01) end
 	local own = ns.TrackerUI.ownLevel
 	MailFrame:SetFrameLevel(5); Frame()
-	eq(t:GetFrameLevel(), 45, "just in front of it")
-	eq(ns.RowClicks.frame:GetFrameLevel(), 55, "its lines' buttons too")
+	eq(t:GetFrameLevel(), 15, "just in front of it")
+	eq(ns.RowClicks.frame:GetFrameLevel(), 25, "its lines' buttons too")
 	-- the bags clicked: over both; the mailbox clicked: both over the bags
 	local bags = CreateFrame("Frame", "TestBags", UIParent); bags:SetFrameLevel(70); Frame()
 	check(t:GetFrameLevel() < bags:GetFrameLevel(), "behind the bags brought to the front")
 	MailFrame:SetFrameLevel(90); Frame()
 	check(t:GetFrameLevel() > 90, "back in front with the mailbox")
+	-- the modern window: its border 500 over it, deep in it; a panel shown later;
+	-- what is hidden or on another layer does not count
+	local border = CreateFrame("Frame", nil, CreateFrame("Frame", nil, MailFrame)); border:SetFrameLevel(590)
+	local menu = CreateFrame("Frame", nil, MailFrame); menu:SetFrameStrata("DIALOG"); menu:SetFrameLevel(800)
+	local panel = CreateFrame("Frame", nil, MailFrame); panel:SetFrameLevel(700); panel:Hide()
+	border:SetFrameStrata("HIGH"); panel:SetFrameStrata("HIGH"); border.parent:SetFrameStrata("HIGH")
+	WOW.now = WOW.now + 2; Frame()
+	eq(t:GetFrameLevel(), 600, "over its border too")
+	panel:Show(); WOW.now = WOW.now + 2; Frame()
+	eq(t:GetFrameLevel(), 710, "and a panel shown since")
+	panel:Hide(); border:Hide(); WOW.now = WOW.now + 2; Frame()
 	-- a click on the tracker raises the mailbox; on the bags over it, not
 	local raises, under = 0, bags
 	MailFrame.Raise = function(self) raises = raises + 1; self:SetFrameLevel(200) end
 	GetMouseFoci = function() return { under } end
 	WOW.Fire("GLOBAL_MOUSE_DOWN", "LeftButton"); eq(raises, 0, "a click on the bags")
 	under = t.gear; WOW.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
-	check(raises == 1 and t:GetFrameLevel() == 240, "a click on the tracker: both to the front")
+	check(raises == 1 and t:GetFrameLevel() == 210, "a click on the tracker: both to the front")
 	under = CreateFrame("Button", nil, ns.RowClicks.frame); WOW.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
 	eq(raises, 2, "on a line too")
 	WOW.state.combat = true; WOW.Fire("GLOBAL_MOUSE_DOWN", "LeftButton"); MailFrame:SetFrameLevel(5); Frame(); WOW.state.combat = false
-	check(raises == 2 and t:GetFrameLevel() == 240, "nothing in a fight")
+	check(raises == 2 and t:GetFrameLevel() == 210, "nothing in a fight")
 	GetMouseFoci = nil
 	-- no mode, the tracker floating: the same, it can be dragged there
 	P.SetPreparing(nil); WOW.Advance(1)

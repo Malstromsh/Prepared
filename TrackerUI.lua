@@ -687,7 +687,28 @@ end
 -- in front of it, behind what the player brings to the front (the bags), back
 -- when the window is. The game raises a window clicked by its level: followed,
 -- the tracker is never raised by itself.
-local OVER_WINDOW, TOP_LEVEL = 40, 9900 -- past the window's own buttons; the game's highest is 10000
+local OVER_WINDOW, TOP_LEVEL = 10, 9900 -- the game's highest is 10000
+-- The highest level in a window: its border, portrait, title and close button
+-- are some 500 over the window itself on the modern client. Read again when the
+-- window's level changes, and every second (a tab, a panel shown).
+local top = {}
+local function TopLevel(window)
+	local level, now = tonumber(window:GetFrameLevel()) or 1, GetTime()
+	if top.window == window and top.level == level and now - top.at < 1 then return top.highest end
+	local highest, strata = level, window:GetFrameStrata()
+	local function Visit(...)
+		for i = 1, select("#", ...) do
+			local child = select(i, ...)
+			if not (child.IsForbidden and child:IsForbidden() == true) and child:IsShown() then
+				if child:GetFrameStrata() == strata then highest = math.max(highest, tonumber(child:GetFrameLevel()) or 1) end
+				Visit(child:GetChildren())
+			end
+		end
+	end
+	Visit(window:GetChildren())
+	top.window, top.level, top.at, top.highest = window, level, now, highest
+	return highest
+end
 local function FollowedWindow()
 	local dock = TrackerUI.docked
 	if dock and TrackerUI.DockKind(dock) ~= "auction" then return dock end
@@ -698,7 +719,7 @@ function TrackerUI.SyncLevel()
 	local window = FollowedWindow()
 	if window then
 		TrackerUI.ownLevel = TrackerUI.ownLevel or tonumber(f:GetFrameLevel()) or 1
-		local want = math.min((tonumber(window:GetFrameLevel()) or 1) + OVER_WINDOW, TOP_LEVEL)
+		local want = math.min(TopLevel(window) + OVER_WINDOW, TOP_LEVEL)
 		if f:GetFrameLevel() ~= want then f:SetFrameLevel(want) end
 	elseif TrackerUI.ownLevel then
 		f:SetFrameLevel(TrackerUI.ownLevel)
