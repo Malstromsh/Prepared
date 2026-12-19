@@ -656,9 +656,9 @@ function TrackerUI.SaveDockOffset()
 end
 
 -- The layer of the tracker and of the Craft or buy window. Preparing at the
--- auction house: at least its window's, over the other addons' bars and
--- frames, under the menus and the tooltips. Else their usual one. Never
--- changed in combat (after it, then). The strata only, never SetToplevel: a
+-- auction house: at least its window's, over the other addons' bars and frames,
+-- under the menus and the tooltips. With the bank or the mailbox open: above its
+-- window's. Else their usual one. Never changed in combat (after it, then). The strata only, never SetToplevel: a
 -- raised tracker may reach the highest level there is, where its buttons and
 -- the lines' (RowClicks, 10 levels over it) no longer fit above it.
 local function SetLayer(frame, want)
@@ -688,14 +688,22 @@ function TrackerUI.SyncStrata()
 	local dock, high = TrackerUI.docked, nil
 	local usual = (dock and dock:GetFrameStrata())
 		or (ns.settings.placement == "sheet" and CharacterFrame and CharacterFrame:GetFrameStrata()) or "MEDIUM"
+	-- beside the bank or the mailbox in a mode, or dragged over it
+	local storage = (ns.Stock.bankOpen or ns.Stock.mailOpen) and (dock ~= nil or ns.settings.placement == "float")
 	if TrackerUI.auctionOpen and ns.Presets.Preparing() then
 		local over = dock == nil or usual == "BACKGROUND" or usual == "LOW" or usual == "MEDIUM" or usual == "HIGH"
 		high = over and "HIGH" or "DIALOG"
+	elseif storage then
+		-- a layer above the bank's or the mailbox's window, never the same: a
+		-- click raises that window, the tracker dragged there would stay under it
+		local window = ns.TransferUI.Window("bank") or ns.TransferUI.Window("mail")
+		usual = window and window:GetFrameStrata() or usual
+		high = (usual == "BACKGROUND" or usual == "LOW" or usual == "MEDIUM") and "HIGH" or "DIALOG"
 	end
 	SetLayer(f, high or usual)
 	local craft = ns.CraftUI and ns.CraftUI.frame
 	if craft then SetLayer(craft, high or "MEDIUM") end
-	SyncConfig(dock and TrackerUI.DockKind(dock) == "auction" and f:IsShown() and high or nil)
+	SyncConfig((dock or storage) and f:IsShown() and high or nil)
 end
 
 function TrackerUI.Place()
