@@ -1,5 +1,5 @@
 -- ShConsums - SendUI
--- The summary of the mails to send, under the Mail window: to whom, what, how
+-- The summary of the mails to send, beside the Mail window: to whom, what, how
 -- many mails, the postage. One click on Send and they go one after the other
 -- (MailPrep.SendAll), exactly what it lists. A recipient that is neither one of
 -- the account's characters nor a favorite is told before.
@@ -171,7 +171,7 @@ end
 -- The window.
 -------------------------------------------------------------------------------
 local function Create()
-	local f = W.SideWindow("PreparedSend", WIDTH, PAD, function() end, function() if view then view.placed = true end end)
+	local f = W.SideWindow("PreparedSend", WIDTH, PAD, function() end, function() end)
 	SendUI.frame = f
 	f.gear:Hide()
 	f.sub:Hide()
@@ -249,18 +249,15 @@ local function Height(fs, room)
 	return h > 0 and h or 12 * math.max(1, math.ceil(W.TextWidth(fs) / room))
 end
 
--- Under the Mail window; on its right when the screen has no room there, until it
--- is opened again. Where the player dragged it, left there.
+-- On the right of the Mail window as it is opened, then still: that one grows and
+-- shrinks with its lines as the mails go. Where the player drags it, left there.
 local function Place(f)
-	if view.placed or f.dragging then return end
 	local beside = ns.TransferUI.frame
-	local bottom, height = tonumber(beside:GetBottom()), tonumber(f:GetHeight()) or 0
+	local right, top = tonumber(beside:GetRight()), tonumber(beside:GetTop())
 	f:ClearAllPoints()
-	if bottom and bottom - 4 - height < 0 then
-		view.placed = true
-		return f:SetPoint("TOPLEFT", beside, "TOPRIGHT", 4, 0)
-	end
-	f:SetPoint("TOPLEFT", beside, "BOTTOMLEFT", 0, -4)
+	-- (a child of it: the same units)
+	if right and top then f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", right + 4, top)
+	else f:SetPoint("TOPLEFT", beside, "TOPRIGHT", 4, 0) end
 end
 
 -- As things are: the bags, the name typed, the mails already gone.
@@ -335,7 +332,6 @@ function SendUI.Draw()
 		Put(f.send); Put(f.attach, nil, a + more + 6)
 	end
 	f:SetHeight(-y + BUTTON_H + PAD)
-	Place(f)
 end
 
 function SendUI.Close()
@@ -355,6 +351,7 @@ function SendUI.Open(choice, all, id)
 	view = { choice = choice, all = all, id = id }
 	f.favorite:SetChecked(false)
 	f.to:SetText(not choice.forKey and ns.Stock.BankAltName() or "")
+	Place(f)
 	f:Show()
 	SendUI.Draw()
 end
