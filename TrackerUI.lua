@@ -121,6 +121,7 @@ local function CreateRow(parent, i)
 				lines[#lines + 1] = { ns.CraftUI.Has(d.id) and not ns.Auction.Buying(d.id) and L["Click: Craft or buy, and search at the auction house"]
 					or L["Click: search it at the auction house"], 0.4, 0.87, 0.4 }
 			end
+			for _, l in ipairs(ns.TransferUI.RowLines(d)) do lines[#lines + 1] = l end
 			for _, l in ipairs(ns.Auction.CraftLines(d.id)) do lines[#lines + 1] = l end
 			return W.ItemTooltip(self, d.id, lines, TrackerUI.PastTracker(self))
 		end
@@ -1577,9 +1578,12 @@ end
 -- "only rebuffs due" or not; no raid buffs.
 function TrackerUI.PrepRows(p)
 	local rows = {}
-	for _, r in ipairs(ns.Presets.Shopping(p, ns.Presets.PreparingFor())) do
+	local forKey = ns.Presets.PreparingFor()
+	for _, r in ipairs(ns.Presets.Shopping(p, forKey)) do
 		if (r.want or 0) > 0 then
 			rows[#rows + 1] = { prep = true, id = r.id, bags = r.bags, want = r.want, need = r.need,
+				-- in this character's bank: a click takes it there
+				bank = (forKey and r.fromHereBank or not forKey and r.fromBank) or 0,
 				how = ns.Presets.HowToGet(r), state = r.need > 0 and "missing" or "active" }
 		end
 	end

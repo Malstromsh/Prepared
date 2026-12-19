@@ -364,3 +364,117 @@ C_Container.GetContainerNumFreeSlots = function(bag) return (WOW.freeSlots and W
 -- as many pixels as the interface has units: a border of 1 is 1
 function GetPhysicalScreenSize() return 1366, WOW.screenHeight or 768 end
 function GetCursorPosition() return WOW.cursorX or 0, WOW.cursorY or 0 end
+
+-- WOW.UseBags(sizes): bags, bank and mail slot by slot, for what moves items
+-- (call it in SETUP). sizes = { [container] = slots }; WOW.slots[container][slot]
+-- = { itemID, count, locked =, bound = }. A move lands after WOW.lag seconds, its
+-- slots locked until then (WOW.lost: it never does). WOW.moves counts them.
+function WOW.UseBags(sizes)
+	WOW.slots, WOW.families, WOW.lag, WOW.moves, WOW.sent = {}, {}, 0.15, 0, {}
+	for bag in pairs(sizes) do WOW.slots[bag] = {} end
+	local function Slot(bag, slot) return WOW.slots[bag] and WOW.slots[bag][slot] end
+	local function StackOf(id) return WOW.items[id] and WOW.items[id].stack or 20 end
+	local function Changed() WOW.Fire("BAG_UPDATE_DELAYED") end
+	C_Container.GetContainerNumSlots = function(bag) return sizes[bag] or 0 end
+	C_Container.GetContainerItemID = function(bag, slot) local s = Slot(bag, slot); return s and s[1] end
+	C_Container.GetContainerItemInfo = function(bag, slot)
+		local s = Slot(bag, slot)
+		if s then return { itemID = s[1], stackCount = s[2], isLocked = s.locked or false, isBound = s.bound or false } end
+	end
+	C_Container.GetContainerNumFreeSlots = function(bag)
+		local n = 0
+		for slot = 1, sizes[bag] or 0 do if not Slot(bag, slot) then n = n + 1 end end
+		return n, WOW.families[bag] or 0
+	end
+	local function Put(bag, slot)
+		local c, to = WOW.cursor, Slot(bag, slot)
+		local from = Slot(c.bag, c.slot)
+		if to and (to[1] ~= c.id or to.locked) then return end
+		WOW.cursor, WOW.moves = nil, WOW.moves + 1
+		if WOW.lost then return end
+		from.locked = true
+		C_Timer.After(WOW.lag, function()
+			from.locked = nil
+			local dest = Slot(bag, slot)
+			local n = math.min(c.n, StackOf(c.id) - (dest and dest[2] or 0))
+			if dest then dest[2] = dest[2] + n else WOW.slots[bag][slot] = { c.id, n } end
+			from[2] = from[2] - n
+			if from[2] <= 0 then WOW.slots[c.bag][c.slot] = nil end
+			Changed()
+		end)
+	end
+	C_Container.PickupContainerItem = function(bag, slot)
+		if WOW.cursor then return Put(bag, slot) end
+		local s = Slot(bag, slot)
+		if s and not s.locked then WOW.cursor = { id = s[1], n = s[2], bag = bag, slot = slot } end
+	end
+	C_Container.SplitContainerItem = function(bag, slot, n)
+		local s = Slot(bag, slot)
+		if s and not s.locked and n < s[2] then WOW.cursor = { id = s[1], n = n, bag = bag, slot = slot, part = true } end
+	end
+	ClearCursor = function() WOW.cursor = nil end
+	GetCursorInfo = function() if WOW.cursor then return "item", WOW.cursor.id end end
+	local function IsBag(bag) return bag >= 0 and bag <= 4 end
+	function WOW.Have(id, bank)
+		local n = 0
+		for bag, slots in pairs(WOW.slots) do
+			for _, s in pairs(slots) do if s[1] == id and IsBag(bag) == not bank then n = n + s[2] end end
+		end
+		return n
+	end
+	C_Item.GetItemCount = function(id, includeBank)
+		return WOW.Have(id) + (includeBank and WOW.bankOpen and WOW.Have(id, true) or 0)
+	end
+	function WOW.Bank(open) WOW.bankOpen = open; WOW.Fire(open and "BANKFRAME_OPENED" or "BANKFRAME_CLOSED"); WOW.Advance(1) end
+	function WOW.Mail(open) WOW.Fire(open and "MAIL_SHOW" or "MAIL_CLOSED"); WOW.Advance(1) end
+	-- the mail being written: an attached stack stays in its slot, locked
+	function ClickSendMailItemButton(i)
+		local c = WOW.cursor
+		if not c or WOW.sendMail[i] then return end
+		local s = Slot(c.bag, c.slot)
+		s.locked = true -- the whole stack, even for a split on the cursor
+		WOW.sendMail[i] = { s[1], s[2], bag = c.bag, slot = c.slot }
+		WOW.cursor = nil
+	end
+	-- SendMail: only the player's click (WOW.Send) may lead to it
+	function SendMail(name) WOW.sent[#WOW.sent + 1] = { to = name, items = WOW.sendMail } end
+	function WOW.Send(name)
+		SendMail(name, "", "")
+		for _, a in pairs(WOW.sendMail) do WOW.slots[a.bag][a.slot] = nil end
+		WOW.sendMail = {}
+		WOW.Fire("MAIL_SEND_SUCCESS"); Changed()
+	end
+	-- the inbox: WOW.inbox[i] = { { itemID, count }, ..., cod =, days =, sender = };
+	-- a mail emptied goes, the next ones move up
+	function GetInboxHeaderInfo(i)
+		local m = WOW.inbox[i]
+		if m then return nil, nil, m.sender or "Someone", "subject", 0, m.cod or 0, m.days or 30 end
+	end
+	WOW.taken = 0
+	function TakeInboxItem(i, a)
+		local m = WOW.inbox[i]
+		local it = m and m[a]
+		if not it then return end
+		WOW.taken = WOW.taken + 1
+		if WOW.lost then return end
+		C_Timer.After(WOW.lag, function()
+			if m[a] ~= it then return end
+			m[a] = nil
+			local left = it[2]
+			for pass = 1, 2 do
+				for bag = 0, 4 do
+					for slot = 1, sizes[bag] or 0 do
+						local s = Slot(bag, slot)
+						if left > 0 and pass == 1 and s and s[1] == it[1] then
+							local n = math.min(left, StackOf(it[1]) - s[2]); s[2] = s[2] + n; left = left - n
+						elseif left > 0 and pass == 2 and not s then WOW.slots[bag][slot] = { it[1], left }; left = 0 end
+					end
+				end
+			end
+			local empty = true
+			for k in pairs(m) do if type(k) == "number" then empty = false end end
+			if empty then for k, o in ipairs(WOW.inbox) do if o == m then table.remove(WOW.inbox, k) break end end end
+			WOW.Fire("MAIL_INBOX_UPDATE"); Changed()
+		end)
+	end
+end

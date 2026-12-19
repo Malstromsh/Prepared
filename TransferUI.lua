@@ -3,6 +3,7 @@
 -- which one is in sight, for the tracker to sit beside it. No addon is
 -- needed: an unknown window is only not recognized.
 local _, ns = ...
+local L = ns.L -- the client's language (Locales.lua)
 
 local TransferUI = { name = "TransferUI" }
 ns.TransferUI = TransferUI
@@ -60,4 +61,28 @@ function TransferUI.Window(kind)
 		if not found and InSight(f) then found = f end
 	end
 	return found and Follow(found)
+end
+
+-------------------------------------------------------------------------------
+-- A line of the tracker, preparing: "5 bank" at the open bank, a click takes it.
+-------------------------------------------------------------------------------
+-- What a click on it takes from: "bank" or nil.
+function TransferUI.Takes(d)
+	if not d.prep or d.cache then return nil end
+	if ns.Stock.bankOpen and (d.bank or 0) > 0 then return "bank" end
+end
+
+function TransferUI.RowClick(d)
+	if TransferUI.Takes(d) == "bank" then ns.Transfer.TakeFromBank(d.id) end
+end
+
+-- What it adds to the line's tooltip.
+function TransferUI.RowLines(d)
+	local lines = {}
+	if TransferUI.Takes(d) == "bank" then
+		local _, missing = ns.Transfer.PlanBank(d.id)
+		if missing > 0 then lines[1] = { L["Not enough bag room: %d more free slot(s) needed."]:format(missing), 1, 0.25, 0.25 }
+		else lines[1] = { L["Click: take %d from bank"]:format(d.bank), 0.4, 0.87, 0.4 } end
+	end
+	return lines
 end

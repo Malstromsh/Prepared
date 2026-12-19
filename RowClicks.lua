@@ -31,6 +31,12 @@ local function PreClick(self, button, down)
 		if not down and (button or "LeftButton") == "LeftButton" then ns.Stock.TakeCache() end
 		return
 	end
+	-- preparing at the bank: a click takes what is missing of this one
+	if d and ns.TransferUI.Takes(d) then
+		self:SetAttribute("type1", nil)
+		if not down and (button or "LeftButton") == "LeftButton" then ns.TransferUI.RowClick(d) end
+		return
+	end
 	-- preparing at the auction house: a click searches the item there
 	if d and d.prep and ns.Auction.IsOpen() then
 		self:SetAttribute("type1", nil)

@@ -123,6 +123,196 @@ function Stock.TakeCache()
 	end
 end
 
+-------------------------------------------------------------------------------
+-- Moves from slot to slot, between the bags and the bank. Worked out whole
+-- before the first one: each stack's place, and how many free slots lack.
+-------------------------------------------------------------------------------
+local function ItemIds(id)
+	local ids = {}
+	for _, i in ipairs(ns.Catalog.Equivalents(id)) do ids[i] = true end
+	return ids
+end
+
+-- The room of containers: the stacks to complete by item, the free slots
+-- (none in a herb, quiver or soul bag).
+local function Room(bags)
+	local C, room = Container(), { stacks = {}, free = {} }
+	for _, bag in ipairs(bags) do
+		local _, family
+		if C.GetContainerNumFreeSlots then _, family = C.GetContainerNumFreeSlots(bag) end
+		if (tonumber(family) or 0) == 0 then
+			for slot = 1, NumSlots(bag) do
+				local id, count = SlotInfo(bag, slot)
+				if not id then
+					room.free[#room.free + 1] = { bag = bag, slot = slot, n = 0 }
+				else
+					local list = room.stacks[id] or {}
+					room.stacks[id] = list
+					list[#list + 1] = { bag = bag, slot = slot, n = count }
+				end
+			end
+		end
+	end
+	return room
+end
+
+-- Where n of an item go: the stacks it completes first (an equivalent item has
+-- its own), then free slots. Past them, places without a slot (lost).
+local function Place(room, id, n, put)
+	local stack = ns.Presets.StackSize(id) -- nil, not loaded yet: a slot for each part
+	local list = room.stacks[id] or {}
+	room.stacks[id] = list
+	for _, s in ipairs(stack and list or {}) do
+		local take = math.min(n, stack - s.n)
+		if take > 0 then
+			s.n, n = s.n + take, n - take
+			put(s, take)
+		end
+	end
+	while n > 0 do
+		local s = table.remove(room.free, 1)
+		if not s then
+			s = { lost = true, n = 0 }
+			room.missing = (room.missing or 0) + 1
+		end
+		local take = math.min(n, stack or n)
+		s.n, n = take, n - take
+		list[#list + 1] = s
+		put(s, take)
+	end
+end
+
+-- items: { { id, n } }. Returns the moves { id, from, to, n } and how many free
+-- slots lack for all of it. Whole stacks first, then a part of the smallest.
+local function Moves(items, fromBags, toBags)
+	local room, moves = Room(toBags), {}
+	for _, item in ipairs(items) do
+		local ids, stacks, want = ItemIds(item.id), {}, item.n
+		for _, bag in ipairs(fromBags) do
+			for slot = 1, NumSlots(bag) do
+				local id, count = SlotInfo(bag, slot)
+				if id and ids[id] then stacks[#stacks + 1] = { id = id, bag = bag, slot = slot, n = count } end
+			end
+		end
+		table.sort(stacks, function(a, b)
+			if a.n ~= b.n then return a.n > b.n end
+			return a.bag < b.bag or (a.bag == b.bag and a.slot < b.slot)
+		end)
+		while want > 0 and #stacks > 0 do
+			local at = #stacks
+			for i, s in ipairs(stacks) do if s.n <= want then at = i break end end
+			local s = table.remove(stacks, at)
+			local take = math.min(want, s.n)
+			want = want - take
+			Place(room, s.id, take, function(to, n)
+				moves[#moves + 1] = { id = s.id, from = s, to = to, n = n }
+			end)
+		end
+	end
+	return moves, room.missing or 0
+end
+
+-- One move at a time, each checked just before and waited for: the game locks
+-- the slots until its server answers. open(): false stops it (the window
+-- closed), as a fight does. done() when all are over.
+local LAND_WAIT, LAND_POLL = 3, 0.1
+local running
+function Transfer.Busy() return running ~= nil end
+
+-- An item already on the cursor is the player's: nothing starts over it.
+local function Ready() return not running and not ns.InCombat() and not GetCursorInfo() end
+
+local function Finish(text, ...)
+	running = nil
+	if text then ns.Print(text, ...) end
+	Stock.Changed()
+end
+
+local function Run(moves, open, done)
+	if #moves == 0 or not Ready() then return end
+	local me = {}
+	running = me
+	local i = 0
+	local Next
+	local function Alive()
+		if running ~= me then return false end
+		if ns.InCombat() or not open() then Finish() return false end
+		return true
+	end
+	local function Wait(test, after, waited)
+		if not Alive() then return end
+		if test() then return after() end
+		if waited >= LAND_WAIT then return Finish(L["%s did not move: try again."], ns.Catalog.Name(moves[i].id)) end
+		C_Timer.After(LAND_POLL, function() Wait(test, after, waited + LAND_POLL) end)
+	end
+	function Next()
+		i = i + 1
+		local m = moves[i]
+		if not m then
+			Finish()
+			return done and done()
+		end
+		local before
+		Wait(function()
+			local _, _, fromLocked = SlotInfo(m.from.bag, m.from.slot)
+			local _, _, toLocked = SlotInfo(m.to.bag, m.to.slot)
+			return not fromLocked and not toLocked
+		end, function()
+			local id, count = SlotInfo(m.from.bag, m.from.slot)
+			local there, n = SlotInfo(m.to.bag, m.to.slot)
+			local stack = ns.Presets.StackSize(m.id)
+			before = there and n or 0
+			-- moved by the player or another addon since: not guessed again
+			if id ~= m.id or count < m.n or (there and (there ~= m.id or not stack or n + m.n > stack)) or GetCursorInfo() then
+				return Finish(L["%s did not move: try again."], ns.Catalog.Name(m.id))
+			end
+			if count == m.n then Pickup(m.from.bag, m.from.slot) else Split(m.from.bag, m.from.slot, m.n) end
+			Pickup(m.to.bag, m.to.slot)
+			if GetCursorInfo() then ClearCursor() end
+			Wait(function()
+				local now, total, locked = SlotInfo(m.to.bag, m.to.slot)
+				return now == m.id and total >= before + m.n and not locked
+			end, Next, 0)
+		end, 0)
+	end
+	Next()
+end
+
+-- The ordinary bags: where what is taken goes.
+local function Bags()
+	local out = {}
+	for bag = 0, (NUM_BAG_SLOTS or 4) do out[#out + 1] = bag end
+	return out
+end
+
+-- What the preparation takes from this character's bank: { { id, n } }, all of
+-- it or one item's.
+function Transfer.BankItems(id)
+	local p, forKey = ns.Presets.Preparing(), ns.Presets.PreparingFor()
+	local out = {}
+	for _, r in ipairs(p and Stock.bankOpen and ns.Presets.Shopping(p, forKey) or {}) do
+		local n = (forKey and r.fromHereBank or not forKey and r.fromBank) or 0
+		if n > 0 and (id == nil or r.id == id) then out[#out + 1] = { id = r.id, n = n } end
+	end
+	return out
+end
+
+function Transfer.PlanBank(id)
+	local items = Transfer.BankItems(id)
+	local moves, missing = Moves(items, Stock.BankIds(), Bags())
+	return moves, missing, items
+end
+
+local function BankOpen() return Stock.bankOpen end
+
+-- From the player's click: the exact count, or nothing when it does not fit.
+function Transfer.TakeFromBank(id)
+	if not Ready() then return end
+	local moves, missing = Transfer.PlanBank(id)
+	if missing > 0 then return ns.Print(L["Not enough bag room: %d more free slot(s) needed."], missing) end
+	Run(moves, BankOpen)
+end
+
 -- A whole stack: picked up, attached.
 local function AttachSlot(bag, slot)
 	local free = FreeAttachment()

@@ -619,6 +619,17 @@ function Presets.Force(id)
 	Presets.Changed()
 end
 
+-- This character's bank, then its mailbox; the mailbox first when it is the one
+-- open: what is in reach is what is taken.
+local function BankAndMail(need, bank, mail)
+	if ns.Stock.mailOpen then
+		local fromMail = math.min(need, mail)
+		return math.min(need - fromMail, bank), fromMail
+	end
+	local fromBank = math.min(need, bank)
+	return fromBank, math.min(need - fromBank, mail)
+end
+
 -------------------------------------------------------------------------------
 -- Shopping list: what is missing in the bags, and what the bank can cover.
 -------------------------------------------------------------------------------
@@ -645,10 +656,8 @@ function Presets.Shopping(p, forKey)
 				fromBank = 0, fromMail = 0, fromAlts = 0, alts = {}, toGet = 0, ask = need, source = source }
 		else
 			-- the bank, then the mailbox, then the other characters, then buy
-			local fromBank = math.min(need, bank)
-			local left = need - fromBank
-			local fromMail = math.min(left, ns.Stock.Mail(e.id))
-			left = left - fromMail
+			local fromBank, fromMail = BankAndMail(need, bank, ns.Stock.Mail(e.id))
+			local left = need - fromBank - fromMail
 			-- bound or conjured: no other character can send it, no shop sells it
 			local canMove, why = ns.Catalog.Tradable(e.id)
 			local alts, fromAlts = {}, 0
@@ -698,11 +707,10 @@ function Presets.ShoppingFor(p, forKey)
 			-- then its mailbox (bought at the auction house for the other one)
 			local fromHereBags = moves and math.min(left, ns.Stock.Bags(id) + ns.Stock.Attached(id)) or 0
 			left = left - fromHereBags
-			local fromHereBank = moves and math.min(left, ns.Stock.Bank(id)) or 0
-			left = left - fromHereBank
+			local fromHereBank, fromHereMail = 0, 0
+			if moves then fromHereBank, fromHereMail = BankAndMail(left, ns.Stock.Bank(id), ns.Stock.Mail(id)) end
+			left = left - fromHereBank - fromHereMail
 			local fromHere = fromHereBags + fromHereBank
-			local fromHereMail = moves and math.min(left, ns.Stock.Mail(id)) or 0
-			left = left - fromHereMail
 			local alts, fromAlts = {}, 0
 			local ask = left > 0 and moves
 			others = others or ask and ns.Stock.OtherChars() or nil
