@@ -553,8 +553,8 @@ local function WayTooltip(self)
 		local c = self.way == way and { 1, 0.82, 0 } or { 0.6, 0.6, 0.6 }
 		GameTooltip:AddDoubleLine(label, L["%s each"]:format(Money(price)), c[1], c[2], c[3], 1, 1, 1)
 	end
-	Way("make", L["Made (the hammer)"], ns.Auction.MadeCost(id))
-	Way("buy", L["Bought ready made (the coin)"], ns.Auction.UnitPrice(id))
+	Way("make", L["Made"], ns.Auction.MadeCost(id))
+	Way("buy", L["Bought ready made"], ns.Auction.UnitPrice(id))
 	local saved = made.allCrafts - bought.allCrafts
 	if saved > 0 then
 		GameTooltip:AddLine(saved == 1 and L["Bought: 1 craft less"] or L["Bought: %d crafts less"]:format(saved), 1, 1, 1)

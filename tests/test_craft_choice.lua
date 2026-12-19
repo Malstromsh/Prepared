@@ -114,6 +114,7 @@ function RUN()
 	end
 	local tip = Tip(way)
 	check(tip:find(A.Money(84) .. " each", 1, true) and tip:find(A.Money(300) .. " each", 1, true), "both prices: " .. tip)
+	check(tip:find("Made=", 1, true) and tip:find("Bought ready made=", 1, true), "labels without parentheses: " .. tip)
 	check(tip:find("40 crafts less"), "the crafts saved: " .. tip)
 	check(not tip:find("Right%-click"), "nothing chosen yet")
 	eq(ns.settings.reagentWays, nil, "the tooltip changes nothing")
