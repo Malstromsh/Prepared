@@ -463,6 +463,12 @@ function Tracker.Row(e, now, entries)
 	return row
 end
 
+-- True for a stone, an oil or a poison that goes on no weapon in hand.
+function Tracker.Unfit(e, entries)
+	local c = ns.Catalog.Get(e.id)
+	return c ~= nil and ns.Catalog.WEAPON_KINDS[c.k] == true and Tracker.Row(e, nil, entries).state == "unfit"
+end
+
 function Tracker.Rows(p)
 	local now, rows, entries = Now(), {}, Tracker.Entries(p)
 	local light = ns.Presets.LightMode(p)

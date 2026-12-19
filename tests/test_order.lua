@@ -1,7 +1,8 @@
 -- The editor's Order drawer: the order of a full rebuff, from the button's
 -- own plan, step by step; its layout, and when it is worked out.
 local DENSE, STEW, MONGOOSE, SAGES, CHILI, TITANS, SUPREME = 12643, 250068, 13452, 13447, 12217, 13510, 13512
-local STR, STAM, SHARP, SOLID, JUJU, POTION = 10310, 10307, 12404, 7964, 12451, 13444
+local STR, STAM, SHARP, SOLID, JUJU, POTION = 10310, 10307, 12404, 7965, 12451, 13444
+local ELEMENTAL = 18262
 local worn = { [16] = 1 }
 
 function SETUP()
@@ -156,15 +157,35 @@ function RUN()
 	eq(Icons(), MONGOOSE .. " " .. SUPREME .. " (" .. TITANS .. ")", "the second flask pale, behind the first")
 	check(Tooltip(Icon(SUPREME)):find("2 of 2", 1, true), "not counted")
 	check(Tooltip(Icon(TITANS)):find("|Flask: ", 1, true) and Tooltip(Icon(TITANS)):find("Instead of " .. ns.Catalog.Name(SUPREME), 1, true), "its tooltip says why")
-	Preset(SHARP, SOLID)
-	eq(Icons(), SHARP .. " (" .. SOLID .. ")", "two stones for a hand")
-	Entry(SOLID).slot = "oh"; Changed()
-	eq(Icons(), SHARP .. " " .. SOLID, "a hand each: both")
+	Preset(DENSE, SOLID)
+	eq(Icons(), DENSE .. " (" .. SOLID .. ")", "two stones for a hand")
+	Entry(SOLID).slot = "oh"; worn[17] = 1; WOW.Fire("PLAYER_EQUIPMENT_CHANGED", 17); Changed()
+	eq(Icons(), DENSE .. " " .. SOLID, "a hand each: both")
+	worn[17] = nil; WOW.Fire("PLAYER_EQUIPMENT_CHANGED", 17); WOW.Advance(1)
 	-- on Auto: one a hand, with the weapons worn
 	Preset(DENSE); Entry(DENSE).slot = "auto"; Changed()
 	eq(Icons(), tostring(DENSE), "Auto, one weapon")
 	worn[17] = 1; WOW.Fire("PLAYER_EQUIPMENT_CHANGED", 17); WOW.Advance(1); C.Refresh()
 	eq(Icons(), DENSE .. " " .. DENSE, "two weapons: twice")
+	-- the weapons changed with the drawer open: drawn again by itself
+	worn[17] = nil; WOW.Fire("PLAYER_EQUIPMENT_CHANGED", 17); WOW.Advance(1)
+	eq(Icons(), tostring(DENSE), "back to one weapon: once")
+	WOW.state.combat = true; WOW.Fire("PLAYER_REGEN_DISABLED")
+	worn[17] = 1; WOW.Fire("PLAYER_EQUIPMENT_CHANGED", 17); WOW.Advance(1)
+	eq(Icons(), tostring(DENSE), "changed in a fight: not then")
+	WOW.state.combat = false; WOW.Fire("PLAYER_REGEN_ENABLED"); WOW.Advance(1)
+	eq(Icons(), DENSE .. " " .. DENSE, "but at its end")
+	-- a stone for no weapon in hand: not there, nor over the one used
+	worn[17] = nil; WOW.Fire("PLAYER_EQUIPMENT_CHANGED", 17); WOW.Advance(1)
+	Preset(SHARP, ELEMENTAL)
+	Entry(SHARP).slot, Entry(ELEMENTAL).slot = "auto", "auto"; Changed()
+	eq(Icons(), tostring(ELEMENTAL), "a mace: the Elemental stone, the sharpening one left out")
+	Preset(SHARP); Entry(SHARP).manual = true; Changed()
+	eq(Icons(), "", "Manual or not")
+	Preset(DENSE); Entry(DENSE).slot = "oh"; Changed()
+	eq(Icons(), "", "no weapon in its hand")
+	worn[17] = 1; WOW.Fire("PLAYER_EQUIPMENT_CHANGED", 17); WOW.Advance(1)
+	eq(Icons(), tostring(DENSE), "one: there")
 	Preset(JUJU)
 	eq(Icons(), tostring(JUJU), "a Juju without the Cache of Mau'ari: there all the same")
 

@@ -326,8 +326,7 @@ local function CostEntries(p)
 	local out, entries = {}, ns.Tracker.Entries(p)
 	for _, e in ipairs(entries) do
 		local c = ns.Catalog.Get(e.id)
-		local used = c and COST_KINDS[c.k] ~= nil
-			and not (ns.Catalog.WEAPON_KINDS[c.k] and ns.Tracker.Row(e, nil, entries).state == "unfit")
+		local used = c and COST_KINDS[c.k] ~= nil and not ns.Tracker.Unfit(e, entries)
 		for _, o in ipairs(used and out or {}) do
 			if ns.Presets.Clash(e, o) then used = false break end
 		end

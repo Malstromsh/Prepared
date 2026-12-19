@@ -425,13 +425,13 @@ end
 -- editor's drawer, OrderUI.lua): { { row, phase, others, notLight }, ... };
 -- second value: the rows "Manual", in the preset's order. In light mode,
 -- those it skips are there too (notLight). What leaves no buff (potions...)
--- is in neither: the button never uses it.
+-- is in neither, nor a stone for no weapon in hand: the button never uses it.
 function Rebuff.Order(p)
-	local rows, manual, seen = {}, {}, {}
-	for _, e in ipairs(ns.Tracker.Entries(p)) do
+	local rows, manual, seen, entries = {}, {}, {}, ns.Tracker.Entries(p)
+	for _, e in ipairs(entries) do
 		local c = ns.Catalog.Get(e.id)
 		local buff = c and (ns.Catalog.WEAPON_KINDS[c.k] or (ns.Tracker.BUFF_KINDS[c.k] and c.b))
-		if buff then
+		if buff and not ns.Tracker.Unfit(e, entries) then
 			local row = { entry = e, id = e.id, c = c, state = "missing" }
 			if not e.manual then rows[#rows + 1] = row
 			elseif not seen[e.id] then
