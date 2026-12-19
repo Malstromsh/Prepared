@@ -22,13 +22,52 @@ function RUN()
 		end,
 	}
 
+	-- an entry drawn as the game does: its box, its text, its arrow on the
+	-- right, then the initializers
+	local function Region(...)
+		local r = CreateFrame("Texture")
+		r.GetPoint = function(self) return unpack(self.point) end
+		r.SetTexCoord = function(self, l, right) self.flipped = l > right end
+		r:SetPoint(...)
+		return r
+	end
+	local function Entry(entry)
+		local frame, kind = CreateFrame("Button"), entry.entry.kind
+		frame.AttachTexture = function(self) self.spacer = Region("CENTER"); return self.spacer end
+		if kind == "checkbox" then
+			frame.leftTexture1 = Region("LEFT", frame, "LEFT", 0, 0)
+			frame.fontString = Region("LEFT", frame.leftTexture1, "RIGHT", 2, 0)
+		elseif kind ~= "divider" then
+			frame.fontString = Region("LEFT", frame, "LEFT", 0, 0)
+		end
+		if entry:HasElements() then frame.arrow = Region("RIGHT", frame, "RIGHT", 0, 0) end
+		for _, fn in ipairs(entry.initializers or {}) do eq(fn(frame, entry, CreateFrame("Frame")), nil, "its size left to the game") end
+		return frame
+	end
+	-- every entry of the menu: all set back by the arrow, or none
+	local function Aligned(left, label)
+		for _, entry in ipairs(root.children) do
+			local frame, name = Entry(entry), label .. ", " .. (entry.entry.text or "divider")
+			local content = frame.leftTexture1 or frame.fontString
+			if content then eq(content.point[4], left and 16 or 0, name .. ": set back") end
+			if frame.leftTexture1 then check(frame.fontString.point[2] == frame.leftTexture1 and frame.fontString.point[4] == 2, name .. ": the text by its box") end
+			if frame.arrow then
+				eq(frame.arrow.point[1], left and "LEFT" or "RIGHT", name .. ": the arrow's side")
+				local n = 0
+				for _ in pairs(frame.arrow.points) do n = n + 1 end
+				eq(n, 1, name .. ": the arrow's one anchor")
+			end
+			eq(frame.spacer ~= nil, left and content ~= nil and not frame.arrow, name .. ": the arrow's room counted")
+			if frame.spacer then eq(frame.spacer.point[1], "LEFT", name .. ": at the edge") end
+		end
+	end
+
 	-- a submenu shown as the game does: to the right, then the initializers
 	local function Submenu(text)
 		for _, entry in ipairs(root.children) do
 			if entry.entry.text == text then
-				local frame, menu, flipped = CreateFrame("Button"), CreateFrame("Frame"), false
-				frame.arrow = { SetTexCoord = function(_, l, r) flipped = l > r end }
-				for _, fn in ipairs(entry.initializers or {}) do fn(frame, entry, CreateFrame("Frame")) end
+				local frame, menu = Entry(entry), CreateFrame("Frame")
+				local flipped = frame.arrow.flipped
 				menu:SetPoint("TOPLEFT", frame, "TOPRIGHT")
 				for _, child in ipairs(entry.children) do
 					for _, fn in ipairs(child.initializers or {}) do fn(CreateFrame("Button"), child, menu) end
@@ -54,6 +93,7 @@ function RUN()
 		check(anchor[2] == owner, label .. ": under its owner")
 		eq(Submenu("Prepare"), sub, label .. ": Prepare")
 		eq(Submenu("Put away"), sub, label .. ": Put away")
+		Aligned(sub:find("<", 1, true) ~= nil, label)
 	end
 	local LEFT, RIGHT = "TOPRIGHT TOPLEFT <", "TOPLEFT TOPRIGHT >"
 	Look(At(1800, 1000), "TOPRIGHT BOTTOMRIGHT -2", LEFT, "top right")
@@ -72,4 +112,8 @@ function RUN()
 	ns.Widgets.OpenMenu(At(1800, 100), ns.Minimap.Menu)
 	eq(anchor[1] .. " " .. anchor[3], "TOPLEFT BOTTOMLEFT", "another menu: under its button")
 	eq(Submenu("Prepare"), RIGHT, "its submenus left to the game")
+
+	-- no entry with a submenu: nothing set back
+	ns.Widgets.OpenMenu(At(1800, 1000), function(_, r) r:CreateButton("One") end, nil, true)
+	Aligned(false, "no submenu")
 end

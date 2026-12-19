@@ -224,19 +224,39 @@ local function ScreenSide(owner)
 	return x * s > cx * us, y * s < cy * us
 end
 
--- The submenus of root opened to its left, their arrows turned. The game
+-- An entry of a menu whose submenus open to the left: its arrow turned and
+-- moved before the text, the text (its box first) set back by as much; an
+-- entry without an arrow is set back too, all stay aligned. Added last: the
+-- game has placed all of it, and measures the entry after.
+local ARROW = 16
+local function ArrowToLeft(frame)
+	local content = frame.leftTexture1 or frame.fontString
+	if not content then return end -- a divider: the whole width
+	local _, _, _, x, y = content:GetPoint(1)
+	content:SetPoint("LEFT", frame, "LEFT", (tonumber(x) or 0) + ARROW, tonumber(y) or 0)
+	-- without an arrow, an empty texture in its place: the width counts it
+	local arrow = frame.arrow or frame:AttachTexture()
+	arrow:ClearAllPoints()
+	arrow:SetSize(ARROW, ARROW)
+	arrow:SetPoint("LEFT", frame, "LEFT", 0, 0)
+	if frame.arrow then arrow:SetTexCoord(1, 0, 0, 1) end
+end
+
+-- The submenus of root opened to its left, their arrows on that side. The game
 -- has no setting for it (to the right, flipped only when out of room), but
 -- an entry's initializer gets its menu before the game checks the screen's
 -- edges: a submenu's first entry anchors it there, its top on its parent's.
 local function SubmenusToLeft(root)
 	if not root.EnumerateElementDescriptions then return end
+	local arrows = false
+	for _, entry in root:EnumerateElementDescriptions() do arrows = arrows or entry:HasElements() end
+	if not arrows then return end
 	for _, entry in root:EnumerateElementDescriptions() do
+		-- nothing returned: a size returned would replace the measured one
+		entry:AddInitializer(function(frame) ArrowToLeft(frame) end)
 		if entry:HasElements() then
 			local parent
-			entry:AddInitializer(function(frame)
-				parent = frame
-				if frame.arrow then frame.arrow:SetTexCoord(1, 0, 0, 1) end
-			end)
+			entry:AddInitializer(function(frame) parent = frame end)
 			for _, first in entry:EnumerateElementDescriptions() do
 				first:AddInitializer(function(_, _, menu)
 					menu:ClearAllPoints()
