@@ -6,7 +6,8 @@ Usage: python3 tools/update_wowsims.py [checkout dir]   (default: ../.wowsims-fo
 
 1. Clones or updates a sparse checkout of https://github.com/wowsims/forever
    (the database, the UI presets, the consumable rulings and evidence).
-2. Regenerates Data.lua and WowSimsPresets.lua.
+2. Reads the required level of the new consumables (Wowhead Forever), then
+   regenerates Data.lua and WowSimsPresets.lua.
 3. Reports what changed: consumables added, removed or regrouped, presets,
    and the rulings and evidence about consumables changed since the last
    update (tools/WOWSIMS_VERSION keeps its commit).
@@ -48,6 +49,8 @@ def main():
     before = items(os.path.join(ROOT, "Data.lua"))
     presets_before = open(os.path.join(ROOT, "WowSimsPresets.lua"), encoding="utf-8").read()
 
+    run([sys.executable, os.path.join(ROOT, "tools", "fetch_levels.py"),
+         os.path.join(cache, "assets", "database", "db.json")])
     data = run([sys.executable, os.path.join(ROOT, "tools", "gen_data.py"),
                 os.path.join(cache, "assets", "database", "db.json")], out=True)
     presets = run([sys.executable, os.path.join(ROOT, "tools", "gen_presets.py"), cache], out=True)

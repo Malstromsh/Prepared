@@ -18,7 +18,8 @@ are the live client's. Deleting a file here deletes it in game too.
   Syndicator, ShConsumsDB. A NEW name after a change is a bug (typo, a local
   used before its definition).
 - Generated data, never edit by hand: `Data.lua` (`tools/gen_data.py` from
-  WoWSims' db.json), `Recipes.lua` (`tools/gen_recipes.py`),
+  WoWSims' db.json, the required levels from `tools/levels_wowhead.json`, read
+  by `tools/fetch_levels.py`), `Recipes.lua` (`tools/gen_recipes.py`),
   `WowSimsPresets.lua` (`tools/gen_presets.py`).
 
 Run both checks after every change, and add or adjust a test in `tests/` for

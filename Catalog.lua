@@ -49,6 +49,13 @@ local sameBuff -- Catalog.SameBuff's foods by what they give, built when asked
 local searchIndex -- Catalog.Search's words of each consumable, built when asked
 local groups, flaskGroups = {}, {} -- Catalog.GroupMembers' lists, by exclusive group
 
+-- Where a consumable stands among the others: its item level when it requires
+-- no level (lvl 1: usable from the start, as the Jujus are), else that level.
+-- What the character can use is c.lvl alone.
+local function ItemRank(c)
+	return c.il or c.lvl or 0
+end
+
 function Catalog.Build()
 	sameBuff, searchIndex = nil, nil
 	groups, flaskGroups = {}, {}
@@ -200,7 +207,7 @@ function Catalog.Search(text, max)
 		end
 	end
 	local function byLevel(a, b)
-		if (a.lvl or 0) ~= (b.lvl or 0) then return (a.lvl or 0) > (b.lvl or 0) end
+		if ItemRank(a) ~= ItemRank(b) then return ItemRank(a) > ItemRank(b) end
 		return a.n < b.n
 	end
 	table.sort(first, byLevel)
@@ -378,7 +385,7 @@ function Catalog.List(kind, showAll, allLevels)
 		end
 	end
 	table.sort(out, function(a, b)
-		if (a.lvl or 0) ~= (b.lvl or 0) then return (a.lvl or 0) > (b.lvl or 0) end
+		if ItemRank(a) ~= ItemRank(b) then return ItemRank(a) > ItemRank(b) end
 		return a.n < b.n
 	end)
 	return out
@@ -676,7 +683,7 @@ function Catalog.BestOnly(list, roles)
 	for _, c in ipairs(list) do
 		local b = Catalog.Bucket(c)
 		levels[b] = levels[b] or {}
-		levels[b][c.lvl or 0] = true
+		levels[b][ItemRank(c)] = true
 	end
 	local threshold = {}
 	for b, set in pairs(levels) do
@@ -706,13 +713,13 @@ function Catalog.BestOnly(list, roles)
 	end
 	local out = {}
 	for _, c in ipairs(list) do
-		local l = c.lvl or 0
+		local l = ItemRank(c)
 		-- a pick of WoWSims for the class stays whatever its rank
 		local classPick = Catalog.ClassSimPick(c.id, roles)
 		local b = Catalog.Bucket(c)
 		local underPick = below[b] ~= nil and Strength(c) == below[b]
 		-- the utility potions (Free Action...): useful at any level past theirs
-		if l <= level and (c.extra or ((l >= threshold[b] or classPick) and (l >= level - LEVEL_GAP or SimPick(c.id) or underPick))) then
+		if (c.lvl or 0) <= level and (c.extra or ((l >= threshold[b] or classPick) and (l >= level - LEVEL_GAP or SimPick(c.id) or underPick))) then
 			out[#out + 1] = c
 		end
 	end
@@ -740,8 +747,8 @@ function Catalog.Alternatives(id, exclude, per, showAll)
 	local floor = level - LEVEL_GAP
 	local lowerRank
 	for _, o in pairs(byId) do
-		if o.k == c.k and Catalog.Family(o) == family and (o.lvl or 0) < (c.lvl or 0)
-			and (not lowerRank or (o.lvl or 0) > (lowerRank.lvl or 0)) then
+		if o.k == c.k and Catalog.Family(o) == family and ItemRank(o) < ItemRank(c)
+			and (not lowerRank or ItemRank(o) > ItemRank(lowerRank)) then
 			lowerRank = o
 		end
 	end
@@ -754,8 +761,8 @@ function Catalog.Alternatives(id, exclude, per, showAll)
 		local pool = {}
 		for _, o in pairs(byId) do
 			if o.k == c.k and o.id ~= c.id and Catalog.Equivalents(o.id)[1] == o.id and not (exclude and exclude[o.id])
-				and not shown[o.id] and (o.lvl or 0) <= level and ((o.lvl or 0) >= floor or o == lowerRank
-					or ((Catalog.Family(o) == family or Catalog.Bucket(o) == bucket) and (o.lvl or 0) >= (c.lvl or 0)))
+				and not shown[o.id] and (o.lvl or 0) <= level and (ItemRank(o) >= floor or o == lowerRank
+					or ((Catalog.Family(o) == family or Catalog.Bucket(o) == bucket) and ItemRank(o) >= ItemRank(c)))
 				and (showAll or Catalog.Relevant(o, roles)) and (c.k ~= "food" or Catalog.Stacks(o.id) == stacks) then
 				local inSection = true
 				if Catalog.Sections(c) then
@@ -780,10 +787,10 @@ function Catalog.Alternatives(id, exclude, per, showAll)
 			local ra, rb = Rank(a), Rank(b)
 			if ra ~= rb then return ra < rb end
 			if ra < 2 then
-				local da, db = math.abs((a.lvl or 0) - (c.lvl or 0)), math.abs((b.lvl or 0) - (c.lvl or 0))
+				local da, db = math.abs(ItemRank(a) - ItemRank(c)), math.abs(ItemRank(b) - ItemRank(c))
 				if da ~= db then return da < db end
 			end
-			if (a.lvl or 0) ~= (b.lvl or 0) then return (a.lvl or 0) > (b.lvl or 0) end
+			if ItemRank(a) ~= ItemRank(b) then return ItemRank(a) > ItemRank(b) end
 			return a.n < b.n
 		end)
 		local items = {}
@@ -798,14 +805,14 @@ function Catalog.Alternatives(id, exclude, per, showAll)
 		local pool = {}
 		for _, o in pairs(byId) do
 			if o.k == also and Catalog.Equivalents(o.id)[1] == o.id and not (exclude and exclude[o.id]) and not shown[o.id]
-				and (o.lvl or 0) <= level and (o.lvl or 0) >= floor and (showAll or Catalog.Relevant(o, roles)) then
+				and (o.lvl or 0) <= level and ItemRank(o) >= floor and (showAll or Catalog.Relevant(o, roles)) then
 				for _, l in ipairs(Catalog.Sections(o) or {}) do
 					if l:lower() == stat then pool[#pool + 1] = o break end
 				end
 			end
 		end
 		table.sort(pool, function(a, b)
-			if (a.lvl or 0) ~= (b.lvl or 0) then return (a.lvl or 0) > (b.lvl or 0) end
+			if ItemRank(a) ~= ItemRank(b) then return ItemRank(a) > ItemRank(b) end
 			return a.n < b.n
 		end)
 		local items = {}
