@@ -13,34 +13,42 @@ ns.RowClicks = RowClicks
 
 local function Row(button) return ns.TrackerUI.rows[button.index] end
 
+-- What a click on a line does without using the item: true when it is one of
+-- these. Once per press, at its release.
+function RowClicks.Plain(d, button, down)
+	if not d or ns.InCombat() then return false end
+	local left = not down and (button or "LeftButton") == "LeftButton"
+	-- shift: the item's link, as everywhere (the chat, the auction house's
+	-- search, Auctionator's), not used
+	if not d.raid and IsModifiedClick and IsModifiedClick() then
+		if not down then ns.ConfigUI.ModifiedItemClick(d.id) end
+		return true
+	end
+	-- the Cache of Mau'ari the Jujus need: a click takes it out of the open bank
+	if d.cache then
+		if left then ns.Stock.TakeCache() end
+		return true
+	end
+	-- preparing at the bank or the mailbox: a click moves what it tells
+	if ns.TransferUI.Takes(d) then
+		if left then ns.TransferUI.RowClick(d) end
+		return true
+	end
+	-- preparing at the auction house: a click searches the item there
+	if d.prep and not d.away and ns.Auction.IsOpen() then
+		if not down then ns.CraftUI.SearchAndOpen(d.id) end
+		return true
+	end
+	return false
+end
+
 local function PreClick(self, button, down)
 	self.used = nil
 	if ns.InCombat() then return end
 	local row = Row(self)
 	local d = row and row:IsVisible() and row.data
-	-- shift: the item's link, as everywhere (the chat, the auction house's
-	-- search, Auctionator's), not used
-	if d and not d.raid and IsModifiedClick and IsModifiedClick() then
+	if d and RowClicks.Plain(d, button, down) then
 		self:SetAttribute("type1", nil)
-		if not down then ns.ConfigUI.ModifiedItemClick(d.id) end
-		return
-	end
-	-- the Cache of Mau'ari the Jujus need: a click takes it out of the open bank
-	if d and d.cache then
-		self:SetAttribute("type1", nil)
-		if not down and (button or "LeftButton") == "LeftButton" then ns.Stock.TakeCache() end
-		return
-	end
-	-- preparing at the bank: a click takes what is missing of this one
-	if d and ns.TransferUI.Takes(d) then
-		self:SetAttribute("type1", nil)
-		if not down and (button or "LeftButton") == "LeftButton" then ns.TransferUI.RowClick(d) end
-		return
-	end
-	-- preparing at the auction house: a click searches the item there
-	if d and d.prep and not d.away and ns.Auction.IsOpen() then
-		self:SetAttribute("type1", nil)
-		if not down then ns.CraftUI.SearchAndOpen(d.id) end
 		return
 	end
 	if d and d.c and d.c.k == "food" then ns.Tracker.ReadMeal() end -- a drink just begun
@@ -131,7 +139,9 @@ function RowClicks.Update()
 	local f = RowClicks.frame
 	if not f or ns.InCombat() then return end
 	local tracker = ns.TrackerUI.frame
-	if not (tracker and tracker:IsVisible()) then
+	-- in the bank's or the mailbox's window: they would stay behind it. The lines
+	-- take the clicks themselves, none uses an item there (a mode is on).
+	if not (tracker and tracker:IsVisible()) or ns.TrackerUI.InWindow() then
 		f:Hide()
 		lastLayout = nil
 		return

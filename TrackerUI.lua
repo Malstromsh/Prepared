@@ -95,7 +95,9 @@ local function CreateRow(parent, i)
 	row.sub:SetJustifyH("LEFT")
 	row.sub:Hide()
 	-- the empty tracker's line opens the window (a new install: set up)
-	row:SetScript("OnClick", function(self)
+	row:SetScript("OnClick", function(self, button)
+		-- in the bank's or the mailbox's window: no button over the lines there
+		if self.data and TrackerUI.InWindow() then return ns.RowClicks.Plain(self.data, button, false) end
 		if self.empty == "setup" or self.empty == "nopreset" then ns.ConfigUI.Show() end
 	end)
 	row:SetScript("OnEnter", function(self)
@@ -659,7 +661,8 @@ end
 -- The layer of the tracker and of the Craft or buy window. Preparing at the
 -- auction house: at least its window's, over the other addons' bars and frames,
 -- under the menus and the tooltips. Beside the bank or the mailbox: its window's
--- (SyncLevel); floating while one is open: above it. Else their usual one. Never changed in combat (after it, then). The strata only, never SetToplevel: a
+-- (SyncLevel); floating while one is open: above it. Else their usual one.
+-- Never changed in combat (after it, then). The strata only, never SetToplevel: a
 -- raised tracker may reach the highest level there is, where its buttons and
 -- the lines' (RowClicks, 10 levels over it) no longer fit above it.
 local function SetLayer(frame, want)
@@ -683,15 +686,26 @@ local function SyncConfig(layer)
 	ns.Tips.SyncStrata(f, panels)
 end
 
--- Beside the bank or the mailbox, the tracker goes with its window: always just
--- in front of it, behind what the player brings to the front (the bags), back
--- when the window is. The game raises a window clicked by its level: followed,
--- the tracker is never raised by itself.
+-- Beside the bank or the mailbox, the tracker is a child of its window: the game
+-- brings both to the front at a click on either, and the bags over both. (Which
+-- window is in front does not show in GetFrameLevel: it cannot be followed.)
+-- Among what the window holds, it is the highest.
 local OVER_WINDOW, TOP_LEVEL = 10, 9900 -- the game's highest is 10000
 -- The highest level in a window: its border, portrait, title and close button
 -- are some 500 over the window itself on the modern client. Read again when the
 -- window's level changes, and every second (a tab, a panel shown).
 local top = {}
+-- The window the tracker is in, or nil.
+function TrackerUI.InWindow()
+	local dock = TrackerUI.docked
+	if dock and TrackerUI.DockKind(dock) ~= "auction" then return dock end
+end
+-- Its size stays its own there, whatever the window's scale.
+local function Scale()
+	local window, own = TrackerUI.InWindow(), ns.Look().scale or 1
+	if not window then return own end
+	return own * (tonumber(UIParent:GetEffectiveScale()) or 1) / (tonumber(window:GetEffectiveScale()) or 1)
+end
 local function TopLevel(window)
 	local level, now = tonumber(window:GetFrameLevel()) or 1, GetTime()
 	if top.window == window and top.level == level and now - top.at < 1 then return top.highest end
@@ -699,7 +713,7 @@ local function TopLevel(window)
 	local function Visit(...)
 		for i = 1, select("#", ...) do
 			local child = select(i, ...)
-			if not (child.IsForbidden and child:IsForbidden() == true) and child:IsShown() then
+			if child ~= TrackerUI.frame and not (child.IsForbidden and child:IsForbidden() == true) and child:IsShown() then
 				if child:GetFrameStrata() == strata then highest = math.max(highest, tonumber(child:GetFrameLevel()) or 1) end
 				Visit(child:GetChildren())
 			end
@@ -709,14 +723,10 @@ local function TopLevel(window)
 	top.window, top.level, top.at, top.highest = window, level, now, highest
 	return highest
 end
-local function FollowedWindow()
-	local dock = TrackerUI.docked
-	if dock and TrackerUI.DockKind(dock) ~= "auction" then return dock end
-end
 function TrackerUI.SyncLevel()
 	local f = TrackerUI.frame
 	if not f or ns.InCombat() then return end
-	local window = FollowedWindow()
+	local window = TrackerUI.InWindow()
 	if window then
 		TrackerUI.ownLevel = TrackerUI.ownLevel or tonumber(f:GetFrameLevel()) or 1
 		local want = math.min(TopLevel(window) + OVER_WINDOW, TOP_LEVEL)
@@ -724,23 +734,6 @@ function TrackerUI.SyncLevel()
 	elseif TrackerUI.ownLevel then
 		f:SetFrameLevel(TrackerUI.ownLevel)
 		TrackerUI.ownLevel = nil
-	end
-end
-
--- A click on the tracker, its lines included: its window to the front, the
--- tracker with it. What is really under the mouse: the bags may cover it.
-local function OnMouseDown()
-	local window = FollowedWindow()
-	if not window or ns.InCombat() or not window.Raise then return end
-	local at
-	if GetMouseFoci then at = (GetMouseFoci() or {})[1] elseif GetMouseFocus then at = GetMouseFocus() end
-	local clicks = ns.RowClicks and ns.RowClicks.frame
-	while at do
-		if at == TrackerUI.frame or at == clicks then
-			window:Raise()
-			return TrackerUI.SyncLevel()
-		end
-		at = at.GetParent and at:GetParent()
 	end
 end
 
@@ -775,8 +768,10 @@ function TrackerUI.Place()
 	f:ClearAllPoints()
 	local dock = TrackerUI.Dock()
 	TrackerUI.docked = dock
+	local window = TrackerUI.InWindow()
+	if f.SetIgnoreParentAlpha then f:SetIgnoreParentAlpha(window ~= nil) end
 	if dock then
-		f:SetParent(UIParent)
+		f:SetParent(window or UIParent)
 		-- where it was dragged last beside this kind of window, else on its right
 		local off = (ns.settings.dockOffsets or {})[TrackerUI.DockKind(dock)]
 		f:SetPoint("TOPLEFT", dock, "TOPRIGHT", off and off[1] or 4, off and off[2] or 0)
@@ -797,6 +792,7 @@ function TrackerUI.Place()
 		else f:SetPoint("CENTER", UIParent, "CENTER", 0, 0) end -- a new install: in sight, to move
 		TrackerUI.UpdateShown()
 	end
+	f:SetScale(Scale())
 	W.FitBorders() -- its parent, thus its scale, may have changed
 	TrackerUI.SyncStrata()
 	if ns.RowClicks and not ns.InCombat() then ns.RowClicks.Update() end
@@ -909,7 +905,7 @@ function TrackerUI.ApplyLook()
 	if not f then return end
 	local look = ns.Look()
 	ApplyFrameLook(f, look, ns.Presets.Mode() ~= nil)
-	f:SetScale(look.scale or 1)
+	f:SetScale(Scale())
 	W.FitBorders()
 	TrackerUI.Refresh()
 	if ConfigPreview then ConfigPreview() end
@@ -1996,7 +1992,6 @@ function TrackerUI.OnLogin()
 	-- (its window shown or hidden later, a mail opened: TransferUI.Window)
 	ns.On("MAIL_SHOW", function() C_Timer.After(0, TrackerUI.Refresh) end)
 	ns.On("MAIL_CLOSED", function() TrackerUI.Refresh() end)
-	ns.On("GLOBAL_MOUSE_DOWN", OnMouseDown)
 	if CharacterFrame and CharacterFrame.HookScript then
 		CharacterFrame:HookScript("OnShow", function()
 			-- the tabs have their final place once the sheet is laid out

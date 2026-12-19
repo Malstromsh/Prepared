@@ -170,17 +170,13 @@ function RUN()
 	eq(t:GetFrameStrata(), "MEDIUM", "at the mailbox: its window's layer")
 	MailFrame:SetFrameStrata("HIGH"); ns.TrackerUI.Refresh()
 	eq(t:GetFrameStrata(), "HIGH", "a higher mailbox (another addon's): with it")
-	-- in front of its window, going with it
-	local function Frame(_) t.scripts.OnUpdate(t, 0.01) end
+	-- in its window: the game brings both to the front, the bags over both
+	local function Frame() t.scripts.OnUpdate(t, 0.01) end
 	local own = ns.TrackerUI.ownLevel
+	check(t:GetParent() == MailFrame, "the mailbox's child")
+	check(not ns.RowClicks.frame:IsShown(), "no button over the lines: they would stay behind")
 	MailFrame:SetFrameLevel(5); Frame()
-	eq(t:GetFrameLevel(), 15, "just in front of it")
-	eq(ns.RowClicks.frame:GetFrameLevel(), 25, "its lines' buttons too")
-	-- the bags clicked: over both; the mailbox clicked: both over the bags
-	local bags = CreateFrame("Frame", "TestBags", UIParent); bags:SetFrameLevel(70); Frame()
-	check(t:GetFrameLevel() < bags:GetFrameLevel(), "behind the bags brought to the front")
-	MailFrame:SetFrameLevel(90); Frame()
-	check(t:GetFrameLevel() > 90, "back in front with the mailbox")
+	eq(t:GetFrameLevel(), 15, "over it")
 	-- the modern window: its border 500 over it, deep in it; a panel shown later;
 	-- what is hidden or on another layer does not count
 	local border = CreateFrame("Frame", nil, CreateFrame("Frame", nil, MailFrame)); border:SetFrameLevel(590)
@@ -189,26 +185,29 @@ function RUN()
 	border:SetFrameStrata("HIGH"); panel:SetFrameStrata("HIGH"); border.parent:SetFrameStrata("HIGH")
 	WOW.now = WOW.now + 2; Frame()
 	eq(t:GetFrameLevel(), 600, "over its border too")
+	WOW.now = WOW.now + 2; Frame()
+	eq(t:GetFrameLevel(), 600, "not over itself each time")
 	panel:Show(); WOW.now = WOW.now + 2; Frame()
 	eq(t:GetFrameLevel(), 710, "and a panel shown since")
-	panel:Hide(); border:Hide(); WOW.now = WOW.now + 2; Frame()
-	-- a click on the tracker raises the mailbox; on the bags over it, not
-	local raises, under = 0, bags
-	MailFrame.Raise = function(self) raises = raises + 1; self:SetFrameLevel(200) end
-	GetMouseFoci = function() return { under } end
-	WOW.Fire("GLOBAL_MOUSE_DOWN", "LeftButton"); eq(raises, 0, "a click on the bags")
-	under = t.gear; WOW.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
-	check(raises == 1 and t:GetFrameLevel() == 210, "a click on the tracker: both to the front")
-	under = CreateFrame("Button", nil, ns.RowClicks.frame); WOW.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
-	eq(raises, 2, "on a line too")
-	WOW.state.combat = true; WOW.Fire("GLOBAL_MOUSE_DOWN", "LeftButton"); MailFrame:SetFrameLevel(5); Frame(); WOW.state.combat = false
-	check(raises == 2 and t:GetFrameLevel() == 210, "nothing in a fight")
-	GetMouseFoci = nil
+	panel:Hide(); border:Hide()
+	-- its own size, whatever the window's
+	MailFrame.GetEffectiveScale, UIParent.GetEffectiveScale = function() return 0.8 end, function() return 0.4 end
+	ns.Look().scale = 1.2; ns.TrackerUI.ApplyLook()
+	eq(string.format("%.2f", t:GetScale()), "0.60", "its own size, whatever the window's scale")
+	ns.Look().scale = 1; MailFrame.GetEffectiveScale, UIParent.GetEffectiveScale = nil, nil; ns.TrackerUI.ApplyLook()
+	-- a line takes the click itself
+	local clicked, plain = nil, ns.RowClicks.Plain
+	ns.RowClicks.Plain = function(d) clicked = d; return true end
+	ns.TrackerUI.rows[2].scripts.OnClick(ns.TrackerUI.rows[2], "LeftButton")
+	check(clicked and clicked == ns.TrackerUI.rows[2].data, "a line's click")
+	ns.RowClicks.Plain = plain
 	-- no mode, the tracker floating: the same, it can be dragged there
 	P.SetPreparing(nil); WOW.Advance(1)
 	check(ns.TrackerUI.docked == nil, "not docked")
 	eq(t:GetFrameStrata(), "DIALOG", "floating, no mode: over the mailbox")
 	eq(t:GetFrameLevel(), own, "its own level again")
+	check(t:GetParent() == UIParent, "out of the window")
+	check((ns.RowClicks.frame:IsShown() or false) == t:IsVisible(), "its lines' buttons as it shows")
 	P.SetPreparing(p.id); WOW.Advance(1)
 	MailFrame:SetFrameStrata("MEDIUM"); ns.TrackerUI.Refresh()
 	eq(t:GetFrameStrata(), "MEDIUM", "back")
