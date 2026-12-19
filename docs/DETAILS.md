@@ -96,7 +96,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
 - **Bank and mail buttons**: in the tracker's footer, on a second row when they do not fit beside Stop, shorter in a
   narrow tracker (the whole text in the tooltip). In both modes the tracker sits beside the window of the bank or the
   mailbox when it is recognized: the game's, Baganator, EllesmereUI Bags, Bagnon, ElvUI (these two not checked on
-  Forever), Kerzo Postal Suite. Nothing moves in combat.
+  Forever), Kerzo Postal Suite. It goes with that window: just in front of it, behind the bags when they are clicked,
+  back when the window or the tracker is. Nothing moves in combat.
 - **WoWSims setups**: "From WoWSims" adds to a preset the consumables the simulator sets up for a spec
   or build of the class, with a default count to keep per kind, to adjust. A stone or an oil set up for one hand, or the
   same one for both, is added on Auto, and so are a sharpening stone and a weightstone, one a hand (they follow the

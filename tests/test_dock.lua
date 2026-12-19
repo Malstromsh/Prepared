@@ -167,16 +167,40 @@ function RUN()
 	MailFrame = CreateFrame("Frame", "MailFrame")
 	WOW.Fire("MAIL_SHOW"); WOW.Advance(1)
 	check(ns.TrackerUI.docked == MailFrame, "beside the mailbox")
-	Layers("HIGH", "at the mailbox: over its window")
+	eq(t:GetFrameStrata(), "MEDIUM", "at the mailbox: its window's layer")
 	MailFrame:SetFrameStrata("HIGH"); ns.TrackerUI.Refresh()
-	Layers("DIALOG", "a higher mailbox (another addon's): over it too")
+	eq(t:GetFrameStrata(), "HIGH", "a higher mailbox (another addon's): with it")
+	-- in front of its window, going with it
+	local function Frame(_) t.scripts.OnUpdate(t, 0.01) end
+	local own = ns.TrackerUI.ownLevel
+	MailFrame:SetFrameLevel(5); Frame()
+	eq(t:GetFrameLevel(), 45, "just in front of it")
+	eq(ns.RowClicks.frame:GetFrameLevel(), 55, "its lines' buttons too")
+	-- the bags clicked: over both; the mailbox clicked: both over the bags
+	local bags = CreateFrame("Frame", "TestBags", UIParent); bags:SetFrameLevel(70); Frame()
+	check(t:GetFrameLevel() < bags:GetFrameLevel(), "behind the bags brought to the front")
+	MailFrame:SetFrameLevel(90); Frame()
+	check(t:GetFrameLevel() > 90, "back in front with the mailbox")
+	-- a click on the tracker raises the mailbox; on the bags over it, not
+	local raises, under = 0, bags
+	MailFrame.Raise = function(self) raises = raises + 1; self:SetFrameLevel(200) end
+	GetMouseFoci = function() return { under } end
+	WOW.Fire("GLOBAL_MOUSE_DOWN", "LeftButton"); eq(raises, 0, "a click on the bags")
+	under = t.gear; WOW.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+	check(raises == 1 and t:GetFrameLevel() == 240, "a click on the tracker: both to the front")
+	under = CreateFrame("Button", nil, ns.RowClicks.frame); WOW.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+	eq(raises, 2, "on a line too")
+	WOW.state.combat = true; WOW.Fire("GLOBAL_MOUSE_DOWN", "LeftButton"); MailFrame:SetFrameLevel(5); Frame(); WOW.state.combat = false
+	check(raises == 2 and t:GetFrameLevel() == 240, "nothing in a fight")
+	GetMouseFoci = nil
 	-- no mode, the tracker floating: the same, it can be dragged there
 	P.SetPreparing(nil); WOW.Advance(1)
 	check(ns.TrackerUI.docked == nil, "not docked")
 	eq(t:GetFrameStrata(), "DIALOG", "floating, no mode: over the mailbox")
+	eq(t:GetFrameLevel(), own, "its own level again")
 	P.SetPreparing(p.id); WOW.Advance(1)
 	MailFrame:SetFrameStrata("MEDIUM"); ns.TrackerUI.Refresh()
-	Layers("HIGH", "back")
+	eq(t:GetFrameStrata(), "MEDIUM", "back")
 	MailFrame:Hide(); WOW.Fire("MAIL_CLOSED"); WOW.Advance(1)
 	Layers("MEDIUM", "anywhere else")
 	AuctionHouseFrame:Show(); WOW.Fire("AUCTION_HOUSE_SHOW"); WOW.Advance(1)
@@ -230,10 +254,10 @@ function RUN()
 	WOW.Fire("PLAYER_REGEN_ENABLED"); WOW.Advance(1)
 	Config("MEDIUM", 5, "after the fight")
 	MailFrame:Show(); WOW.Fire("MAIL_SHOW"); WOW.Advance(1)
-	Config("HIGH", 6, "at the mailbox: over the tracker")
+	Config("MEDIUM", 5, "at the mailbox: as usual")
 	MailFrame:Hide(); WOW.Fire("MAIL_CLOSED"); WOW.Advance(1)
 	AuctionHouseFrame:Show(); WOW.Fire("AUCTION_HOUSE_SHOW"); WOW.Advance(1)
-	Config("HIGH", 7, "the auction house opened after /prep")
+	Config("HIGH", 6, "the auction house opened after /prep")
 	cfg:Hide()
 	C.Open(ids[1], nil, true)
 

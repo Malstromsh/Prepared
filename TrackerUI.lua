@@ -426,6 +426,7 @@ function TrackerUI.Create()
 	f:SetScript("OnUpdate", function(self, dt)
 		-- while dragged, the rebuff button placed under it follows every frame
 		if self.dragging and ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
+		if TrackerUI.docked then TrackerUI.SyncLevel() end
 		-- the line buttons and the rebuff button keep to the tracker's layer
 		if ns.RowClicks then ns.RowClicks.SyncLayer() end
 		if ns.Rebuff then ns.Rebuff.SyncLayer() end
@@ -657,8 +658,8 @@ end
 
 -- The layer of the tracker and of the Craft or buy window. Preparing at the
 -- auction house: at least its window's, over the other addons' bars and frames,
--- under the menus and the tooltips. With the bank or the mailbox open: above its
--- window's. Else their usual one. Never changed in combat (after it, then). The strata only, never SetToplevel: a
+-- under the menus and the tooltips. Beside the bank or the mailbox: its window's
+-- (SyncLevel); floating while one is open: above it. Else their usual one. Never changed in combat (after it, then). The strata only, never SetToplevel: a
 -- raised tracker may reach the highest level there is, where its buttons and
 -- the lines' (RowClicks, 10 levels over it) no longer fit above it.
 local function SetLayer(frame, want)
@@ -682,6 +683,46 @@ local function SyncConfig(layer)
 	ns.Tips.SyncStrata(f, panels)
 end
 
+-- Beside the bank or the mailbox, the tracker goes with its window: always just
+-- in front of it, behind what the player brings to the front (the bags), back
+-- when the window is. The game raises a window clicked by its level: followed,
+-- the tracker is never raised by itself.
+local OVER_WINDOW, TOP_LEVEL = 40, 9900 -- past the window's own buttons; the game's highest is 10000
+local function FollowedWindow()
+	local dock = TrackerUI.docked
+	if dock and TrackerUI.DockKind(dock) ~= "auction" then return dock end
+end
+function TrackerUI.SyncLevel()
+	local f = TrackerUI.frame
+	if not f or ns.InCombat() then return end
+	local window = FollowedWindow()
+	if window then
+		TrackerUI.ownLevel = TrackerUI.ownLevel or tonumber(f:GetFrameLevel()) or 1
+		local want = math.min((tonumber(window:GetFrameLevel()) or 1) + OVER_WINDOW, TOP_LEVEL)
+		if f:GetFrameLevel() ~= want then f:SetFrameLevel(want) end
+	elseif TrackerUI.ownLevel then
+		f:SetFrameLevel(TrackerUI.ownLevel)
+		TrackerUI.ownLevel = nil
+	end
+end
+
+-- A click on the tracker, its lines included: its window to the front, the
+-- tracker with it. What is really under the mouse: the bags may cover it.
+local function OnMouseDown()
+	local window = FollowedWindow()
+	if not window or ns.InCombat() or not window.Raise then return end
+	local at
+	if GetMouseFoci then at = (GetMouseFoci() or {})[1] elseif GetMouseFocus then at = GetMouseFocus() end
+	local clicks = ns.RowClicks and ns.RowClicks.frame
+	while at do
+		if at == TrackerUI.frame or at == clicks then
+			window:Raise()
+			return TrackerUI.SyncLevel()
+		end
+		at = at.GetParent and at:GetParent()
+	end
+end
+
 function TrackerUI.SyncStrata()
 	local f = TrackerUI.frame
 	if not f or ns.InCombat() then return end
@@ -693,17 +734,18 @@ function TrackerUI.SyncStrata()
 	if TrackerUI.auctionOpen and ns.Presets.Preparing() then
 		local over = dock == nil or usual == "BACKGROUND" or usual == "LOW" or usual == "MEDIUM" or usual == "HIGH"
 		high = over and "HIGH" or "DIALOG"
-	elseif storage then
-		-- a layer above the bank's or the mailbox's window, never the same: a
-		-- click raises that window, the tracker dragged there would stay under it
+	elseif storage and not dock then
+		-- floating, a layer above the bank's or the mailbox's window: a click
+		-- raises that window, the tracker dragged there would stay under it
 		local window = ns.TransferUI.Window("bank") or ns.TransferUI.Window("mail")
 		usual = window and window:GetFrameStrata() or usual
 		high = (usual == "BACKGROUND" or usual == "LOW" or usual == "MEDIUM") and "HIGH" or "DIALOG"
 	end
 	SetLayer(f, high or usual)
+	TrackerUI.SyncLevel()
 	local craft = ns.CraftUI and ns.CraftUI.frame
 	if craft then SetLayer(craft, high or "MEDIUM") end
-	SyncConfig((dock or storage) and f:IsShown() and high or nil)
+	SyncConfig((dock or storage) and f:IsShown() and (high or usual) or nil)
 end
 
 function TrackerUI.Place()
@@ -1933,6 +1975,7 @@ function TrackerUI.OnLogin()
 	-- (its window shown or hidden later, a mail opened: TransferUI.Window)
 	ns.On("MAIL_SHOW", function() C_Timer.After(0, TrackerUI.Refresh) end)
 	ns.On("MAIL_CLOSED", function() TrackerUI.Refresh() end)
+	ns.On("GLOBAL_MOUSE_DOWN", OnMouseDown)
 	if CharacterFrame and CharacterFrame.HookScript then
 		CharacterFrame:HookScript("OnShow", function()
 			-- the tabs have their final place once the sheet is laid out
