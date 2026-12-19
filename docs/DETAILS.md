@@ -95,6 +95,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   - "Store extra", "Store all": past the count to keep, or all that the bags hold of the list (not while preparing). The soulbound items go
     first; when it does not all fit, it asks before storing what does.
   - At the mailbox, "Send extra" and "Send all" open a summary: the recipient, the items, how many mails, the postage.
+    Several mails end their subject with " [2/3]", by which Kerzo Postal Suite shows them as one.
     "Send" sends them one after the other, each compared with the summary before it goes. It stops when the game refuses
     one or does not answer, in combat, when the mailbox closes, or with "Stop" (the mail under way ends). The recipient is
     typed (the account's characters, the favorites and the guild are suggested: a click, or the arrows then Enter or Tab)

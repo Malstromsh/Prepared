@@ -449,7 +449,7 @@ function WOW.UseBags(sizes)
 		WOW.cursor = nil
 	end
 	-- SendMail: only the player's click (WOW.Send) may lead to it
-	function SendMail(name) WOW.sent[#WOW.sent + 1] = { to = name, items = WOW.sendMail } end
+	function SendMail(name, subject) WOW.sent[#WOW.sent + 1] = { to = name, subject = subject, items = WOW.sendMail } end
 	function WOW.Send(name)
 		SendMail(name, "", "")
 		for _, a in pairs(WOW.sendMail) do WOW.slots[a.bag][a.slot] = nil end

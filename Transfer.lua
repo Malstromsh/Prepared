@@ -124,9 +124,10 @@ end
 
 -- The bag slots to take each item from: whole stacks, the last one split. What
 -- one mail holds, and whether some is left for the next one. Neither a stack
--- already attached (locked) nor one bound to the character.
-local function Steps(plan)
-	local steps, max, more = {}, ATTACHMENTS_MAX_SEND or 12, false
+-- already attached (locked) nor one bound to the character. max: instead of one mail.
+local function Steps(plan, max)
+	local steps, more = {}, false
+	max = max or ATTACHMENTS_MAX_SEND or 12
 	for _, item in ipairs(plan) do
 		local stacks, ids = {}, {}
 		for _, i in ipairs(ns.Catalog.Equivalents(item.id)) do ids[i] = true end
@@ -156,6 +157,22 @@ function MailPrep.Mails(plan)
 		stacks = stacks + math.ceil(item.n / (ns.Presets.StackSize(item.id) or 1))
 	end
 	return math.ceil(stacks / (ATTACHMENTS_MAX_SEND or 12)), stacks
+end
+-- How many mails for what the bags hold now, stack by stack.
+local function Parts(plan) return math.ceil(#Steps(plan, math.huge) / (ATTACHMENTS_MAX_SEND or 12)) end
+
+-- A mail's subject. Several: " [2/3]" at its end, the same before it, by which Kerzo
+-- Postal Suite shows them as one. The game takes 64 characters.
+local SUBJECT_MOST = 64
+local function Subject(p, part, total)
+	local text = ns.DISPLAY_NAME .. ": " .. p.name
+	local tail = total > 1 and part <= total and (" [%d/%d]"):format(part, total) or ""
+	local most = SUBJECT_MOST - #(" [99/99]") -- the same cut for every part
+	if #text > most then
+		while most > 0 and (text:byte(most + 1) or 0) >= 128 and text:byte(most + 1) < 192 do most = most - 1 end -- not inside an accent
+		text = text:sub(1, most)
+	end
+	return text .. tail
 end
 local POSTAGE = 30 -- copper, for each attachment
 function MailPrep.Postage(stacks) return stacks * POSTAGE end
@@ -703,9 +720,9 @@ function MailPrep.Ready(choice, all, id)
 end
 
 -- From the player's click: MailPrep.Plan's mail. again: the next one, once the
--- last is sent (to: the same name), only what one mail could not hold; it says
+-- last is sent (again: its batch, to: the same name), only what one mail could not hold; it says
 -- nothing.
-local batch -- { choice, all, id }: the mail filled, when some is left for another
+local batch -- { choice, all, id, part, total }: the mail filled, when some is left for another
 function MailPrep.Forget() batch = nil end
 function MailPrep.Fill(choice, all, id, again, to)
 	batch = nil
@@ -726,9 +743,10 @@ function MailPrep.Fill(choice, all, id, again, to)
 	-- the stacks regrouped, then attached
 	Restack(plan, MailOpen, function()
 		if MailFrameTab2 and MailFrameTab2.Click then MailFrameTab2:Click() end
-		ns.TransferUI.WriteMail(recipient, ns.DISPLAY_NAME .. ": " .. p.name)
+		local part, total = again and again.part + 1 or 1, again and again.total or Parts(plan)
+		ns.TransferUI.WriteMail(recipient, Subject(p, part, total))
 		local steps, more = Steps(plan)
-		if more then batch = { choice = choice, all = all, id = id } end
+		if more then batch = { choice = choice, all = all, id = id, part = part, total = total } end
 		local i = 0
 		local function Next()
 			i = i + 1
@@ -758,7 +776,7 @@ local function OnSent()
 	if not last or not to or (forKey and Stock.KeyByName(to) ~= forKey) then batch = nil return end
 	C_Timer.After(AFTER_SEND, function()
 		if batch ~= last then return end
-		ns.SafeCall("next mail", MailPrep.Fill, last.choice, last.all, last.id, true, to)
+		ns.SafeCall("next mail", MailPrep.Fill, last.choice, last.all, last.id, last, to)
 	end)
 end
 
@@ -792,7 +810,6 @@ function MailPrep.SendAll(choice, plan, to, progress)
 	if job or not Stock.mailOpen or Attached() or not Ready() or #plan == 0 or (to or "") == "" then return end
 	batch = nil
 	local me = { to = to, sent = 0, total = (MailPrep.Mails(plan)) }
-	local subject = ns.DISPLAY_NAME .. ": " .. choice.p.name
 	local left = {}
 	for i, item in ipairs(plan) do left[i] = { id = item.id, n = item.n } end
 	job = me
@@ -815,7 +832,7 @@ function MailPrep.SendAll(choice, plan, to, progress)
 		local price = GetSendMailPrice and tonumber(GetSendMailPrice()) or 0
 		if GetMoney and price > (tonumber(GetMoney()) or price) then return Finish(L["Not enough money for the postage."]) end
 		me.flying, me.result = true, nil
-		SendMail(to, subject, "")
+		SendMail(to, Subject(choice.p, me.sent + 1, me.parts), "")
 		Wait(function() return me.result == "failed" or (me.result == "sent" and not Attached()) end, function()
 			me.flying = false
 			if me.result == "failed" then return Finish(L["The game refused this mail."]) end
@@ -855,6 +872,8 @@ function MailPrep.SendAll(choice, plan, to, progress)
 	end
 	Restack(plan, MailOpen, function()
 		Wait = Start(MailOpen, Ended)
+		me.parts = Parts(plan)
+		me.total = math.max(1, me.parts)
 		if MailFrameTab2 and MailFrameTab2.Click then MailFrameTab2:Click() end
 		NextMail()
 	end, Ended)

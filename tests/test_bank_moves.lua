@@ -124,6 +124,7 @@ function RUN()
 	WOW.Advance(20); eq(#WOW.sent, 0, "waits for the player")
 	WOW.Send("Friend"); WOW.Advance(10)
 	eq(#WOW.sendMail .. SendMailNameEditBox:GetText(), "2Friend", "the next one, to the same")
+	eq(SendMailSubjectEditBox:GetText(), "Prepared: Raid [2/2]", "numbered")
 	WOW.Send("Friend"); WOW.Advance(3); check(not next(WOW.sendMail), "no third one")
 	-- another preset chosen, the mailbox closed: no next one
 	local other = P.New("Other"); P.AddItem(other, MONGOOSE).want = 1; other.cond = p.cond; P.Changed()

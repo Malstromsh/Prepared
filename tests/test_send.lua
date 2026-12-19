@@ -115,6 +115,7 @@ function RUN()
 	check(f.stop:IsVisible() and not f.send:IsShown() and f.status.text:find("Sending 1/3 to Mule Hurlenfer", 1, true), "under way")
 	WOW.Advance(60)
 	eq(#WOW.sent .. " " .. Total() .. " " .. WOW.sent[3].to, "3 150 Mule Hurlenfer", "three mails, one click")
+	eq(WOW.sent[1].subject .. " " .. WOW.sent[3].subject, "Prepared: Raid [1/3] Prepared: Raid [3/3]", "numbered, as Kerzo groups them")
 	check(chatContains("sent to Mule Hurlenfer") and not chatContains("Stopped") and not M.Sending() and not f:IsVisible(), "said, closed")
 	eq(ns.db.chars["Mule-Bite"].mail[MONGOOSE], 150, "in its mailbox")
 
@@ -144,6 +145,12 @@ function RUN()
 	eq(Total() .. " " .. WOW.Have(MONGOOSE), "7 18", "exactly")
 	p.items[1].want = 20; P.Changed()
 
+	-- one mail: no number; a long name cut the same in each, not inside an accent
+	eq(WOW.sent[1].subject, "Prepared: Raid", "a mail alone")
+	p.name = ("é"):rep(40); Set(30); all:Click(); f.send:Click(); WOW.Advance(60)
+	local base, n = WOW.sent[3].subject:match("^(.-) (%[3/3%])$")
+	check(n and #WOW.sent[3].subject <= 64 and (#base - #"Prepared: ") % 2 == 0 and WOW.sent[1].subject == base .. " [1/3]", "a long name: " .. #WOW.sent[3].subject)
+	p.name = "Raid"
 	-- stopped: the mail under way ends, no other
 	Set(30); all:Click(); f.send:Click()
 	for _ = 1, 400 do if #WOW.sent == 1 then break end WOW.Advance(0.05) end
