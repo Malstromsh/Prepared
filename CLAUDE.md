@@ -13,7 +13,7 @@ are the live client's. Deleting a file here deletes it in game too.
 
 - Tests (offline, Lua 5.1 through lupa, mocked WoW API): `python tests/run.py`
   (one file: `python tests/run.py bags`). All 40+ files must PASS.
-- Strict globals: `python tools/strict.py`. 76 names after
+- Strict globals: `python tools/strict.py`. 80 names after
   0.6.0-beta.11, nearly all WoW APIs absent from the mock, plus Auctionator, EllesmereUI,
   Syndicator, ShConsumsDB. A NEW name after a change is a bug (typo, a local
   used before its definition).
@@ -35,7 +35,9 @@ with `check`, `eq`, `login()`, `WOW.*` from `tests/wow_mock.lua`).
 - Performance first: nothing new runs in combat or raid. Secure buttons and
   their attributes change only out of combat; no per-frame work outside a
   drag or an animation.
-- Mail: the addon may fill a mail, it never sends one. The player clicks Send.
+- Mail: the addon sends only the mails of the summary the player has just confirmed
+  (SendUI: to whom, what, how many), checked against it before each one goes. A
+  recipient neither of the account nor a favorite is told first. Never on its own.
 - Anonymity: no real name anywhere. Public identity: Malström. Keep the git
   author configured in the repository.
 - The tracker is the raid checklist. A feature tied to a window of the game has
@@ -76,8 +78,10 @@ reference addons' locales and the game's GlobalStrings).
 | up to the count to keep | Take what's missing (17 extra), short: Take (17 extra) | Prendre ce qui manque (17 en trop), Prendre (17 en trop) |
 | past the count to keep | extra (+15 extra) | en trop (+15 en trop) |
 | into the bank | Store extra, Store all | Déposer le surplus, Tout déposer |
-| into a mail | Attach extra, Attach all | Joindre le surplus, Tout joindre |
-| a mail to the character prepared for | Attach for Mule | Joindre pour Mule |
+| by mail | Send extra, Send all | Envoyer le surplus, Tout envoyer |
+| a mail to the character prepared for | Send to Mule | Envoyer à Mule |
+| one mail filled, sent by the player | Attach only | Joindre seulement |
+| a name mails go to without a warning | favorite | favori |
 | the default recipient of these mails, by character | bank alt (Bank alt: None) | reroll banque (Reroll banque : aucun) |
 | light mode | light mode, pill "Light" | mode light, pill "Light" |
 | skipped by the button | Manual | Manuel |
@@ -129,6 +133,7 @@ conflicts), Stock (counts, bag room), Transfer (moves between bags, bank and mai
 mail), Auction (prices, costs), Tracker (buff
 states), RaidBuffs, Stacking, Widgets (W.* helpers), Tips (help bubbles),
 Skin (EllesmereUI), TransferUI (the Bank / Mail window, the windows it sits by),
+SendUI (the summary of the mails to send, the favorites),
 TrackerUI, Rebuff (the button, its order), RowClicks,
 ConfigUI (the /prep window, large), OrderUI (its Order drawer), CraftUI (Craft
 or buy), ImportUI,

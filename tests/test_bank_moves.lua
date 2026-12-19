@@ -1,5 +1,5 @@
 -- What leaves the bags from the Bank / Mail window: Store extra, Store all, and at
--- the mailbox Fill mail. The addon never sends: only WOW.Send, the player's click.
+-- the mailbox Attach only: WOW.Send is the player's click (test_send.lua: the addon's).
 local MONGOOSE, TITANS = 13452, 13510
 
 function SETUP()
@@ -104,20 +104,22 @@ function RUN()
 	end
 	WOW.Bank(false)
 
+	-- the summary's other button: one mail filled, the player sends it
+	local function Attach(button) button:Click(); if PreparedSend:IsVisible() then PreparedSend.attach:Click() end end
 	-- the mailbox, no bank alt: the items, the name left to the player
 	ns.db.chars["Mule-Bite"] = { faction = ns.char.faction, realm = "Bite", name = "Mule", class = "DRUID", classID = 11, bags = {}, bank = {}, mail = {} }
 	WOW.Mail(true); Set({ { MONGOOSE, 5 }, { TITANS, 3 } })
-	check(all.text == "Attach all" and Tip(all):find("You write who", 1, true), "no bank alt: said")
+	check(all.text == "Send all" and Tip(all):find("You write who", 1, true), "no bank alt: said")
 	SendMailNameEditBox:SetText("Frien")
-	all:Click(); WOW.Advance(3)
+	Attach(all); WOW.Advance(3)
 	check(Sent() == "5/3" and SendMailNameEditBox:GetText() == "Frien" and #WOW.sent == 0, "attached, what the player wrote kept, not sent")
 	WOW.Send("Friend"); WOW.Advance(3)
 	-- past 12: the next one to the name the player wrote
 	local many = {}; for i = 1, 14 do many[i] = { MONGOOSE, 5 } end
 	local function Many() local out = {}; for i = 1, 14 do out[i] = { MONGOOSE, 5 } end return out end
 	Set(Many()); SendMailNameEditBox:SetText("")
-	check(Tip(all):find("More than one mail", 1, true), "told")
-	all:Click(); WOW.Advance(10)
+	check(Tip(all):find("2 mails", 1, true), "told")
+	Attach(all); WOW.Advance(10)
 	eq(#WOW.sendMail .. SendMailNameEditBox:GetText(), "12", "a full mail, nobody yet")
 	WOW.Advance(20); eq(#WOW.sent, 0, "waits for the player")
 	WOW.Send("Friend"); WOW.Advance(10)
@@ -126,7 +128,7 @@ function RUN()
 	-- another preset chosen, the mailbox closed: no next one
 	local other = P.New("Other"); P.AddItem(other, MONGOOSE).want = 1; other.cond = p.cond; P.Changed()
 	for _, case in ipairs({ "chosen", "closed" }) do
-		Set(Many()); all:Click(); WOW.Advance(10)
+		Set(Many()); Attach(all); WOW.Advance(10)
 		if case == "chosen" then
 			local now = U.frame.preset.text
 			U.frame.preset:Click(); WOW.MenuClick(now == "Raid" and "Other" or "Raid"); WOW.Advance(0.1)
@@ -141,8 +143,8 @@ function RUN()
 	-- regrouped first: 14 stacks of 4 are 12 of 5 at most, one mail
 	local fours = {}; for i = 1, 14 do fours[i] = { MONGOOSE, 4 } end
 	Set(fours)
-	check(not Tip(all):find("More than one mail", 1, true), "counted regrouped")
-	all:Click(); WOW.Advance(30); eq(#WOW.sendMail .. " " .. Sent(), "12 56/0", "all in one mail")
+	check(not Tip(all):find("mails", 1, true), "counted regrouped")
+	Attach(all); WOW.Advance(30); eq(#WOW.sendMail .. " " .. Sent(), "12 56/0", "all in one mail")
 	WOW.Send("Mule"); WOW.Advance(3)
 
 	-- one by default: this character's own setting, in Settings and the cog
@@ -157,17 +159,17 @@ function RUN()
 	ns.db.chars["Mule-Bite"].fullName = "Mule Hurlenfer"
 	Set({ { MONGOOSE, 23 - 3 }, { TITANS, 3 } })
 	check(Tip(extra):find("To Mule Hurlenfer", 1, true) and Tip(extra):find("click Send", 1, true), "its full name in the tooltip")
-	extra:Click(); WOW.Advance(8)
+	Attach(extra); WOW.Advance(8)
 	eq(Sent() .. SendMailNameEditBox:GetText(), "0/1Mule Hurlenfer", "the surplus, to it")
 	WOW.Send("Mule Hurlenfer"); WOW.Advance(3)
 	eq(ns.db.chars["Mule-Bite"].mail[TITANS], 1, "in its mailbox")
 	ns.db.chars["Mule-Bite"].fullName = nil
 	-- Forever, its full name not known yet: the items all the same, no name
 	local realm = GetRealmName
-	GetRealmName = function() return "" end
-	Set({ { MONGOOSE, 5 } }); all:Click(); WOW.Advance(3)
+	GetRealmName = function() return "" end; ns.db.chars["Mule-Bite"].realm = ""
+	Set({ { MONGOOSE, 5 } }); Attach(all); WOW.Advance(3)
 	check(chatContains("full name is not known") and Sent() == "5/0" and SendMailNameEditBox:GetText() == "", "attached, its name to write")
-	GetRealmName = realm
+	GetRealmName = realm; ns.db.chars["Mule-Bite"].realm = "Bite"
 
 	-- Kerzo Postal Suite: its own boxes, its window opened before anything is
 	-- attached (that empties the mail)
@@ -177,12 +179,12 @@ function RUN()
 	function kerzo:AbrirNuevo() opened = opened + 1; WOW.sendMail = {}; KPE_InputPara:SetText(""); self:Show() end
 	Set({ { MONGOOSE, 5 } })
 	check(U.frame:GetParent() == inbox, "the window beside its own")
-	all:Click(); WOW.Advance(3)
+	Attach(all); WOW.Advance(3)
 	check(opened == 1 and KPE_InputPara:GetText() == "Mule" and KPE_InputAsunto:GetText() == "Prepared: Raid" and Sent() == "5/0", "its boxes filled, attached after it opened")
 	WOW.Send("Mule"); WOW.Advance(2)
-	Set({ { MONGOOSE, 5 } }); all:Click(); WOW.Advance(3); eq(opened, 1, "already open: not emptied")
+	Set({ { MONGOOSE, 5 } }); Attach(all); WOW.Advance(3); eq(opened, 1, "already open: not emptied")
 	inbox:Hide(); kerzo:Hide(); KPE_InputPara:SetText("")
-	Set({ { MONGOOSE, 5 } }); all:Click(); WOW.Advance(3)
+	Set({ { MONGOOSE, 5 } }); Attach(all); WOW.Advance(3)
 	check(KPE_InputPara:GetText() == "" and SendMailNameEditBox:GetText() == "Mule", "not in use: the game's only")
 	ns.ForgetChar("Mule-Bite")
 	check(ns.Stock.BankAlt() == nil and ns.char.bankAlt == nil, "the character forgotten: none chosen")

@@ -3287,19 +3287,26 @@ end
 
 -- The bank alt's choices (here, and the Mail window's cog).
 function ConfigUI.BankAltText()
-	local alt = ns.Stock.BankAlt()
-	return alt and (ns.Stock.FullName(alt) or alt) or L["None"]
+	return ns.Stock.BankAltName() or L["None"]
 end
 function ConfigUI.BankAltMenu(root)
 	if root.SetScrollMode then root:SetScrollMode(300) end -- many characters
-	local function Choice(text, key)
-		return root:CreateRadio(text, function() return ns.Stock.BankAlt() == key end, function()
-			ns.Stock.SetBankAlt(key)
-			ConfigUI.RefreshSettings()
-		end)
+	local S = ns.Stock
+	local function Set(key, name)
+		S.SetBankAlt(key, name)
+		ConfigUI.RefreshSettings()
+	end
+	local function Choice(text, key, name)
+		return root:CreateRadio(text, function()
+			if name then return not S.BankAlt() and S.BankAltName() == name end
+			return S.BankAlt() == key and (key ~= nil or S.BankAltName() == nil)
+		end, function() Set(key, name) end)
 	end
 	W.ExplainEntry(Choice(L["None"], nil), L["None"], L["You type the recipient yourself."])
 	for _, c in ipairs(ns.Stock.OtherChars()) do Choice(ConfigUI.CharName(c, true), c.key) end
+	-- the characters of another account
+	for _, name in ipairs(S.Favorites()) do Choice(name, nil, name) end
+	ns.SendUI.FavoriteTools(root, function(name) Set(nil, name) end)
 end
 
 function ConfigUI.CreateSettingsPage(f)
@@ -3372,7 +3379,7 @@ function ConfigUI.CreateSettingsPage(f)
 	end))
 	o.generalHelp = s:Help(L["Appearance: the classic one, or EllesmereUI's for its users."],
 		L["Consumables offered: the list behind Add consumable in the Presets tab. It offers what suits your roles (from your talents, or chosen here) and the best ranks for your level; Show all consumables lifts every filter."],
-		L["Bank alt: the default recipient of the mails filled from the Mail window, for this character. Without one, you type it yourself."],
+		L["Bank alt: the default recipient of the mails sent from the Mail window, for this character: one of yours, or a favorite (a character of another account). Without one, you type it yourself."],
 		L["Minimap button: also in button bags and broker bars (Titan Panel, ChocolateBar...)."])
 	y = s:Done()
 

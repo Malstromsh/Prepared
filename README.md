@@ -33,7 +33,7 @@ An addon for **World of Warcraft Forever**.
   each consumable you lack and where to find it: your bank, your mailbox, your other characters,
   or to buy. With [Auctionator](https://www.curseforge.com/wow/addons/auctionator), one click makes
   the shopping list with the quantities. **Preparing for another character** (a mule buying for
-  your main): at the mailbox, "Attach for <name>" fills the mail; you check it and click Send yourself.
+  your main): at the mailbox, "Send to <name>" lists what it needs; you check it and click Send.
   **Craft or buy:** while preparing, hover a consumable in the tracker to see what its reagents cost against its own price, and
   which is cheaper. Click it at the auction house (or "Craft or buy..." in its menu) for a window:
   how many your reagents make (all your characters, with Syndicator), and for a count of your
@@ -45,7 +45,9 @@ An addon for **World of Warcraft Forever**.
   its line. What you spend, what you can make and the searches follow.
 - **Bank and mail window.** At the bank or the mailbox, a window beside it takes what a preset is
   missing and puts away what is past the count to keep: into the bank, or into a mail to your bank
-  alt. It also tells which character holds the rest. The addon never sends a mail: you click Send.
+  alt. It also tells which character holds the rest. Before any mail, a summary: to whom, what, the
+  postage. One click sends them all, and you are warned when the recipient is neither one of your
+  characters nor a favorite.
 - **WoWSims setups.** Start a preset from what [WoWSims Forever](https://github.com/wowsims/forever)
   sets up for your spec, or import a WoWSims export.
 - **Stacking rules.** The editor tells what each consumable really adds: elixirs that do not

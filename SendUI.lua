@@ -1,0 +1,274 @@
+-- ShConsums - SendUI
+-- The summary of the mails to send, beside the Mail window: to whom, what, how
+-- many mails, the postage. One click on Send and they go one after the other
+-- (MailPrep.SendAll), exactly what it lists. A recipient that is neither one of
+-- the account's characters nor a favorite is told before.
+local _, ns = ...
+local L = ns.L -- the client's language (Locales.lua)
+local W = ns.Widgets
+
+local SendUI = { name = "SendUI" }
+ns.SendUI = SendUI
+
+local PAD, WIDTH, BUTTON_H, MOST = 10, 250, 20, 12 -- MOST: items listed, the end of a longer list on one line
+local GREEN, ORANGE, RED, GREY = "66dd66", "ff9933", "ff4040", "999999"
+
+local view = nil -- { choice, all, id }: what is asked for, while it is open
+
+-- What the recipient is, in words; and whether the mails can go to it.
+local function Status(r)
+	if not r then return W.Color(GREY, L["Type who it goes to."]), false end
+	if r.own then return W.Color(RED, L["This is the character you are playing."]), false end
+	if r.noFull then return W.Color(RED, L["%s's full name is not known yet: log on %s once with the addon."]:format(r.name, r.name)), false end
+	if r.key then return W.Color(GREEN, L["One of your characters: %s"]:format(r.name)), true end
+	if r.favorite then return W.Color(GREEN, L["One of your favorites: %s"]:format(r.name)), true end
+	return W.Color(ORANGE, L["%s is neither one of your characters nor a favorite. Check the name: a mail sent cannot be taken back."]:format(r.name)), true
+end
+
+local function Recipient()
+	if view.choice.forKey then
+		local key = view.choice.forKey
+		return { name = ns.Stock.FullName(key) or key, key = key, noFull = ns.Stock.NoFullName(key) }
+	end
+	return ns.Stock.Recipient(SendUI.frame.to:GetText())
+end
+
+-------------------------------------------------------------------------------
+-- The favorites: characters of another account, friends. No warning for them.
+-------------------------------------------------------------------------------
+local function SetTo(name)
+	if not (view and SendUI.frame) then return end
+	SendUI.frame.to:SetText(name)
+	SendUI.Draw()
+end
+
+-- Add, remove: at the end of the recipient's menu and the bank alt's.
+-- added(name): once one is.
+function SendUI.FavoriteTools(root, added)
+	local add = root:CreateButton(L["Add a favorite"], function()
+		W.Prompt(L["Full name of the character (of another account, a friend):"], "", function(name)
+			name = ns.Stock.AddFavorite(name)
+			if name and added then added(name) end
+		end)
+	end)
+	W.ExplainEntry(add, L["Add a favorite"], L["A character of another account, a friend: mails go to it without a warning."])
+	local list = ns.Stock.Favorites()
+	if #list == 0 then return end
+	local remove = root:CreateButton(L["Remove a favorite"])
+	for _, name in ipairs(list) do
+		remove:CreateButton(name, function()
+			ns.Stock.RemoveFavorite(name)
+			SendUI.Draw()
+		end)
+	end
+end
+
+local function RecipientMenu(_, root)
+	if root.SetScrollMode then root:SetScrollMode(300) end
+	for _, c in ipairs(ns.Stock.OtherChars()) do
+		root:CreateButton(ns.ConfigUI.CharName(c, true), function() SetTo(ns.Stock.FullName(c.key) or c.name) end)
+	end
+	for _, name in ipairs(ns.Stock.Favorites()) do
+		root:CreateButton(name, function() SetTo(name) end)
+	end
+	root:CreateDivider()
+	SendUI.FavoriteTools(root, SetTo)
+end
+
+-------------------------------------------------------------------------------
+-- The window.
+-------------------------------------------------------------------------------
+local function Create()
+	local f = W.SideWindow("PreparedSend", WIDTH, PAD, function() end, function() end)
+	SendUI.frame = f
+	f.gear:Hide()
+	f.sub:Hide()
+	f.titleIcon:SetTexture("Interface\\Icons\\INV_Letter_15")
+	f.close:SetScript("OnClick", function()
+		ns.MailPrep.Stop()
+		SendUI.Close()
+	end)
+	f.to = ns.Skin.Track("editbox", CreateFrame("EditBox", nil, f, "InputBoxTemplate"))
+	f.to:SetHeight(20)
+	f.to:SetAutoFocus(false)
+	f.to:SetMaxLetters(60)
+	if f.to.SetFontObject then f.to:SetFontObject("GameFontHighlightSmall") end
+	f.to:SetScript("OnTextChanged", function(_, user) if user then SendUI.Draw() end end)
+	f.to:SetScript("OnEnterPressed", function(self) self:ClearFocus() end) -- Enter never sends
+	f.to:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+	f.pick = W.DropButton(f, WIDTH - 2 * PAD, RecipientMenu)
+	f.pick:SetText(L["Characters and favorites"])
+	local function Text(template)
+		local t = W.Text(f, template)
+		t:SetJustifyH("LEFT")
+		if t.SetWordWrap then t:SetWordWrap(true) end
+		return t
+	end
+	f.status = Text("GameFontHighlightSmall")
+	f.favorite = W.Check(f, L["Add to favorites"])
+	f.items = Text("GameFontHighlightSmall")
+	f.cost = Text("GameFontHighlightSmall")
+	f.send = W.Button(f, L["Send"], 60, BUTTON_H)
+	f.attach = W.Button(f, L["Attach only"], 60, BUTTON_H)
+	f.stop = W.Button(f, L["Stop"], 60, BUTTON_H)
+	f.send:SetScript("OnClick", function() SendUI.Send() end)
+	f.attach:SetScript("OnClick", function() SendUI.Attach() end)
+	f.stop:SetScript("OnClick", function() ns.MailPrep.Stop() end)
+	f.attach:SetScript("OnEnter", function(self)
+		W.TooltipAbove(self)
+		GameTooltip:SetText(L["Attach only"])
+		GameTooltip:AddLine(L["Fills one mail: you click Send in the mailbox, then the next one is filled."], 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	f.attach:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- as wide as its two buttons side by side, the longer text of the first
+	f.send:SetText(L["Send anyway"])
+	f.send:SetWidth(1); f.attach:SetWidth(1)
+	local both = (tonumber(f.send:GetWidth()) or 0) + 6 + (tonumber(f.attach:GetWidth()) or 0)
+	f.room = math.max(WIDTH - 2 * PAD, math.ceil(both))
+	f:SetWidth(f.room + 2 * PAD)
+	f.pick:SetWidth(f.room)
+	f:Hide()
+	return f
+end
+
+local function Height(fs, room)
+	local h = tonumber(fs:GetStringHeight()) or 0
+	return h > 0 and h or 12 * math.max(1, math.ceil(W.TextWidth(fs) / room))
+end
+
+-- As things are: the bags, the name typed, the mails already gone.
+function SendUI.Draw()
+	local f = SendUI.frame
+	if not (f and view) then return end
+	local job = ns.MailPrep.Sending()
+	if not ns.Stock.mailOpen or ns.InCombat() then return SendUI.Close() end
+	local plan = job and view.plan or (ns.MailPrep.Plan(view.choice, view.all, view.id))
+	if #plan == 0 then return SendUI.Close() end
+	view.plan = plan
+	local mails, stacks = ns.MailPrep.Mails(plan)
+	ns.TrackerUI.PaintLike(f)
+	f.name:SetText(mails == 1 and L["Send a mail"] or L["Send %d mails"]:format(mails))
+	local forKey = view.choice.forKey
+	local y, room = -PAD - 20, f.room
+	local function Put(w, h, x)
+		w:ClearAllPoints()
+		w:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + (x or 0), y)
+		if w.SetHeight and h then y = y - h end
+		w:Show()
+	end
+	local function PutText(fs, text)
+		fs:SetWidth(room)
+		fs:SetText(text)
+		Put(fs)
+		y = y - Height(fs, room) - 6
+	end
+	f.to:SetShown(not (job or forKey)); f.pick:SetShown(not (job or forKey))
+	local ok, unknown = false, false
+	if job then
+		f.favorite:Hide()
+		PutText(f.status, L["Sending %d/%d to %s"]:format(math.min(job.sent + 1, job.total), job.total, job.to))
+	else
+		if not forKey then
+			f.to:SetWidth(room - 6)
+			Put(f.to, 24, 6) -- its border sticks out on the left
+			Put(f.pick, 28)
+		end
+		local r, text = Recipient(), nil
+		text, ok = Status(r)
+		unknown = r ~= nil and ok and not (r.key or r.favorite)
+		PutText(f.status, text)
+		if unknown then Put(f.favorite, 26) else f.favorite:Hide(); f.favorite:SetChecked(false) end
+	end
+	local lines = {}
+	local shown = #plan > MOST and MOST - 1 or #plan
+	for i = 1, shown do lines[i] = W.IconName(plan[i].id) .. " x" .. plan[i].n end
+	if shown < #plan then lines[#lines + 1] = W.Color(GREY, L["and %d more"]:format(#plan - shown)) end
+	f.items:SetWidth(room)
+	f.items:SetText(table.concat(lines, "\n"))
+	Put(f.items)
+	local h = tonumber(f.items:GetStringHeight()) or 0
+	y = y - (h > 0 and h or 14 * #lines) - 6
+	local postage = ns.MailPrep.Postage(stacks)
+	local short = GetMoney and postage > (tonumber(GetMoney()) or postage)
+	PutText(f.cost, L["%d stack(s), postage %s"]:format(stacks, ns.Auction.Money(postage))
+		.. (short and " " .. W.Color(RED, L["(not enough money)"]) or ""))
+	f.send:SetShown(not job); f.attach:SetShown(not job); f.stop:SetShown(job ~= nil)
+	if job then
+		f.stop:SetWidth(room)
+		f.stop:SetEnabled(not job.stop)
+		Put(f.stop)
+	else
+		f.send:SetText(unknown and L["Send anyway"] or L["Send"])
+		f.send:SetEnabled(ok and not short)
+		f.send:SetWidth(1); f.attach:SetWidth(1)
+		local a, b = tonumber(f.send:GetWidth()) or 80, tonumber(f.attach:GetWidth()) or 80
+		local more = math.max(0, math.floor((room - 6 - a - b) / 2))
+		f.send:SetWidth(a + more); f.attach:SetWidth(b + more)
+		Put(f.send); Put(f.attach, nil, a + more + 6)
+	end
+	f:SetHeight(-y + BUTTON_H + PAD)
+end
+
+function SendUI.Close()
+	view = nil
+	if SendUI.frame then SendUI.frame:Hide() end
+end
+
+-- From a button of the Mail window, or a line's click.
+function SendUI.Open(choice, all, id)
+	if ns.MailPrep.Sending() or not ns.MailPrep.Ready(choice, all, id) then return end
+	local f = SendUI.frame or Create()
+	local beside = ns.TransferUI.frame
+	if f:GetParent() ~= beside then f:SetParent(beside) end
+	f:SetFrameStrata(beside:GetFrameStrata())
+	f:SetFrameLevel((tonumber(beside:GetFrameLevel()) or 1) + 20)
+	f:ClearAllPoints()
+	f:SetPoint("TOPLEFT", beside, "TOPRIGHT", 4, 0)
+	view = { choice = choice, all = all, id = id }
+	f.favorite:SetChecked(false)
+	f.to:SetText(not choice.forKey and ns.Stock.BankAltName() or "")
+	f:Show()
+	SendUI.Draw()
+end
+
+-- The player's click: what is listed, to who is written there.
+function SendUI.Send()
+	if not view or ns.MailPrep.Sending() then return end
+	local r = Recipient()
+	local _, ok = Status(r)
+	if not ok then return end
+	if not (r.key or r.favorite) and SendUI.frame.favorite:GetChecked() then ns.Stock.AddFavorite(r.name) end
+	-- not what was listed any more (the bags changed since): shown again first
+	local now, same = ns.MailPrep.Plan(view.choice, view.all, view.id), true
+	for i = 1, math.max(#now, #view.plan) do
+		local a, b = now[i], view.plan[i]
+		same = same and a ~= nil and b ~= nil and a.id == b.id and a.n == b.n
+	end
+	if not same then return SendUI.Draw() end
+	SendUI.frame.to:ClearFocus()
+	ns.MailPrep.SendAll(view.choice, view.plan, r.name, SendUI.Progress)
+	SendUI.Draw()
+end
+
+-- Each mail gone, then the end.
+function SendUI.Progress()
+	if ns.MailPrep.Sending() then return SendUI.Draw() end
+	SendUI.Close()
+end
+
+-- One mail filled, as it is: the player sends it.
+function SendUI.Attach()
+	if not view then return end
+	local r, v = Recipient(), view
+	if r and (r.own or r.noFull) then r = nil end
+	SendUI.Close()
+	ns.MailPrep.Fill(v.choice, v.all, v.id, false, r and r.name or nil)
+end
+
+function SendUI.OnLogin()
+	ns.Stock.Listen(function()
+		if view then SendUI.Draw() end
+	end)
+end
+ns.RegisterModule(SendUI)

@@ -163,9 +163,76 @@ function Stock.BankAlt()
 	local key = ns.char.bankAlt
 	return key and key ~= ns.CharKey() and ns.db.chars[key] and key or nil
 end
-function Stock.SetBankAlt(key)
-	ns.char.bankAlt = key
+-- name: a favorite instead, a character of another account.
+function Stock.SetBankAlt(key, name)
+	ns.char.bankAlt, ns.char.bankAltName = key, not key and name or nil
 	Stock.Changed()
+end
+-- Its full name, one of the account's or a favorite; nil: none.
+function Stock.BankAltName()
+	local key = Stock.BankAlt()
+	if key then return Stock.FullName(key) or key end
+	return ns.char.bankAltName and Stock.Favorite(ns.char.bankAltName) or nil
+end
+
+-- The favorites: names mails go to without a warning (characters of another
+-- account, friends), for every character of the account on this realm.
+local function Trim(text) return (tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
+function Stock.Favorites()
+	local all, realm = ns.db.mailFavorites, GetRealmName and GetRealmName() or ""
+	return all and all[realm] or {}
+end
+-- The favorite of that name as it was written, or nil.
+function Stock.Favorite(name)
+	local wanted = Trim(name):lower()
+	for _, f in ipairs(Stock.Favorites()) do if f:lower() == wanted then return f end end
+end
+-- Returns its name, nil without one.
+function Stock.AddFavorite(name)
+	name = Trim(name)
+	if name == "" then return nil end
+	local known = Stock.Favorite(name)
+	if known then return known end
+	local realm = GetRealmName and GetRealmName() or ""
+	ns.db.mailFavorites = ns.db.mailFavorites or {}
+	local list = ns.db.mailFavorites[realm] or {}
+	ns.db.mailFavorites[realm] = list
+	list[#list + 1] = name
+	table.sort(list)
+	Stock.Changed()
+	return name
+end
+function Stock.RemoveFavorite(name)
+	local list = Stock.Favorites()
+	for i = #list, 1, -1 do if list[i] == name then table.remove(list, i) end end
+	Stock.Changed()
+end
+
+-- Forever: a first name alone is refused by the game, the full one is known once
+-- that character logs on.
+function Stock.NoFullName(key)
+	return not ns.db.chars[key].fullName and GetRealmName ~= nil and GetRealmName() == ""
+end
+
+-- Who a name typed is: { name (as the game wants it), key (the account's), noFull,
+-- favorite, own (the character played) }; nil without a name. A first name that
+-- two of the account's characters share is none of them: not guessed.
+function Stock.Recipient(text)
+	text = Trim(text)
+	if text == "" then return nil end
+	local wanted, me = text:lower(), ns.char
+	if wanted == (me.fullName or me.name or ""):lower() or wanted == ns.CharKey():lower() then return { name = text, own = true } end
+	local function Own(o) return { name = Stock.FullName(o.key) or o.name, key = o.key, noFull = Stock.NoFullName(o.key) } end
+	local first, count = nil, 0
+	for _, o in ipairs(Stock.OtherChars()) do
+		local name = o.char.name or o.key:match("^(.-)%-") or o.key
+		if (o.char.fullName or ""):lower() == wanted or o.key:lower() == wanted then return Own(o) end
+		if name:lower() == wanted then first, count = o, count + 1 end
+	end
+	local favorite = Stock.Favorite(text)
+	if favorite then return { name = favorite, favorite = true } end
+	if count == 1 then return Own(first) end
+	return { name = text }
 end
 
 -- What another character has of an item, as last seen: bags, bank, mail.

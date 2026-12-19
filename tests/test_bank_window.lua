@@ -182,9 +182,9 @@ function RUN()
 	check(Line(TITANS).move.text:find("+5", 1, true) and Tip(Line(TITANS)):find("Attachments taken: 5", 1, true) and Tip(Line(TITANS)):find("In the mail: 5", 1, true), "the line: what comes, its detail")
 	check(Tip(f.take):find("5 .*Titans") and Tip(f.take):find("+4 extra", 1, true), "its attachments")
 	f.take:Click(); WOW.Advance(5); eq(WOW.Have(TITANS), 6, "taken")
-	check(f.extra.text == "Attach extra" and not f.all:IsShown() and not f.prepare:IsShown(), "preparing: the surplus only, the bags are not emptied; no Prepare")
+	check(f.extra.text == "Send extra" and not f.all:IsShown() and not f.prepare:IsShown(), "preparing: the surplus only, the bags are not emptied; no Prepare")
 	check(Tip(f.extra):find("4 .*Titans") and Tip(f.extra):find("You write who", 1, true) and Tip(f.extra):find("click Send", 1, true), "what and to whom")
-	f.extra:Click(); WOW.Advance(5)
+	f.extra:Click(); PreparedSend.attach:Click(); WOW.Advance(5)
 	local n4 = 0; for _, x in pairs(WOW.sendMail) do n4 = n4 + x[2] end
 	check(#WOW.sent == 0 and n4 == 4, "attached, not sent")
 	WOW.sendMail = {}
@@ -200,7 +200,7 @@ function RUN()
 	-- not preparing: all three, and Prepare
 	P.SetPreparing(nil); P.Force(nil); Set({ { TITANS, 1 } })
 	check(Shown() and f.point[2] == MailFrame, "still beside the mailbox")
-	check(f.all:IsShown() and f.all.text == "Attach all" and f.prepare:IsShown(), "Attach all there")
+	check(f.all:IsShown() and f.all.text == "Send all" and f.prepare:IsShown(), "Send all there")
 	-- elsewhere: by source, what is to get last; each consumable in the tooltip
 	ns.char.transferPick = nil
 	ns.db.chars["Brioche-Bite"] = { faction = ns.char.faction, realm = "Bite", name = "Brioche", bags = { [TITANS] = 1, [MONGOOSE] = 6 }, bank = {}, mail = {} }
@@ -218,7 +218,7 @@ function RUN()
 	-- Prepare: the preset chosen, the tracker then lists it
 	f.prepare.scripts.OnEnter(f.prepare); f.prepare:Click(); WOW.Advance(0.1)
 	check(P.Preparing() == b and Shown() and f.preset.text == "Week 1", "Prepare: the preset chosen")
-	check(not f.prepare:IsShown() and not f.all:IsShown() and f.take:IsShown(), "then neither Prepare nor Attach all")
+	check(not f.prepare:IsShown() and not f.all:IsShown() and f.take:IsShown(), "then neither Prepare nor Send all")
 	t.prepBtn:Click(); WOW.Advance(0.1)
 	check(P.Preparing() == nil and Shown() and f.preset.text == "Week 1", "Stop preparing in the tracker: still that preset")
 	P.RemoveItem(b, 2); ns.db.chars["Brioche-Bite"] = nil
@@ -235,8 +235,8 @@ function RUN()
 	ns.db.chars["Mule-Bite"] = { faction = ns.char.faction, realm = "Bite", name = "Mule", class = "DRUID", classID = 11, bags = {}, bank = {}, mail = {} }
 	P.SetPreparing(b.id, "Mule-Bite"); Set({ { TITANS, 5 } }); WOW.Mail(true)
 	check(Shown() and f.preset.text == "Week 1 (for Mule)", "for Mule: said")
-	check(f.extra.text == "Attach for Mule" and f.extra:IsShown() and not f.all:IsShown(), "one button: the mail to it")
-	f.extra:Click(); WOW.Advance(5)
+	check(f.extra.text == "Send to Mule" and f.extra:IsShown() and not f.all:IsShown(), "one button: the mail to it")
+	f.extra:Click(); PreparedSend.attach:Click(); WOW.Advance(5)
 	check(WOW.sendMail[1][2] == 2 and SendMailNameEditBox:GetText() == "Mule", "what it needs, to it")
 	WOW.sendMail = {}; WOW.Mail(false)
 	Set({ { TITANS, 5 } }, { { TITANS, 5 } }); Visit(true); ns.Commands.Run("bank"); WOW.Advance(0.1)

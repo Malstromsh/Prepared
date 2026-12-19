@@ -105,6 +105,15 @@ function RUN()
 			end
 		end
 		ns.Transfer.PlanMail, ns.MailPrep.Plan = plan, fill; U.Update()
+		-- the summary of the mails: its two buttons side by side, inside it
+		if event == "MAIL_SHOW" then
+			w.all:Click()
+			local s = PreparedSend
+			s.to:SetText("Inconnu"); ns.SendUI.Draw()
+			check(s:IsShown() and s.send.text == "Envoyer quand même", "the summary, a stranger")
+			check(s.send:GetWidth() + 6 + s.attach:GetWidth() <= s:GetWidth() - 20, "its buttons inside: " .. s.send:GetWidth() .. " + " .. s.attach:GetWidth() .. " of " .. s:GetWidth())
+			s.close:Click()
+		end
 		check(Width(w.empty) <= room, "inside it")
 		WOW.bankOpen = false; WOW.Fire("BANKFRAME_CLOSED"); WOW.Fire("MAIL_CLOSED"); WOW.Advance(0.1)
 	end

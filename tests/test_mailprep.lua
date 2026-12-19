@@ -80,7 +80,7 @@ function RUN()
 	check(t.point[2] ~= MailFrame and t.sub.text:find("Garrosh"), "the tracker where it is, the name under its title")
 	local w = ns.TransferUI.frame
 	local b = w.extra
-	check(w.point[2] == MailFrame and b:IsVisible() and b.text == "Attach for Garrosh", "the window and its button: " .. tostring(b.text))
+	check(w.point[2] == MailFrame and b:IsVisible() and b.text == "Send to Garrosh", "the window and its button: " .. tostring(b.text))
 	-- a mail being read opens on the right: beside that one
 	OpenMailFrame = CreateFrame("Frame", "OpenMailFrame")
 	OpenMailFrame:Show(); ns.TransferUI.Update()
@@ -97,7 +97,7 @@ function RUN()
 	ns.db.chars["Garrosh-Bite"].fullName = "Garrosh Hurlenfer"
 
 	-- Garrosh needs 4 Mongoose and 2 Titans: 4 (2 + 2 split from the 5) and 1 here
-	b:Click()
+	b:Click(); PreparedSend.attach:Click()
 	WOW.Advance(2)
 	eq(SendMailNameEditBox:GetText(), "Garrosh Hurlenfer", "to Garrosh, by its full name")
 	GetRealmName = realm

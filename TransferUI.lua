@@ -204,7 +204,10 @@ end
 
 local function Choose(choice, picked)
 	local old = visit.choice
-	if not (old and choice and old.p == choice.p and old.forKey == choice.forKey) then ns.MailPrep.Forget() end
+	if not (old and choice and old.p == choice.p and old.forKey == choice.forKey) then
+		ns.MailPrep.Forget()
+		if not ns.MailPrep.Sending() then ns.SendUI.Close() end
+	end
 	if not (old and choice and old.p == choice.p) then visit.offset = 0 end
 	visit.choice, visit.picked = choice, picked
 end
@@ -292,7 +295,7 @@ local function TakeHere(kind, choice, id)
 	if kind == "bank" then ns.Transfer.TakeFromBank(choice, id) else ns.Transfer.TakeFromMail(choice, id) end
 end
 local function PutHere(kind, choice, all, id)
-	if kind == "bank" then ns.Transfer.Store(choice, all, id) else ns.MailPrep.Fill(choice, all, id) end
+	if kind == "bank" then ns.Transfer.Store(choice, all, id) else ns.SendUI.Open(choice, all, id) end
 end
 
 local function LineTooltip(row)
@@ -316,7 +319,7 @@ local function LineTooltip(row)
 		else Add((kind == "bank" and L["Click: take %d from bank"] or L["Click: take %d from mail"]):format(d.total or d.take), GREEN) end
 	elseif action == "extra" then
 		Add(L["%d past the count to keep"]:format(d.extra), ORANGE)
-		Add((kind == "bank" and L["Click: store %d in the bank"] or L["Click: add %d to a mail"]):format(d.extra), GREEN)
+		Add((kind == "bank" and L["Click: store %d in the bank"] or L["Click: send %d by mail"]):format(d.extra), GREEN)
 	end
 	if kind == "mail" then lines[#lines + 1] = Expiry(ns.CharKey(), d.id) end
 	W.ItemTooltip(row, d.id, lines)
@@ -324,8 +327,9 @@ end
 
 -- The buttons with something to do. Each: { text, click(), tip() }; nil without.
 -- One that cannot be done now (no room) says so in its tooltip, and its click.
-local function ToWhom(key)
-	if key then return Line(L["To %s, your bank alt. You check, then click Send."]:format(ns.Stock.FullName(key) or key), WHITE) end
+local function ToWhom()
+	local alt = ns.Stock.BankAltName()
+	if alt then return Line(L["To %s, your bank alt. You check, then click Send."]:format(alt), WHITE) end
 	Line(L["You write who it goes to, then click Send."], WHITE)
 	Line(L["Always the same character: the cog, Bank alt."], GREY)
 end
@@ -361,12 +365,13 @@ local function PutState(kind, choice, all)
 			elseif missing > 0 then Line(L["Not everything fits in the bank: %d more free slot(s) needed."]:format(missing), ORANGE) end
 		end }
 	end
-	local plan, key = ns.MailPrep.Plan(choice, all)
+	local plan = ns.MailPrep.Plan(choice, all)
 	if #plan == 0 then return nil end
-	return { text = all and L["Attach all"] or L["Attach extra"], click = click, tip = function()
+	return { text = all and L["Send all"] or L["Send extra"], click = click, tip = function()
 		Items(plan)
-		ToWhom(key)
-		if ns.MailPrep.More(plan) then Line(L["More than one mail: the next one is filled once this one is sent."], GREY) end
+		ToWhom()
+		local mails = ns.MailPrep.Mails(plan)
+		if mails > 1 then Line(L["%d mails, sent one after the other."]:format(mails), GREY) end
 	end }
 end
 
@@ -374,8 +379,8 @@ end
 local function ForState(choice)
 	local plan, _, inMail = ns.MailPrep.Plan(choice)
 	if #plan == 0 then return nil end
-	return { text = L["Attach for %s"]:format(CharName(choice.forKey)), click = function() PutHere(Kind(), choice, false) end, tip = function()
-		Line(L["Its name, a subject, and what your bags hold of what it needs. You check, then click Send."], WHITE)
+	return { text = L["Send to %s"]:format(CharName(choice.forKey)), click = function() PutHere(Kind(), choice, false) end, tip = function()
+		Line(L["What your bags hold of what it needs. You check, then click Send."], WHITE)
 		Items(plan)
 		if inMail > 0 then Line(L["%d in your mailbox: take them first."]:format(inMail), ORANGE) end
 	end }
@@ -488,7 +493,7 @@ local function CogMenu(_, root)
 	end)
 	root:CreateDivider()
 	-- in a menu of its own: an account may have twenty characters
-	local alt = ns.Stock.BankAlt()
+	local alt = ns.Stock.BankAltName()
 	local entry = root:CreateButton(alt and L["Bank alt: %s"]:format(ns.ConfigUI.BankAltText()) or L["Bank alt: None"])
 	if not alt then W.ExplainEntry(entry, L["Bank alt: None"], L["You type the recipient yourself."]) end
 	ns.ConfigUI.BankAltMenu(entry)
@@ -533,6 +538,8 @@ local function Create()
 	-- closed by the player: not opened again before the next visit
 	f.close:SetScript("OnClick", function()
 		if visit then visit.open, visit.closed = false, true end
+		ns.MailPrep.Stop()
+		ns.SendUI.Close()
 		f:Hide()
 	end)
 	f.preset = W.DropButton(f, 120, PresetMenu)

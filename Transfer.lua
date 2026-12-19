@@ -3,7 +3,8 @@
 -- the player and never in combat.
 -- MailPrep: preparing for another character, at the mailbox: one click fills a
 -- mail to it (name, subject, and what this character's bags hold of what it
--- needs, split to the counts). Sending stays the player's own click.
+-- needs, split to the counts). SendAll: the mails of a summary the player has just
+-- confirmed (SendUI), one after the other; nothing else is ever sent.
 local _, ns = ...
 local L = ns.L -- the client's language (Locales.lua)
 
@@ -139,7 +140,7 @@ local function Steps(plan)
 		end
 		Draw(stacks, item.n, function(stack, n)
 			if #steps >= max then more = true return end
-			steps[#steps + 1] = { id = stack.id, bag = stack.bag, slot = stack.slot, n = n, whole = n == stack.n }
+			steps[#steps + 1] = { item = item, id = stack.id, bag = stack.bag, slot = stack.slot, n = n, whole = n == stack.n }
 		end)
 	end
 	return steps, more
@@ -148,16 +149,16 @@ end
 local function Pickup(bag, slot) local C = Container(); (C.PickupContainerItem or PickupContainerItem)(bag, slot) end
 local function Split(bag, slot, n) local C = Container(); (C.SplitContainerItem or SplitContainerItem)(bag, slot, n) end
 
--- Whether a plan takes more than one mail, its stacks regrouped first.
-function MailPrep.More(plan)
+-- How many mails a plan takes and how many stacks, regrouped first.
+function MailPrep.Mails(plan)
 	local stacks = 0
 	for _, item in ipairs(plan) do
-		local stack = ns.Presets.StackSize(item.id)
-		if not stack then return (select(2, Steps(plan))) end
-		stacks = stacks + math.ceil(item.n / stack)
+		stacks = stacks + math.ceil(item.n / (ns.Presets.StackSize(item.id) or 1))
 	end
-	return stacks > (ATTACHMENTS_MAX_SEND or 12)
+	return math.ceil(stacks / (ATTACHMENTS_MAX_SEND or 12)), stacks
 end
+local POSTAGE = 30 -- copper, for each attachment
+function MailPrep.Postage(stacks) return stacks * POSTAGE end
 
 -- An empty slot of an ordinary bag (not a quiver, a soul or herb bag).
 local function EmptySlot()
@@ -297,17 +298,20 @@ function Transfer.Busy() return running ~= nil end
 -- An item already on the cursor is the player's: nothing starts over it.
 local function Ready() return not running and not ns.InCombat() and not GetCursorInfo() end
 
+-- running.ended(): whatever the reason.
 local function Finish(text, ...)
+	local ended = running and running.ended
 	running = nil
 	if text then ns.Print(text, ...) end
+	if ended then ended() end
 	Stock.Changed()
 end
 
 -- Starts a transfer: Wait(test, after, id, limit, text) goes on with after()
 -- once test(seconds waited) is true, or ends it saying text about the item.
 -- Tested every LAND_POLL, and as soon as the bags or the mailbox change (Wake).
-local function Start(open)
-	local me = {}
+local function Start(open, ended)
+	local me = { ended = ended }
 	running = me
 	return function(test, after, id, limit, text)
 		local from = GetTime()
@@ -344,15 +348,16 @@ local function Wake()
 end
 
 local STUCK = L["%s did not move: try again."]
--- after(): once all have landed, not when stopped.
-local function Run(moves, open, after)
-	if not Ready() then return end
+-- after(): once all have landed, not when stopped: stopped() then.
+local function Run(moves, open, after, stopped)
+	if not Ready() then return stopped and stopped() end
 	if #moves == 0 then return after and after() end
-	local Wait, i = Start(open), 0
+	local Wait, i = Start(open, stopped), 0
 	local function Next()
 		i = i + 1
 		local m = moves[i]
 		if not m then
+			running.ended = nil
 			Finish()
 			return after and after()
 		end
@@ -417,7 +422,7 @@ local function RestackMoves(items)
 end
 
 -- Regroups them, then after() (at once when there is nothing to).
-local function Restack(items, open, after) Run(RestackMoves(items), open, after) end
+local function Restack(items, open, after, stopped) Run(RestackMoves(items), open, after, stopped) end
 
 -- What is missing that this character's bank has: { { id, n } }, all of it or
 -- one item's.
@@ -686,6 +691,17 @@ local function AttachPart(step, done)
 	C_Timer.After(SPLIT_POLL, Landed)
 end
 
+-- Whether a mail can be filled with something; says why not.
+function MailPrep.Ready(choice, all, id)
+	if ns.InCombat() or not Stock.mailOpen then return false end
+	if Attached() then return ns.Print(L["the mail already holds items: send it or take them out first."]) end
+	local plan, key, inMail = MailPrep.Plan(choice, all, id)
+	if #plan > 0 then return true end
+	if inMail > 0 then return ns.Print(L["%d still in this character's mailbox: take them, then fill the mail."], inMail) end
+	if key then ns.Print(L["nothing in the bags to send to %s."], ns.db.chars[key].name or key) end
+	return false
+end
+
 -- From the player's click: MailPrep.Plan's mail. again: the next one, once the
 -- last is sent (to: the same name), only what one mail could not hold; it says
 -- nothing.
@@ -694,19 +710,15 @@ function MailPrep.Forget() batch = nil end
 function MailPrep.Fill(choice, all, id, again, to)
 	batch = nil
 	if ns.InCombat() or not Stock.mailOpen then return end
-	local plan, key, inMail = MailPrep.Plan(choice, all, id)
+	local plan, key = MailPrep.Plan(choice, all, id)
 	local owed, p = choice.forKey ~= nil, choice.p -- for another character: to it and no one else
 	if again and (#plan == 0 or Attached()) then return end
 	local name = key and (ns.db.chars[key].name or key)
 	local recipient = to or key and Stock.FullName(key)
-	if Attached() then return ns.Print(L["the mail already holds items: send it or take them out first."]) end
-	if #plan == 0 then
-		if inMail > 0 then return ns.Print(L["%d still in this character's mailbox: take them, then fill the mail."], inMail) end
-		return name and ns.Print(L["nothing in the bags to send to %s."], name)
-	end
+	if not MailPrep.Ready(choice, all, id) then return end
 	-- the full name: a first name alone is refused ("please use a full
 	-- character name"); unknown until that character logs on once
-	if key and not to and not ns.db.chars[key].fullName and GetRealmName and GetRealmName() == "" then
+	if key and not to and Stock.NoFullName(key) then
 		ns.Print(L["%s's full name is not known yet: log on %s once with the addon."], name, name)
 		if owed then return end
 		recipient = nil -- the items all the same, the name by hand
@@ -748,6 +760,111 @@ local function OnSent()
 		if batch ~= last then return end
 		ns.SafeCall("next mail", MailPrep.Fill, last.choice, last.all, last.id, true, to)
 	end)
+end
+
+-------------------------------------------------------------------------------
+-- The mails of a summary, sent one after the other from the player's one click.
+-- Only that plan: what is in the mail is compared with it before each one goes.
+-------------------------------------------------------------------------------
+local ATTACH_WAIT, RESULT_WAIT = 4, 10
+local job -- { to, sent, total, stop (asked), flying (one sent, not answered), result }
+function MailPrep.Sending() return job end
+function MailPrep.Stop()
+	if not job then return end
+	job.stop = true -- before the next mail, not in the middle of one being sent
+	Stock.Changed()
+end
+
+-- The mail being written holds these steps, each at its place, and nothing else:
+-- no money, no cash on delivery.
+local function Holds(steps)
+	for i = 1, (ATTACHMENTS_MAX_SEND or 12) do
+		local name, id, _, n = GetSendMailItem(i)
+		local step = steps[i]
+		if step and not (tonumber(id) == step.id and tonumber(n) == step.n) or not step and (name or id) then return false end
+	end
+	return not (GetSendMailMoney and (tonumber(GetSendMailMoney()) or 0) > 0)
+		and not (GetSendMailCOD and (tonumber(GetSendMailCOD()) or 0) > 0)
+end
+
+-- plan { { id, n } } to a name; progress(): after each mail and at the end.
+function MailPrep.SendAll(choice, plan, to, progress)
+	if job or not Stock.mailOpen or Attached() or not Ready() or #plan == 0 or (to or "") == "" then return end
+	batch = nil
+	local me = { to = to, sent = 0, total = (MailPrep.Mails(plan)) }
+	local subject = ns.DISPLAY_NAME .. ": " .. choice.p.name
+	local left = {}
+	for i, item in ipairs(plan) do left[i] = { id = item.id, n = item.n } end
+	job = me
+	local function Ended()
+		if job ~= me then return end
+		job = nil
+		-- not sent: back in the bags
+		if not me.flying and Attached() and ClearSendMail then ClearSendMail() end
+		if #left == 0 then ns.Print(L["%d mail(s) sent to %s."], me.sent, to)
+		else
+			ns.Print(L["Stopped: %d of %d mail(s) sent to %s."], me.sent, me.total, to)
+			if me.flying then ns.Print(L["No answer for one more: check whether it left your bags."]) end
+		end
+		progress()
+	end
+	local Wait, NextMail
+	local function Send(steps)
+		if me.stop then return Finish() end
+		if not Holds(steps) then return Finish(L["The mail does not hold what was listed: not sent."]) end
+		local price = GetSendMailPrice and tonumber(GetSendMailPrice()) or 0
+		if GetMoney and price > (tonumber(GetMoney()) or price) then return Finish(L["Not enough money for the postage."]) end
+		me.flying, me.result = true, nil
+		SendMail(to, subject, "")
+		Wait(function() return me.result == "failed" or (me.result == "sent" and not Attached()) end, function()
+			me.flying = false
+			if me.result == "failed" then return Finish(L["The game refused this mail."]) end
+			me.sent = me.sent + 1
+			me.total = math.max(me.total, me.sent)
+			for _, step in ipairs(steps) do step.item.n = step.item.n - step.n end
+			for i = #left, 1, -1 do if left[i].n <= 0 then table.remove(left, i) end end
+			if #left == 0 then return Finish() end
+			me.total = math.max(me.total, me.sent + 1)
+			progress()
+			Wait(function(waited) return waited >= AFTER_SEND end, NextMail, left[1].id, RESULT_WAIT)
+		end, steps[1].id, RESULT_WAIT)
+	end
+	function NextMail()
+		if me.stop then return Finish() end
+		local steps = Steps(left)
+		if #steps == 0 then return Finish(L["%s is no longer in the bags."], ns.Catalog.Name(left[1].id)) end
+		local i, mine = 0, running
+		local function Attach()
+			if running ~= mine then return end
+			if me.stop or ns.InCombat() or not Stock.mailOpen then return Finish() end
+			i = i + 1
+			local step = steps[i]
+			if not step then return Send(steps) end
+			local function There()
+				if running ~= mine then return end
+				Wait(function()
+					local _, id, _, n = GetSendMailItem(i)
+					return tonumber(id) == step.id and tonumber(n) == step.n
+				end, Attach, step.id, ATTACH_WAIT, L["%s could not be attached."])
+			end
+			if not step.whole then return AttachPart(step, There) end
+			AttachSlot(step.bag, step.slot)
+			There()
+		end
+		Attach()
+	end
+	Restack(plan, MailOpen, function()
+		Wait = Start(MailOpen, Ended)
+		if MailFrameTab2 and MailFrameTab2.Click then MailFrameTab2:Click() end
+		NextMail()
+	end, Ended)
+end
+
+-- The game's answer. MAIL_SUCCESS tells other things too (an item taken): the mail
+-- emptied is asked for with it.
+local function OnAnswer(event)
+	if job and job.flying then job.result = event == "MAIL_FAILED" and "failed" or "sent" end
+	Wake()
 end
 
 -------------------------------------------------------------------------------
@@ -801,7 +918,7 @@ function Transfer.OnLogin()
 		hooksecurefunc("SendMail", function(recipient) sentTo = recipient end)
 	end
 	ns.On("MAIL_SEND_SUCCESS", OnSent)
-	ns.On("MAIL_SUCCESS", Wake)
+	for _, event in ipairs({ "MAIL_SUCCESS", "MAIL_SEND_SUCCESS", "MAIL_FAILED" }) do ns.On(event, OnAnswer) end
 	ns.On("MAIL_INBOX_UPDATE", function()
 		inbox.at = nil -- read again, even in this frame
 		Wake()

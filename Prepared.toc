@@ -38,6 +38,7 @@ Widgets.lua
 Tips.lua
 Skin.lua
 TransferUI.lua
+SendUI.lua
 TrackerUI.lua
 Rebuff.lua
 RowClicks.lua

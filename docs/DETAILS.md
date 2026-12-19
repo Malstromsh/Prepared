@@ -94,10 +94,14 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
     tooltip. "Prepare" prepares the preset chosen: the tracker then tells it line by line.
   - "Store extra", "Store all": past the count to keep, or all that the bags hold of the list (not while preparing). The soulbound items go
     first; when it does not all fit, it asks before storing what does.
-  - At the mailbox, "Attach extra" and "Attach all" put it in a mail. The recipient is the player's to write, or the
-    bank alt: a default one, set for each character (Settings, or the window's cog). Past 12 stacks the next mail is
-    filled once the player has sent the last. Preparing for another character: "Attach for <name>", what it needs.
-    The addon never sends a mail.
+  - At the mailbox, "Send extra" and "Send all" open a summary: the recipient, the items, how many mails, the postage.
+    "Send" sends them one after the other, each compared with the summary before it goes. It stops when the game refuses
+    one or does not answer, in combat, when the mailbox closes, or with "Stop" (the mail under way ends). The recipient is
+    typed or picked; by default the bank alt, set for each character (Settings, or the window's cog). One that is neither
+    one of the account's characters nor a favorite is told before, "Send" then reads "Send anyway". The favorites (a
+    character of another account, a friend) are the account's, by realm; one can be the bank alt. "Attach only" fills one
+    mail, the player sends it, then the next one is filled. Preparing for another character: "Send to <name>", what it
+    needs, to it alone.
 
   Only the buttons with something to do show, none: "Nothing to do here". It opens by itself when the preset prepared or active has
   something to take here or a surplus (without either, when a preset has anything in the bags or to take here); closed by
