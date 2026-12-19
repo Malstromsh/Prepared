@@ -517,7 +517,7 @@ end
 function TrackerUI.Menu(_, root)
 	local C, s = ns.ConfigUI, ns.settings
 	-- first: a click away from the cog, the menu is tall
-	root:CreateButton(L["Settings"], function() C.OpenSettings() end)
+	root:CreateButton(L["All settings"], function() C.OpenSettings() end)
 	root:CreateDivider()
 	root:CreateTitle(L["Placement"])
 	C.PlacementMenu(_, root)

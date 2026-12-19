@@ -16,14 +16,14 @@ function RUN()
 	t.gear:Click()
 	check(not (C.frame and C.frame:IsShown()), "the cog does not open the editor")
 	for _, text in ipairs({ "Floating", "Lock floating tracker", "Show only rebuffs due", "Compact layout",
-		"100%", "Settings" }) do
+		"100%", "All settings" }) do
 		check(WOW.MenuEntry(text), "in the tracker's menu: " .. text)
 	end
-	-- Settings first, a line under it, the minimap menu's word
+	-- All settings first, a line under it
 	local entries = WOW.lastMenu.entries
-	check(entries[1].text == "Settings" and entries[2].kind == "divider", "Settings first, then a separator")
+	check(entries[1].text == "All settings" and entries[2].kind == "divider", "All settings first, then a separator")
 	local n = 0
-	for _, e in ipairs(entries) do if e.text == "Settings" then n = n + 1 end end
+	for _, e in ipairs(entries) do if e.text == "All settings" then n = n + 1 end end
 	eq(n, 1, "once")
 	check(entries[#entries].kind ~= "divider", "no separator left at the end")
 	-- short labels, their explanation in a tooltip; the Settings tab's boxes
@@ -123,9 +123,9 @@ function RUN()
 	hit.scripts.OnClick(hit)
 	check(not C.frame:IsShown(), "clicked again: closed")
 
-	-- Settings: the Settings tab
+	-- All settings: the Settings tab
 	t.gear:Click()
-	WOW.MenuClick("Settings")
+	WOW.MenuClick("All settings")
 	check(C.frame:IsShown() and C.page == C.PAGE_SETTINGS, "the Settings tab")
 	local o = C.options
 	eq(o.craftPlace:GetText(), "Under the tracker", "Craft or buy in the Settings tab")
