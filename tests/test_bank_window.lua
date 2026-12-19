@@ -120,6 +120,8 @@ function RUN()
 
 	-- dragged: its place kept, for the bank alone; back beside it from the cog
 	f.GetLeft, f.GetTop = function() return 300 end, function() return 600 end
+	f.scripts.OnDragStart(f); f.point = { "dragged" }
+	Set({ { TITANS, 5 } }); eq(f.point[1], "dragged", "the bags change while it is dragged: left alone")
 	f.scripts.OnDragStop(f)
 	check(f.point[2] == UIParent and f.point[4] == 300 and ns.settings.transferPos.bank, "where it is put")
 	f.gear:Click()

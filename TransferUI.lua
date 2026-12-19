@@ -609,6 +609,8 @@ function TransferUI.Update()
 		return
 	end
 	f = f or Create()
+	if f.dragging and f:IsShown() then return end -- drawn once dropped
+	f.dragging = nil
 	f:Show()
 	DrawWindow(f, kind)
 end
