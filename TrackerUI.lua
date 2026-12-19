@@ -943,7 +943,7 @@ end
 
 -- A line being prepared: where the missing ones come from, short ("16 Chat,
 -- 4 buy"); the tooltip says it in full.
-local HOW_COLORS = { bank = ORANGE, mail = ORANGE, here = GREEN, alt = ORANGE, get = RED, ask = "8888ff", farm = "8888ff" }
+local HOW_COLORS = { bank = ORANGE, mail = ORANGE, extra = ORANGE, here = GREEN, alt = ORANGE, get = RED, ask = "8888ff", farm = "8888ff" }
 local function PrepHow(d)
 	local parts = {}
 	for _, h in ipairs(d.how) do parts[#parts + 1] = W.Color(HOW_COLORS[h[2]] or GREY, h[3] or h[1]) end
@@ -1658,6 +1658,9 @@ end
 function TrackerUI.PrepRows(p)
 	local rows = {}
 	local forKey = ns.Presets.PreparingFor()
+	-- the surplus, where it can be put away: the bank or the mailbox open
+	local extras = {}
+	for _, item in ipairs(ns.TransferUI.ExtraHere()) do extras[item.id] = item.n end
 	for _, r in ipairs(ns.Presets.Shopping(p, forKey)) do
 		if (r.want or 0) > 0 then
 			local mail = ns.Transfer.HereMail(r, forKey)
@@ -1665,11 +1668,13 @@ function TrackerUI.PrepRows(p)
 				local total, extra = ns.Transfer.MailTotal(r.id, mail)
 				if extra > 0 then r.mailTotal, r.mailExtra = total, extra end
 			end
+			local how, extra = ns.Presets.HowToGet(r), extras[r.id]
+			if extra then how[#how + 1] = { L["%d past the count to keep"]:format(extra), "extra", L["+%d extra"]:format(extra) } end
 			rows[#rows + 1] = { prep = true, id = r.id, bags = r.bags, want = r.want, need = r.need,
 				-- in this character's bank and mailbox: a click takes it there;
 				-- in the mailbox of the one prepared for
 				bank = ns.Transfer.HereBank(r, forKey), mail = mail, theirMail = forKey and r.fromMail or 0,
-				how = ns.Presets.HowToGet(r), state = r.need > 0 and "missing" or "active" }
+				how = how, extra = extra, state = r.need > 0 and "missing" or "active" }
 		end
 	end
 	return rows

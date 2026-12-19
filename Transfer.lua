@@ -64,16 +64,41 @@ function MailPrep.Plan()
 	return out, inMail, p, key
 end
 
--- Putting away: all that can be mailed of the list, to the bank alt. nil
--- without one, or on it.
-function MailPrep.PlanAway()
-	local p, key = ns.Presets.PuttingAway(), Stock.BankAlt()
+-- Preparing for oneself: what the bags hold past the count to keep, { { id, n } },
+-- all of it or one item's. Preparing for another character, the counts are its
+-- own: nothing here is too many.
+function Transfer.ExtraItems(id)
+	local p, out = ns.Presets.Preparing(), {}
+	if not p or ns.Presets.PreparingFor() then return out end
+	for _, r in ipairs(ns.Presets.Shopping(p)) do
+		local n = (r.want or 0) > 0 and r.bags - r.want or 0
+		if n > 0 and not r.source and (id == nil or r.id == id) and select(2, ns.Catalog.Tradable(r.id)) ~= "conjured" then
+			out[#out + 1] = { id = r.id, n = n }
+		end
+	end
+	return out
+end
+
+-- What leaves the bags: putting away, all that they hold of the list;
+-- preparing, what is past the count.
+function Transfer.Leaving(id)
+	local p = ns.Presets.PuttingAway()
+	if p then return ns.Presets.InBags(p) end
+	return Transfer.ExtraItems(id)
+end
+
+-- All of that which can be mailed, to the bank alt. nil without one, or on it.
+function MailPrep.PlanAway(id)
+	local p, key = ns.Presets.Mode(), Stock.BankAlt()
 	if not (p and key) or key == ns.CharKey() then return nil end
+	return Transfer.Mailable(Transfer.Leaving(id)), 0, p, key
+end
+function Transfer.Mailable(items)
 	local out = {}
-	for _, item in ipairs(ns.Presets.InBags(p)) do
+	for _, item in ipairs(items) do
 		if ns.Catalog.Tradable(item.id) ~= false then out[#out + 1] = item end
 	end
-	return out, 0, p, key
+	return out
 end
 
 -- The stacks to take a count from: whole ones, the largest first, then a part
@@ -596,13 +621,13 @@ end
 
 -- From the player's click: the mail to the character prepared for or, putting
 -- away, to the bank alt. again: the next one, once the last is sent, only what
--- one mail could not hold; it says nothing.
-local batch -- { key, p }: the mail filled, when some is left for another
-function MailPrep.Fill(again)
+-- one mail could not hold; it says nothing. id: a single item's surplus.
+local batch -- { key, p, id }: the mail filled, when some is left for another
+function MailPrep.Fill(again, id)
 	batch = nil
 	if ns.InCombat() or not Stock.mailOpen then return end
 	local plan, inMail, p, key = MailPrep.Plan()
-	if not plan then plan, inMail, p, key = MailPrep.PlanAway() end
+	if not plan then plan, inMail, p, key = MailPrep.PlanAway(id) end
 	if not plan or (again and (#plan == 0 or Attached())) then return end
 	local name = ns.db.chars[key] and ns.db.chars[key].name or key
 	local recipient = Stock.FullName(key)
@@ -621,7 +646,7 @@ function MailPrep.Fill(again)
 		if MailFrameTab2 and MailFrameTab2.Click then MailFrameTab2:Click() end
 		ns.TransferUI.WriteMail(recipient, ns.DISPLAY_NAME .. ": " .. p.name)
 		local steps, more = Steps(plan)
-		if more then batch = { key = key, p = p } end
+		if more then batch = { key = key, p = p, id = id } end
 		local i = 0
 		local function Next()
 			i = i + 1
@@ -650,7 +675,7 @@ local function OnSent()
 	if not last or to ~= last.key then return end
 	C_Timer.After(AFTER_SEND, function()
 		if ns.Presets.Mode() ~= last.p then return end
-		ns.SafeCall("next mail", MailPrep.Fill, true)
+		ns.SafeCall("next mail", MailPrep.Fill, true, last.id)
 	end)
 end
 
@@ -672,11 +697,10 @@ end
 -------------------------------------------------------------------------------
 -- Putting away: to the bank, and its end.
 -------------------------------------------------------------------------------
--- What a click on Store moves to the bank: all the bags hold of the list. Returns
--- the moves that fit, how many free slots lack for the rest, and the items.
-function Transfer.PlanStore()
-	local p = ns.Presets.PuttingAway()
-	local items = p and Stock.bankOpen and ns.Presets.InBags(p) or {}
+-- What a click on Store or Store extra moves to the bank (Transfer.Leaving).
+-- Returns the moves that fit, how many free slots lack for the rest, the items.
+function Transfer.PlanStore(id)
+	local items = Stock.bankOpen and Transfer.Leaving(id) or {}
 	local all, missing = Moves(items, Stock.BagIds(), Stock.BankIds())
 	local moves = {}
 	for _, m in ipairs(all) do if not m.to.lost then moves[#moves + 1] = m end end
@@ -684,13 +708,13 @@ function Transfer.PlanStore()
 end
 
 -- From the player's click. Not all of it fits: asks first.
-function Transfer.Store()
+function Transfer.Store(id)
 	if not Ready() then return end
-	local moves, missing, items = Transfer.PlanStore()
+	local moves, missing, items = Transfer.PlanStore(id)
 	-- as things are then: the bank may be closed. Regrouped, then stored.
 	local function Go()
 		if not (Stock.bankOpen and Ready()) then return end
-		Restack(items, BankOpen, function() Run((Transfer.PlanStore()), BankOpen) end)
+		Restack(items, BankOpen, function() Run((Transfer.PlanStore(id)), BankOpen) end)
 	end
 	if missing == 0 then return Go() end
 	if #moves == 0 then return ns.Print(L["The bank is full: %d more free slot(s) needed."], missing) end
