@@ -64,6 +64,12 @@ local function CreateRow(parent, i)
 	row.hand:SetPoint("TOPLEFT", row.icon, "TOPLEFT", -3, 3)
 	row.hand:SetTexture(HAND)
 	row.hand:Hide()
+	-- compact: the hand of a weapon enchant, on the icon's corner, over its sweep
+	row.over = CreateFrame("Frame", nil, row)
+	row.over:SetAllPoints(row.icon)
+	row.slot = W.Text(row.over, "NumberFontNormalSmall")
+	row.slot:SetPoint("BOTTOMRIGHT", row.icon, "BOTTOMRIGHT", 2, -1)
+	row.slot:Hide()
 	row.tick = row:CreateTexture(nil, "OVERLAY")
 	row.tick:SetSize(12, 12)
 	row.tick:SetPoint("TOPRIGHT", row.icon, "TOPRIGHT", 3, 3)
@@ -73,6 +79,7 @@ local function CreateRow(parent, i)
 	-- under it: no numbers, OmniCC told so too)
 	row.cd = CreateFrame("Cooldown", nil, row, "CooldownFrameTemplate")
 	row.cd:SetAllPoints(row.icon)
+	row.over:SetFrameLevel((tonumber(row.cd:GetFrameLevel()) or 1) + 1)
 	if row.cd.SetDrawEdge then row.cd:SetDrawEdge(false) end
 	if row.cd.SetDrawBling then row.cd:SetDrawBling(false) end
 	if row.cd.SetHideCountdownNumbers then row.cd:SetHideCountdownNumbers(true) end
@@ -930,6 +937,8 @@ function TrackerUI.PrepCountColor(d)
 	return worstRank >= 2 and HOW_COLORS[worst] or ORANGE
 end
 
+local function HandText(d) return d.entry.slot == "oh" and L["OH"] or L["MH"] end
+
 -- The lines whose text on the right is a count in the bags, not a time.
 local COUNT_STATES = { stock = true, unknown = true, missing = true }
 
@@ -1244,7 +1253,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		local take = notice ~= nil and d == notice
 		row.take:SetShown(take); row.takeBar:SetShown(take)
 		row.prepCols = type(d) == "table" and d.prep or false
-		row.hand:Hide(); row.tick:Hide() -- shown again on a line that has it
+		row.slot:Hide(); row.hand:Hide(); row.tick:Hide() -- shown again on a line that has it
 		if row.prepCols then row.sub:SetText(PrepHow(d)) end
 		if type(d) == "string" then
 			row.data, row.timed = nil, nil
@@ -1298,8 +1307,13 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			row.tick:SetShown(done and look.compact and true or false)
 			local name = ns.Catalog.Name(shownId)
 			if d.coveredBy then name = d.coveredBy end
-			-- an auto enchant on both hands: which one, before the name (cut at its end)
-			if d.entry and d.entry.mark then name = (d.entry.slot == "oh" and L["OH"] or L["MH"]) .. " " .. name end
+			-- enchants for both hands: which one, before the name (cut at its end)
+			if d.mark then
+				local hand = HandText(d)
+				name = hand .. " " .. name
+				row.slot:SetText(hand)
+				row.slot:SetShown(look.compact and true or false)
+			end
 			local manual = d.entry ~= nil and d.entry.manual == true
 			row.hand:SetShown(manual and look.compact and true or false)
 			row.name:SetText((manual and HAND_ICON or "")

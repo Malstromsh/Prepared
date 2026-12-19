@@ -149,6 +149,29 @@ function RUN()
 	eq(Lines(), SHARP .. "/nil/missing", "no hand: one line")
 	eq(select(3, Next()).macro, "/use item:12404\n/use 16", "the main hand")
 
+	-- a set hand each: said too, on the icons when compact
+	local function Corners()
+		ns.TrackerUI.Refresh()
+		local out = {}
+		for _, r in ipairs(ns.TrackerUI.rows) do if r:IsShown() and r.data then out[#out + 1] = r.slot:IsShown() and r.slot.text or "-" end end
+		return table.concat(out, " ")
+	end
+	Preset({ SHARP, "mh" }, { SHARP, "oh" })
+	local names = Names()
+	check(names:find("MH ") and names:find("OH "), "the same stone, an entry a hand: " .. names)
+	check(not p.items[1].mark and not p.items[2].mark, "nothing written in the preset")
+	eq(Corners(), "- -", "a list: not on the icon")
+	ns.Look().compact = true
+	eq(Corners(), "MH OH", "compact: on the icon")
+	Preset({ SHARP, "auto" }, { RUM })
+	eq(Corners(), "MH OH -", "on auto too, the weapon's only")
+	Wear(TWOHANDER)
+	eq(Corners(), "- -", "one hand: none")
+	ns.Look().compact = false
+	Wear(SWORD, SWORD)
+	Preset({ SHARP, "mh" })
+	check(not Names():find("MH "), "one entry for one hand: not said")
+
 	-- no weapon it goes on
 	local tip
 	local add = GameTooltip.AddLine

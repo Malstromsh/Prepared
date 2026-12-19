@@ -257,11 +257,10 @@ local function EnchantRefused(e)
 end
 
 -- The enabled entries of a preset, an "auto" weapon enchant as one entry for
--- each hand it goes on (auto = true; mark = true when both hands have one:
--- the tracker's lines then say which), or itself when no hand suits it. The
+-- each hand it goes on (auto = true), or itself when no hand suits it. The
 -- hands not read yet: the main one.
 function Tracker.Entries(p)
-	local out, on = {}, {}
+	local out = {}
 	for _, e in ipairs(ns.Presets.Enabled(p)) do
 		if e.slot ~= "auto" then
 			out[#out + 1] = e
@@ -272,14 +271,11 @@ function Tracker.Entries(p)
 				local rec = (Tracker.snapshot.weapons[slot] or {}).temp
 				local own = rec and rec.id and c and rec.id == c.e -- on it already: it goes on it
 				if (slot == "mh" or Tracker.hands.oh) and (own or not EnchantRefused(one)) then
-					out[#out + 1], any, on[slot] = one, true, true
+					out[#out + 1], any = one, true
 				end
 			end
 			if not any then out[#out + 1] = e end
 		end
-	end
-	if on.mh and on.oh then
-		for _, e in ipairs(out) do if e.auto then e.mark = true end end
 	end
 	return out
 end
@@ -469,14 +465,22 @@ function Tracker.Unfit(e, entries)
 	return c ~= nil and ns.Catalog.WEAPON_KINDS[c.k] == true and Tracker.Row(e, nil, entries).state == "unfit"
 end
 
+-- row.mark = true on the weapon enchants' lines when there are some for both
+-- hands: each line then says its hand.
 function Tracker.Rows(p)
-	local now, rows, entries = Now(), {}, Tracker.Entries(p)
+	local now, rows, entries, hands = Now(), {}, Tracker.Entries(p), {}
 	local light = ns.Presets.LightMode(p)
 	for _, e in ipairs(entries) do
 		local row = Tracker.Row(e, now, entries)
 		-- light mode: the others keep their state, the button leaves them
 		row.notLight = light and not e.light or nil
 		rows[#rows + 1] = row
+		if row.c and ns.Catalog.WEAPON_KINDS[row.c.k] and e.slot ~= "auto" then hands[e.slot or "mh"] = true end
+	end
+	if hands.mh and hands.oh then
+		for _, row in ipairs(rows) do
+			if row.c and ns.Catalog.WEAPON_KINDS[row.c.k] and row.entry.slot ~= "auto" then row.mark = true end
+		end
 	end
 	return rows
 end
