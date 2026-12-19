@@ -66,6 +66,32 @@ function RUN()
 	-- a stranger: told
 	Type(f, "Mulee")
 	check(f.send.text == "Send anyway" and f.status.text:find("ff9933Mulee is neither", 1, true) and f.favorite:IsShown(), "a stranger: the warning")
+	f.to:ClearFocus()
+	-- names suggested as it is typed: mine, the favorites, the guild; never asked for
+	IsInGuild = function() return true end
+	local roster = { { "Mulgore Vent-Bite", "MAGE" }, { "Anna Mulder-Bite", "ROGUE" }, { "Élan Noir-Bite", "DRUID" }, { WOW.SECRET, "MAGE" }, { "Mule Hurlenfer-Bite", "DRUID" } }
+	GetNumGuildMembers = function() return #roster end
+	GetGuildRosterInfo = function(i) return roster[i][1], nil, nil, nil, nil, nil, nil, nil, nil, nil, roster[i][2] end
+	C_GuildInfo = { GuildRoster = function() error("asked for: blocked on Forever") end }
+	WOW.Fire("GUILD_ROSTER_UPDATE"); S.AddFavorite("Mulan Elsewhere")
+	local function List()
+		local s, out = ns.SendUI.suggest, {}
+		if not (s and s:IsShown()) then return "" end
+		for i, r in ipairs(s.rows) do if r:IsShown() then out[#out + 1] = (s.at == i and ">" or "") .. r.pick .. " " .. r.from.text end end
+		return table.concat(out, ", ")
+	end
+	Type(f, "mul")
+	eq(List(), ">Mule Hurlenfer character, Mulan Elsewhere favorite, Mulgore Vent guild, Anna Mulder guild", "in order, each once")
+	local function Key(script, ...) f.to.scripts[script](f.to, ...) end
+	Key("OnArrowPressed", "DOWN"); Key("OnArrowPressed", "DOWN"); Key("OnEnterPressed")
+	check(f.to:GetText() == "Mulgore Vent" and List() == "" and #WOW.sent == 0, "the arrows, Enter: written, not sent")
+	check(f.send.text == "Send anyway" and f.status.text:find("is in your guild", 1, true), "of the guild: told, still a warning")
+	Type(f, "mul"); Key("OnArrowPressed", "UP"); Key("OnTabPressed"); eq(f.to:GetText(), "Anna Mulder", "up from the first: the last; Tab")
+	Type(f, "él"); ns.SendUI.suggest.rows[1]:Click(); eq(f.to:GetText(), "Élan Noir", "an accent, a click")
+	Type(f, "mul"); Key("OnEscapePressed"); check(List() == "" and f:IsVisible(), "Escape: the list alone")
+	Type(f, "Anna Mulder"); eq(List(), "", "written in full: none"); Type(f, ""); eq(List(), "", "nothing typed: none")
+	Type(f, "zz"); eq(List(), "", "nobody")
+	S.RemoveFavorite("Mulan Elsewhere"); IsInGuild = nil; WOW.Fire("GUILD_ROSTER_UPDATE")
 	-- two of the same first name: not guessed
 	Char("Other"); ns.db.chars["Other-Bite"].name = "Mule"; Type(f, "Mule")
 	check(f.send.text == "Send anyway", "two Mules: not guessed"); ns.db.chars["Other-Bite"] = nil

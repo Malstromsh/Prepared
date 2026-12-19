@@ -178,14 +178,18 @@ end
 -- The favorites: names mails go to without a warning (characters of another
 -- account, friends), for every character of the account on this realm.
 local function Trim(text) return (tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
+-- In lower case, the accented capitals too (string.lower leaves them).
+function Stock.Fold(text)
+	return (tostring(text or ""):gsub("[A-Z]", string.lower):gsub("\195([\128-\158])", function(c) return "\195" .. string.char(c:byte() + 32) end))
+end
 function Stock.Favorites()
 	local all, realm = ns.db.mailFavorites, GetRealmName and GetRealmName() or ""
 	return all and all[realm] or {}
 end
 -- The favorite of that name as it was written, or nil.
 function Stock.Favorite(name)
-	local wanted = Trim(name):lower()
-	for _, f in ipairs(Stock.Favorites()) do if f:lower() == wanted then return f end end
+	local wanted = Stock.Fold(Trim(name))
+	for _, f in ipairs(Stock.Favorites()) do if Stock.Fold(f) == wanted then return f end end
 end
 -- Returns its name, nil without one.
 function Stock.AddFavorite(name)
@@ -208,6 +212,53 @@ function Stock.RemoveFavorite(name)
 	Stock.Changed()
 end
 
+-- The guild's members, { { name (as mail wants it), class } }: the roster the game
+-- already holds, maybe partial. Never asked for: C_GuildInfo.GuildRoster shows the
+-- "blocked" dialog on Forever. Read when needed, again once it changed.
+local guild
+function Stock.Guild()
+	if guild or ns.InCombat() then return guild or {} end
+	guild = {}
+	if not (IsInGuild and IsInGuild() and GetNumGuildMembers and GetGuildRosterInfo) then return guild end
+	for i = 1, tonumber(ns.Public((GetNumGuildMembers()))) or 0 do
+		local name, _, _, _, _, _, _, _, _, _, class = GetGuildRosterInfo(i)
+		name, class = ns.Public(name), ns.Public(class)
+		if type(name) == "string" and name ~= "" then
+			guild[#guild + 1] = { name = Ambiguate and Ambiguate(name, "mail") or name, class = class }
+		end
+	end
+	return guild
+end
+
+-- The names that what is typed may begin: the account's characters, the favorites,
+-- then the guild, { name, class, from = "char", "favorite" or "guild" }; in each the
+-- names it begins, then those with a word it begins (a surname). most: how many.
+function Stock.Suggest(text, most)
+	local wanted, out, seen = Stock.Fold(Trim(text)), {}, {}
+	if wanted == "" then return out end
+	seen[Stock.Fold(ns.char.fullName or ns.char.name)] = true
+	local function Add(list, from)
+		local rest = {}
+		table.sort(list, function(a, b) return a.name < b.name end)
+		for _, c in ipairs(list) do
+			local fold = Stock.Fold(c.name)
+			local at = not seen[fold] and (" " .. fold):find(" " .. wanted, 1, true)
+			if at then
+				seen[fold], c.from = true, from
+				if at == 1 then out[#out + 1] = c else rest[#rest + 1] = c end
+			end
+		end
+		for _, c in ipairs(rest) do out[#out + 1] = c end
+	end
+	local chars, favorites, members = {}, {}, {}
+	for _, o in ipairs(Stock.OtherChars()) do chars[#chars + 1] = { name = Stock.FullName(o.key) or o.name, class = o.char.class } end
+	for _, name in ipairs(Stock.Favorites()) do favorites[#favorites + 1] = { name = name } end
+	for _, m in ipairs(Stock.Guild()) do members[#members + 1] = { name = m.name, class = m.class } end
+	Add(chars, "char"); Add(favorites, "favorite"); Add(members, "guild")
+	for i = #out, most + 1, -1 do out[i] = nil end
+	return out
+end
+
 -- Forever: a first name alone is refused by the game, the full one is known once
 -- that character logs on.
 function Stock.NoFullName(key)
@@ -215,23 +266,27 @@ function Stock.NoFullName(key)
 end
 
 -- Who a name typed is: { name (as the game wants it), key (the account's), noFull,
--- favorite, own (the character played) }; nil without a name. A first name that
+-- favorite, guild (a member of it), own (the character played) }; nil without a name. A first name that
 -- two of the account's characters share is none of them: not guessed.
 function Stock.Recipient(text)
 	text = Trim(text)
 	if text == "" then return nil end
-	local wanted, me = text:lower(), ns.char
-	if wanted == (me.fullName or me.name or ""):lower() or wanted == ns.CharKey():lower() then return { name = text, own = true } end
+	local Fold = Stock.Fold
+	local wanted, me = Fold(text), ns.char
+	if wanted == Fold(me.fullName or me.name) or wanted == Fold(ns.CharKey()) then return { name = text, own = true } end
 	local function Own(o) return { name = Stock.FullName(o.key) or o.name, key = o.key, noFull = Stock.NoFullName(o.key) } end
 	local first, count = nil, 0
 	for _, o in ipairs(Stock.OtherChars()) do
 		local name = o.char.name or o.key:match("^(.-)%-") or o.key
-		if (o.char.fullName or ""):lower() == wanted or o.key:lower() == wanted then return Own(o) end
-		if name:lower() == wanted then first, count = o, count + 1 end
+		if Fold(o.char.fullName) == wanted or Fold(o.key) == wanted then return Own(o) end
+		if Fold(name) == wanted then first, count = o, count + 1 end
 	end
 	local favorite = Stock.Favorite(text)
 	if favorite then return { name = favorite, favorite = true } end
 	if count == 1 then return Own(first) end
+	for _, m in ipairs(Stock.Guild()) do
+		if Fold(m.name) == wanted then return { name = m.name, guild = true } end
+	end
 	return { name = text }
 end
 
@@ -714,6 +769,7 @@ function Stock.OnLogin()
 	ns.On("MAIL_INBOX_UPDATE", scanMail)
 	ns.On("MAIL_SEND_SUCCESS", Stock.OnMailSent)
 	ns.On("MAIL_FAILED", function() sending = nil end)
+	for _, event in ipairs({ "GUILD_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE" }) do ns.On(event, function() guild = nil end) end
 	if hooksecurefunc and SendMail then hooksecurefunc("SendMail", Stock.OnSendMail) end
 	if hooksecurefunc and ReturnInboxItem then hooksecurefunc("ReturnInboxItem", Stock.OnReturnMail) end
 	ns.On("CHAT_MSG_SYSTEM", Stock.OnSystemMessage)

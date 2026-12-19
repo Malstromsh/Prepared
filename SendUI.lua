@@ -22,6 +22,7 @@ local function Status(r)
 	if r.noFull then return W.Color(RED, L["%s's full name is not known yet: log on %s once with the addon."]:format(r.name, r.name)), false end
 	if r.key then return W.Color(GREEN, L["One of your characters: %s"]:format(r.name)), true end
 	if r.favorite then return W.Color(GREEN, L["One of your favorites: %s"]:format(r.name)), true end
+	if r.guild then return W.Color(ORANGE, L["%s is in your guild, but neither one of your characters nor a favorite. A mail sent cannot be taken back."]:format(r.name)), true end
 	return W.Color(ORANGE, L["%s is neither one of your characters nor a favorite. Check the name: a mail sent cannot be taken back."]:format(r.name)), true
 end
 
@@ -76,6 +77,94 @@ local function RecipientMenu(_, root)
 end
 
 -------------------------------------------------------------------------------
+-- The names suggested under the box as it is typed in: a click, or the arrows
+-- then Enter or Tab.
+-------------------------------------------------------------------------------
+local SUGGEST, SUGGEST_H = 8, 18
+local FROM = { char = L["character"], favorite = L["favorite"], guild = L["guild"] }
+
+local function HideSuggestions()
+	if SendUI.suggest then SendUI.suggest:Hide() end
+end
+
+local function PickSuggestion(name)
+	HideSuggestions()
+	SetTo(name)
+	SendUI.frame.to:ClearFocus()
+end
+
+local function Highlight(s, at)
+	s.at = at
+	for i, row in ipairs(s.rows) do row.on:SetShown(i == at) end
+end
+
+local function CreateSuggestions(f)
+	local s = CreateFrame("Frame", nil, f, "BackdropTemplate")
+	SendUI.suggest = s
+	if s.SetBackdrop then
+		s:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
+		s:SetBackdropColor(0.05, 0.05, 0.05, 0.98)
+	end
+	W.PixelBorder(s, 0.4, 0.4, 0.4, 1)
+	s:SetPoint("TOPLEFT", f.to, "BOTTOMLEFT", -6, 0)
+	s:SetPoint("RIGHT", f, "RIGHT", -PAD, 0)
+	s:EnableMouse(true) -- not through it, to what it covers
+	s.rows = {}
+	for i = 1, SUGGEST do
+		local row = CreateFrame("Button", nil, s)
+		s.rows[i] = row
+		row:SetHeight(SUGGEST_H)
+		row:SetPoint("TOPLEFT", s, "TOPLEFT", 2, -2 - (i - 1) * SUGGEST_H)
+		row:SetPoint("RIGHT", s, "RIGHT", -2, 0)
+		row.on = row:CreateTexture(nil, "BACKGROUND")
+		row.on:SetAllPoints(row)
+		row.on:SetColorTexture(1, 0.82, 0, 0.2)
+		row.from = W.Text(row, "GameFontDisableSmall")
+		row.from:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+		row.name = W.Text(row, "GameFontHighlightSmall")
+		row.name:SetPoint("LEFT", row, "LEFT", 4, 0)
+		row.name:SetPoint("RIGHT", row.from, "LEFT", -6, 0)
+		row.name:SetJustifyH("LEFT")
+		if row.name.SetWordWrap then row.name:SetWordWrap(false) end
+		row:SetScript("OnEnter", function() Highlight(s, i) end)
+		row:SetScript("OnClick", function(self) PickSuggestion(self.pick) end)
+	end
+	s:Hide()
+	return s
+end
+
+local function Suggest()
+	local f = SendUI.frame
+	local typed = f.to:GetText()
+	local list = ns.Stock.Suggest(typed, SUGGEST)
+	-- written in full already: nothing to complete
+	if #list == 0 or (#list == 1 and list[1].name == typed) then return HideSuggestions() end
+	local s = SendUI.suggest or CreateSuggestions(f)
+	s:SetFrameLevel((tonumber(f:GetFrameLevel()) or 1) + 30)
+	for i, row in ipairs(s.rows) do
+		local c = list[i]
+		row:SetShown(c ~= nil)
+		if c then
+			local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[c.class or ""]
+			row.pick = c.name
+			row.name:SetText(color and color.colorStr and ("|c" .. color.colorStr .. c.name .. "|r") or c.name)
+			row.from:SetText(FROM[c.from])
+		end
+	end
+	s.count = #list
+	s:SetHeight(#list * SUGGEST_H + 4)
+	s:Show()
+	Highlight(s, 1)
+end
+
+-- Enter, Tab: the one lit; without any, the box is left. Never sends.
+local function Validate(box)
+	local s = SendUI.suggest
+	if s and s:IsShown() then return PickSuggestion(s.rows[s.at].pick) end
+	box:ClearFocus()
+end
+
+-------------------------------------------------------------------------------
 -- The window.
 -------------------------------------------------------------------------------
 local function Create()
@@ -93,9 +182,25 @@ local function Create()
 	f.to:SetAutoFocus(false)
 	f.to:SetMaxLetters(60)
 	if f.to.SetFontObject then f.to:SetFontObject("GameFontHighlightSmall") end
-	f.to:SetScript("OnTextChanged", function(_, user) if user then SendUI.Draw() end end)
-	f.to:SetScript("OnEnterPressed", function(self) self:ClearFocus() end) -- Enter never sends
-	f.to:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+	f.to:SetScript("OnTextChanged", function(_, user)
+		if not (user and view) then return end
+		SendUI.Draw()
+		if view then Suggest() end
+	end)
+	f.to:SetScript("OnEnterPressed", Validate)
+	f.to:SetScript("OnTabPressed", Validate)
+	if f.to.SetAltArrowKeyMode then f.to:SetAltArrowKeyMode(false) end -- the arrows without Alt
+	f.to:SetScript("OnArrowPressed", function(_, key)
+		local s = SendUI.suggest
+		local step = key == "DOWN" and 1 or key == "UP" and -1
+		if not (step and s and s:IsShown()) then return end
+		Highlight(s, (s.at - 1 + step) % s.count + 1)
+	end)
+	f.to:SetScript("OnEscapePressed", function(self)
+		if SendUI.suggest and SendUI.suggest:IsShown() then return HideSuggestions() end
+		self:ClearFocus()
+	end)
+	f.to:SetScript("OnEditFocusLost", HideSuggestions)
 	f.pick = W.DropButton(f, WIDTH - 2 * PAD, RecipientMenu)
 	f.pick:SetText(L["Characters and favorites"])
 	local function Text(template)
@@ -163,6 +268,7 @@ function SendUI.Draw()
 		Put(fs)
 		y = y - Height(fs, room) - 6
 	end
+	if job or forKey then HideSuggestions() end
 	f.to:SetShown(not (job or forKey)); f.pick:SetShown(not (job or forKey))
 	local ok, unknown = false, false
 	if job then
@@ -212,6 +318,7 @@ end
 
 function SendUI.Close()
 	view = nil
+	HideSuggestions()
 	if SendUI.frame then SendUI.frame:Hide() end
 end
 
