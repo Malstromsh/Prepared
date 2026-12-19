@@ -15,6 +15,10 @@ function RUN()
 
 	eq(btn.points.TOPLEFT[2], f.titleIcon, "from the icon and the name")
 	eq(btn.points.BOTTOMRIGHT[2], f.version, "to the version")
+	check(f.version:IsShown() and f.version.text == "v" .. ns.VERSION, "the version in the title bar")
+	local described
+	for _, w in ipairs(WOW.frames) do described = described or w.text == "Consumables checklist & one-button rebuff" end
+	check(not described, "no description beside it (the scale slider always cut it)")
 	local moved
 	f.StartMoving = function() moved = true end
 	btn.scripts.OnDragStart(btn)

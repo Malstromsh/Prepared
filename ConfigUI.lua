@@ -2093,7 +2093,7 @@ function ConfigUI.Create()
 	f:SetScript("OnDragStart", f.StartMoving)
 	f:SetScript("OnDragStop", f.StopMovingOrSizing)
 	if f.SetTitle then f:SetTitle(ns.DISPLAY_NAME) end
-	-- the title bar, on the left: the addon's icon, its name, what it does
+	-- the title bar, on the left: the addon's icon, its name, its version
 	-- (on a frame raised over the classic look's title bar, RaiseSlider)
 	local titleText = (f.TitleContainer and f.TitleContainer.TitleText) or f.TitleText
 	f.titleBar = CreateFrame("Frame", nil, f)
@@ -2111,11 +2111,9 @@ function ConfigUI.Create()
 		if titleText.SetWidth then titleText:SetWidth(0) end
 		titleText:SetJustifyH("LEFT")
 	end
-	f.titleDesc = W.Text(f.titleBar, "GameFontDisableSmall", L["Consumables checklist & one-button rebuff"])
-	-- its version: testers say which one they have
+	-- testers say which one they have
 	f.version = W.Text(f.titleBar, "GameFontDisableSmall", "v" .. ns.VERSION)
 	f.version:SetPoint("LEFT", titleText or f.titleIcon, "RIGHT", 6, 0)
-	f.titleDesc:SetPoint("LEFT", f.version, "RIGHT", 10, 0)
 	-- a click on the title (icon, name, version): the version panel; lit
 	-- under the mouse and while open
 	local vb = CreateFrame("Button", nil, f.titleBar)
@@ -2153,8 +2151,6 @@ function ConfigUI.Create()
 		GameTooltip:Hide()
 	end)
 	vb:SetScript("OnClick", function() GameTooltip:Hide(); ConfigUI.ToggleAbout() end)
-	f.titleDesc:SetJustifyH("LEFT")
-	if f.titleDesc.SetWordWrap then f.titleDesc:SetWordWrap(false) end
 	-- the window's size, for tired eyes: in the title bar, left of the close
 	-- button, within narrow bounds (the window must still fit the screen)
 	f:SetScale(ns.settings.configScale or 1)
@@ -2181,7 +2177,6 @@ function ConfigUI.Create()
 	if f.CloseButton then f.sizeSlider:SetPoint("RIGHT", f.CloseButton, "LEFT", -8, 0)
 	else f.sizeSlider:SetPoint("TOPRIGHT", f, "TOPRIGHT", -28, -2) end
 	f.sizeSlider:Refresh()
-	f.titleDesc:SetPoint("RIGHT", f.sizeSlider, "LEFT", -8, 0)
 	f.sizeSlider.slider:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
 		GameTooltip:SetText(L["Window scale"])
