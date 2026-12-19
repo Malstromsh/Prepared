@@ -34,6 +34,17 @@ function RUN()
 	WOW.Fire("MAIL_CLOSED"); WOW.Advance(0.1)
 	check(not t.mailBtn:IsShown() and t.point[2] ~= kerzo, "closed")
 
+	-- the game's window hidden, no event: asked to the game
+	local at = true
+	Enum = { PlayerInteractionType = { MailInfo = 17 } }
+	C_PlayerInteractionManager = { IsInteractingWithNpcOfType = function(kind) return kind == 17 and at end }
+	MailFrame:Show(); WOW.Fire("MAIL_SHOW"); WOW.Advance(1)
+	MailFrame:Hide(); WOW.Advance(0.1)
+	check(ns.Stock.mailOpen, "hidden by an addon: still open")
+	MailFrame:Show(); at = false; MailFrame:Hide(); WOW.Advance(0.1)
+	check(not ns.Stock.mailOpen and not t.mailBtn:IsShown(), "left: closed")
+	Enum, C_PlayerInteractionManager = nil, nil
+
 	-- the bank
 	BankFrame:Show()
 	eq(Window("bank"), nil, "the bank not open")

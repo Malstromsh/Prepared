@@ -741,6 +741,6 @@ function Transfer.OnLogin()
 		hooksecurefunc("SendMail", function(recipient) sentTo = Stock.KeyByName(recipient) end)
 	end
 	ns.On("MAIL_SEND_SUCCESS", OnSent)
-	ns.On("MAIL_CLOSED", function() batch, sentTo = nil, nil end)
+	ns.On("MAIL_SHOW", function() batch, sentTo = nil, nil end) -- none from the last time
 end
 ns.RegisterModule(Transfer)

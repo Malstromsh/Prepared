@@ -574,6 +574,32 @@ function Stock.KeyByName(text)
 	end
 end
 
+-- The mailbox or the bank closed. The modern client does not always send
+-- MAIL_CLOSED: its interaction manager tells it too.
+local function MailClosed()
+	if not Stock.mailOpen then return end
+	Stock.mailOpen = false
+	Stock.Changed()
+end
+local function BankClosed()
+	Stock.bankOpen = false
+	Stock.Changed()
+end
+local function OnInteractionEnd(_, kind)
+	local kinds = Enum and Enum.PlayerInteractionType
+	if not kinds or kind == nil then return end
+	if kind == kinds.MailInfo then MailClosed()
+	elseif Stock.bankOpen and (kind == kinds.Banker or kind == kinds.CharacterBanker) then BankClosed() end
+end
+-- Its window hidden: closed, unless an addon hid it, still at the mailbox.
+local function OnMailHidden()
+	C_Timer.After(0, function()
+		local kinds = Enum and Enum.PlayerInteractionType
+		local ask = C_PlayerInteractionManager and C_PlayerInteractionManager.IsInteractingWithNpcOfType
+		if ask and kinds and kinds.MailInfo and not ask(kinds.MailInfo) then MailClosed() end
+	end)
+end
+
 function Stock.OnLogin()
 	Stock.LearnFullName()
 	ns.On("PLAYER_ENTERING_WORLD", Stock.LearnFullName)
@@ -583,10 +609,7 @@ function Stock.OnLogin()
 		Stock.bankOpen = true
 		Stock.ScanBank()
 	end)
-	ns.On("BANKFRAME_CLOSED", function()
-		Stock.bankOpen = false
-		Stock.Changed()
-	end)
+	ns.On("BANKFRAME_CLOSED", BankClosed)
 	ns.On("PLAYERBANKSLOTS_CHANGED", scan)
 	local scanBags = ns.Debounce(1, Stock.ScanBags, "bags read")
 	-- the counts change in bursts (looting, a stack split): one redraw
@@ -611,7 +634,9 @@ function Stock.OnLogin()
 	local scanMail = ns.Debounce(0.3, Stock.ScanMail, "mailbox read")
 	-- open by the game's events, not by its window: an addon may hide it
 	ns.On("MAIL_SHOW", function() Stock.mailOpen = true; scanMail() end)
-	ns.On("MAIL_CLOSED", function() Stock.mailOpen = false end)
+	ns.On("MAIL_CLOSED", MailClosed)
+	ns.On("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", OnInteractionEnd)
+	if MailFrame and MailFrame.HookScript then MailFrame:HookScript("OnHide", OnMailHidden) end
 	ns.On("MAIL_INBOX_UPDATE", scanMail)
 	ns.On("MAIL_SEND_SUCCESS", Stock.OnMailSent)
 	ns.On("MAIL_FAILED", function() sending = nil end)
