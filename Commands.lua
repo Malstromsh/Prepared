@@ -38,6 +38,7 @@ local function Help()
 		L["/prep (or /prep options): opens the window"],
 		L["/prep shop: starts or stops preparing"],
 		L["/prep list: what the active preset is missing"],
+		L["/prep bank: opens the Bank or Mail window (alias: mail)"],
 		L["/prep show, /prep hide: shows or hides the tracker and the rebuff button"],
 		L["/prep button: shows or hides the rebuff button"],
 		L["/prep minimap: shows or hides the minimap button (alias: mmb)"],
@@ -321,6 +322,7 @@ function Commands.Run(msg)
 		local p = (ns.ConfigUI.selected and ns.Presets.Get(ns.ConfigUI.selected)) or ns.Presets.Active()
 		if not p then return ns.Print(L["no preset to prepare: choose one in the window (/prep)."]) end
 		ns.Presets.SetPreparing(p.id)
+	elseif cmd == "bank" or cmd == "mail" then ns.TransferUI.Open()
 	elseif cmd == "list" then List()
 	elseif cmd == "button" then
 		ns.SetHidden(nil, not ns.ButtonHidden())

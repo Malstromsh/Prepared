@@ -86,6 +86,8 @@ function Minimap.Menu(_, root)
 	elseif any then ns.ConfigUI.PrepareMenu(root) end
 	if mode == "away" then root:CreateButton(L["Stop putting away"], function() P.SetPuttingAway(nil) end)
 	elseif any then ns.ConfigUI.PutAwayMenu(root) end
+	local kind = ns.TransferUI.Kind()
+	if kind then root:CreateButton(kind == "bank" and L["Bank window"] or L["Mail window"], function() ns.TransferUI.Open() end) end
 	root:CreateDivider()
 	root:CreateButton(L["Settings"], function() ns.ConfigUI.OpenSettings() end)
 	-- already hidden: the menu opened from a broker bar or the addon compartment

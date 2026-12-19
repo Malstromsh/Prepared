@@ -3082,6 +3082,8 @@ function ConfigUI.ResetSection(which, all)
 	settings[r.pos] = nil
 	-- the tracker's places beside the auction house and the mailbox too
 	if which == "tracker" then settings.dockOffsets = nil end
+	-- and the bank and mail window's, with the other window's
+	if which == "craft" then settings.transferPos, settings.transferScale = nil, nil end
 	if all then
 		for _, k in ipairs(r.options.look or {}) do look[k] = DefaultOf(ns.LOOK_DEFAULTS[k]) end
 		for _, k in ipairs(r.options.settings or {}) do settings[k] = DefaultOf(ns.DEFAULT_SETTINGS[k]) end
@@ -3307,6 +3309,18 @@ local function KeyBinder(parent, command, width, title, about)
 	return b
 end
 
+-- The bank alt's choices (here, and the Mail window's cog).
+function ConfigUI.BankAltMenu(root)
+	local function Choice(text, key)
+		root:CreateRadio(text, function() return ns.Stock.BankAlt() == key end, function()
+			ns.Stock.SetBankAlt(key)
+			ConfigUI.RefreshSettings()
+		end)
+	end
+	Choice(L["By hand"], nil)
+	for _, c in ipairs(ns.Stock.OtherChars()) do Choice(ConfigUI.CharName(c, true), c.key) end
+end
+
 function ConfigUI.CreateSettingsPage(f)
 	local page = CreateFrame("Frame", nil, f)
 	page:SetAllPoints(f)
@@ -3362,16 +3376,7 @@ function ConfigUI.CreateSettingsPage(f)
 	o.minimap = s:Check(W.Check(s.panel, L["Show minimap button"], function(checked)
 		ns.Minimap.SetShown(checked)
 	end))
-	o.bankAlt = W.DropButton(s.panel, DROP_W, function(_, root)
-		local function Choice(text, key)
-			root:CreateRadio(text, function() return ns.Stock.BankAlt() == key end, function()
-				ns.Stock.SetBankAlt(key)
-				ConfigUI.RefreshSettings()
-			end)
-		end
-		Choice(L["By hand"], nil)
-		for _, c in ipairs(ns.Stock.OtherChars()) do Choice(ConfigUI.CharName(c, true), c.key) end
-	end)
+	o.bankAlt = W.DropButton(s.panel, DROP_W, function(_, root) ConfigUI.BankAltMenu(root) end)
 	s:Row(L["Bank alt"], o.bankAlt)
 	-- its row lit for a moment, when it is what one came for (ShowBankAlt)
 	local glow = CreateFrame("Frame", nil, s.panel)

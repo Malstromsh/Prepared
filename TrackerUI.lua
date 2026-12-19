@@ -770,6 +770,7 @@ function TrackerUI.Place()
 		TrackerUI.UpdateShown()
 	end
 	f:SetScale(Scale())
+	ns.TransferUI.RequestUpdate() -- the Mail window under it, or no longer
 	W.FitBorders() -- its parent, thus its scale, may have changed
 	TrackerUI.SyncStrata()
 	if ns.RowClicks and not ns.InCombat() then ns.RowClicks.Update() end
@@ -1184,6 +1185,14 @@ local AH_TABS = 30 -- the auction house's tabs, under its frame
 local AH_BELOW = 60 -- how far under those tabs the two may go
 local SCREEN_MARGIN = 10 -- kept free at the bottom of the screen
 function TrackerUI.PrepMaxHeight(f)
+	-- at the mailbox, the Mail window under it: what the screen leaves
+	local mail = ns.TransferUI.Docked()
+	if mail then
+		local top, fs = tonumber(f:GetTop()), tonumber(f:GetEffectiveScale()) or 1
+		local screen = tonumber(UIParent:GetEffectiveScale()) or 1
+		local under = ((tonumber(mail:GetHeight()) or 0) + 6) * (tonumber(mail:GetEffectiveScale()) or 1)
+		return top and (top * fs - SCREEN_MARGIN * screen - under) / fs or nil
+	end
 	if not ns.Auction.IsOpen() then return nil end
 	local craft, ah = ns.CraftUI and ns.CraftUI.Docked(), TrackerUI.docked
 	local moved = not ah or (ns.settings.dockOffsets or {}).auction ~= nil
