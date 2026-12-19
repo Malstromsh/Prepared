@@ -512,8 +512,7 @@ function MailPrep.Fill(again)
 	if not (ns.db.chars[key] and ns.db.chars[key].fullName) and GetRealmName and GetRealmName() == "" then
 		return ns.Print(L["%s's full name is not known yet: log on %s once with the addon."], name, name)
 	end
-	if SendMailNameEditBox then SendMailNameEditBox:SetText(recipient) end
-	if SendMailSubjectEditBox then SendMailSubjectEditBox:SetText(ns.DISPLAY_NAME .. ": " .. p.name) end
+	ns.TransferUI.WriteMail(recipient, ns.DISPLAY_NAME .. ": " .. p.name)
 	local steps, more = Steps(plan)
 	if more then batch = { key = key, p = p } end
 	local i = 0

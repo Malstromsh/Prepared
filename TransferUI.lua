@@ -65,6 +65,22 @@ function TransferUI.Window(kind)
 	return found and Follow(found)
 end
 
+-- The recipient and the subject of the mail being filled, in the window that
+-- sends it: the game's and, when it is in use, Kerzo Postal Suite's own, which
+-- sends from its own boxes. Opened empty when it is not yet (before anything is
+-- attached: opening it empties the mail); without them, the game's only.
+function TransferUI.WriteMail(to, subject)
+	if SendMailNameEditBox then SendMailNameEditBox:SetText(to) end
+	if SendMailSubjectEditBox then SendMailSubjectEditBox:SetText(subject) end
+	local kerzo = rawget(_G, "KPE_MarcoRedaccion")
+	if type(kerzo) ~= "table" or not (InSight(kerzo) or InSight(rawget(_G, "KPE_BandejaEntrada"))) then return end
+	if not InSight(kerzo) and type(kerzo.AbrirNuevo) == "function" then pcall(kerzo.AbrirNuevo, kerzo) end
+	for name, text in pairs({ KPE_InputPara = to, KPE_InputAsunto = subject }) do
+		local box = rawget(_G, name)
+		if type(box) == "table" and type(box.SetText) == "function" then pcall(box.SetText, box, text) end
+	end
+end
+
 -------------------------------------------------------------------------------
 -- A line of the tracker, preparing: "5 bank" at the open bank, "5 mail" at the
 -- open mailbox, a click takes them.

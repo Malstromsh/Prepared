@@ -118,6 +118,24 @@ function RUN()
 		if case == "closed" then WOW.Mail(true) end
 	end
 
+	-- Kerzo Postal Suite: its own boxes, its window opened before anything is
+	-- attached (that empties the mail)
+	local inbox, kerzo, opened = CreateFrame("Frame", "KPE_BandejaEntrada"), CreateFrame("Frame", "KPE_MarcoRedaccion"), 0
+	CreateFrame("EditBox", "KPE_InputPara"); CreateFrame("EditBox", "KPE_InputAsunto")
+	kerzo:Hide()
+	function kerzo:AbrirNuevo() opened = opened + 1; WOW.sendMail = {}; KPE_InputPara:SetText(""); self:Show() end
+	Reset(); S[0] = { { MONGOOSE, 5 } }; Away()
+	check(U.button.point[2] == inbox, "the button on its window")
+	U.button:Click(); WOW.Advance(3)
+	check(opened == 1 and KPE_InputPara:GetText() == "Mule" and KPE_InputAsunto:GetText() == "Prepared: Raid", "its boxes filled")
+	eq(#WOW.sendMail, 1, "attached after it opened")
+	WOW.Send("Mule"); WOW.Advance(2)
+	S[0] = { { MONGOOSE, 5 } }; Away(); U.button:Click(); WOW.Advance(3)
+	eq(opened, 1, "already open: not emptied")
+	inbox:Hide(); kerzo:Hide(); KPE_InputPara:SetText("")
+	WOW.Send("Mule"); WOW.Advance(2); S[0] = { { MONGOOSE, 5 } }; Away(); U.button:Click(); WOW.Advance(3)
+	check(KPE_InputPara:GetText() == "" and SendMailNameEditBox:GetText() == "Mule", "not in use: the game's only")
+
 	-- an item that cannot be mailed: said on its line
 	local tradable = ns.Catalog.Tradable
 	ns.Catalog.Tradable = function(id) if id == TITANS then return false, "bop" end return tradable(id) end
