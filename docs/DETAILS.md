@@ -83,7 +83,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   first with something to do here; another can be chosen, which neither prepares nor activates it. A line for each of
   its consumables with something to do here: the count in the bags against the one to keep, then what moves, "+5" to take
   or "-3" to put away; its tooltip has the rest (what the bank or the mail holds, the attachments). A click on it does it.
-  What is complete or not here is not listed: the title's tooltip counts them. The window is as wide and tall as it needs.
+  What is complete or not here is not listed: the title's tooltip counts them. The window is as wide and tall as it needs,
+  with 15 lines at most (10, 15, 20 or all: Settings, its cog), the rest scrolled.
   - "Take what's missing": to the exact count at the bank, the last stack split (and the Cache of Mau'ari when the preset
     has Jujus). In the mail the attachments come whole: the exact count when some make it, else the smallest surplus,
     told in the button ("+17"), its tooltip lists them. Cash on delivery is never taken. Without the bag room nothing

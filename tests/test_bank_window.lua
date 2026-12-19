@@ -144,7 +144,7 @@ function RUN()
 	f.gear:Click()
 	local order = {}
 	for _, e in ipairs(WOW.lastMenu.entries) do if e.kind == "title" or e.kind == "divider" or e.text == "Settings" then order[#order + 1] = e.text or "-" end end
-	eq(table.concat(order, ", "), "Settings, -, Placement, Mail, Scale", "the cog: in the tracker's order")
+	eq(table.concat(order, ", "), "Settings, -, Placement, Mail, Lines, Scale", "the cog: in the tracker's order")
 	check(WOW.MenuEntry("By hand") and WOW.MenuEntry("Where I drag it").isSelected(), "the cog: the bank alt, the place")
 	WOW.MenuClick("Beside its window"); check(f.point[2] == BankFrame, "beside it again")
 	Visit(false)
@@ -215,26 +215,32 @@ function RUN()
 	b.auto = true; WOW.Mail(true); ns.Commands.Run("bank"); WOW.Advance(0.1)
 	if f.preset.text ~= "Week 1" then f.preset:Click(); WOW.MenuClick("Week 1"); WOW.Advance(0.1) end
 	local n = 0; for _, r in ipairs(f.rows) do if r:IsShown() then n = n + 1 end end
-	check(n == 12 and f.bar:IsShown(), "12 at a time, a bar: " .. n)
+	check(n == 15 and f.bar:IsShown(), "15 at a time by default, a bar: " .. n)
 	-- scrolled: the lines alone drawn again, nothing worked out nor placed
 	local worked, shopping, place = 0, P.Shopping, f.SetPoint
 	P.Shopping = function(...) worked = worked + 1; return shopping(...) end
 	f.SetPoint = function(...) worked = worked + 1; return place(...) end
 	for _ = 1, 30 do f.scripts.OnMouseWheel(f, -1) end
-	eq(f.rows[1].data.id, 20009, "to the end")
+	eq(f.rows[1].data.id, 20006, "to the end")
 	f.bar.GetTop, f.bar.GetEffectiveScale = function() return 500 end, function() return 1 end
 	WOW.cursorY = 500; f.bar.scripts.OnMouseDown(f.bar)
 	eq(f.rows[1].data.id, 20001, "a click at the top of the bar")
 	WOW.cursorY = 500 - f.bar:GetHeight(); f.bar.scripts.OnUpdate(f.bar)
-	eq(f.rows[1].data.id, 20009, "dragged to its end")
+	eq(f.rows[1].data.id, 20006, "dragged to its end")
 	f.bar.scripts.OnMouseUp(f.bar); eq(f.bar.scripts.OnUpdate, nil, "dropped")
 	eq(worked, 0, "nothing worked out again")
 	P.Shopping, f.SetPoint = shopping, place
-	-- a taller screen: as tall as it needs
-	UIParent.GetHeight = function() return 1000 end
-	U.Update(); n = 0; for _, r in ipairs(f.rows) do if r:IsShown() then n = n + 1 end end
-	check(n == 20 and not f.bar:IsShown(), "every line when the screen has room: " .. n)
-	UIParent.GetHeight = nil; U.Update()
+	-- as many as set, from the cog or the Settings tab; no more than the screen holds
+	local function Count() local c = 0; for _, r in ipairs(f.rows) do if r:IsShown() then c = c + 1 end end return c end
+	f.gear:Click(); WOW.MenuClick("10"); eq(Count(), 10, "10")
+	ns.ConfigUI.OpenSettings()
+	local o = ns.ConfigUI.options
+	eq(o.transferLines.text, "10", "in the Settings tab too")
+	o.transferLines:Click(); WOW.MenuClick("20"); check(Count() == 20 and not f.bar:IsShown(), "20: all of them, no bar")
+	UIParent.GetHeight = function() return 400 end; U.Update(); eq(Count(), 11, "a short screen: what it holds")
+	UIParent.GetHeight = nil
+	ns.ConfigUI.ResetSection("transfer"); check(Count() == 15 and ns.settings.transferLines == 15 and o.transferLines.text == "15", "reset: 15")
+	ShConsumsConfig:Hide()
 	-- an item the game cannot load: no drawing without end
 	local drawn, lines = 0, U.Lines
 	U.Lines = function(...) drawn = drawn + 1; return lines(...) end

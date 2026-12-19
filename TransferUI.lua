@@ -146,7 +146,7 @@ local function Line(text, color) GameTooltip:AddLine(text, color[1], color[2], c
 -- too much.
 -------------------------------------------------------------------------------
 local PAD, ROW_H, MIN_WIDTH, MAX_WIDTH = 10, 18, 170, 360
-local LEAST_ROWS, AROUND = 12, 200 -- lines before it scrolls: these at least, all that the screen has room for (less that much)
+local LEAST_ROWS, AROUND = 5, 200 -- a screen too short for the lines set: what it has room for (less that much), these at least
 local ICON_W, GAP, BUTTON_H = 18, 8, 20 -- an icon and its gap; between a line's columns
 local GREEN_HEX, ORANGE_HEX = "66dd66", "ff9933"
 local WHITE, GREY = { 1, 1, 1 }, { 0.7, 0.7, 0.7 }
@@ -377,6 +377,28 @@ local function CreateLine(f, i)
 	return row
 end
 
+-- Its settings, here and in the Settings tab (same values, same words).
+function TransferUI.GetScale() return ns.settings.transferScale or 1 end
+function TransferUI.SetScale(v)
+	ns.settings.transferScale = math.abs(v - 1) > 0.001 and v or nil
+	TransferUI.Update()
+	ns.ConfigUI.RefreshSettings()
+end
+-- The tracker's choices (Lines while preparing).
+function TransferUI.LinesText()
+	local n = tonumber(ns.settings.transferLines) or 15
+	return n > 0 and tostring(n) or L["All"]
+end
+function TransferUI.LinesMenu(_, root)
+	for _, c in ipairs(ns.ConfigUI.LOOK_CHOICES.prepLines) do
+		root:CreateRadio(c[2], function() return ns.settings.transferLines == c[1] end, function()
+			ns.settings.transferLines = c[1]
+			TransferUI.Update()
+			ns.ConfigUI.RefreshSettings()
+		end)
+	end
+end
+
 -- The cog: the mails' default recipient, the place, the size, all the settings.
 local function CogMenu(_, root)
 	-- in the tracker's cog's order: the settings first, the place, its own, the size
@@ -395,11 +417,10 @@ local function CogMenu(_, root)
 	root:CreateTitle(L["Mail"])
 	-- in a menu of its own: an account may have twenty characters
 	ns.ConfigUI.BankAltMenu(root:CreateButton(L["Bank alt: %s"]:format(ns.ConfigUI.BankAltText())))
+	root:CreateTitle(L["Lines"])
+	TransferUI.LinesMenu(_, root)
 	root:CreateTitle(L["Scale"])
-	W.SizeRadios(root, function() return ns.settings.transferScale or 1 end, function(v)
-		ns.settings.transferScale = math.abs(v - 1) > 0.001 and v or nil
-		TransferUI.Update()
-	end)
+	W.SizeRadios(root, TransferUI.GetScale, TransferUI.SetScale)
 end
 
 -- Every preset of the character; first, the one prepared for another one.
@@ -549,10 +570,12 @@ local function Measure(f, kind)
 	return #visit.lines > 0 and ICON_W + w.name + w.count + w.move + 2 * GAP or 0
 end
 
--- How many lines the screen has room for.
+-- How many lines show before it scrolls: the setting (0: all), on this screen.
 local function Rows(f)
+	local set = tonumber(ns.settings.transferLines) or 15
 	local height = (tonumber(UIParent:GetHeight()) or 0) * (tonumber(UIParent:GetEffectiveScale()) or 1) / (tonumber(f:GetEffectiveScale()) or 1)
-	return math.max(LEAST_ROWS, math.floor((height - AROUND) / ROW_H))
+	local room = height > 0 and math.max(LEAST_ROWS, math.floor((height - AROUND) / ROW_H)) or math.huge
+	return math.min(set > 0 and set or math.huge, room)
 end
 
 -- The lines in sight, from visit.offset; returns the y under them.

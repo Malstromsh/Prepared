@@ -3044,8 +3044,9 @@ local RESETS = {
 	},
 	-- its size and place only: nothing else to reset
 	craft = { look = {}, settings = { "craftScale" }, options = {}, pos = "craftPos" },
+	transfer = { look = {}, settings = { "transferScale", "transferLines" }, options = {}, pos = "transferPos" },
 }
-local RESET_ORDER = { "tracker", "rebuff", "craft" }
+local RESET_ORDER = { "tracker", "rebuff", "craft", "transfer" }
 local function DefaultOf(v)
 	if type(v) == "table" then return { v[1], v[2], v[3], v[4] } end
 	return v
@@ -3058,8 +3059,6 @@ function ConfigUI.ResetSection(which, all)
 	settings[r.pos] = nil
 	-- the tracker's place beside the auction house too
 	if which == "tracker" then settings.dockOffsets = nil end
-	-- and the bank and mail window's, with the other window's
-	if which == "craft" then settings.transferPos, settings.transferScale = nil, nil end
 	if all then
 		for _, k in ipairs(r.options.look or {}) do look[k] = DefaultOf(ns.LOOK_DEFAULTS[k]) end
 		for _, k in ipairs(r.options.settings or {}) do settings[k] = DefaultOf(ns.DEFAULT_SETTINGS[k]) end
@@ -3068,6 +3067,7 @@ function ConfigUI.ResetSection(which, all)
 		elseif which == "rebuff" then ns.char.buttonHidden = nil end
 	end
 	if which == "craft" and ns.CraftUI then ns.CraftUI.Place() end
+	if which == "transfer" then ns.TransferUI.Update() end
 	LookChanged()
 	ns.TrackerUI.Refresh()
 	ns.Rebuff.Place()
@@ -3083,11 +3083,11 @@ local function ResetAllMenu(_, root)
 	root:CreateTitle(L["Reset all settings"])
 	local kept = "\n" .. L["Kept: the General section (appearance, minimap button, bank alt, consumables offered), the rebuff key and the raid buffs."]
 	root:CreateButton(L["Appearance and position"], function()
-		W.Confirm(L["Back to the default appearance and position of the tracker, the rebuff button and the Craft or buy window?"] .. kept,
+		W.Confirm(L["Back to the default appearance and position of the tracker, the rebuff button, the Craft or buy and the Bank / Mail windows?"] .. kept,
 			function() ConfigUI.ResetAll(false) end)
 	end)
 	root:CreateButton(L["Everything"], function()
-		W.Confirm(L["Back to the defaults for everything about the tracker, the rebuff button and the Craft or buy window?"] .. kept,
+		W.Confirm(L["Back to the defaults for everything about the tracker, the rebuff button, the Craft or buy and the Bank / Mail windows?"] .. kept,
 			function() ConfigUI.ResetAll(true) end)
 	end)
 end
@@ -3311,7 +3311,7 @@ function ConfigUI.CreateSettingsPage(f)
 
 	o.title = W.Text(page, "GameFontNormalLarge", L["Settings"])
 	o.title:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -28)
-	o.sub = W.Text(page, "GameFontHighlightSmall", L["General, tracker, rebuff button and Craft or buy"])
+	o.sub = W.Text(page, "GameFontHighlightSmall", L["General, tracker, rebuff button, Craft or buy, bank and mail"])
 	o.sub:SetPoint("TOPLEFT", o.title, "BOTTOMLEFT", 0, -3)
 	-- every section at once, as each section's Reset: look and position, or everything
 	o.resetAll = W.Button(page, L["Reset all"], 96, 20)
@@ -3519,6 +3519,20 @@ function ConfigUI.CreateSettingsPage(f)
 		L["Under the tracker, it takes its width and the tracker scrolls to leave it room; dragged, it stays where you put it."])
 	y = s:Done()
 
+	-- the window beside the bank and the mailbox
+	s = Section(content, L["Bank and mail"], y, sw)
+	o.transferLines = W.DropButton(s.panel, DROP_W, function(_, root) ns.TransferUI.LinesMenu(_, root) end)
+	s:Row(L["Lines"], o.transferLines)
+	o.transferScale = W.Slider(s.panel, DROP_W, 0.5, 2, 0.05, function() return ns.TransferUI.GetScale() end,
+		function(v) ns.TransferUI.SetScale(v) end,
+		function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
+	s:Row(L["Scale"], o.transferScale)
+	o.transferReset = s:Reset(ResetMenu("transfer", L["Bank and mail"], L["Size, lines and placement (beside its window)."]))
+	o.transferHelp = s:Help(L["Beside the bank or the mailbox: what a preset lacks to take, what is past its counts to put away."],
+		L["Lines: shown at most, the rest scrolled with the mouse wheel."],
+		L["It opens by itself when there is something to take or too much, or with /prep bank."])
+	y = s:Done()
+
 	content:SetHeight(y - 6) -- no empty space under the last section
 	ConfigUI.CreateDrawer(f, page, o)
 	return page
@@ -3631,6 +3645,8 @@ function ConfigUI.RefreshSettings()
 	-- craft or buy
 	o.craftPlace:SetText(s.craftPos and L["Where I drag it"] or L["Under the tracker"])
 	o.craftScale:Refresh()
+	o.transferLines:SetText(ns.TransferUI.LinesText())
+	o.transferScale:Refresh()
 	-- style
 	local why = ns.Skin.Unavailable()
 	o.style:SetText(ns.Skin.Wanted() and "EllesmereUI" or L["Classic"])

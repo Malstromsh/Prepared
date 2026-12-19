@@ -61,6 +61,7 @@ ns.DEFAULT_SETTINGS = {
 	rebuffPlacement = "tracker", -- "tracker" (follows the tracker) or "free" (dragged by its header)
 	rebuffConfirmWorld = true,   -- outside an instance, the first press of the rebuff button asks
 	flaskAfterMeal = true,       -- the flask once the meal is over (false: with the elixirs, while eating)
+	transferLines = 15,          -- the Bank / Mail window: lines shown at most, the rest scrolled (0: all)
 	hideNoPreset = true,         -- no active preset: no tracker, no rebuff button
 }
 

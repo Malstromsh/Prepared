@@ -42,7 +42,7 @@ function RUN()
 	check(Width(o.rebuffLock.label) <= gap, "Verrouiller la position before its button (" .. Width(o.rebuffLock.label) .. " of " .. gap .. ")")
 	-- a row's name before its control
 	for _, k in ipairs({ "bankAlt", "roles", "placement", "side", "grow", "warn", "prepLines", "lightKey", "scale", "width",
-		"bg", "prepBg", "border", "bindKey", "rebuffPlace", "anchor", "size", "craftPlace", "craftScale" }) do
+		"bg", "prepBg", "border", "bindKey", "rebuffPlace", "anchor", "size", "craftPlace", "craftScale", "transferLines", "transferScale" }) do
 		local c, label = o[k], o[k] and o[k].rowLabel
 		if c and label then
 			check(12 + Width(label) + 4 <= c.points.TOPLEFT[4], k .. ": " .. label.text .. " before its control")
