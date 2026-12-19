@@ -1,45 +1,34 @@
-## 0.6.0-beta.10: manual flasks, a minimap menu and clearer settings
+## 0.6.0-beta.11: bank and mail window
 
-**Manual by default**
-- Flasks and Blasted Lands buffs are now Manual when added: tracked and bought, never used by the rebuff button. Click their tracker line to use them. To remove the mark, click Manual on their line in the preset editor.
-- Your presets: a flask or Blasted Lands buff you had disabled is now enabled and Manual. Those in use do not change. A help bubble lists what changed and how to go back.
+Restart the game after updating: new files were added, /reload is not enough.
 
-**Minimap button**
-- Right-click opens a menu: Tracker, Rebuff button, Light mode (when the active preset has Light consumables), Prepare, Settings, Hide minimap button. It no longer hides everything at once.
-- The icon greys out when the tracker or the rebuff button is hidden, and its tooltip says which.
-- The game's addon menu by the minimap has the same clicks and tooltip.
-- /prep minimap (or /prep mmb) shows or hides the minimap button.
+**Bank and mail window**
+- Open your bank or mailbox: a Prepared window opens beside it when your preset has something to do there. Choose the preset at the top: it is kept for your next visits.
+- Take what's missing: exact counts at the bank, stacks split, bag space checked first. At the mailbox, attachments come whole: the exact count when some make it, else the smallest surplus, told on the button before you click.
+- Store extra / Store all at the bank, soulbound items first. At the mailbox, Attach extra / Attach all fill a mail to your bank alt (without one, you type the recipient); you check, then click Send. More than 12 stacks: the next mail fills after each Send.
+- A click on a line does it for that consumable only.
+- While preparing, your bags are not emptied: no Store all nor Attach all, only what is missing and the extra.
+- Stacks in your bags are regrouped after taking, and before storing or filling a mail: 15 + 10 become 20 + 5.
+- Where the rest is: a line tells which character holds it and what is left to buy. Not preparing yet: a Prepare button starts it.
+- Preparing for another character: at the mailbox, Attach for <name> fills the mail with what it needs (it replaces the tracker's Fill mail button).
+- Bank alt: chosen for each character, in the window's cog or in Settings, General.
+- Lines, scale and placement: in the window's cog. Lines and scale are also in Settings, Bank and mail.
+- Works with the game's windows and with bag and mail addons (Baganator, EllesmereUI, Kerzo Postal Suite). Cash on delivery mail is never taken.
+- A mail returned from your bank alt counts as soon as it is sent back.
+- /prep bank, /prep mail, or the minimap menu open the window while you are at the bank or the mailbox.
 
-**In combat**
-- The tracker now hides in combat by default, docked or floating, for existing players too, and comes back once your buffs are read again. It stays shown while preparing. Settings: Hide in combat.
-- Raid buffs are no longer read in combat (the game does not allow it): if you keep the tracker shown, their section hides during a fight.
+**Tracker**
+- The tracker no longer docks at the mailbox: the Mail window does.
+- The Cache of Mau'ari (for the Jujus) is now taken by the Bank window, no longer by a click in the tracker.
+- While preparing, the tooltip of a line tells when its mail expires, within 3 days.
+- Cog menu: All settings first, shorter labels explained in their tooltips.
 
-**Weapon stones and oils**
-- A hand just done is never done twice: pressing the rebuff button quickly no longer wastes a stone or an oil. During the cast, the button waits.
-- WoWSims import: a sharpening stone and a weightstone are set to Auto, so each weapon gets the right one whatever you hold.
-- The same stone or oil listed twice is merged into one Auto line, counts added (unless their Light, Manual or disabled marks differ).
-- The tracker shows each hand clearly: MH / OH on both lines (on the icon in compact layout), one line per hand once its stone is on, the count in red when it is short for both hands.
-- Preset cost counts one stone per weapon that gets it.
-- The rebuff button's tooltip and small icon count what is really left in your bags: with one stone for two hands, the next stone of the preset shows for the other hand.
+**Costs**
+- In light mode, the preset cost counts only what is marked Light, shown in the light mode's color. The shopping list and the bag room still count everything.
+- Cost tooltip: 12 lines at most, the end of a longer list on one line with its total.
 
-**Costs and bag room**
-- Preset cost counts only the first of the consumables that do not stack (two flasks included).
-- Bag room: the same item on two lines fills its stacks together.
+**Minimap menu**
+- Opens toward the middle of the screen; submenus and arrows follow. Prepare lets you pick a preset, active or not.
 
-**Rebuff order preview**
-- Only the stones and oils that fit the weapons you hold, redrawn when you change weapons.
-- What the button skips while you move turns pale on any preset, not only the active one.
-
-**Preparing**
-- What is left to get shows in full color; complete lines fade with a tick. The background is darker, unless you chose your own.
-- /prep stays above the tracker beside the auction house.
-
-**Wording**
-- Settings, menus and tooltips use the terms of other addons: "Show X", Scale, Appearance, Auto / Never / Always for activation (Never was Off). French: Manuel, Fabriquer ou acheter.
-- /prep help lists one line per command; /prep options opens the window.
-- Craft or buy: the reagent tooltip shows the hammer and coin icons, Craft / Buy, and shorter click hints.
-- Tooltips of the elements at the bottom of a window open just above them.
-- The first help bubbles darken the rest of the screen.
-
-**Fixes**
-- Many consumables (Rough stones, Jujus, low-level food, explosives...) were not offered until a higher level than they require. The level used is now the one required.
+**Window**
+- No description in the /prep title bar anymore (it was always cut).

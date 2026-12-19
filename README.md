@@ -33,7 +33,7 @@ An addon for **World of Warcraft Forever**.
   each consumable you lack and where to find it: your bank, your mailbox, your other characters,
   or to buy. With [Auctionator](https://www.curseforge.com/wow/addons/auctionator), one click makes
   the shopping list with the quantities. **Preparing for another character** (a mule buying for
-  your main): at the mailbox, one click fills the mail; you check it and click Send yourself.
+  your main): at the mailbox, "Attach for <name>" fills the mail; you check it and click Send yourself.
   **Craft or buy:** while preparing, hover a consumable in the tracker to see what its reagents cost against its own price, and
   which is cheaper. Click it at the auction house (or "Craft or buy..." in its menu) for a window:
   how many your reagents make (all your characters, with Syndicator), and for a count of your
@@ -43,6 +43,9 @@ An addon for **World of Warcraft Forever**.
   reagent that is made itself (Blackmouth Oil from Oily Blackmouth) counts at the cheaper of
   buying or making it, until you choose: the hammer crafts it, the coin buys it, at the end of
   its line. What you spend, what you can make and the searches follow.
+- **Bank and mail window.** At the bank or the mailbox, a window beside it takes what a preset is
+  missing and puts away what is past the count to keep: into the bank, or into a mail to your bank
+  alt. It also tells which character holds the rest. The addon never sends a mail: you click Send.
 - **WoWSims setups.** Start a preset from what [WoWSims Forever](https://github.com/wowsims/forever)
   sets up for your spec, or import a WoWSims export.
 - **Stacking rules.** The editor tells what each consumable really adds: elixirs that do not
@@ -62,7 +65,7 @@ in your Forever installation, or open [its page](https://www.curseforge.com/wow/
 3. Restart the game completely (a `/reload` is not enough for a new addon).
 
 Then type `/prep`, or click the minimap button. Its right-click opens a menu: tracker, rebuff button,
-light mode, Prepare, Settings.
+light mode, Prepare, the Bank or Mail window while one is open, Settings.
 
 Optional: [Auctionator](https://www.curseforge.com/wow/addons/auctionator) (shopping lists),
 EllesmereUI (its look for the windows), BugSack + BugGrabber (to report errors).
@@ -73,6 +76,7 @@ EllesmereUI (its look for the windows), BugSack + BugGrabber (to report errors).
 | --- | --- |
 | `/prep` (or `/prep options`) | Opens the window (presets, raid buffs, settings) |
 | `/prep shop` | Starts or stops preparing the selected preset |
+| `/prep bank` (or `/prep mail`) | Opens the Bank or Mail window, at the bank or the mailbox |
 | `/prep force <name>` / `/prep auto` | Forces a preset everywhere / back to automatic |
 | `/prep light` | Turns the active preset's light mode on or off |
 | `/prep hide` / `/prep show` | Hides or shows the tracker and the rebuff button |

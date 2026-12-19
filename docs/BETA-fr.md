@@ -68,10 +68,20 @@ Coche ce que tu as essayé, note ce qui t'a surpris. Pas besoin de tout faire.
 
 **6. Préparer pour un autre perso** (si tu as un reroll)
 - [ ] Menu des presets > « Préparer pour » : choisis un preset d'un autre de tes persos.
-- [ ] À la boîte aux lettres : « Remplir le courrier pour… » remplit le destinataire et les objets.
-      Vérifie, puis clique toi-même sur Envoyer (l'addon n'envoie jamais rien).
+- [ ] À la boîte aux lettres : « Joindre pour… », dans la fenêtre Courrier, remplit le destinataire et
+      les objets. Vérifie, puis clique toi-même sur Envoyer (l'addon n'envoie jamais rien).
 
-**7. Partager**
+**7. La banque et le courrier**
+- [ ] À l'ouverture de la banque ou de la boîte aux lettres, une fenêtre s'affiche à côté s'il y a
+      quelque chose à prendre ou un surplus. Sinon : `/prep bank`. Le preset se choisit en haut.
+- [ ] « Prendre ce qui manque » : le compte exact à la banque. Au courrier, les pièces jointes se
+      prennent en entier : un éventuel surplus est annoncé sur le bouton.
+- [ ] « Déposer le surplus » et « Tout déposer » à la banque, « Joindre le surplus » et « Tout
+      joindre » au courrier. En préparation, « Tout déposer » et « Tout joindre » n'apparaissent pas.
+- [ ] Reroll banque (rouage de la fenêtre, ou Réglages > Général) : le destinataire est rempli.
+- [ ] Avec un addon de sacs ou de courrier : la fenêtre se place bien à côté de la sienne.
+
+**8. Partager**
 - [ ] Le bouton à côté du nom du preset met un lien dans le chat. Un ami avec l'addon clique
       dessus : il reçoit le preset à importer.
 
