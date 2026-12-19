@@ -194,18 +194,20 @@ local ACTIONS = {
 		end },
 }
 
--- Store, Store extra: the same, with their own words.
-local function StoreAction(label, text)
+-- Store, Store soulbound, Store extra: the same, with their own words.
+local function StoreAction(label, text, bound)
 	return { label = label,
-		click = function() ns.Transfer.Store() end,
+		click = function() ns.Transfer.Store(nil, bound) end,
 		tip = function()
-			local _, missing, items = ns.Transfer.PlanStore()
+			local _, missing, items = ns.Transfer.PlanStore(nil, bound)
 			Line(text, { 1, 1, 1 })
 			Items(items)
 			if missing > 0 then Line(L["Not everything fits in the bank: %d more free slot(s) needed."]:format(missing), ORANGE) end
 		end }
 end
 ACTIONS.store = StoreAction(function() return L["Store"] end, L["To the bank, all that your bags hold of the preset:"])
+ACTIONS.storeBound = StoreAction(function() return L["Store soulbound"], L["Soulbound"] end,
+	L["To the bank, the soulbound ones alone: the others can go by mail."], true)
 ACTIONS.storeExtra = StoreAction(function() return L["Store extra"], L["Extra"] end, L["To the bank, what your bags hold past the count to keep:"])
 
 -- Fill mail, putting away or for the surplus: what goes in it, and to whom.
@@ -234,7 +236,11 @@ function TransferUI.Actions()
 	if ns.InCombat() then return out end
 	local function Add(key, shown) if shown then out[#out + 1] = key end end
 	if ns.Presets.PuttingAway() then
-		if ns.Stock.bankOpen then Add("store", #(select(3, ns.Transfer.PlanStore())) > 0)
+		if ns.Stock.bankOpen then
+			-- some soulbound, some not: a button for the first alone too
+			local all, bound = #(select(3, ns.Transfer.PlanStore())), #(select(3, ns.Transfer.PlanStore(nil, true)))
+			Add("store", all > 0)
+			Add("storeBound", bound > 0 and bound < all)
 		elseif ns.Stock.mailOpen then Add("fill", #(ns.MailPrep.PlanAway()) > 0) end
 	elseif ns.Presets.Preparing() then
 		if ns.Stock.bankOpen then

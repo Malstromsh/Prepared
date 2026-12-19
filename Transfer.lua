@@ -708,8 +708,8 @@ end
 -- Putting away: to the bank, and its end.
 -------------------------------------------------------------------------------
 -- The soulbound items first, else in their order: the bank is their only place,
--- the others can go by mail when it is too full for all.
-local function BoundFirst(items)
+-- the others can go by mail when it is too full for all. only: them alone.
+local function BoundFirst(items, only)
 	local first, rest = {}, {}
 	for _, item in ipairs(items) do
 		local bound, ids = ns.Catalog.Tradable(item.id) == false, ItemIds(item.id)
@@ -721,14 +721,15 @@ local function BoundFirst(items)
 		end
 		table.insert(bound and first or rest, item)
 	end
-	for _, item in ipairs(rest) do first[#first + 1] = item end
+	for _, item in ipairs(only and {} or rest) do first[#first + 1] = item end
 	return first
 end
 
 -- What a click on Store or Store extra moves to the bank (Transfer.Leaving).
 -- Returns the moves that fit, how many free slots lack for the rest, the items.
-function Transfer.PlanStore(id)
-	local items = Stock.bankOpen and BoundFirst(Transfer.Leaving(id)) or {}
+-- bound: the soulbound ones alone (Store soulbound).
+function Transfer.PlanStore(id, bound)
+	local items = Stock.bankOpen and BoundFirst(Transfer.Leaving(id), bound) or {}
 	local all, missing = Moves(items, Stock.BagIds(), Stock.BankIds())
 	local moves = {}
 	for _, m in ipairs(all) do if not m.to.lost then moves[#moves + 1] = m end end
@@ -736,13 +737,13 @@ function Transfer.PlanStore(id)
 end
 
 -- From the player's click. Not all of it fits: asks first.
-function Transfer.Store(id)
+function Transfer.Store(id, bound)
 	if not Ready() then return end
-	local moves, missing, items = Transfer.PlanStore(id)
+	local moves, missing, items = Transfer.PlanStore(id, bound)
 	-- as things are then: the bank may be closed. Regrouped, then stored.
 	local function Go()
 		if not (Stock.bankOpen and Ready()) then return end
-		Restack(items, BankOpen, function() Run((Transfer.PlanStore(id)), BankOpen) end)
+		Restack(items, BankOpen, function() Run((Transfer.PlanStore(id, bound)), BankOpen) end)
 	end
 	if missing == 0 then return Go() end
 	if #moves == 0 then return ns.Print(L["The bank is full: %d more free slot(s) needed."], missing) end

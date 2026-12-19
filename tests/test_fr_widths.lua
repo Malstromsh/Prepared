@@ -95,10 +95,12 @@ function RUN()
 	eq(t.width, alone, "the tracker not widened by them")
 	ns.Look().width = 150; ns.TrackerUI.ApplyLook()
 	eq(Row(17, "takeMail"), "Courrier (+17)", "a narrow tracker: short")
+	eq(Row(0, "store", "storeBound"), "Déposer + Liés", "Store soulbound too")
 	ns.Look().width = 214; ns.TrackerUI.ApplyLook()
 	eq(Row(0, "storeExtra"), "Déposer le surplus", "the surplus to the bank")
 	eq(Row(0, "takeBank", "storeExtra"), "Prendre + Surplus", "both: short")
 	eq(Row(17, "takeMail", "fillExtra"), "Courrier (+17) + Surplus", "at the mailbox: short")
+	eq(Row(0, "store", "storeBound"), "Déposer + Déposer les objets liés", "putting away: whole")
 	eq(t.width, alone, "still not widened")
 	ns.Transfer.PlanMail, TUI.Actions = plan, actions
 

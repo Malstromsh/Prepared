@@ -71,6 +71,7 @@ reference addons' locales and the game's GlobalStrings).
 | after a raid | Put away, putting away | Ranger, rangement |
 | take out of the bank, the mail | Take from bank, Take from mail | Prendre à la banque, Prendre au courrier |
 | put in the bank | Store | Déposer |
+| only what cannot be mailed | Store soulbound (short: Soulbound) | Déposer les objets liés (Liés) |
 | past the count to keep | extra (+15 extra), Store extra | en trop (+15 en trop), Déposer le surplus |
 | fill a mail (both modes) | Fill mail | Remplir le courrier |
 | the default recipient of Fill mail, by character | bank alt | reroll banque |

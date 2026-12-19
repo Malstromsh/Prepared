@@ -85,6 +85,16 @@ function RUN()
 		eq(WOW.Have(MONGOOSE) .. "/" .. WOW.Have(TITANS), "5/0", "the soulbound one stored, by its " .. how)
 		ns.Catalog.Tradable = known
 	end
+	-- the soulbound ones alone: a button of their own, with others beside them
+	local C = t.moveBtns[2]
+	Reset(); S[0] = { { MONGOOSE, 5 }, { TITANS, 2, bound = true } }; Away()
+	check(B.text == "Store" and C:IsShown() and C.action == "storeBound", "Store, and Store soulbound")
+	check(Tip(C):find("Titans") and not Tip(C):find("Mongoose"), "what it stores")
+	C:Click(); WOW.Advance(5)
+	eq(WOW.Have(MONGOOSE) .. "/" .. WOW.Have(TITANS), "5/0", "they alone")
+	check(P.PuttingAway() == p and B:IsShown() and not C:IsShown(), "the rest still to put away, with Store")
+	Reset(); S[0] = { { TITANS, 2, bound = true } }; Away()
+	check(B:IsShown() and not C:IsShown(), "all soulbound: Store does it")
 	WOW.Bank(false)
 
 	-- the mailbox, no bank alt: the items, the name left to the player
