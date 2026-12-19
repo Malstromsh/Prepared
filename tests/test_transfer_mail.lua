@@ -11,7 +11,7 @@ end
 function RUN()
 	login()
 	local ns = ShConsums
-	local function Choice() return (ns.Transfer.ModeChoice()) end
+	local function Choice() return { p = ns.Presets.Preparing(), forKey = ns.Presets.PreparingFor() } end
 	local P, T, S = ns.Presets, ns.Transfer, WOW.slots
 	local p = P.New("Raid")
 	P.AddItem(p, MONGOOSE).want = 20
@@ -25,11 +25,16 @@ function RUN()
 		WOW.Mail(true)
 	end
 	local function Take(id) T.TakeFromMail(Choice(), id); WOW.Advance(20) end
+	local U = ns.TransferUI
 	local function Line(id) for i, r in ipairs(ns.TrackerUI.rows) do if r:IsShown() and r.data and r.data.id == id then return r, i end end end
+	local function Mine(id) for _, r in ipairs(U.frame.rows) do if r:IsShown() and r.data and r.data.id == id then return r end end end
+	-- a line of the Mail window: its tooltip
 	local function Lines(id)
-		ns.TrackerUI.Refresh()
-		local out = {}
-		for _, l in ipairs(ns.TransferUI.RowLines(Line(id).data)) do out[#out + 1] = l[1] end
+		WOW.Advance(0.1)
+		local out, add = {}, GameTooltip.AddLine
+		GameTooltip.AddLine = function(_, l) out[#out + 1] = l end
+		Mine(id).scripts.OnEnter(Mine(id)); Mine(id).scripts.OnLeave(Mine(id))
+		GameTooltip.AddLine = add
 		return table.concat(out, " / ")
 	end
 	local function Where(id) ns.TrackerUI.Refresh(); return Line(id).sub.text end
@@ -44,7 +49,7 @@ function RUN()
 	Take(); eq(WOW.taken, 3, "nothing more to take")
 
 	-- too many in one: the line and the button say it, each takes it
-	local B = ShConsumsTracker.moveBtns[1]
+	local B = U.frame.take
 	S[0][1] = { MONGOOSE, 15 }
 	Inbox({ { MONGOOSE, 20 } }); S[0][1] = { MONGOOSE, 15 }; WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
 	check(Where(MONGOOSE):find("20 mail, +15 extra", 1, true), "the line: " .. Where(MONGOOSE))
@@ -55,11 +60,9 @@ function RUN()
 	B.scripts.OnEnter(B); B.scripts.OnLeave(B)
 	GameTooltip.AddLine, GameTooltip.SetText = add, title
 	tip = table.concat(tip, " / ")
-	check(tip:find("^Take from mail %(%+15 extra%)") and tip:find("20 .*Mongoose") and tip:find("+15 extra: Elixir", 1, true), "its tooltip: the attachments: " .. tip)
-	eq(Lines(MONGOOSE), "Click: take 20 from mail", "the click told")
-	local _, i = Line(MONGOOSE)
-	ns.RowClicks.PreClick({ index = i, SetAttribute = function() end }, "LeftButton", true)
-	ns.RowClicks.PreClick({ index = i, SetAttribute = function() end }, "LeftButton", false)
+	check(tip:find("^Take what's missing %(%+15%)") and tip:find("20 .*Mongoose") and tip:find("+15 extra: Elixir", 1, true), "its tooltip: the attachments: " .. tip)
+	check(Lines(MONGOOSE):find("Click: take 20 from mail", 1, true) and Lines(MONGOOSE):find("+15 extra: the attachments", 1, true), "the click told")
+	Mine(MONGOOSE):Click()
 	WOW.Advance(2)
 	eq(WOW.Have(MONGOOSE), 35, "its click takes it")
 	-- the button alone too, with what makes its count
@@ -76,15 +79,16 @@ function RUN()
 	-- an exact count: nothing about a surplus
 	Inbox({ { MONGOOSE, 20 } })
 	check(Where(MONGOOSE):find("20 mail", 1, true) and not Where(MONGOOSE):find("extra", 1, true), "no surplus")
-	eq(B:GetText(), "Take from mail", "the button neither")
+	eq(B:GetText(), "Take what's missing", "the button neither")
 	WOW.Mail(false)
-	check(Where(MONGOOSE):find("20 mail", 1, true) and Lines(MONGOOSE) == "", "the mailbox closed: no click")
+	check(Where(MONGOOSE):find("20 mail", 1, true) and not U.frame:IsVisible(), "the mailbox closed: no window")
 
 	-- cash on delivery: never
 	Inbox({ { MONGOOSE, 20 }, cod = 500 })
 	Take(); Take(MONGOOSE)
 	eq(WOW.taken, 0, "cash on delivery: not taken")
-	check(Lines(MONGOOSE):find("Cash on delivery", 1, true) and not B:IsShown(), "said, no button")
+	ns.TransferUI.Open(); WOW.Advance(0.1)
+	check(Lines(MONGOOSE):find("Cash on delivery", 1, true) and not B:IsEnabled(), "said, greyed")
 
 	-- no bag room: nothing
 	Inbox({ { MONGOOSE, 20 } }, { { TITANS, 2 } })
@@ -117,9 +121,12 @@ function RUN()
 	check(Lines(TITANS):find("expires in 2 day", 1, true), "under 3 days: " .. Lines(TITANS))
 	check(not Lines(MONGOOSE):find("expires", 1, true), "more: nothing")
 	WOW.Mail(false)
-	check(Lines(TITANS):find("expires in 2 day", 1, true), "remembered")
+	-- the tracker's line: remembered
+	local function Expiry(id) local l = U.ExpiryLines(Line(id).data)[1]; return l and l[1] or "" end
+	ns.TrackerUI.Refresh()
+	check(Expiry(TITANS):find("expires in 2 day", 1, true) and Expiry(MONGOOSE) == "", "remembered, on the tracker's line")
 	WOW.Advance(2 * 86400)
-	check(Lines(TITANS):find("less than a day", 1, true), "as time goes")
+	check(Expiry(TITANS):find("less than a day", 1, true), "as time goes")
 
 	-- preparing for another character: from this one's mailbox for it
 	ns.db.chars["Mule-Bite"] = { faction = ns.char.faction, realm = "Bite", name = "Mule", class = "DRUID", classID = 11,

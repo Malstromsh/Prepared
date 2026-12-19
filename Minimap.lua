@@ -65,10 +65,10 @@ local function NotInCombat(entry, label)
 end
 
 -- The right-click's menu: the tracker and the rebuff button each on its own
--- (the Settings tab's boxes), the active preset's light mode, Prepare and Put away.
+-- (the Settings tab's boxes), the active preset's light mode, Prepare, the Bank or Mail window.
 function Minimap.Menu(_, root)
 	local P = ns.Presets
-	local p, _, mode = P.Active(), P.Mode()
+	local p = P.Active()
 	root:CreateTitle(ns.DISPLAY_NAME .. " " .. ns.VERSION)
 	root:CreateCheckbox(L["Tracker"], function() return not ns.TrackerHidden() end,
 		function() ns.SetHidden(not ns.TrackerHidden(), nil) end)
@@ -80,12 +80,10 @@ function Minimap.Menu(_, root)
 			if not ns.InCombat() and P.HasLight(p) then P.ToggleLight(p) end
 		end), L["Light mode"])
 	end
-	-- the two modes: each on any preset, none active in town
-	local any = #P.Mine() > 0
-	if mode == "prepare" then root:CreateButton(L["Stop preparing"], function() P.SetPreparing(nil) end)
-	elseif any then ns.ConfigUI.PrepareMenu(root) end
-	if mode == "away" then root:CreateButton(L["Stop putting away"], function() P.SetPuttingAway(nil) end)
-	elseif any then ns.ConfigUI.PutAwayMenu(root) end
+	-- any preset: none is active in town after a raid
+	if P.Preparing() then root:CreateButton(L["Stop preparing"], function() P.SetPreparing(nil) end)
+	elseif #P.Mine() > 0 then ns.ConfigUI.PrepareMenu(root) end
+	-- at the open bank or mailbox: its window
 	local kind = ns.TransferUI.Kind()
 	if kind then root:CreateButton(kind == "bank" and L["Bank window"] or L["Mail window"], function() ns.TransferUI.Open() end) end
 	root:CreateDivider()

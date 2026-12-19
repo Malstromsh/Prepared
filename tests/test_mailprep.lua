@@ -66,20 +66,20 @@ function RUN()
 
 	ns.settings.placement = "float"; ns.TrackerUI.Place()
 	local t = ShConsumsTracker
-	local b = t.mailBtn
 
 	-- not preparing for anyone: no button, the tracker where it is
 	MailFrame:Show()
 	WOW.Fire("MAIL_SHOW")
 	WOW.Advance(0.5)
-	check(not b:IsShown() and t.point[2] ~= MailFrame, "no button nor docking without a preparation")
+	check(t.point[2] ~= MailFrame, "no docking without a preparation")
 
-	-- preparing for Garrosh: beside the mailbox, the button at the foot
+	-- preparing for Garrosh: beside the mailbox, the Mail window under it
 	P.SetPreparing(900, "Garrosh-Bite")
 	WOW.Advance(0.5)
 	ns.TrackerUI.Refresh()
 	check(t.point[1] == "TOPLEFT" and t.point[2] == MailFrame, "the tracker beside the mailbox")
-	check(b:IsShown() and b.text == "Fill mail" and t.sub.text:find("Garrosh"), "the footer button, the name under the title: " .. tostring(b.text))
+	local b = ns.TransferUI.frame.extra
+	check(b:IsVisible() and b.text == "Fill mail to Garrosh" and t.sub.text:find("Garrosh"), "its button, the name under the tracker's title: " .. tostring(b.text))
 	-- dragged elsewhere beside the mailbox (another addon's panel there):
 	-- kept, relative to it, the next time
 	function MailFrame:GetRight() return 400 end
@@ -148,6 +148,6 @@ function RUN()
 	MailFrame:Hide()
 	WOW.Advance(0.1)
 	check(t.point[2] ~= MailFrame, "its place again at once")
-	WOW.Fire("MAIL_CLOSED")
-	check(not b:IsShown(), "closed: no button")
+	WOW.Fire("MAIL_CLOSED"); WOW.Advance(0.1)
+	check(not b:IsVisible(), "closed: no button")
 end

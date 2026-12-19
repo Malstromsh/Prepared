@@ -66,57 +66,24 @@ function RUN()
 	ns.ConfigUI.HighlightRows()
 	eq(line.name.points.RIGHT[4], -120 - light:GetWidth() - 4 - hand:GetWidth() - 6, "the name stops before both")
 
-	-- the tracker's bank and mail buttons: on their row at the default width,
-	-- which they do not widen; short when the whole text does not fit
-	local t, TUI = ShConsumsTracker, ns.TransferUI
-	ns.settings.placement = "float"; ns.TrackerUI.Place()
-	t.prepBtn.GetWidth = function() return 130 end
-	ns.Presets.SetPreparing(p.id)
-	local plan, actions = ns.Transfer.PlanMail, TUI.Actions
-	local function Row(extra, ...)
-		local keys = { ... }
-		TUI.Actions = function() return keys end
-		ns.Transfer.PlanMail = function() return {}, 0, {}, extra end
-		ns.TrackerUI.Refresh()
-		local w, texts = -6, {}
-		for i in ipairs(keys) do
-			local b = t.moveBtns[i]
-			check(b:IsShown() and Width(b) + 20 <= b:GetWidth(), "shown, its text inside: " .. b.text)
-			w, texts[i] = w + 6 + b:GetWidth(), b.text
+	-- the Bank / Mail window, at its narrowest: each button as wide as its place,
+	-- the titles of its columns inside them
+	local U = ns.TransferUI
+	p.name = "Raid"; ns.Presets.Force(p.id)
+	p.items[1].want = 1
+	local alone = 300 - 20 -- its least width, without its margins
+	for _, event in ipairs({ "BANKFRAME_OPENED", "MAIL_SHOW" }) do
+		WOW.bankOpen = event == "BANKFRAME_OPENED"
+		WOW.Fire(event); WOW.Advance(1); U.Open(); WOW.Advance(0.1)
+		local w = U.frame
+		check(w:IsShown(), event)
+		check(Width(w.take) + 5 * CHAR + 20 <= alone, w.take.text .. " (+17)")
+		for _, b in ipairs({ w.extra, w.all }) do
+			check(Width(b) + 20 <= math.floor((alone - 6) / 2), b.text .. ": half the width")
 		end
-		check(w <= t.width - 20, table.concat(texts, " + ") .. " on one row: " .. w .. " of " .. (t.width - 20))
-		return table.concat(texts, " + ")
+		for key, width in pairs({ bags = 52, here = 58, extra = 50 }) do
+			check(Width(w.heads[key]) <= width, w.heads[key].text .. ": its column")
+		end
+		WOW.bankOpen = false; WOW.Fire("BANKFRAME_CLOSED"); WOW.Fire("MAIL_CLOSED"); WOW.Advance(0.1)
 	end
-	TUI.Actions = function() return {} end; ns.TrackerUI.Refresh()
-	local alone = t.width
-	eq(Row(0, "takeMail"), "Prendre au courrier", "the whole text when it fits")
-	eq(Row(17, "takeMail"), "Prendre au courrier (+17 en trop)", "a surplus: whole, the lines are wide enough")
-	eq(Row(0, "takeBank"), "Prendre à la banque", "the bank's")
-	eq(t.width, alone, "the tracker not widened by them")
-	ns.Look().width = 150; ns.TrackerUI.ApplyLook()
-	eq(Row(17, "takeMail"), "Courrier (+17)", "a narrow tracker: short")
-	eq(Row(0, "store", "storeBound"), "Déposer + Liés", "Store soulbound too")
-	ns.Look().width = 214; ns.TrackerUI.ApplyLook()
-	eq(Row(0, "storeExtra"), "Déposer le surplus", "the surplus to the bank")
-	eq(Row(0, "takeBank", "storeExtra"), "Prendre + Surplus", "both: short")
-	eq(Row(17, "takeMail", "fillExtra"), "Courrier (+17) + Surplus", "at the mailbox: short")
-	eq(Row(0, "store", "storeBound"), "Déposer + Déposer les objets liés", "putting away: whole")
-	eq(t.width, alone, "still not widened")
-	ns.Transfer.PlanMail, TUI.Actions = plan, actions
-
-	-- the editor's footer: its one button stops putting away, the texts before it
-	ns.Presets.SetPreparing(nil); ns.Presets.SetPuttingAway(p.id)
-	ns.ConfigUI.Refresh()
-	local e = ShConsumsConfig
-	-- the purse as drawn, 14 wide, not its texture code's length
-	local purse = "|TInterface\\GossipFrame\\VendorGossipIcon:14:14:0:0|t "
-	local function ButtonWidth(text) return math.max(132, #(text:gsub("[\128-\191]", "")) * CHAR + 18 + 20) end
-	eq(e.shopOpen.text, purse .. "Arrêter le rangement", "its text")
-	check(ButtonWidth("Arrêter le rangement") <= ButtonWidth("Arrêter la préparation"), "no wider than Stop preparing")
-	e.shopOpen.GetWidth = function() return ButtonWidth("Arrêter le rangement") end
-	e.footer.GetWidth = function() return 520 end
-	e.cost.text.GetStringWidth, e.bags.text.GetStringWidth = function() return 200 end, function() return 70 end
-	ns.ConfigUI.FitFooter(e)
-	local used = 10 + 200 + e.bags.points.LEFT[4] + 70 + 10 + ButtonWidth("Arrêter le rangement") + 24
-	check(used <= 520, "the costs and the bags before it: " .. used)
 end

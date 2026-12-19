@@ -45,18 +45,6 @@ local function CreateRow(parent, i)
 	row.open:SetAllPoints(row)
 	row.open:SetColorTexture(PREP_RGB[1], PREP_RGB[2], PREP_RGB[3], 0.22)
 	row.open:Hide()
-	-- the Cache of Mau'ari in the open bank: a click takes it, in the
-	-- tooltips' "Click:" green
-	row.take = row:CreateTexture(nil, "BACKGROUND")
-	row.take:SetAllPoints(row)
-	row.take:SetColorTexture(0.4, 0.87, 0.4, 0.28)
-	row.take:Hide()
-	row.takeBar = row:CreateTexture(nil, "BORDER")
-	row.takeBar:SetPoint("TOPRIGHT", row, "TOPLEFT", -1, 0)
-	row.takeBar:SetPoint("BOTTOMRIGHT", row, "BOTTOMLEFT", -1, 0)
-	row.takeBar:SetWidth(2)
-	row.takeBar:SetColorTexture(0.4, 0.87, 0.4, 1)
-	row.takeBar:Hide()
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	row.hand = row:CreateTexture(nil, "OVERLAY")
@@ -115,12 +103,6 @@ local function CreateRow(parent, i)
 		if self.data.others then return TrackerUI.OthersTooltip(self, self.data) end
 		-- a line being prepared: the item, the counts (where from is on the line)
 		if self.data.cache then return TrackerUI.CacheTooltip(self, self.data) end
-		if self.data.away then
-			local d = self.data
-			local lines = { { L["In bags: %d"]:format(d.bags), 0.7, 0.7, 0.7 } }
-			for _, h in ipairs(d.how) do lines[#lines + 1] = { h[1], 1, 0.6, 0.2 } end
-			return W.ItemTooltip(self, d.id, lines, TrackerUI.PastTracker(self))
-		end
 		if self.data.prep then
 			local d = self.data
 			local lines = { { string.format(L["In bags: %d (keep %d)"], d.bags, d.want), 0.7, 0.7, 0.7 } }
@@ -129,7 +111,7 @@ local function CreateRow(parent, i)
 				lines[#lines + 1] = { ns.CraftUI.Has(d.id) and not ns.Auction.Buying(d.id) and L["Click: Craft or buy, and search at the auction house"]
 					or L["Click: search it at the auction house"], 0.4, 0.87, 0.4 }
 			end
-			for _, l in ipairs(ns.TransferUI.RowLines(d)) do lines[#lines + 1] = l end
+			for _, l in ipairs(ns.TransferUI.ExpiryLines(d)) do lines[#lines + 1] = l end
 			for _, l in ipairs(ns.Auction.CraftLines(d.id)) do lines[#lines + 1] = l end
 			return W.ItemTooltip(self, d.id, lines, TrackerUI.PastTracker(self))
 		end
@@ -307,11 +289,6 @@ local function BuildFrame(f)
 	if f.prepBtn.SetNormalFontObject then f.prepBtn:SetNormalFontObject("GameFontNormalSmall") end
 	if f.prepBtn.SetHighlightFontObject then f.prepBtn:SetHighlightFontObject("GameFontHighlightSmall") end
 	f.prepBtn:Hide()
-	-- beside it, the bank or the mailbox open and no mode on: Put away
-	f.awayBtn = W.Button(f.footer, L["Put away"], 70, 20)
-	if f.awayBtn.SetNormalFontObject then f.awayBtn:SetNormalFontObject("GameFontNormalSmall") end
-	if f.awayBtn.SetHighlightFontObject then f.awayBtn:SetHighlightFontObject("GameFontHighlightSmall") end
-	f.awayBtn:Hide()
 	-- preparing, with Auctionator and something to buy: the shopping list
 	-- as a button at the bottom right
 	f.listBtn = W.Button(f.footer, L["Auctionator list"], 80, 18)
@@ -319,14 +296,6 @@ local function BuildFrame(f)
 	if f.listBtn.SetHighlightFontObject then f.listBtn:SetHighlightFontObject("GameFontHighlightSmall") end
 	f.listBtn:SetPoint("RIGHT", f.footer, "RIGHT", 0, 0)
 	f.listBtn:Hide()
-	-- preparing for another character, at the mailbox: the mail to it
-	f.mailBtn = W.Button(f.footer, L["Fill mail"], 80, 18)
-	if f.mailBtn.SetNormalFontObject then f.mailBtn:SetNormalFontObject("GameFontNormalSmall") end
-	if f.mailBtn.SetHighlightFontObject then f.mailBtn:SetHighlightFontObject("GameFontHighlightSmall") end
-	f.mailBtn:SetPoint("RIGHT", f.footer, "RIGHT", 0, 0)
-	f.mailBtn:Hide()
-	-- at the bank or the mailbox: what moves (two at most)
-	f.moveBtns = { ns.TransferUI.CreateButton(f.footer), ns.TransferUI.CreateButton(f.footer) }
 end
 
 function TrackerUI.Create()
@@ -362,7 +331,7 @@ function TrackerUI.Create()
 		if not action then return end
 		W.TooltipAbove(self)
 		if action == "stop" then
-			GameTooltip:SetText(ns.Presets.PuttingAway() and L["Click: stop putting away"] or L["Click: stop preparing"])
+			GameTooltip:SetText(L["Click: stop preparing"])
 		else
 			GameTooltip:SetText(L["Click: prepare %s"]:format(p and p.name or ""))
 			if TrackerUI.footerTip then GameTooltip:AddLine(TrackerUI.footerTip, 1, 0.6, 0.2, true) end
@@ -371,18 +340,6 @@ function TrackerUI.Create()
 		GameTooltip:Show()
 	end)
 	f.prepBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	f.awayBtn:SetScript("OnClick", function(self)
-		GameTooltip:Hide()
-		W.OpenMenu(self, function(_, root) ns.ConfigUI.PutAwayMenu(root, true) end)
-	end)
-	f.awayBtn:SetScript("OnEnter", function(self)
-		W.TooltipAbove(self)
-		GameTooltip:SetText(L["Put away"])
-		GameTooltip:AddLine(ns.TransferUI.AWAY_TEXT, 1, 1, 1, true)
-		GameTooltip:AddLine(L["Click: choose the preset"], 0.4, 0.87, 0.4)
-		GameTooltip:Show()
-	end)
-	f.awayBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.listBtn:SetScript("OnClick", function()
 		local p = ns.Presets.Preparing()
 		if p and ns.Auction.Available() then ns.Auction.ShoppingList(p, ns.Presets.PreparingFor()) end
@@ -394,10 +351,6 @@ function TrackerUI.Create()
 		GameTooltip:Show()
 	end)
 	f.listBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	f.mailBtn:SetScript("OnClick", function() ns.MailPrep.Fill((ns.Transfer.ModeChoice())) end)
-	f.mailBtn:SetScript("OnEnter", function(self) ns.MailPrep.Tooltip(self) end)
-	f.mailBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
 
 	-- dragging (floating placement only)
 	f:SetMovable(true)
@@ -507,7 +460,7 @@ function TrackerUI.TitleButton(f)
 	hit:SetScript("OnClick", function(self)
 		if self.dragged then self.dragged = nil; return end
 		-- the preset it shows: the one prepared, else the active one
-		local p = ns.Presets.Mode() or ns.Presets.Active()
+		local p = ns.Presets.Preparing() or ns.Presets.Active()
 		ns.ConfigUI.OpenPresets(p and p.id)
 	end)
 	-- seen as a link at rest: an arrow after the name; on hover, the band lit
@@ -618,29 +571,26 @@ function TrackerUI.SavePosition()
 	f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
 end
 
--- Preparing at the auction house, the bank or the mailbox: the tracker beside its
+-- Preparing at the auction house or the mailbox: the tracker beside its
 -- window (the shopping list next to the shop), back to its own place when
 -- the window closes or preparing stops.
 function TrackerUI.Dock()
-	local _, mode = ns.Presets.Mode()
-	-- no mode, but Put away to offer and the character sheet closed: beside the
-	-- window too (floating, the tracker stays at its place)
-	if not mode and not (TrackerUI.footerAway and ns.settings.placement == "sheet") then return nil end
-	if TrackerUI.auctionOpen and mode == "prepare" then
+	if not ns.Presets.Preparing() then return nil end
+	if TrackerUI.auctionOpen then
 		-- AuctionHouseFrame (newer clients) or AuctionFrame, whichever exists
 		if AuctionHouseFrame and AuctionHouseFrame:IsShown() then return AuctionHouseFrame end
 		if AuctionFrame and AuctionFrame:IsShown() then return AuctionFrame end
 	end
-	-- the bank or the mailbox in sight: the game's or another addon's (a mail
-	-- being read: beside that one)
-	return ns.TransferUI.Window("bank") or ns.TransferUI.Window("mail")
+	-- the mailbox in sight: the game's or another addon's (a mail being read:
+	-- beside that one)
+	return ns.TransferUI.Window("mail")
 end
 TrackerUI.AuctionDock = TrackerUI.Dock
 
--- "auction", "bank" or "mail": the place kept beside each kind of window.
+-- "auction" or "mail": the place kept beside each kind of window.
 function TrackerUI.DockKind(dock)
 	if dock and (dock == AuctionFrame or dock == AuctionHouseFrame) then return "auction" end
-	return ns.Stock.bankOpen and "bank" or "mail"
+	return "mail"
 end
 
 -- Dragged while beside a window: its place from that window's top right
@@ -661,8 +611,8 @@ end
 
 -- The layer of the tracker and of the Craft or buy window. Preparing at the
 -- auction house: at least its window's, over the other addons' bars and frames,
--- under the menus and the tooltips. Beside the bank or the mailbox: its window's
--- (SyncLevel); floating while one is open: above it. Else their usual one.
+-- under the menus and the tooltips. Beside the mailbox: its window's
+-- (SyncLevel). Else their usual one.
 -- Never changed in combat (after it, then). The strata only, never SetToplevel: a
 -- raised tracker may reach the highest level there is, where its buttons and
 -- the lines' (RowClicks, 10 levels over it) no longer fit above it.
@@ -687,11 +637,7 @@ local function SyncConfig(layer)
 	ns.Tips.SyncStrata(f, panels)
 end
 
--- Beside the bank or the mailbox, the tracker is a child of its window: the game
--- brings both to the front at a click on either, and the bags over both. (Which
--- window is in front does not show in GetFrameLevel: it cannot be followed.)
--- Among what the window holds, it is the highest.
--- The window the tracker is in, or nil.
+-- The window the tracker is in, beside the mailbox (its child: W.SyncOver), or nil.
 function TrackerUI.InWindow()
 	local dock = TrackerUI.docked
 	if dock and TrackerUI.DockKind(dock) ~= "auction" then return dock end
@@ -708,32 +654,15 @@ function TrackerUI.SyncStrata()
 	local dock, high = TrackerUI.docked, nil
 	local usual = (dock and dock:GetFrameStrata())
 		or (ns.settings.placement == "sheet" and CharacterFrame and CharacterFrame:GetFrameStrata()) or "MEDIUM"
-	-- beside the bank or the mailbox in a mode, or dragged over it
-	local storage = (ns.Stock.bankOpen or ns.Stock.mailOpen) and (dock ~= nil or ns.settings.placement == "float")
 	if TrackerUI.auctionOpen and ns.Presets.Preparing() then
 		local over = dock == nil or usual == "BACKGROUND" or usual == "LOW" or usual == "MEDIUM" or usual == "HIGH"
 		high = over and "HIGH" or "DIALOG"
-	elseif storage and not dock then
-		-- floating, a layer above the bank's or the mailbox's window: a click
-		-- raises that window, the tracker dragged there would stay under it
-		local window = ns.TransferUI.Window("bank") or ns.TransferUI.Window("mail")
-		usual = window and window:GetFrameStrata() or usual
-		high = (usual == "BACKGROUND" or usual == "LOW" or usual == "MEDIUM") and "HIGH" or "DIALOG"
 	end
 	SetLayer(f, high or usual)
 	TrackerUI.SyncLevel()
 	local craft = ns.CraftUI and ns.CraftUI.frame
 	if craft then SetLayer(craft, high or "MEDIUM") end
-	SyncConfig((dock or storage) and f:IsShown() and (high or usual) or nil)
-end
-
--- Beside the game's bank (not another addon's) at its default place: past the tabs, which may come a little
--- after the window (Redraw places it again then).
-local function DockShift()
-	local window = TrackerUI.InWindow()
-	if not window or window ~= rawget(_G, "BankFrame") or (ns.settings.dockOffsets or {}).bank then return 0 end
-	local ok, width = pcall(ns.TransferUI.BankTabsWidth, window)
-	return ok and width or 0
+	SyncConfig(dock and f:IsShown() and (high or usual) or nil)
 end
 
 function TrackerUI.Place()
@@ -749,9 +678,7 @@ function TrackerUI.Place()
 		-- where it was dragged last beside this kind of window, else on its right
 		local off = (ns.settings.dockOffsets or {})[TrackerUI.DockKind(dock)]
 		f:SetScale(Scale()) -- the offsets are in its own units
-		TrackerUI.shift = DockShift()
-		local shift = TrackerUI.shift / (tonumber(f:GetEffectiveScale()) or 1)
-		f:SetPoint("TOPLEFT", dock, "TOPRIGHT", off and off[1] or 4 + shift, off and off[2] or 0)
+		f:SetPoint("TOPLEFT", dock, "TOPRIGHT", off and off[1] or 4, off and off[2] or 0)
 		TrackerUI.UpdateShown()
 	elseif ns.settings.placement == "sheet" and CharacterFrame then
 		f:SetParent(CharacterFrame)
@@ -790,12 +717,11 @@ function TrackerUI.UpdateShown(p)
 	local f = TrackerUI.frame
 	if not f then return false end
 	-- preparing: its preset, even without an active one (a bank character)
-	if p == nil then p = ns.Presets.Mode() or ns.Presets.Active() end
+	if p == nil then p = ns.Presets.Preparing() or ns.Presets.Active() end
 	local want = true
 	local settingsOpen = ns.ConfigUI.SettingsOpen()
-	local needed = settingsOpen or TrackerUI.footerAway -- or Put away would have no place
-	if ns.settings.hideNoPreset and not p and not TrackerUI.raidOnly and not needed then want = false end
-	if TrackerUI.allUp and not needed then want = false end
+	if ns.settings.hideNoPreset and not p and not TrackerUI.raidOnly and not settingsOpen then want = false end
+	if TrackerUI.allUp and not settingsOpen then want = false end
 	if ns.TrackerHidden() then want = false end -- hidden on this character
 	if TrackerUI.HiddenForFight() then want = false end
 	if want ~= (f:IsShown() and true or false) then
@@ -874,7 +800,7 @@ function TrackerUI.PaintLike(f)
 		return
 	end
 	local look = ns.Look()
-	f:SetBackdropColor(unpack(Background(look, ns.Presets.Mode() ~= nil)))
+	f:SetBackdropColor(unpack(Background(look, ns.Presets.Preparing() ~= nil)))
 	local b = look.border
 	f:SetBackdropBorderColor(b[1], b[2], b[3], look.borderShown and b[4] or 0)
 end
@@ -883,7 +809,7 @@ function TrackerUI.ApplyLook()
 	local f = TrackerUI.frame
 	if not f then return end
 	local look = ns.Look()
-	ApplyFrameLook(f, look, ns.Presets.Mode() ~= nil)
+	ApplyFrameLook(f, look, ns.Presets.Preparing() ~= nil)
 	f:SetScale(Scale())
 	W.FitBorders()
 	TrackerUI.Refresh()
@@ -1023,7 +949,6 @@ local function PrepDone(d) return d.prep and d.need <= 0 end
 
 -- hideCounts: in a fight, no counts (not preparing's, the shopping list).
 local function RowRight(d, now, hideCounts)
-	if d.away then return "x" .. d.bags end -- putting away: what is left here
 	if PrepDone(d) then return TICK_TEXT .. W.Color(GREY, d.bags .. "/" .. d.want) end
 	if d.prep then return W.Color(TrackerUI.PrepCountColor(d), d.bags .. "/" .. d.want) end
 	if hideCounts and COUNT_STATES[d.state] then return "" end
@@ -1278,55 +1203,11 @@ local function DrawScrollBar(f, info)
 end
 
 -- Preparing: the summary's line, over the whole width; under it Stop
--- preparing and, at the bottom right, the list or the mail. The tracker is
+-- preparing and, at the bottom right, the list. The tracker is
 -- widened to hold them (DrawPreparing).
 local SUMMARY_H, BUTTON_GAP = 16, 6
--- The buttons at the bottom right: the list or the mail, beside Stop preparing;
--- then those of the open bank or mailbox (TransferUI), beside them when they
--- fit, else on a second row. Each with its width, what it has beside it on its
--- right (Fill mail's cog: btn.beside) and the gap before it.
-local function ButtonsWidth(btns)
-	local w = 0
-	for _, btn in ipairs(btns) do w = w + BUTTON_GAP + (tonumber(btn:GetWidth()) or 80) + (btn.beside or 0) end
-	return math.ceil(w)
-end
-local function FooterButtons(f)
-	return { (TrackerUI.footerButton == "list" and f.listBtn) or (TrackerUI.footerButton == "mail" and f.mailBtn) or nil }
-end
--- room: the width they may take; their short texts when the whole ones do not
--- fit (longer in French). Kept for Draw: f.moves.
-local function MoveButtons(f, room)
-	local out, keys = {}, ns.TransferUI.Actions()
-	for _, short in ipairs({ false, true }) do
-		for i, key in ipairs(keys) do
-			out[i] = f.moveBtns[i]
-			out[i]:SetAction(key, short)
-		end
-		if ButtonsWidth(out) - BUTTON_GAP <= room then break end
-	end
-	f.moves = out
-	return out
-end
--- The second row: in the corners, under Stop preparing and the list.
-local function PlaceCorners(f, btns, y)
-	for i, btn in ipairs(btns) do
-		local corner = i == 1 and "TOPLEFT" or "TOPRIGHT"
-		btn:ClearAllPoints()
-		btn:SetPoint(corner, f.footer, corner, i == 1 and 0 or -(btn.beside or 0), y)
-		btn:Show()
-	end
-end
--- One row of them, from the footer's right edge.
-local function PlaceButtons(f, btns, y)
-	for i, btn in ipairs(btns) do
-		btn:ClearAllPoints()
-		if i == 1 then btn:SetPoint("TOPRIGHT", f.footer, "TOPRIGHT", -(btn.beside or 0), y)
-		else btn:SetPoint("RIGHT", btns[i - 1], "LEFT", -BUTTON_GAP - (btn.beside or 0), 0) end
-		btn:Show()
-	end
-end
 local function PrepText(action)
-	return PREPARE_ICON .. (action == "stop" and W.Color(PREP_ACCENT, ns.Presets.PuttingAway() and L["Stop putting away"] or L["Stop preparing"]) or L["Prepare"])
+	return PREPARE_ICON .. (action == "stop" and W.Color(PREP_ACCENT, L["Stop preparing"]) or L["Prepare"])
 end
 
 local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon, action, maxH, maxLines)
@@ -1370,15 +1251,10 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 	-- preparing: so many lines at most (the setting), and at the auction
 	-- house with the Craft or buy window under it, the lines that fit; the
 	-- rest a mouse wheel away
-	local notice = preparing and f.notice or nil -- the line to click, always in sight
 	local scrollInfo
 	if (maxH or maxLines) and not look.compact then
 		local footerH = action and ((action == "stop" and shopText) and SUMMARY_H or 0) + 22 or 0
-		slots, scrollInfo = FitLines(f, slots, maxH, PAD + titleH + PAD - 2 + footerH + (notice and ROW_HEIGHT or 0), maxLines)
-	end
-	if notice then
-		table.insert(slots, slots[1] == "consheader" and 2 or 1, notice)
-		if scrollInfo then scrollInfo.header = scrollInfo.header + 1 end -- the bar starts under it
+		slots, scrollInfo = FitLines(f, slots, maxH, PAD + titleH + PAD - 2 + footerH, maxLines)
 	end
 	if f.EnableMouseWheel and not ns.InCombat() then f:EnableMouseWheel(scrollInfo ~= nil) end
 	if scrollInfo and not f.wheel then
@@ -1395,8 +1271,6 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		local row = f.rows[i] or CreateRow(f, i)
 		f.rows[i] = row
 		row.open:SetShown(openId ~= nil and type(d) == "table" and d.prep and d.id == openId or false)
-		local take = notice ~= nil and d == notice
-		row.take:SetShown(take); row.takeBar:SetShown(take)
 		row.prepCols = type(d) == "table" and d.prep or false
 		row.slot:Hide(); row.hand:Hide(); row.tick:Hide() -- shown again on a line that has it
 		if row.prepCols then row.sub:SetText(PrepHow(d)) end
@@ -1462,7 +1336,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			local manual = d.entry ~= nil and d.entry.manual == true
 			row.hand:SetShown(manual and look.compact and true or false)
 			row.name:SetText((manual and HAND_ICON or "")
-				.. (d.cache and W.Color(d == notice and GREEN or ORANGE, name) or dim and W.Color(GREY, name) or ((d.via or d.coveredBy) and W.Color(GREEN, name) or name)))
+				.. (d.cache and W.Color(ORANGE, name) or dim and W.Color(GREY, name) or ((d.via or d.coveredBy) and W.Color(GREEN, name) or name)))
 			row.timed = not d.prep and d.expires and d.expires > 0 and d.state ~= "other" and "item" or nil
 			local right = RowRight(d, now, TrackerUI.fighting and f == TrackerUI.frame)
 			if look.compact and d.state == "other" then right = W.Color(ORANGE, "!") end
@@ -1495,9 +1369,9 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		f.footer:ClearAllPoints()
 		f.footer:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, -contentH - 2)
 		f.footer:SetWidth(Inner()) -- as wide as the tracker now (preparing widens it)
-		-- preparing: what is ready, the list or the mail on its right
-		local lineH, secondH = 0, 0
-		for _, btn in ipairs({ f.listBtn, f.mailBtn, f.moveBtns[1], f.moveBtns[2] }) do btn:Hide() end
+		-- preparing: what is ready, the list at the bottom right
+		local lineH = 0
+		f.listBtn:Hide()
 		if action == "stop" and shopText then
 			f.footer.text:SetText(W.Color(ORANGE, shopText))
 			f.footer.text:ClearAllPoints()
@@ -1505,15 +1379,11 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			f.footer.text:SetPoint("RIGHT", f.footer, "RIGHT", 0, 0)
 			f.footer.text:Show()
 			lineH = SUMMARY_H
-			-- the list or the mail at the bottom right, beside Stop preparing
-			local btns, moves = FooterButtons(f), f.moves or {}
-			if #moves > 0 and (tonumber(f.prepBtn:GetWidth()) or 90) + ButtonsWidth(btns) + ButtonsWidth(moves) > Inner() then
-				secondH = 22
-				PlaceCorners(f, moves, -lineH - secondH - 1)
-			else
-				for _, btn in ipairs(moves) do btns[#btns + 1] = btn end
+			if TrackerUI.footerList then
+				f.listBtn:ClearAllPoints()
+				f.listBtn:SetPoint("TOPRIGHT", f.footer, "TOPRIGHT", 0, -lineH - 1)
+				f.listBtn:Show()
 			end
-			PlaceButtons(f, btns, -lineH - 1)
 		else
 			f.footer.text:SetText("")
 			f.footer.text:Hide()
@@ -1522,23 +1392,12 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		f.prepBtn:SetText(PrepText(action))
 		f.prepBtn:ClearAllPoints()
 		f.prepBtn:SetPoint("TOPLEFT", f.footer, "TOPLEFT", 0, -lineH)
-		f.prepBtn:SetShown(action ~= "away")
-		-- Put away beside it, under it when the tracker is too narrow, alone
-		local away = f == TrackerUI.frame and TrackerUI.footerAway or false
-		f.awayBtn:SetShown(away)
-		if away then
-			f.awayBtn:SetText(f.awayBtn:GetText()) -- fitted again, at today's scale
-			local used = action ~= "away" and (tonumber(f.prepBtn:GetWidth()) or 90) + BUTTON_GAP or 0
-			if used > 0 and used + (tonumber(f.awayBtn:GetWidth()) or 70) > Inner() then used, lineH = 0, lineH + 22 end
-			f.awayBtn:ClearAllPoints()
-			f.awayBtn:SetPoint("TOPLEFT", f.footer, "TOPLEFT", used, -lineH)
-		end
-		f.footer:SetHeight(lineH + secondH + 20)
+		f.prepBtn:Show()
+		f.footer:SetHeight(lineH + 20)
 		f.footer:Show()
-		h = h + lineH + secondH + 22
+		h = h + lineH + 22
 	else
 		f.prepBtn:Hide()
-		f.awayBtn:Hide()
 		f.footer:Hide()
 	end
 	f:SetHeight(h)
@@ -1572,7 +1431,7 @@ function TrackerUI.Tick()
 	local f = TrackerUI.frame
 	if not f then return end
 	-- preparing: nothing moves with time (the counts change by events)
-	if ns.Presets.Mode() then return end
+	if ns.Presets.Preparing() then return end
 	if TrackerUI.HiddenForFight() then return end
 	local now = GetTime()
 	if not TrackerUI.nextChange or now >= TrackerUI.nextChange then return TrackerUI.Refresh() end
@@ -1637,13 +1496,8 @@ end
 function Redraw()
 	local f = TrackerUI.frame
 	if not f then return end
-	-- Put away in the footer: at the bank or the mailbox, no mode on, with
-	-- something of a preset in the bags. The tracker shows for it.
-	TrackerUI.footerAway = (ns.Stock.bankOpen or ns.Stock.mailOpen) and not ns.Presets.Mode() and not ns.InCombat()
-		and not TrackerUI.fighting and #ns.Presets.WithInBags() > 0 or false
 	-- preparing started or stopped at the auction house
-	if (TrackerUI.Dock() or false) ~= (TrackerUI.docked or false)
-		or (TrackerUI.docked and not f.dragging and DockShift() ~= (TrackerUI.shift or 0)) then TrackerUI.Place() end
+	if (TrackerUI.Dock() or false) ~= (TrackerUI.docked or false) then TrackerUI.Place() end
 	TrackerUI.SyncStrata()
 	local p, how = ns.Presets.Active()
 	-- docked to a closed character sheet: nothing to draw
@@ -1658,12 +1512,6 @@ function Redraw()
 	end
 	-- hidden in combat: nothing worked out until its end
 	if TrackerUI.HiddenForFight() then TrackerUI.UpdateShown(p or false) return end
-	local away = ns.Presets.PuttingAway()
-	if away then
-		TrackerUI.outKeys, f.outOfStock = nil, nil
-		f.light, f.notInMode = nil, nil
-		return TrackerUI.DrawPreparing(f, away, look, true)
-	end
 	f.light = ns.Presets.HasLight(p) and (ns.Presets.LightMode(p) and "on" or "off") or nil
 	f.accent:Hide(); f.tag:Hide() -- preparing's color, also when nothing is drawn
 	if f.lookPrep then ApplyFrameLook(f, look, false) end
@@ -1704,8 +1552,7 @@ function Redraw()
 	-- "all buffs up" only with a preset
 	local icon = ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON
 	local empty = (not p and #raid == 0 and (#ns.Presets.Mine() == 0 and "setup" or "nopreset")) or ((#rows == 0 and #raid == 0) and "noitems") or "allup"
-	TrackerUI.footerButton = nil
-	TrackerUI.footerAction = (shopText and p) and "prepare" or (TrackerUI.footerAway and "away") or nil
+	TrackerUI.footerAction = (shopText and p) and "prepare" or nil
 	TrackerUI.footerTip = shopText -- what is missing and where, in the button's tooltip
 	local lines
 	lines, f.notInMode = GroupOthers(rows, f.light == "on")
@@ -1727,9 +1574,11 @@ end
 function TrackerUI.PrepRows(p)
 	local rows = {}
 	local forKey = ns.Presets.PreparingFor()
-	-- the surplus, where it can be put away: the bank or the mailbox open
+	-- the surplus, told where it can be put away: the bank or the mailbox open
 	local extras = {}
-	for _, item in ipairs(ns.TransferUI.ExtraHere()) do extras[item.id] = item.n end
+	if ns.TransferUI.Kind() then
+		for _, item in ipairs(ns.Transfer.ExtraItems({ p = p, forKey = forKey })) do extras[item.id] = item.n end
+	end
 	for _, r in ipairs(ns.Presets.Shopping(p, forKey)) do
 		if (r.want or 0) > 0 then
 			local mail = ns.Transfer.HereMail(r, forKey)
@@ -1740,10 +1589,9 @@ function TrackerUI.PrepRows(p)
 			local how, extra = ns.Presets.HowToGet(r), extras[r.id]
 			if extra then how[#how + 1] = { L["%d past the count to keep"]:format(extra), "extra", L["+%d extra"]:format(extra) } end
 			rows[#rows + 1] = { prep = true, id = r.id, bags = r.bags, want = r.want, need = r.need,
-				-- in this character's bank and mailbox: a click takes it there;
-				-- in the mailbox of the one prepared for
-				bank = ns.Transfer.HereBank(r, forKey), mail = mail, theirMail = forKey and r.fromMail or 0,
-				how = how, extra = extra, state = r.need > 0 and "missing" or "active" }
+				-- in this character's mailbox, in the one's prepared for: when it expires
+				mail = mail, theirMail = forKey and r.fromMail or 0,
+				how = how, state = r.need > 0 and "missing" or "active" }
 		end
 	end
 	return rows
@@ -1768,33 +1616,18 @@ end
 function TrackerUI.CacheTooltip(owner, d)
 	local lines = { { L["%s must be in the bags to use the Jujus."]:format(ns.Catalog.Name(d.id)), 1, 1, 1 }, { d.how[1][1], 1, 0.6, 0.2 } }
 	if d.cache == "bank" then
-		lines[#lines + 1] = ns.Stock.bankOpen and { L["Click: take it out of the bank"], 0.4, 0.87, 0.4 }
-			or { L["At the bank, a click on this line takes it."], 0.7, 0.7, 0.7 }
+		lines[#lines + 1] = { L["At the bank, the Bank window takes it."], 0.7, 0.7, 0.7 }
 	end
 	W.ItemTooltip(owner, d.id, lines, TrackerUI.PastTracker(owner))
 end
 
--- Putting away: what the bags still hold of the preset, and where it goes.
-function TrackerUI.AwayRows(p)
-	local rows = {}
-	for _, item in ipairs(ns.Presets.InBags(p)) do
-		rows[#rows + 1] = { prep = true, away = true, id = item.id, bags = item.n, want = item.n, need = item.n,
-			how = { ns.TransferUI.AwayTo(item.id) }, state = "missing" }
-	end
-	return rows
-end
-
--- away: putting away, drawn the same way (its lines, its words).
-function TrackerUI.DrawPreparing(f, p, look, away)
-	TrackerUI.footerAway = false
+function TrackerUI.DrawPreparing(f, p, look)
 	TrackerUI.raidOnly, TrackerUI.allUp = false, false
 	if not TrackerUI.UpdateShown(p) or not f:IsVisible() then return end
-	local rows = away and TrackerUI.AwayRows(p) or TrackerUI.PrepRows(p)
-	-- the Cache of Mau'ari: to take from the open bank, on top, always in
-	-- sight; else a reminder in the list, just before the first Juju
-	local cache = not away and TrackerUI.CacheRow(p) or nil
-	f.notice = cache and cache.cache == "bank" and ns.Stock.bankOpen and cache or nil
-	if cache and not f.notice then
+	local rows = TrackerUI.PrepRows(p)
+	-- the Cache of Mau'ari: a reminder in the list, just before the first Juju
+	local cache = TrackerUI.CacheRow(p)
+	if cache then
 		local at = 1
 		for i, d in ipairs(rows) do if ns.Catalog.JUJUS[d.id] then at = i break end end
 		table.insert(rows, at, cache)
@@ -1815,41 +1648,31 @@ function TrackerUI.DrawPreparing(f, p, look, away)
 	end
 	if not look.compact then
 		for _, d in ipairs(rows) do Measure(d) end
-		if f.notice then Measure(f.notice) end
 	end
-	local forKey = not away and ns.Presets.PreparingFor() or nil
-	local c = away and { total = #rows, ready = 0, get = 0 } or ns.Presets.ShoppingCounts(p, forKey)
+	local forKey = ns.Presets.PreparingFor()
+	local c = ns.Presets.ShoppingCounts(p, forKey)
 	-- always a bottom line: it is where the preparation stops
 	local shopText = c.total > 0 and (c.ready == c.total and L["All ready"] or L["%d/%d ready"]:format(c.ready, c.total))
 		or L["Stop preparing"]
-	if away then shopText = L["%d to put away"]:format(#rows) end
 	-- what is left to get, at Auctionator's last prices ("+": some unknown)
 	if shopText and c.get > 0 and ns.Auction.Available() then
 		local cost, unknown = ns.Auction.Cost(p, forKey)
 		if cost > 0 then shopText = shopText .. L[", to buy: %s"]:format(ns.Auction.Money(cost) .. (unknown > 0 and "+" or "")) end
 	end
-	-- the footer's button: the mail to the other character at the mailbox,
-	-- else the Auctionator list
-	TrackerUI.footerButton = nil
-	if ns.Stock.mailOpen and forKey then
-		local plan, _, inMail = ns.MailPrep.Plan({ p = p, forKey = forKey })
-		if (#plan > 0 or inMail > 0) then
-			TrackerUI.footerButton = "mail"
-		end
-	end
-	if not TrackerUI.footerButton and c.get > 0 and ns.Auction.Available() then TrackerUI.footerButton = "list" end
+	TrackerUI.footerList = c.get > 0 and ns.Auction.Available() and true or false
 	TrackerUI.footerAction = "stop"
-	-- wide enough for the where-from column, each row of buttons and the
-	-- summary on one line (the width set is back once stopped)
+	-- wide enough for the where-from column, the two buttons and the summary on
+	-- one line (the width set is back once stopped)
 	local minWidth = ((look and look.width) or 214) + (howW > 0 and howW + HOW_GAP or 0)
 	if c.total > 0 then
 		f.prepBtn:SetText(PrepText("stop"))
 		f.measureSummary:SetText(shopText)
 		minWidth = math.max(minWidth, 2 * PAD + W.TextWidth(f.measureSummary))
-		local btns, moves = FooterButtons(f), MoveButtons(f, minWidth - 2 * PAD)
-		for _, btn in ipairs(btns) do btn:SetText(btn:GetText()) end -- fitted again, in its own font and at today's scale
-		local buttons = (tonumber(f.prepBtn:GetWidth()) or 90) + ButtonsWidth(btns)
-		buttons = math.max(buttons, ButtonsWidth(moves) - BUTTON_GAP)
+		local buttons = tonumber(f.prepBtn:GetWidth()) or 90
+		if TrackerUI.footerList then
+			f.listBtn:SetText(f.listBtn:GetText()) -- fitted again, in its own font and at today's scale
+			buttons = buttons + BUTTON_GAP + (tonumber(f.listBtn:GetWidth()) or 80)
+		end
 		minWidth = math.max(minWidth, 2 * PAD + math.ceil(buttons))
 	end
 	TrackerUI.howWidth, TrackerUI.countWidth = howW, countW
@@ -1860,7 +1683,7 @@ function TrackerUI.DrawPreparing(f, p, look, away)
 	end
 	local all = setmetatable({ onlyDue = false }, { __index = look })
 	local forName = forKey and (ns.db.chars[forKey].name or forKey)
-	local h = Draw(f, p.name, W.Color(PREP_ACCENT, away and L["putting away"] or forName and L["preparing for %s"]:format(forName) or L["preparing"]), rows, {},
+	local h = Draw(f, p.name, W.Color(PREP_ACCENT, forName and L["preparing for %s"]:format(forName) or L["preparing"]), rows, {},
 		c.total > 0 and shopText or nil, all, GetTime(), "prepnone",
 		ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON, "stop", TrackerUI.PrepMaxHeight(f),
 		(tonumber(look.prepLines) or 0) > 0 and look.prepLines or nil)
@@ -1875,7 +1698,7 @@ end
 function TrackerUI.FooterClick()
 	local action = TrackerUI.footerAction
 	if action == "stop" then
-		if ns.Presets.PuttingAway() then ns.Presets.SetPuttingAway(nil) else ns.Presets.SetPreparing(nil) end
+		ns.Presets.SetPreparing(nil)
 	elseif action == "prepare" then
 		local p = ns.Presets.Active()
 		if not p then return end
@@ -1931,7 +1754,7 @@ end
 -- An item the tracker has to do with: the preset's, or one drawn (another
 -- elixir that covers one of them).
 local function Concerns(id)
-	local p = ns.Presets.Mode() or ns.Presets.Active()
+	local p = ns.Presets.Preparing() or ns.Presets.Active()
 	for _, e in ipairs(p and p.items or {}) do if e.id == id then return true end end
 	for _, row in ipairs(TrackerUI.rows) do
 		local d = row.data
@@ -1979,10 +1802,6 @@ function TrackerUI.OnLogin()
 	-- (its window shown or hidden later, a mail opened: TransferUI.Window)
 	ns.On("MAIL_SHOW", function() C_Timer.After(0, TrackerUI.Refresh) end)
 	ns.On("MAIL_CLOSED", function() TrackerUI.Refresh() end)
-	-- the bank's tabs, shown a little after its window
-	ns.On("BANKFRAME_OPENED", function()
-		C_Timer.After(0.5, function() if TrackerUI.InWindow() then TrackerUI.RequestRefresh() end end)
-	end)
 	if CharacterFrame and CharacterFrame.HookScript then
 		CharacterFrame:HookScript("OnShow", function()
 			-- the tabs have their final place once the sheet is laid out

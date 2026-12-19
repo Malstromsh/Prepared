@@ -201,10 +201,10 @@ function RUN()
 	ns.TrackerUI.rows[2].scripts.OnClick(ns.TrackerUI.rows[2], "LeftButton")
 	check(clicked and clicked == ns.TrackerUI.rows[2].data, "a line's click")
 	ns.RowClicks.Plain = plain
-	-- no mode, the tracker floating: the same, it can be dragged there
+	-- not preparing: its own place
 	P.SetPreparing(nil); WOW.Advance(1)
 	check(ns.TrackerUI.docked == nil, "not docked")
-	eq(t:GetFrameStrata(), "DIALOG", "floating, no mode: over the mailbox")
+	eq(t:GetFrameStrata(), "MEDIUM", "its own layer")
 	eq(t:GetFrameLevel(), own, "its own level again")
 	check(t:GetParent() == UIParent, "out of the window")
 	check((ns.RowClicks.frame:IsShown() or false) == t:IsVisible(), "its lines' buttons as it shows")

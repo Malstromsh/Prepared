@@ -24,18 +24,8 @@ function RowClicks.Plain(d, button, down)
 		if not down then ns.ConfigUI.ModifiedItemClick(d.id) end
 		return true
 	end
-	-- the Cache of Mau'ari the Jujus need: a click takes it out of the open bank
-	if d.cache then
-		if left then ns.Stock.TakeCache() end
-		return true
-	end
-	-- preparing at the bank or the mailbox: a click moves what it tells
-	if ns.TransferUI.Takes(d) then
-		if left then ns.TransferUI.RowClick(d) end
-		return true
-	end
 	-- preparing at the auction house: a click searches the item there
-	if d.prep and not d.away and ns.Auction.IsOpen() then
+	if d.prep and not d.cache and ns.Auction.IsOpen() then
 		if not down then ns.CraftUI.SearchAndOpen(d.id) end
 		return true
 	end
@@ -139,8 +129,8 @@ function RowClicks.Update()
 	local f = RowClicks.frame
 	if not f or ns.InCombat() then return end
 	local tracker = ns.TrackerUI.frame
-	-- in the bank's or the mailbox's window: they would stay behind it. The lines
-	-- take the clicks themselves, none uses an item there (a mode is on).
+	-- in the mailbox's window: they would stay behind it. The lines take the
+	-- clicks themselves, none uses an item there (preparing).
 	if not (tracker and tracker:IsVisible()) or ns.TrackerUI.InWindow() then
 		f:Hide()
 		lastLayout = nil

@@ -24,15 +24,16 @@ function RUN()
 	local kerzo = CreateFrame("Frame", "KPE_BandejaEntrada")
 	WOW.Fire("MAIL_SHOW"); WOW.Advance(1)
 	check(Window("mail") == kerzo and t.point[2] == kerzo, "Kerzo's window: the tracker beside it")
-	check(t.mailBtn:IsShown(), "Fill mail with it")
+	local U = ns.TransferUI
+	check(U.frame:IsVisible() and U.frame:GetParent() == kerzo, "the Mail window with it")
 	-- opened later, closed, opened again: followed
 	kerzo:Hide(); WOW.Advance(0.1)
 	check(Window("mail") == nil and t.point[2] ~= kerzo and t.point[2] ~= MailFrame, "none in sight: its own place, not an invisible window")
-	check(t.mailBtn:IsShown(), "an unknown window: Fill mail still there")
+	check(U.frame:IsVisible() and U.frame:GetParent() == UIParent and U.frame.point[1] == "CENTER", "an unknown window: the Mail window all the same")
 	kerzo:Show(); WOW.Advance(0.1)
 	check(t.point[2] == kerzo, "back beside it")
 	WOW.Fire("MAIL_CLOSED"); WOW.Advance(0.1)
-	check(not t.mailBtn:IsShown() and t.point[2] ~= kerzo, "closed")
+	check(not U.frame:IsVisible() and t.point[2] ~= kerzo, "closed")
 
 	-- the game's window hidden, no event: asked to the game
 	local at = true
@@ -42,7 +43,7 @@ function RUN()
 	MailFrame:Hide(); WOW.Advance(0.1)
 	check(ns.Stock.mailOpen, "hidden by an addon: still open")
 	MailFrame:Show(); at = false; MailFrame:Hide(); WOW.Advance(0.1)
-	check(not ns.Stock.mailOpen and not t.mailBtn:IsShown(), "left: closed")
+	check(not ns.Stock.mailOpen and not U.frame:IsVisible(), "left: closed")
 	Enum, C_PlayerInteractionManager = nil, nil
 
 	-- the bank

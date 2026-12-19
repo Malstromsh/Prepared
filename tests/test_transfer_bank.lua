@@ -13,7 +13,7 @@ end
 function RUN()
 	login()
 	local ns = ShConsums
-	local function Choice() return (ns.Transfer.ModeChoice()) end
+	local function Choice() return { p = ns.Presets.Preparing(), forKey = ns.Presets.PreparingFor() } end
 	local P, T, S = ns.Presets, ns.Transfer, WOW.slots
 	local p = P.New("Raid")
 	P.AddItem(p, MONGOOSE).want = 25
@@ -68,21 +68,6 @@ function RUN()
 	WOW.Advance(1)
 	eq(select(2, T.PlanBank(Choice())), 1, "its free slots do not count")
 	WOW.families[1] = nil
-
-	-- the line of the tracker: its tooltip, its click
-	local function Line(id) for i, r in ipairs(ns.TrackerUI.rows) do if r:IsShown() and r.data and r.data.id == id then return r, i end end end
-	local function Click(id)
-		local _, i = Line(id)
-		ns.RowClicks.PreClick({ index = i, SetAttribute = function() end }, "LeftButton", true)
-		ns.RowClicks.PreClick({ index = i, SetAttribute = function() end }, "LeftButton", false)
-	end
-	local function Lines(id) local l = ns.TransferUI.RowLines(Line(id).data)[1]; return l and l[1] end
-	Reset(); Fill(BANK, { TITANS, 5 }); WOW.Advance(1); ns.TrackerUI.Refresh()
-	eq(Lines(TITANS), "Click: take 2 from bank", "the click told")
-	eq(Lines(MONGOOSE), nil, "none in the bank: no click")
-	Line(TITANS).scripts.OnEnter(Line(TITANS))
-	Click(TITANS); WOW.Advance(3)
-	eq(WOW.Have(TITANS), 2, "a click takes it")
 
 	-- equivalent items (one name, two ids): counted together, never stacked
 	local same = ns.Catalog.Equivalents
@@ -147,7 +132,7 @@ function RUN()
 	P.AddItem(p, POWER).want = 5; P.Changed()
 	eq(#T.BankItems(Choice()), 1, "a Juju: the Cache alone left to take")
 	WOW.Advance(1)
-	check(ShConsumsTracker.moveBtns[1]:IsShown(), "the button for it alone")
+	check(ns.TransferUI.frame.take:IsEnabled(), "the button for it alone")
 	for bag = 0, 1 do for i = 1, 4 do S[bag][i] = S[bag][i] or { 99, 1 } end end
 	eq(select(2, T.PlanBank(Choice())), 1, "its slot counted")
 	S[1][4] = nil; Take()

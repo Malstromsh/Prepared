@@ -92,7 +92,6 @@ function RUN()
 		eq(anchor[1] .. " " .. anchor[3] .. " " .. anchor[5], main, label .. ": the menu")
 		check(anchor[2] == owner, label .. ": under its owner")
 		eq(Submenu("Prepare"), sub, label .. ": Prepare")
-		eq(Submenu("Put away"), sub, label .. ": Put away")
 		Aligned(sub:find("<", 1, true) ~= nil, label)
 	end
 	local LEFT, RIGHT = "TOPRIGHT TOPLEFT <", "TOPLEFT TOPRIGHT >"

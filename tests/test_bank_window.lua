@@ -80,6 +80,7 @@ function RUN()
 	-- the one prepared first
 	P.SetPreparing(b.id); Set({ { TITANS, 1 } }, { { TITANS, 5 }, { MONGOOSE, 20 } }); Visit(true)
 	check(f.preset.text == "Week 1" and Line(TITANS).cols.here.text == "5", "the preset prepared, what the bank has")
+	check(t.point[2] ~= BankFrame and not (t.docked or ns.TrackerUI.docked), "the tracker at its place")
 	check(Tip(f.take):find("1 .*Titans") and f.take.text == "Take what's missing", "what it takes")
 	f.take:Click(); WOW.Advance(5)
 	eq(WOW.Have(TITANS), 2, "taken")
@@ -142,6 +143,15 @@ function RUN()
 	local n4 = 0; for _, x in pairs(WOW.sendMail) do n4 = n4 + x[2] end
 	check(#WOW.sent == 0 and n4 == 4, "attached, not sent")
 	WOW.sendMail = {}
+	-- the tracker: what is too many, told; no action of the bank nor the mail
+	local told
+	ns.TrackerUI.Refresh()
+	for i, r in ipairs(ns.TrackerUI.rows) do if r:IsShown() and r.data and r.data.id == TITANS then
+		told = r.sub.text
+		check(not ns.RowClicks.Plain(r.data, "LeftButton", false), "a click on its line: nothing")
+	end end
+	check(told and told:find("+4 extra", 1, true), "its column on the right")
+	check(t.prepBtn:IsShown() and t.mailBtn == nil and t.awayBtn == nil, "its footer: Stop preparing")
 	-- not preparing: beside the mailbox
 	P.SetPreparing(nil); P.Force(nil); Set({ { TITANS, 1 } })
 	check(Shown() and f.point[2] == MailFrame, "not preparing: beside the mailbox")

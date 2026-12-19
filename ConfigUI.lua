@@ -1272,7 +1272,7 @@ function ConfigUI.PrepareForMenu(root, direct)
 	end
 end
 
--- The minimap button's Prepare and Put away: this character's presets, the
+-- The minimap button's Prepare: this character's presets, the
 -- active one or not (back in town after a raid, none is).
 function ConfigUI.PrepareMenu(root)
 	local sub = root:CreateButton(L["Prepare"])
@@ -1281,20 +1281,6 @@ function ConfigUI.PrepareMenu(root)
 		sub:CreateButton(IconText(ConfigUI.PresetIcon(q), q.name) .. "   " .. ConfigUI.ReadyText(q),
 			function() ns.Presets.SetPreparing(id) end)
 	end
-end
--- Put away's: those with something in the bags only, with how many of their
--- consumables ("Week 1: 5 in bags"). direct: in root itself (the tracker's
--- button), else in a submenu, greyed when there is none.
-function ConfigUI.PutAwayMenu(root, direct)
-	local list = ns.Presets.WithInBags()
-	local sub = direct and root or root:CreateButton(L["Put away"])
-	if direct then root:CreateTitle(L["Put away"]) end
-	for _, e in ipairs(list) do
-		local id = e.p.id
-		sub:CreateButton(IconText(ConfigUI.PresetIcon(e.p), L["%s: %d in bags"]:format(L[e.p.name], e.n)),
-			function() ns.Presets.SetPuttingAway(id) end)
-	end
-	if not direct and #list == 0 and sub.SetEnabled then sub:SetEnabled(false) end
 end
 
 -- "Shared with": who sees the preset.
@@ -2518,11 +2504,6 @@ function ConfigUI.Create()
 	f.cost:SetPoint("RIGHT", f.bankSeen, "LEFT", -10, 0)
 	f.shopOpen:SetScript("OnEnter", function(self)
 		W.TooltipAbove(self)
-		if ns.Presets.PuttingAway() and ns.Presets.PuttingAway() == Selected() then
-			GameTooltip:SetText(L["Stop putting away"])
-			GameTooltip:AddLine(ns.TransferUI.AWAY_TEXT, 1, 1, 1, true)
-			return GameTooltip:Show()
-		end
 		GameTooltip:SetText(L["Prepare"])
 		GameTooltip:AddLine(L["The tracker lists this preset's consumables with what is missing and where to find it: bank, mail, your other characters, or to get. Until you stop or enter an instance."], 1, 1, 1, true)
 		GameTooltip:Show()
@@ -2532,8 +2513,7 @@ function ConfigUI.Create()
 		local id = ConfigUI.selected
 		if not id then return end
 		local mine = ns.char.preparing == id and not ns.Presets.PreparingFor()
-		if ns.Presets.PuttingAway() == Selected() then ns.Presets.SetPuttingAway(nil)
-		else ns.Presets.SetPreparing(not mine and id or nil) end
+		ns.Presets.SetPreparing(not mine and id or nil)
 		ConfigUI.Refresh()
 	end)
 
@@ -2810,8 +2790,7 @@ function ConfigUI.Refresh()
 	ns.OrderUI.Refresh(p)
 	if not p then return ConfigUI.RefreshNoPreset() end
 	local preparingThis = ns.char.preparing == p.id and not ns.Presets.PreparingFor()
-	local awayThis = ns.Presets.PuttingAway() == p -- (started from the tracker or the minimap button)
-	f.shopOpen:SetText(PREPARE_ICON .. (preparingThis and L["Stop preparing"] or awayThis and L["Stop putting away"] or L["Prepare"]))
+	f.shopOpen:SetText(PREPARE_ICON .. (preparingThis and L["Stop preparing"] or L["Prepare"]))
 	f.presetBtn:SetText(p.name)
 	f.presetIcon.icon:SetTexture(ConfigUI.PresetIcon(p))
 	f.mode:SetValue(ns.char.forced == p.id and "forced" or (p.auto and "auto" or "off"))
@@ -2819,8 +2798,6 @@ function ConfigUI.Refresh()
 	local label, color
 	if preparingThis then
 		label, color = L["Preparing"], { 1, 0.82, 0 }
-	elseif awayThis then
-		label, color = L["Putting away"], { 1, 0.82, 0 }
 	elseif p == active then
 		label, color = how == "forced" and L["Always"] or L["Active"], how == "forced" and { 1, 0.6, 0.2 } or { 0.4, 0.87, 0.4 }
 	elseif not p.auto then
@@ -3045,7 +3022,6 @@ end
 -- Row/Check/Add; Done sizes the panel and returns the y under it.
 -- labels on the left, controls from 190 to 390
 local ROW_H, CONTROL_X, DROP_W = 26, 190, 200
-local GLOW_TIME, GLOW_PULSES = 2.4, 3 -- seconds, how many times
 
 -- A slider for a look number (scale, width, size), applied as it moves.
 local function LookSlider(parent, field, min, max, step, fmt)
@@ -3378,21 +3354,6 @@ function ConfigUI.CreateSettingsPage(f)
 	end))
 	o.bankAlt = W.DropButton(s.panel, DROP_W, function(_, root) ConfigUI.BankAltMenu(root) end)
 	s:Row(L["Bank alt"], o.bankAlt)
-	-- its row lit for a moment, when it is what one came for (ShowBankAlt)
-	local glow = CreateFrame("Frame", nil, s.panel)
-	o.bankAltGlow = glow
-	glow:SetPoint("TOPLEFT", o.bankAlt, "TOPLEFT", 6 - CONTROL_X, 2)
-	glow:SetPoint("BOTTOMRIGHT", o.bankAlt, "BOTTOMRIGHT", 6, -2)
-	local light = glow:CreateTexture(nil, "ARTWORK")
-	light:SetAllPoints()
-	light:SetColorTexture(1, 0.82, 0, 1)
-	glow:Hide()
-	glow:SetScript("OnUpdate", function(self, elapsed)
-		self.at = (self.at or 0) + (elapsed or 0)
-		if self.at >= GLOW_TIME then return self:Hide() end
-		self:SetAlpha(0.4 * math.abs(math.sin(self.at / GLOW_TIME * GLOW_PULSES * math.pi)))
-	end)
-	glow:SetScript("OnHide", function(self) self:Hide() end) -- the window closed: not again at its next opening
 	s:Sep(L["Consumables offered"])
 	o.roles = W.DropButton(s.panel, DROP_W, RolesMenu)
 	s:Row(L["Roles"], o.roles)
@@ -3877,16 +3838,6 @@ end
 function ConfigUI.OpenSettings()
 	ConfigUI.Create():Show()
 	ConfigUI.SelectPage(PAGE_SETTINGS)
-end
--- The same on the bank alt's row (the first section), lit for a moment.
-function ConfigUI.ShowBankAlt()
-	ConfigUI.OpenSettings()
-	local o = ConfigUI.options
-	o.scroll.scrollTarget = 0
-	o.scroll:SetVerticalScroll(0)
-	o.bankAltGlow.at = 0
-	o.bankAltGlow:SetAlpha(0)
-	o.bankAltGlow:Show()
 end
 function ConfigUI.Toggle()
 	local f = ConfigUI.Create()

@@ -12,7 +12,7 @@ end
 function RUN()
 	login()
 	local ns = ShConsums
-	local function Choice() return (ns.Transfer.ModeChoice()) end
+	local function Choice() return { p = ns.Presets.Preparing(), forKey = ns.Presets.PreparingFor() } end
 	local P, T, S = ns.Presets, ns.Transfer, WOW.slots
 	local p = P.New("Raid")
 	P.AddItem(p, MONGOOSE).want = 25

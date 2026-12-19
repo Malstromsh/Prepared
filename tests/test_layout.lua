@@ -180,18 +180,6 @@ function RUN()
 		end
 	end
 	ns.Look().width = set
-	-- the mail to another character: the same place
-	ns.db.chars["Mule-Bite"] = { faction = ns.char.faction, realm = "Bite", name = "Mule", class = "DRUID", classID = 11, bags = {}, bank = {}, mail = {} }
-	local plan = ns.MailPrep.Plan
-	ns.MailPrep.Plan = function() return { { id = MONGOOSE, n = 1 } }, "Mule-Bite", 0 end
-	P.SetPreparing(p.id, "Mule-Bite")
-	ns.Stock.mailOpen = true
-	T.Refresh()
-	Bottom(t.mailBtn, "the mail")
-	check(not t.listBtn:IsShown(), "one button")
-	ns.Stock.mailOpen, ns.MailPrep.Plan = false, plan
-	P.SetPreparing(nil)
-
 	-- the version: the window's title bar, the tracker title's tooltip
 	ns.ConfigUI.Show()
 	eq(ShConsumsConfig.version.text, "v" .. ns.VERSION, "in the window")

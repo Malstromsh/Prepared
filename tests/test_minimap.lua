@@ -37,7 +37,7 @@ function RUN()
 	-- right-click: the menu, the tracker and the button each on its own
 	ns.settings.placement = "float"; ns.TrackerUI.Place(); ns.TrackerUI.Refresh()
 	WOW.chat = {}
-	eq(Menu(), "Prepared " .. ns.VERSION .. ", Tracker, Rebuff button, Prepare, Put away, -, Settings, Hide minimap button", "the menu")
+	eq(Menu(), "Prepared " .. ns.VERSION .. ", Tracker, Rebuff button, Prepare, -, Settings, Hide minimap button", "the menu")
 	eq(WOW.MenuEntry("Prepared").kind, "title", "its title")
 	check(not ns.TrackerHidden() and not ns.ButtonHidden() and ShConsumsTracker:IsShown(), "opening it hides nothing")
 	check(WOW.MenuEntry("Tracker").isSelected() and WOW.MenuEntry("Rebuff button").isSelected() and not Grey(), "both checked, the icon in color")
@@ -65,7 +65,7 @@ function RUN()
 	-- light mode: only with a consumable marked Light
 	local P = ns.Presets
 	p.items[1].light = true; P.Changed()
-	eq(Menu(), "Prepared " .. ns.VERSION .. ", Tracker, Rebuff button, Light mode, Prepare, Put away, -, Settings, Hide minimap button", "with a Light consumable")
+	eq(Menu(), "Prepared " .. ns.VERSION .. ", Tracker, Rebuff button, Light mode, Prepare, -, Settings, Hide minimap button", "with a Light consumable")
 	check(not WOW.MenuEntry("Light mode").isSelected(), "off")
 	WOW.MenuClick("Light mode")
 	check(P.LightMode(p) and WOW.MenuEntry("Light mode").isSelected(), "on: the preset's real mode")
@@ -116,16 +116,7 @@ function RUN()
 	check(Menu():find("Stop preparing", 1, true), "preparing without an active preset: it can stop")
 	Click("Stop preparing")
 	eq(P.Preparing(), nil, "stopped")
-	eq(Menu(), "Prepared " .. ns.VERSION .. ", Tracker, Rebuff button, Prepare, Put away, -, Settings, Hide minimap button", "no active preset: no Light mode, the presets to choose")
-	-- Put away: those with something in the bags, greyed without any
-	check(WOW.MenuEntry("Put away").disabled and #Sub("Put away") == 0, "nothing in the bags: greyed")
-	WOW.state.bags[13510] = 1
-	Menu()
-	check(not WOW.MenuEntry("Put away").disabled and #Sub("Put away") == 1, "one with something")
-	Sub("Put away")[1].setSelected()
-	check(P.PuttingAway() == other and Menu():find("Stop putting away", 1, true), "putting it away")
-	Click("Stop putting away")
-	eq(P.PuttingAway(), nil, "stopped too")
+	eq(Menu(), "Prepared " .. ns.VERSION .. ", Tracker, Rebuff button, Prepare, -, Settings, Hide minimap button", "no active preset: no Light mode, the presets to choose")
 	P.Delete(other.id)
 	P.Active = active
 	eq(#WOW.chat, 0, "nothing in the chat")

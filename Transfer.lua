@@ -173,27 +173,6 @@ local function EmptySlot()
 	end
 end
 
--- The Cache of Mau'ari from the open bank to the bags (the tracker's line,
--- while preparing). Out of combat, from the player's click.
-function Stock.TakeCache()
-	if not Stock.bankOpen or ns.InCombat() or Stock.CacheWhere() ~= "bank" then return end
-	for _, bag in ipairs(Stock.BankIds()) do
-		for slot = 1, NumSlots(bag) do
-			local id, _, locked = SlotInfo(bag, slot)
-			if id == ns.Catalog.MAUARI_CACHE then
-				if locked then return end -- on its way already
-				local toBag, toSlot = EmptySlot()
-				if not toBag then return ns.Print(L["no free bag slot for %s."], ns.Catalog.Name(id)) end
-				ClearCursor()
-				Pickup(bag, slot)
-				Pickup(toBag, toSlot)
-				if GetCursorInfo() then ClearCursor() end
-				return
-			end
-		end
-	end
-end
-
 -------------------------------------------------------------------------------
 -- Moves from slot to slot, between the bags and the bank. Worked out whole
 -- before the first one: each stack's place, and how many free slots lack.
@@ -691,30 +670,12 @@ local function OnSent()
 	end)
 end
 
--- The tracker's footer button (TrackerUI): what it fills.
-function MailPrep.Tooltip(owner)
-	local choice = Transfer.ModeChoice()
-	if not (choice and choice.forKey) then return end
-	local plan, _, inMail = MailPrep.Plan(choice)
-	local p = choice.p
-	ns.Widgets.TooltipAbove(owner)
-	GameTooltip:SetText(L["Fill mail"])
-	GameTooltip:AddLine(L["To the character you prepare %s for: its name, a subject, and what your bags hold of what it needs. You check, then click Send."]:format(p and p.name or ""), 1, 1, 1, true)
-	for _, item in ipairs(plan or {}) do
-		GameTooltip:AddLine(item.n .. " " .. ns.Widgets.IconName(item.id), 0.8, 0.8, 0.8)
-	end
-	if (inMail or 0) > 0 then
-		GameTooltip:AddLine(L["%d in your mailbox: take them first."]:format(inMail), 1, 0.6, 0.2, true)
-	end
-	GameTooltip:Show()
-end
-
 -------------------------------------------------------------------------------
--- Putting away: to the bank, and its end.
+-- To the bank: the surplus, or all.
 -------------------------------------------------------------------------------
 -- The soulbound items first, else in their order: the bank is their only place,
--- the others can go by mail when it is too full for all. only: them alone.
-local function BoundFirst(items, only)
+-- the others can go by mail when it is too full for all.
+local function BoundFirst(items)
 	local first, rest = {}, {}
 	for _, item in ipairs(items) do
 		local bound, ids = ns.Catalog.Tradable(item.id) == false, ItemIds(item.id)
@@ -726,15 +687,14 @@ local function BoundFirst(items, only)
 		end
 		table.insert(bound and first or rest, item)
 	end
-	for _, item in ipairs(only and {} or rest) do first[#first + 1] = item end
+	for _, item in ipairs(rest) do first[#first + 1] = item end
 	return first
 end
 
 -- What a click moves to the bank (Transfer.Leaving).
 -- Returns the moves that fit, how many free slots lack for the rest, the items.
--- bound: the soulbound ones alone (Store soulbound).
-function Transfer.PlanStore(choice, all, id, bound)
-	local items = Stock.bankOpen and BoundFirst(Transfer.Leaving(choice, all, id), bound) or {}
+function Transfer.PlanStore(choice, all, id)
+	local items = Stock.bankOpen and BoundFirst(Transfer.Leaving(choice, all, id)) or {}
 	local every, missing = Moves(items, Stock.BagIds(), Stock.BankIds())
 	local moves = {}
 	for _, m in ipairs(every) do if not m.to.lost then moves[#moves + 1] = m end end
@@ -742,13 +702,13 @@ function Transfer.PlanStore(choice, all, id, bound)
 end
 
 -- From the player's click. Not all of it fits: asks first.
-function Transfer.Store(choice, all, id, bound)
+function Transfer.Store(choice, all, id)
 	if not Ready() then return end
-	local moves, missing, items = Transfer.PlanStore(choice, all, id, bound)
+	local moves, missing, items = Transfer.PlanStore(choice, all, id)
 	-- as things are then: the bank may be closed. Regrouped, then stored.
 	local function Go()
 		if not (Stock.bankOpen and Ready()) then return end
-		Restack(items, BankOpen, function() Run((Transfer.PlanStore(choice, all, id, bound)), BankOpen) end)
+		Restack(items, BankOpen, function() Run((Transfer.PlanStore(choice, all, id)), BankOpen) end)
 	end
 	if missing == 0 then return Go() end
 	if #moves == 0 then return ns.Print(L["The bank is full: %d more free slot(s) needed."], missing) end
@@ -756,28 +716,7 @@ function Transfer.Store(choice, all, id, bound)
 		L["Continue"], CANCEL or L["Cancel"])
 end
 
--- It ends by itself once the bags hold nothing of the list. Not at login, before
--- the bags are known, nor during a move or a fight.
-local function EndAway()
-	if not Transfer.ready or Transfer.Busy() or ns.InCombat() then return end
-	local p = ns.Presets.PuttingAway()
-	if p and #ns.Presets.InBags(p) == 0 then ns.Presets.SetPuttingAway(nil) end
-end
-
--- The choice of the mode running, and whether it takes all out of the bags.
-function Transfer.ModeChoice()
-	local p, mode = ns.Presets.Mode()
-	if p then return { p = p, forKey = mode == "prepare" and ns.Presets.PreparingFor() or nil }, mode == "away" end
-end
-
 function Transfer.OnLogin()
-	C_Timer.After(3, function()
-		Transfer.ready = true
-		EndAway()
-	end)
-	Stock.Listen(EndAway)
-	ns.Presets.Listen(EndAway)
-	ns.Presets.Listen(function() if batch and ns.Presets.Mode() ~= batch.choice.p then batch = nil end end)
 	if hooksecurefunc and SendMail then
 		hooksecurefunc("SendMail", function(recipient) sentTo = recipient end)
 	end

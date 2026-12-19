@@ -295,6 +295,10 @@ function ns.InitDB()
 	-- shown or not, per character: the tracker, the rebuff button
 	if char.hidden then char.trackerHidden, char.buttonHidden, char.hidden = true, true, nil end
 	if char.buttonHidden == nil and db.settings.rebuffShown == false then char.buttonHidden = true end
+	-- 0.6.0-beta.11 in progress: a mode since replaced by the Bank / Mail window, and
+	-- the tracker's place beside the bank
+	for _, c in pairs(db.chars) do c.puttingAway = nil end
+	if db.settings.dockOffsets then db.settings.dockOffsets.bank = nil end
 	db.probe = nil -- older versions: whether auras could be read in combat
 end
 

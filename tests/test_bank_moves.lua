@@ -1,0 +1,185 @@
+-- What leaves the bags from the Bank / Mail window: Store extra, Store all, and at
+-- the mailbox Fill mail. The addon never sends: only WOW.Send, the player's click.
+local MONGOOSE, TITANS = 13452, 13510
+
+function SETUP()
+	ShConsumsDB = { settings = { dockOffsets = { bank = { 1, 2 }, mail = { 3, 4 } } }, chars = { ["Chat-Bite"] = { name = "Chat", realm = "Bite", puttingAway = 1 },
+		["Old-Bite"] = { name = "Old", realm = "Bite", puttingAway = 2 } } }
+	WOW.UseBags({ [0] = 16, [1] = 16, [-1] = 4, [5] = 2 })
+	WOW.items[MONGOOSE] = { name = "Elixir of the Mongoose", stack = 5 }
+	WOW.items[TITANS] = { name = "Flask of the Titans", stack = 5 }
+	StaticPopupDialogs = {}
+	StaticPopup_Show = function(name, _, _, data) WOW.popup = { text = StaticPopupDialogs[name].text, yes = StaticPopupDialogs[name].button1, data = data } end
+	SendMailNameEditBox = CreateFrame("EditBox", "SendMailNameEditBox")
+	SendMailSubjectEditBox = CreateFrame("EditBox", "SendMailSubjectEditBox")
+end
+
+function RUN()
+	login(); WOW.Advance(4)
+	local ns = ShConsums
+	local P, U, S = ns.Presets, ns.TransferUI, WOW.slots
+	-- a mode of an earlier version, saved: gone without a word
+	for key, c in pairs(ns.db.chars) do eq(c.puttingAway, nil, key .. ": the old mode cleared") end
+	check(ns.settings.dockOffsets.bank == nil and ns.settings.dockOffsets.mail, "the tracker's place beside the bank too")
+	eq(#WOW.chat, 0, "without a word")
+	ns.db.chars["Old-Bite"] = nil
+
+	ns.settings.placement = "float"; ns.TrackerUI.Place()
+	local p = P.New("Raid")
+	p.cond = { instance = { raid = true } }
+	P.AddItem(p, MONGOOSE).want = 20
+	P.AddItem(p, TITANS).want = 2
+	P.Changed()
+	local function Set(bags, bank)
+		for _, bag in ipairs({ 0, 1, -1, 5 }) do for i = 1, 16 do S[bag][i] = nil end end
+		for i, s in pairs(bags) do S[0][i] = s end
+		for i, s in pairs(bank or {}) do S[-1][i] = s end
+		WOW.popup, WOW.chat, WOW.moves, WOW.sendMail, WOW.sent = nil, {}, 0, {}, {}
+		WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
+		if U.Kind() then U.Open(); WOW.Advance(0.1) end
+	end
+	local function Tip(b)
+		local lines, add = {}, GameTooltip.AddLine
+		GameTooltip.AddLine = function(_, l) lines[#lines + 1] = l end
+		b.scripts.OnEnter(b); b.scripts.OnLeave(b)
+		GameTooltip.AddLine = add
+		return table.concat(lines, " / ")
+	end
+	local function Line(id) for _, r in ipairs(U.frame.rows) do if r:IsShown() and r.data and r.data.id == id then return r end end end
+	local function Sent()
+		local n = {}
+		for _, a in pairs(WOW.sendMail) do n[a[1]] = (n[a[1]] or 0) + a[2] end
+		return (n[MONGOOSE] or 0) .. "/" .. (n[TITANS] or 0)
+	end
+	local function Have() return WOW.Have(MONGOOSE) .. "/" .. WOW.Have(TITANS) end
+	WOW.Bank(true); Set({ { TITANS, 1 } })
+	local extra, all = U.frame.extra, U.frame.all
+
+	-- all of the list, under the count to keep too; nothing else
+	Set({ { MONGOOSE, 4 }, { 99, 1 }, { TITANS, 3 } }, { { MONGOOSE, 2 } })
+	check(Tip(all):find("4 .*Mongoose") and Tip(all):find("3 .*Titans"), "Store all: what it stores")
+	check(Tip(extra):find("1 .*Titans") and not Tip(extra):find("Mongoose"), "Store extra: past the counts")
+	all:Click(); WOW.Advance(8)
+	eq(Have(), "0/0", "all stored")
+	eq(S[-1][1][2], 5, "the stack there completed first")
+	eq(S[0][2][1], 99, "what is not in the list stays")
+	check(not all:IsEnabled() and U.frame:IsShown() and #WOW.chat == 0, "nothing left: greyed, the window stays")
+
+	-- the surplus: 20 kept of 35, whatever the stacks
+	WOW.items[MONGOOSE].stack = 20
+	Set({ { MONGOOSE, 15 }, { MONGOOSE, 15 }, { MONGOOSE, 5 }, { TITANS, 2 } })
+	extra:Click(); WOW.Advance(10)
+	eq(Have() .. " " .. WOW.Have(MONGOOSE, true), "20/2 15", "20 kept, 15 stored")
+	eq(S[0][1][2], 20, "in one stack")
+	Set({ { MONGOOSE, 20 }, { MONGOOSE, 4 }, { TITANS, 5 } })
+	Line(TITANS):Click(); WOW.Advance(5)
+	eq(Have(), "24/2", "a line: its own surplus alone")
+	WOW.items[MONGOOSE].stack = 5
+
+	-- regrouped in the bags first
+	Set({ { MONGOOSE, 3 }, { MONGOOSE, 2 } })
+	all:Click(); WOW.Advance(0.3)
+	eq(WOW.Have(MONGOOSE), 5, "regrouped before it leaves")
+	WOW.Advance(5); eq(S[-1][1][2] .. "/" .. WOW.moves, "5/2", "one stack stored")
+	-- too much: asked, Continue stores what fits
+	local full = { { 99, 1 }, { 99, 1 }, { 99, 1 } } -- 1 + 2 free for 5
+	Set({ { MONGOOSE, 5 }, { MONGOOSE, 5 }, { MONGOOSE, 5 }, { MONGOOSE, 5 }, { TITANS, 2 } }, full)
+	check(Tip(all):find("2 more free slot", 1, true), "its tooltip says it")
+	all:Click()
+	check(WOW.popup and WOW.popup.text:find("2 more free slot", 1, true) and WOW.popup.yes == "Continue" and WOW.moves == 0, "asked first")
+	WOW.popup.data.onAccept(); WOW.Advance(10)
+	eq(Have(), "5/2", "what fits")
+	check(not all:IsEnabled() and Tip(all):find("The bank is full: 2 more", 1, true), "full: greyed, why")
+	-- one free slot: the soulbound ones first, told by the item or by its stack
+	local known = ns.Catalog.Tradable
+	for _, how in ipairs({ "item", "stack" }) do
+		if how == "item" then ns.Catalog.Tradable = function(id) if id == TITANS then return false, "bop" end return known(id) end end
+		Set({ { MONGOOSE, 5 }, { TITANS, 2, bound = how == "stack" } }, full)
+		S[5] = { { 99, 1 }, { 99, 1 } }
+		all:Click(); WOW.popup.data.onAccept(); WOW.Advance(5)
+		eq(Have(), "5/0", "the soulbound one stored, by its " .. how)
+		ns.Catalog.Tradable = known
+	end
+	WOW.Bank(false)
+
+	-- the mailbox, no bank alt: the items, the name left to the player
+	ns.db.chars["Mule-Bite"] = { faction = ns.char.faction, realm = "Bite", name = "Mule", class = "DRUID", classID = 11, bags = {}, bank = {}, mail = {} }
+	WOW.Mail(true); Set({ { MONGOOSE, 5 }, { TITANS, 3 } })
+	check(all.text == "Fill mail: all" and Tip(all):find("You write who", 1, true), "no bank alt: said")
+	SendMailNameEditBox:SetText("Frien")
+	all:Click(); WOW.Advance(3)
+	check(Sent() == "5/3" and SendMailNameEditBox:GetText() == "Frien" and #WOW.sent == 0, "attached, what the player wrote kept, not sent")
+	WOW.Send("Friend"); WOW.Advance(3)
+	-- past 12: the next one to the name the player wrote
+	local many = {}; for i = 1, 14 do many[i] = { MONGOOSE, 5 } end
+	local function Many() local out = {}; for i = 1, 14 do out[i] = { MONGOOSE, 5 } end return out end
+	Set(Many()); SendMailNameEditBox:SetText("")
+	check(Tip(all):find("More than one mail", 1, true), "told")
+	all:Click(); WOW.Advance(10)
+	eq(#WOW.sendMail .. SendMailNameEditBox:GetText(), "12", "a full mail, nobody yet")
+	WOW.Advance(20); eq(#WOW.sent, 0, "waits for the player")
+	WOW.Send("Friend"); WOW.Advance(10)
+	eq(#WOW.sendMail .. SendMailNameEditBox:GetText(), "2Friend", "the next one, to the same")
+	WOW.Send("Friend"); WOW.Advance(3); check(not next(WOW.sendMail), "no third one")
+	-- another preset chosen, the mailbox closed: no next one
+	local other = P.New("Other"); P.AddItem(other, MONGOOSE).want = 1; other.cond = p.cond; P.Changed()
+	for _, case in ipairs({ "chosen", "closed" }) do
+		Set(Many()); all:Click(); WOW.Advance(10)
+		if case == "chosen" then
+			local now = U.frame.preset.text
+			U.frame.preset:Click(); WOW.MenuClick(now == "Raid" and "Other" or "Raid"); WOW.Advance(0.1)
+		end
+		WOW.Send("Friend")
+		if case == "closed" then WOW.Mail(false) end
+		WOW.Advance(10)
+		check(not next(WOW.sendMail), case .. ": no next one")
+		if case == "closed" then WOW.Mail(true) end
+	end
+	P.Delete(other.id); WOW.Mail(false); WOW.Mail(true)
+	-- regrouped first: 14 stacks of 4 are 12 of 5 at most, one mail
+	local fours = {}; for i = 1, 14 do fours[i] = { MONGOOSE, 4 } end
+	Set(fours)
+	check(not Tip(all):find("More than one mail", 1, true), "counted regrouped")
+	all:Click(); WOW.Advance(30); eq(#WOW.sendMail .. " " .. Sent(), "12 56/0", "all in one mail")
+	WOW.Send("Mule"); WOW.Advance(3)
+
+	-- one by default: this character's own setting, in Settings and the cog
+	ns.ConfigUI.OpenSettings()
+	local o = ns.ConfigUI.options
+	eq(o.bankAlt.text, "By hand", "none chosen")
+	U.frame.gear:Click(); WOW.MenuClick("Mule"); WOW.Advance(0.1)
+	check(ns.Stock.BankAlt() == "Mule-Bite" and ns.char.bankAlt == "Mule-Bite" and o.bankAlt.text == "Mule", "chosen, for this character")
+	ShConsumsConfig:Hide()
+	ns.db.chars["Mule-Bite"].fullName = "Mule Hurlenfer"
+	Set({ { MONGOOSE, 23 - 3 }, { TITANS, 3 } })
+	check(Tip(extra):find("To Mule Hurlenfer", 1, true) and Tip(extra):find("click Send", 1, true), "its full name in the tooltip")
+	extra:Click(); WOW.Advance(8)
+	eq(Sent() .. SendMailNameEditBox:GetText(), "0/1Mule Hurlenfer", "the surplus, to it")
+	WOW.Send("Mule Hurlenfer"); WOW.Advance(3)
+	eq(ns.db.chars["Mule-Bite"].mail[TITANS], 1, "in its mailbox")
+	ns.db.chars["Mule-Bite"].fullName = nil
+	-- Forever, its full name not known yet: the items all the same, no name
+	local realm = GetRealmName
+	GetRealmName = function() return "" end
+	Set({ { MONGOOSE, 5 } }); all:Click(); WOW.Advance(3)
+	check(chatContains("full name is not known") and Sent() == "5/0" and SendMailNameEditBox:GetText() == "", "attached, its name to write")
+	GetRealmName = realm
+
+	-- Kerzo Postal Suite: its own boxes, its window opened before anything is
+	-- attached (that empties the mail)
+	local inbox, kerzo, opened = CreateFrame("Frame", "KPE_BandejaEntrada"), CreateFrame("Frame", "KPE_MarcoRedaccion"), 0
+	CreateFrame("EditBox", "KPE_InputPara"); CreateFrame("EditBox", "KPE_InputAsunto")
+	kerzo:Hide()
+	function kerzo:AbrirNuevo() opened = opened + 1; WOW.sendMail = {}; KPE_InputPara:SetText(""); self:Show() end
+	Set({ { MONGOOSE, 5 } })
+	check(U.frame:GetParent() == inbox, "the window beside its own")
+	all:Click(); WOW.Advance(3)
+	check(opened == 1 and KPE_InputPara:GetText() == "Mule" and KPE_InputAsunto:GetText() == "Prepared: Raid" and Sent() == "5/0", "its boxes filled, attached after it opened")
+	WOW.Send("Mule"); WOW.Advance(2)
+	Set({ { MONGOOSE, 5 } }); all:Click(); WOW.Advance(3); eq(opened, 1, "already open: not emptied")
+	inbox:Hide(); kerzo:Hide(); KPE_InputPara:SetText("")
+	Set({ { MONGOOSE, 5 } }); all:Click(); WOW.Advance(3)
+	check(KPE_InputPara:GetText() == "" and SendMailNameEditBox:GetText() == "Mule", "not in use: the game's only")
+	ns.ForgetChar("Mule-Bite")
+	check(ns.Stock.BankAlt() == nil and ns.char.bankAlt == nil, "the character forgotten: none chosen")
+end

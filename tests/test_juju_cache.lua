@@ -25,11 +25,6 @@ function RUN()
 	local function at(id)
 		for i, row in ipairs(T.rows) do if row:IsShown() and row.data and row.data.id == id then return i end end
 	end
-	local function lit()
-		local n = 0
-		for _, row in ipairs(T.rows) do if row:IsShown() and row.take:IsShown() and row.takeBar:IsShown() then n = n + 1 end end
-		return n
-	end
 	local function cache(n)
 		WOW.state.bags[CACHE] = n
 		WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(2)
@@ -77,7 +72,6 @@ function RUN()
 	check(row and tooltip(row):find(REASON, 1, true), "its tooltip says why")
 	check(at(MONGOOSE) < at(CACHE), "not on top of the list")
 	eq(at(CACHE), at(POWER) - 1, "just before the first Juju")
-	eq(lit(), 0, "the bank closed: not highlighted")
 	-- where it is: a bank never read, read without it, read with it
 	check(row.sub.text:find("bank?", 1, true) and tooltip(row):find("has not been read", 1, true), "a bank not read: said so")
 	ns.char.bankSeen = 1 -- read by an older version, that did not look for it
@@ -91,40 +85,15 @@ function RUN()
 	row = bank(true, 0)
 	check(row.sub.text:find("to get", 1, true), "the open bank without it: to get")
 	eq(at(CACHE), at(POWER) - 1, "nothing to click: before the Juju")
-	eq(lit(), 0, "nothing to click: not highlighted")
 	row = bank(false)
 	check(row.sub.text:find("to get", 1, true) and tooltip(row):find("Witch Doctor", 1, true), "read without it: to get again")
-	local function click(d)
-		for i, r in ipairs(T.rows) do if r.data == d then ns.RowClicks.PreClick({ index = i, SetAttribute = function() end }, "LeftButton", false) end end
-	end
-	-- bank slot 3 of the first container; an empty slot in the backpack
-	local moves, full = {}, false
-	local from = ns.Stock.BankIds()[1]
-	C_Container.GetContainerNumSlots = function(bag) return (bag == from or bag == 0) and 4 or 0 end
-	C_Container.GetContainerNumFreeSlots = function(bag) return bag == 0 and not full and 4 or 0, 0 end
-	C_Container.GetContainerItemInfo = function(bag, slot)
-		if bag == from and slot == 3 and (WOW.state.bank[CACHE] or 0) > 0 then return { itemID = CACHE, stackCount = 1 } end
-	end
-	C_Container.PickupContainerItem = function(bag, slot) moves[#moves + 1] = bag .. ":" .. slot end
+	C_Container.GetContainerNumSlots = function() return 0 end -- nothing to move here
 	row = bank(true, 1)
-	check(row.sub.text:find("1 bank", 1, true) and tooltip(row):find("Click: take it", 1, true), "in the open bank: a click takes it")
-	check(at(CACHE) < at(MONGOOSE), "in the open bank: on top")
-	check(row.take:IsShown() and lit() == 1, "highlighted, alone")
-	check(row.name.text:find("66dd66", 1, true), "its name in green")
-	full = true
-	click(row.data)
-	eq(#moves, 0, "no room in the bags: not moved")
-	full = false
-	WOW.state.combat = true; click(row.data); WOW.state.combat = false
-	eq(#moves, 0, "nothing in combat")
-	click(row.data)
-	eq(table.concat(moves, " "), from .. ":3 0:1", "from its bank slot to a free bag slot")
+	check(row.sub.text:find("1 bank", 1, true) and tooltip(row):find("the Bank window takes it", 1, true), "in the open bank: where to take it")
+	eq(at(CACHE), at(POWER) - 1, "a reminder, at its place")
 	row = bank(false)
 	check(row.sub.text:find("1 bank", 1, true) and tooltip(row):find("At the bank", 1, true), "the bank closed: remembered")
 	eq(at(CACHE), at(POWER) - 1, "the bank closed: back before the Juju")
-	eq(lit(), 0, "the bank closed: no highlight left")
-	click(row.data)
-	eq(#moves, 2, "the bank closed: a click moves nothing")
 	local tall = T.frame:GetHeight()
 	cache(1)
 	check(not notice(), "the Cache looted: the warning gone")
@@ -143,10 +112,6 @@ function RUN()
 	T.prepOffset = 99
 	check(not notice() and T.prepOffset > 0, "scrolled to the end: the line scrolled away")
 	eq(T.frame.scrollBar.info.header, 1, "the bar starts under the header")
-	bank(true); T.prepOffset = 99
-	check(notice() and T.prepOffset > 0, "the bank open, scrolled to the end: still there")
-	eq(T.frame.scrollBar.info.header, 2, "the bar starts under the header and the line")
-	bank(false)
 	ns.Look().prepLines = 0; T.prepOffset = 0
 	-- no line for the Juju (none to keep): first of the list
 	p.items[2].want = 0; P.Changed()
