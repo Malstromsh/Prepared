@@ -191,6 +191,19 @@ function RUN()
 	WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
 	eq(Count(), 3, "the covered one none left, the off hand's out of stock: " .. Names())
 
+	-- light mode: a stone left out, both its hands in the tooltip
+	Preset({ SHARP, "auto" }, { RUM })
+	p.items[2].light = true
+	On(E_SHARP)
+	ns.Presets.ToggleLight(p); WOW.Advance(1)
+	check(Names():find("1 not in light mode"), "counted once: " .. Names())
+	local both, AddDoubleLine = {}, GameTooltip.AddDoubleLine
+	GameTooltip.AddDoubleLine = function(_, l, r) both[#both + 1] = l .. "=" .. r end
+	for _, r in ipairs(ns.TrackerUI.rows) do if r:IsShown() and r.data and r.data.others then r.scripts.OnEnter(r) end end
+	GameTooltip.AddDoubleLine = AddDoubleLine
+	check(#both == 2 and both[1]:find("MH|r=.*:") and both[2]:find("OH|r=.*x5"), "the main hand's time, the off hand's count: " .. table.concat(both, " / "))
+	ns.Presets.ToggleLight(p)
+
 	-- no weapon it goes on
 	local tip
 	local add = GameTooltip.AddLine

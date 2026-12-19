@@ -1016,24 +1016,25 @@ end
 -- lines left, and that line's data or nil.
 local function GroupOthers(rows, light)
 	if not light then return rows, nil end
-	local kept, others, seen = {}, {}, {}
+	local kept, others, seen, n = {}, {}, {}, 0
 	for _, d in ipairs(rows) do
 		if not d.notLight then
 			kept[#kept + 1] = d
-		elseif not seen[d.id] then
-			seen[d.id] = true
+		else
 			others[#others + 1] = d
+			if not seen[d.id] then seen[d.id], n = true, n + 1 end -- a stone for both hands: once
 		end
 	end
-	return kept, #others > 0 and { others = others } or nil
+	return kept, #others > 0 and { others = others, n = n } or nil
 end
 
--- "N not in light mode": each one with its time left or its count.
+-- "N not in light mode": each one with its time left or its count, a stone for
+-- both hands a line each.
 function TrackerUI.OthersTooltip(owner, d)
 	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT", PastTracker(owner), 0)
-	GameTooltip:SetText(L["%d not in light mode"]:format(#d.others))
+	GameTooltip:SetText(L["%d not in light mode"]:format(d.n))
 	for _, o in ipairs(d.others) do
-		GameTooltip:AddDoubleLine(W.IconName(o.id), RowRight(o, GetTime(), TrackerUI.fighting), 1, 1, 1, 1, 1, 1)
+		GameTooltip:AddDoubleLine(W.IconName(o.id) .. (o.mark and W.Color(GREY, " " .. HandText(o)) or ""), RowRight(o, GetTime(), TrackerUI.fighting), 1, 1, 1, 1, 1, 1)
 	end
 	GameTooltip:AddLine(L["The rebuff button leaves them until you are back in normal mode."], 0.7, 0.7, 0.7, true)
 	GameTooltip:Show()
@@ -1289,7 +1290,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			if e and look.compact then row.icon:SetTexture(e[3]) end
 		elseif d.out or d.others then
 			row.data, row.timed, row.empty = d, nil, nil
-			local n = #(d.others or d.ids)
+			local n = d.others and d.n or #d.ids
 			row.icon:SetTexture(d.others and LIGHT_ICON or OUT_ICON)
 			if row.icon.SetDesaturated then row.icon:SetDesaturated(true) end
 			row.icon:SetAlpha(0.6)
