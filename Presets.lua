@@ -840,8 +840,11 @@ end
 function Presets.SetPreparing(id, forKey)
 	-- another preparation, or none: its Auctionator list goes
 	if ns.Auction and (id ~= ns.char.preparing or forKey ~= ns.char.preparingFor) then ns.Auction.DropList() end
-	-- another one starts: the Bank / Mail window goes to its preset
-	if id and (id ~= ns.char.preparing or forKey ~= ns.char.preparingFor) then ns.char.transferPick = nil end
+	-- another one starts: the Bank / Mail window goes to its preset, and stays on it
+	-- once it stops
+	if id and (id ~= ns.char.preparing or forKey ~= ns.char.preparingFor) then
+		ns.char.transferPick = { id = id, forKey = forKey ~= nil or nil }
+	end
 	ns.char.preparing = id
 	ns.char.preparingFor = id and forKey or nil
 	Presets.Changed()

@@ -219,7 +219,9 @@ function RUN()
 	f.prepare.scripts.OnEnter(f.prepare); f.prepare:Click(); WOW.Advance(0.1)
 	check(P.Preparing() == b and Shown() and f.preset.text == "Week 1", "Prepare: the preset chosen")
 	check(not f.prepare:IsShown() and not f.all:IsShown() and f.take:IsShown(), "then neither Prepare nor Attach all")
-	P.SetPreparing(nil); P.RemoveItem(b, 2); ns.db.chars["Brioche-Bite"] = nil
+	t.prepBtn:Click(); WOW.Advance(0.1)
+	check(P.Preparing() == nil and Shown() and f.preset.text == "Week 1", "Stop preparing in the tracker: still that preset")
+	P.RemoveItem(b, 2); ns.db.chars["Brioche-Bite"] = nil
 	-- cash on delivery, soulbound: greyed, why
 	Set({ { TITANS, 1 } }, nil, { { { TITANS, 5 }, cod = 10 } })
 	check(not f.take:IsShown() and not Line(TITANS) and Title():find("1 cash on delivery", 1, true), "cash on delivery: not listed, told")

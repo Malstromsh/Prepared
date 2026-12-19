@@ -170,9 +170,8 @@ end
 
 local function PrepKey() return tostring(ns.char.preparing) .. "/" .. tostring(ns.char.preparingFor) end
 
--- The preset the player chose last in the window, kept from one visit to the next
--- (char.transferPick) until another preparation starts (Presets.SetPreparing); nil
--- once the preset is gone.
+-- The preset chosen last, in the window or by preparing it (Presets.SetPreparing),
+-- kept from one visit to the next (char.transferPick); nil once the preset is gone.
 local function Picked()
 	local P, pick = ns.Presets, ns.char.transferPick
 	local p = pick and P.Get(pick.id)
