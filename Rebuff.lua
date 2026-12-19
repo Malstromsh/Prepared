@@ -318,16 +318,28 @@ function Rebuff.Moving()
 end
 local STILL = { [PHASE_WEAPON] = true, [PHASE_FOOD] = true }
 
+-- A meal of the preset is due and in the bags, what its plan would say
+-- (Rebuff.Plan), only its meals looked at. Any preset: Well Fed is always read.
+local function MealDue(p)
+	local light = ns.Presets.LightMode(p)
+	for _, e in ipairs(ns.Presets.Enabled(p)) do
+		if (e.light or not light) and Rebuff.IsMeal({ id = e.id, c = ns.Catalog.Get(e.id) }) then
+			local row = ns.Tracker.Row(e)
+			if DUE[row.state] and row.bags > 0 then return true end
+		end
+	end
+	return false
+end
+
 -- On the move: the steps the button skips ([phase] = true), the chili too
--- while it waits for a meal; nil when the character is still.
+-- while it waits for a meal; nil when the character is still. For any preset,
+-- the active one or not.
 -- plan, mealDue: p's as just worked out (Rebuff.Next), if it was.
 function Rebuff.HeldPhases(p, plan, mealDue)
 	if Rebuff.Eating() or not Rebuff.Moving() then return nil end
-	if not plan then
-		local _
-		plan, _, mealDue = Rebuff.Plan(p)
-	end
-	for _, step in ipairs(plan) do mealDue = mealDue or Rebuff.IsMeal(step.row) end
+	if plan then
+		for _, step in ipairs(plan) do mealDue = mealDue or Rebuff.IsMeal(step.row) end
+	else mealDue = MealDue(p) end
 	return { [PHASE_WEAPON] = true, [PHASE_FOOD] = true, [PHASE_AFTER_MEAL] = mealDue or nil }
 end
 

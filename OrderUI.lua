@@ -3,8 +3,8 @@
 -- to right, as the rebuff button would use them for a full rebuff with no
 -- buff on (Rebuff.Order), in one row that the mouse wheel scrolls. In light
 -- mode (the switch on the left, the tracker's own), those it skips are muted,
--- those marked Light have a teal border. On the active preset, those it skips
--- on the move are pale. Opened by a small button on its upper edge, it goes up
+-- those marked Light have a teal border. Those it skips on the move are pale,
+-- whichever preset it is. Opened by a small button on its upper edge, it goes up
 -- from the footer over the bottom of the list, which keeps its size. Worked
 -- out only when the preset changed, never in combat; the pale ones follow the
 -- button's own refresh.
@@ -354,14 +354,14 @@ function OrderUI.DrawScroll()
 	bar.thumb:SetPoint("LEFT", bar, "LEFT", bar.thumbX, 0)
 end
 
--- On the active preset, those the button skips on the move pale. Called by the
--- button's refresh (Rebuff.Refresh), with the active preset's plan it has just
--- worked out; none in a fight (off: one begins).
+-- Those the button skips on the move pale, the drawer's preset active or not.
+-- Called by the button's refresh (Rebuff.Refresh), with the active preset's plan
+-- it has just worked out; none in a fight (off: one begins).
 function OrderUI.Mark(off, plan, ownMeal)
 	local d = OrderUI.drawer
 	if not (d and d:IsVisible()) then return end
-	local p = not (off or ns.InCombat()) and ns.Presets.Active() or nil
-	if p and p.id ~= d.id then p = nil end
+	local p = not (off or ns.InCombat()) and ns.Presets.Get(d.id) or nil
+	if p ~= ns.Presets.Active() then plan, ownMeal = nil, nil end -- another one's
 	local held = p and ns.Rebuff.HeldPhases(p, plan, ownMeal)
 	for i = 1, d.icons.used do
 		local b = d.icons[i]

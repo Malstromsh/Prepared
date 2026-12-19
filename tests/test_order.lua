@@ -272,11 +272,39 @@ function RUN()
 	eq(Icons(), all, "a fight: not followed")
 	WOW.state.combat = false; WOW.Fire("PLAYER_REGEN_ENABLED"); WOW.Advance(1)
 	eq(Icons(), moving, "after it: again")
-	P.Force(other.id); WOW.Advance(1)
-	eq(Icons(), all, "not the active preset: none pale")
-	P.Force(p.id); WOW.Advance(1)
-	WOW.state.speed = 0; WOW.Fire("PLAYER_STOPPED_MOVING"); WOW.Advance(1)
+	local function Move(on) WOW.state.speed = on and 7 or 0; WOW.Fire(on and "PLAYER_STARTED_MOVING" or "PLAYER_STOPPED_MOVING"); WOW.Advance(1) end
+	Move(false)
 	eq(Icons(), all, "still again: bright")
+	-- right after a press (the plan made then handed on to the drawer)
+	local b = ShConsumsRebuffButton
+	for _, down in ipairs({ true, false }) do b.scripts.PreClick(b, "LeftButton", down); b.scripts.PostClick(b, "LeftButton", down) end
+	eq(R.lastId, STR, "a press: the scroll")
+	WOW.Advance(1); eq(Icons(), all, "after a press, still: bright")
+	Move(true); eq(Icons(), moving, "after a press, moving: pale")
+	Move(false); eq(Icons(), all, "after a press, still again: bright")
+	-- a preset that is not the active one: the same, by its own meal, its plan
+	-- not worked out
+	Move(true)
+	P.Force(other.id); WOW.Advance(1)
+	check(P.Active() == other and d.id == p.id, "another preset active")
+	eq(Icons(), moving, "not the active preset, moving: pale")
+	Move(false); eq(Icons(), all, "not the active preset, still: bright")
+	local Plan, planned = R.Plan, false
+	R.Plan = function(q, ...) planned = planned or q == p; return Plan(q, ...) end
+	Move(true); eq(Icons(), moving, "not the active preset, moving again: pale")
+	R.Plan = Plan
+	check(not planned, "its plan not worked out")
+	WOW.state.bags[STEW] = 0; WOW.Fire("BAG_UPDATE_DELAYED"); Read()
+	eq(Icons(), (moving:gsub("%(" .. CHILI .. "%)", tostring(CHILI))), "no food in the bags: the chili does not wait")
+	WOW.state.bags[STEW] = 5; WOW.Fire("BAG_UPDATE_DELAYED"); Read()
+	eq(Icons(), moving, "the food back: it waits")
+	WOW.state.combat = true; WOW.Fire("PLAYER_REGEN_DISABLED")
+	eq(Icons(), all, "not the active preset, a fight: not followed")
+	WOW.state.combat = false; WOW.Fire("PLAYER_REGEN_ENABLED"); WOW.Advance(1)
+	eq(Icons(), moving, "not the active preset, after it: again")
+	P.Force(nil); WOW.Advance(1)
+	Move(false); eq(Icons(), all, "still: bright")
+	P.Force(p.id); WOW.Advance(1)
 	C.selected = other.id; C.Refresh()
 
 	-- 7. one row, the same height; a long one scrolls with the wheel
