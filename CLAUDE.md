@@ -73,12 +73,12 @@ reference addons' locales and the game's GlobalStrings).
 | character | character, alts (short) | personnage (never "perso"), rerolls (short) |
 | before a raid | Prepare, preparing | Préparer, en préparation |
 | the window beside the bank, the mailbox | Bank window, Mail window (titles: Bank, Mail) | fenêtre Banque, fenêtre Courrier |
-| up to the count to keep | Take what's missing (+17: the surplus) | Prendre ce qui manque |
+| up to the count to keep | Take what's missing (17 extra), short: Take (17 extra) | Prendre ce qui manque (17 en trop), Prendre (17 en trop) |
 | past the count to keep | extra (+15 extra) | en trop (+15 en trop) |
 | into the bank | Store extra, Store all | Déposer le surplus, Tout déposer |
-| into a mail | Fill mail: extra, Fill mail: all | Joindre le surplus, Tout joindre |
-| a mail to the character prepared for | Fill mail to Mule | Remplir le courrier pour Mule |
-| the default recipient of Fill mail, by character | bank alt | reroll banque |
+| into a mail | Attach extra, Attach all | Joindre le surplus, Tout joindre |
+| a mail to the character prepared for | Attach for Mule | Joindre pour Mule |
+| the default recipient of these mails, by character | bank alt (Bank alt: None) | reroll banque (Reroll banque : aucun) |
 | light mode | light mode, pill "Light" | mode light, pill "Light" |
 | skipped by the button | Manual | Manuel |
 | preset activation | Auto / Never / Always | Auto / Jamais / Toujours |
@@ -92,7 +92,7 @@ reference addons' locales and the game's GlobalStrings).
 | shopping | shopping list, shopping line | liste d'achats, ligne d'achats |
 | auction house | auction house (AH) | hôtel des ventes (HV) |
 | bags, bank, mail | bags, bank, mail | sacs, banque, courrier |
-| docked / floating | docked / floating | ancré / flottant |
+| docked / floating | docked / floating | ancré / flottant (a window: ancrée / flottante) |
 | lock | lock | verrouiller |
 | slider in percent | scale | échelle |
 | slider in pixels | size | taille |

@@ -88,13 +88,13 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   with 15 lines at most (10, 15, 20 or all: Settings, its cog), the rest scrolled.
   - "Take what's missing": to the exact count at the bank, the last stack split (and the Cache of Mau'ari when the preset
     has Jujus). In the mail the attachments come whole: the exact count when some make it, else the smallest surplus,
-    told in the button ("+17"), its tooltip lists them. Cash on delivery is never taken. Without the bag room nothing
+    told in the button ("17 extra"), its tooltip lists them. Cash on delivery is never taken. Without the bag room nothing
     moves, and the number of slots lacking is said.
   - "Store extra", "Store all": past the count to keep, or all that the bags hold of the list. The soulbound items go
     first; when it does not all fit, it asks before storing what does.
-  - At the mailbox, "Fill mail: extra" and "Fill mail: all" put it in a mail. The recipient is the player's to write, or the
+  - At the mailbox, "Attach extra" and "Attach all" put it in a mail. The recipient is the player's to write, or the
     bank alt: a default one, set for each character (Settings, or the window's cog). Past 12 stacks the next mail is
-    filled once the player has sent the last. Preparing for another character: "Fill mail to <name>", what it needs.
+    filled once the player has sent the last. Preparing for another character: "Attach for <name>", what it needs.
     The addon never sends a mail.
 
   Only the buttons with something to do show, none: "Nothing to do here". It opens by itself when the preset prepared or active has

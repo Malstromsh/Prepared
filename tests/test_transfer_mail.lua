@@ -53,21 +53,21 @@ function RUN()
 	S[0][1] = { MONGOOSE, 15 }
 	Inbox({ { MONGOOSE, 20 } }); S[0][1] = { MONGOOSE, 15 }; WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
 	check(Where(MONGOOSE):find("20 mail, +15 extra", 1, true), "the line: " .. Where(MONGOOSE))
-	check(B:IsShown() and B:GetText():find("(+15", 1, true), "the button stays, with the surplus: " .. tostring(B:GetText()))
+	check(B:IsShown() and B:GetText():find("(15 extra)", 1, true), "the button stays, with the surplus: " .. tostring(B:GetText()))
 	local tip, add, title = {}, GameTooltip.AddLine, GameTooltip.SetText
 	GameTooltip.AddLine = function(_, l) tip[#tip + 1] = l end
 	GameTooltip.SetText = function(_, l) tip[#tip + 1] = l end
 	B.scripts.OnEnter(B); B.scripts.OnLeave(B)
 	GameTooltip.AddLine, GameTooltip.SetText = add, title
 	tip = table.concat(tip, " / ")
-	check(tip:find("^Take what's missing %(%+15%)") and tip:find("20 .*Mongoose") and tip:find("+15 extra: Elixir", 1, true), "its tooltip: the attachments: " .. tip)
+	check(tip:find("^Take what\'s missing %(15 extra%)") and tip:find("20 .*Mongoose") and tip:find("+15 extra: Elixir", 1, true), "its tooltip: the attachments: " .. tip)
 	check(Lines(MONGOOSE):find("Click: take 20 from mail", 1, true) and Lines(MONGOOSE):find("+15 extra: the attachments", 1, true), "the click told")
 	Mine(MONGOOSE):Click()
 	WOW.Advance(2)
 	eq(WOW.Have(MONGOOSE), 35, "its click takes it")
 	-- the button alone too, with what makes its count
 	Inbox({ { MONGOOSE, 20 } }, { { TITANS, 2 } }); S[0][1] = { MONGOOSE, 13 }; WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
-	check(B:GetText():find("(+13", 1, true), "13 too many")
+	check(B:GetText():find("(13 extra)", 1, true), "13 too many")
 	B:Click(); WOW.Advance(10)
 	eq(WOW.Have(MONGOOSE) .. "/" .. WOW.Have(TITANS), "33/2", "one click, all of it")
 	-- the smallest surplus: 25 alone rather than 15 + 20

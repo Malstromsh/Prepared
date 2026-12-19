@@ -154,9 +154,9 @@ function RUN()
 	f.gear:Click()
 	local order = {}
 	for _, e in ipairs(WOW.lastMenu.entries) do if e.kind == "title" or e.kind == "divider" or e.text == "Settings" then order[#order + 1] = e.text or "-" end end
-	eq(table.concat(order, ", "), "Settings, -, Placement, Mail, Lines, Scale", "the cog: in the tracker's order")
-	check(WOW.MenuEntry("By hand") and WOW.MenuEntry("Where I drag it").isSelected(), "the cog: the bank alt, the place")
-	WOW.MenuClick("Beside its window"); check(f.point[2] == BankFrame, "beside it again")
+	eq(table.concat(order, ", "), "Settings, -, Placement, -, Lines, Scale", "the cog: in the tracker's order")
+	check(WOW.MenuEntry("Bank alt: None") and WOW.MenuEntry("Floating").isSelected(), "the cog: the bank alt, the place")
+	WOW.MenuClick("Docked"); check(f.point[2] == BankFrame, "beside it again")
 	Visit(false)
 
 	-- the mailbox, preparing: beside it, the tracker at its place
@@ -174,11 +174,11 @@ function RUN()
 	MailFrame.GetEffectiveScale, UIParent.GetEffectiveScale = function() return 0.8 end, function() return 0.4 end
 	U.Update(); eq(string.format("%.2f", f:GetScale()), "0.50", "its own size, whatever the window's scale")
 	MailFrame.GetEffectiveScale, UIParent.GetEffectiveScale = nil, nil; U.Update()
-	eq(f.take.text, "Take what's missing (+4)", "a surplus: in the text")
+	eq(f.take.text, "Take (4 extra)", "a surplus: in the text, short beside these lines")
 	check(Line(TITANS).move.text:find("+5", 1, true) and Tip(Line(TITANS)):find("Attachments taken: 5", 1, true) and Tip(Line(TITANS)):find("In the mail: 5", 1, true), "the line: what comes, its detail")
 	check(Tip(f.take):find("5 .*Titans") and Tip(f.take):find("+4 extra", 1, true), "its attachments")
 	f.take:Click(); WOW.Advance(5); eq(WOW.Have(TITANS), 6, "taken")
-	check(f.extra.text == "Fill mail: extra" and f.all.text == "Fill mail: all", "the two others' words there")
+	check(f.extra.text == "Attach extra" and f.all.text == "Attach all", "the two others' words there")
 	check(Tip(f.extra):find("4 .*Titans") and Tip(f.extra):find("You write who", 1, true) and Tip(f.extra):find("click Send", 1, true), "what and to whom")
 	f.extra:Click(); WOW.Advance(5)
 	local n4 = 0; for _, x in pairs(WOW.sendMail) do n4 = n4 + x[2] end
@@ -209,7 +209,7 @@ function RUN()
 	ns.db.chars["Mule-Bite"] = { faction = ns.char.faction, realm = "Bite", name = "Mule", class = "DRUID", classID = 11, bags = {}, bank = {}, mail = {} }
 	P.SetPreparing(b.id, "Mule-Bite"); Set({ { TITANS, 5 } }); WOW.Mail(true)
 	check(Shown() and f.preset.text == "Week 1 (for Mule)", "for Mule: said")
-	check(f.extra.text == "Fill mail to Mule" and f.extra:IsShown() and not f.all:IsShown(), "one button: the mail to it")
+	check(f.extra.text == "Attach for Mule" and f.extra:IsShown() and not f.all:IsShown(), "one button: the mail to it")
 	f.extra:Click(); WOW.Advance(5)
 	check(WOW.sendMail[1][2] == 2 and SendMailNameEditBox:GetText() == "Mule", "what it needs, to it")
 	WOW.sendMail = {}; WOW.Mail(false)

@@ -87,6 +87,20 @@ function RUN()
 		check(used <= room, w.extra.text .. " + " .. w.all.text .. ": " .. used .. " of " .. room)
 		check(w:GetWidth() < 340, "narrower than before: " .. w:GetWidth())
 		eq(w.empty.text, "Rien à faire ici", "the empty text")
+		-- a surplus in the mail: whole when the lines are as wide, else short
+		local plan, fill = ns.Transfer.PlanMail, ns.MailPrep.Plan
+		ns.Transfer.PlanMail = function() return { { id = MONGOOSE, n = 20 } }, 0, { { id = MONGOOSE, n = 17 } }, 17 end
+		if event == "MAIL_SHOW" then
+			for _, case in ipairs({ { true, "Prendre ce qui manque (17 en trop)" }, { false, "Prendre (17 en trop)" } }) do
+				if not case[1] then ns.MailPrep.Plan = function() return {}, nil, 0 end end -- without the two others
+				local lines = U.Lines
+				if not case[1] then U.Lines = function() return {}, { complete = 0, away = 0, cod = 0 } end end
+				U.Update(); U.Lines = lines
+				eq(w.take.text, case[2], "its text, the window " .. w:GetWidth() .. " wide")
+				check(Width(w.take) + 20 <= w.take:GetWidth() and w.take:GetWidth() <= w:GetWidth() - 20, "inside")
+			end
+		end
+		ns.Transfer.PlanMail, ns.MailPrep.Plan = plan, fill; U.Update()
 		check(Width(w.empty) <= room, "inside it")
 		WOW.bankOpen = false; WOW.Fire("BANKFRAME_CLOSED"); WOW.Fire("MAIL_CLOSED"); WOW.Advance(0.1)
 	end

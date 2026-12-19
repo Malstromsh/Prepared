@@ -1,5 +1,9 @@
 local _, ns = ...
 
+-- One English word for two in another language (a window, feminine in French):
+-- its key is not the text shown.
+rawset(ns.L, "Floating (window)", "Floating")
+
 -- French. A key is the English text as written in the code (L["..."]);
 -- a missing key shows in English.
 ns.AddLocale("frFR", {
@@ -576,8 +580,6 @@ ns.AddLocale("frFR", {
 	["Not everything fits in the bank: %d more free slot(s) needed."] = "Tout ne rentre pas dans la banque : il manque %d emplacement(s) libre(s).",
 	["Continue"] = "Continuer",
 	["Cancel"] = "Annuler",
-	["By hand"] = "À la main",
-	["Bank alt: who Fill mail writes to by default, for this character. Without one, you write the name in the mail."] = "Reroll banque : le destinataire par défaut de Remplir le courrier, pour ce personnage. Sans lui, le nom est à écrire dans le courrier.",
 	["To %s, your bank alt. You check, then click Send."] = "À %s, le reroll banque. À vérifier, puis cliquer sur Envoyer.",
 	["You write who it goes to, then click Send."] = "Le destinataire est à écrire, puis cliquer sur Envoyer.",
 	["Click: add %d to a mail"] = "Clic : en mettre %d dans un courrier",
@@ -599,18 +601,25 @@ ns.AddLocale("frFR", {
 	["In the bank: %d"] = "À la banque : %d",
 	["In the mail: %d"] = "Au courrier : %d",
 	["Attachments taken: %s"] = "Pièces jointes prises : %s",
-	["%d complete"] = "%d au complet",
-	["%d not here"] = "%d absents d'ici",
 	["%d cash on delivery"] = "%d contre remboursement",
 	["Not listed: %s"] = "Non listés : %s",
+	["%d complete"] = "%d complets",
+	["%d not here"] = "%d absents",
+	["Take what's missing (%d extra)"] = "Prendre ce qui manque (%d en trop)",
+	["Take (%d extra)"] = "Prendre (%d en trop)",
+	["Attach extra"] = "Joindre le surplus",
+	["Attach all"] = "Tout joindre",
+	["Attach for %s"] = "Joindre pour %s",
+	["Docked"] = "Ancrée",
+	["Floating (window)"] = "Flottante",
+	["None"] = "Aucun",
+	["Bank alt: None"] = "Reroll banque : aucun",
+	["You type the recipient yourself."] = "Vous écrivez le destinataire vous-même.",
+	["Bank alt: the default recipient of the mails filled from the Mail window, for this character. Without one, you type it yourself."] = "Reroll banque : le destinataire par défaut des courriers remplis depuis la fenêtre Courrier, pour ce personnage. Sans lui, vous l'écrivez vous-même.",
 	["Nothing to do here"] = "Rien à faire ici",
 	["Take what's missing"] = "Prendre ce qui manque",
 	["Store all"] = "Tout déposer",
-	["Fill mail: extra"] = "Joindre le surplus",
-	["Fill mail: all"] = "Tout joindre",
-	["Fill mail to %s"] = "Remplir le courrier pour %s",
 	["Its name, a subject, and what your bags hold of what it needs. You check, then click Send."] = "Son nom, un objet, et ce que les sacs contiennent de ce dont il a besoin. À vérifier, puis cliquer sur Envoyer.",
-	["Beside its window"] = "À côté de sa fenêtre",
 	["open the bank or the mailbox first."] = "ouvrir d'abord la banque ou la boîte aux lettres.",
 	["/prep bank: opens the Bank or Mail window (alias: mail)"] = "/prep bank : ouvre la fenêtre Banque ou Courrier (alias : mail)",
 	["Click: take %d from bank"] = "Clic : en prendre %d à la banque",

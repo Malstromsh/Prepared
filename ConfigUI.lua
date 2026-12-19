@@ -3288,17 +3288,17 @@ end
 -- The bank alt's choices (here, and the Mail window's cog).
 function ConfigUI.BankAltText()
 	local alt = ns.Stock.BankAlt()
-	return alt and (ns.Stock.FullName(alt) or alt) or L["By hand"]
+	return alt and (ns.Stock.FullName(alt) or alt) or L["None"]
 end
 function ConfigUI.BankAltMenu(root)
 	if root.SetScrollMode then root:SetScrollMode(300) end -- many characters
 	local function Choice(text, key)
-		root:CreateRadio(text, function() return ns.Stock.BankAlt() == key end, function()
+		return root:CreateRadio(text, function() return ns.Stock.BankAlt() == key end, function()
 			ns.Stock.SetBankAlt(key)
 			ConfigUI.RefreshSettings()
 		end)
 	end
-	Choice(L["By hand"], nil)
+	W.ExplainEntry(Choice(L["None"], nil), L["None"], L["You type the recipient yourself."])
 	for _, c in ipairs(ns.Stock.OtherChars()) do Choice(ConfigUI.CharName(c, true), c.key) end
 end
 
@@ -3372,7 +3372,7 @@ function ConfigUI.CreateSettingsPage(f)
 	end))
 	o.generalHelp = s:Help(L["Appearance: the classic one, or EllesmereUI's for its users."],
 		L["Consumables offered: the list behind Add consumable in the Presets tab. It offers what suits your roles (from your talents, or chosen here) and the best ranks for your level; Show all consumables lifts every filter."],
-		L["Bank alt: who Fill mail writes to by default, for this character. Without one, you write the name in the mail."],
+		L["Bank alt: the default recipient of the mails filled from the Mail window, for this character. Without one, you type it yourself."],
 		L["Minimap button: also in button bags and broker bars (Titan Panel, ChocolateBar...)."])
 	y = s:Done()
 

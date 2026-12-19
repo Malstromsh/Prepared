@@ -295,7 +295,9 @@ local function TakeState(kind, choice)
 		list, missing, extras, extra = T.PlanMail(choice)
 	end
 	if #list == 0 then return nil end
-	return { text = extra > 0 and text .. " (+" .. extra .. ")" or text, click = function() TakeHere(Kind(), choice) end, tip = function()
+	-- the surplus in its text; a short one when the lines are narrower
+	return { text = extra > 0 and L["Take what's missing (%d extra)"]:format(extra) or text,
+		short = extra > 0 and L["Take (%d extra)"]:format(extra) or nil, click = function() TakeHere(Kind(), choice) end, tip = function()
 		Items(list)
 		for _, item in ipairs(extras) do Line(L["+%d extra"]:format(item.n) .. ": " .. ns.Catalog.Name(item.id), ORANGE) end
 		if missing > 0 then Line(L["Not enough bag room: %d more free slot(s) needed."]:format(missing), RED) end
@@ -316,7 +318,7 @@ local function PutState(kind, choice, all)
 	end
 	local plan, key = ns.MailPrep.Plan(choice, all)
 	if #plan == 0 then return nil end
-	return { text = all and L["Fill mail: all"] or L["Fill mail: extra"], click = click, tip = function()
+	return { text = all and L["Attach all"] or L["Attach extra"], click = click, tip = function()
 		Items(plan)
 		ToWhom(key)
 		if ns.MailPrep.More(plan) then Line(L["More than one mail: the next one is filled once this one is sent."], GREY) end
@@ -327,7 +329,7 @@ end
 local function ForState(choice)
 	local plan, _, inMail = ns.MailPrep.Plan(choice)
 	if #plan == 0 then return nil end
-	return { text = L["Fill mail to %s"]:format(CharName(choice.forKey)), click = function() PutHere(Kind(), choice, false) end, tip = function()
+	return { text = L["Attach for %s"]:format(CharName(choice.forKey)), click = function() PutHere(Kind(), choice, false) end, tip = function()
 		Line(L["Its name, a subject, and what your bags hold of what it needs. You check, then click Send."], WHITE)
 		Items(plan)
 		if inMail > 0 then Line(L["%d in your mailbox: take them first."]:format(inMail), ORANGE) end
@@ -424,16 +426,19 @@ local function CogMenu(_, root)
 	root:CreateTitle(L["Placement"])
 	local pos = ns.settings.transferPos
 	local kind = Kind()
-	root:CreateRadio(L["Beside its window"], function() return not (pos and pos[kind]) end, function()
+	root:CreateRadio(L["Docked"], function() return not (pos and pos[kind]) end, function()
 		if ns.settings.transferPos and kind then ns.settings.transferPos[kind] = nil end
 		TransferUI.Update()
 	end)
-	root:CreateRadio(L["Where I drag it"], function() return pos ~= nil and pos[kind] ~= nil end, function()
+	root:CreateRadio(L["Floating (window)"], function() return pos ~= nil and pos[kind] ~= nil end, function()
 		TransferUI.KeepPlace()
 	end)
-	root:CreateTitle(L["Mail"])
+	root:CreateDivider()
 	-- in a menu of its own: an account may have twenty characters
-	ns.ConfigUI.BankAltMenu(root:CreateButton(L["Bank alt: %s"]:format(ns.ConfigUI.BankAltText())))
+	local alt = ns.Stock.BankAlt()
+	local entry = root:CreateButton(alt and L["Bank alt: %s"]:format(ns.ConfigUI.BankAltText()) or L["Bank alt: None"])
+	if not alt then W.ExplainEntry(entry, L["Bank alt: None"], L["You type the recipient yourself."]) end
+	ns.ConfigUI.BankAltMenu(entry)
 	root:CreateTitle(L["Lines"])
 	TransferUI.LinesMenu(_, root)
 	root:CreateTitle(L["Scale"])
@@ -653,9 +658,16 @@ local function DrawWindow(f, kind)
 	end
 	local function Least(b) return b:IsShown() and b.least or 0 end
 	local pair = f.extra:IsShown() and f.all:IsShown()
-	local need = math.max(Measure(f, kind), Least(f.take), Least(f.extra) + Least(f.all) + (pair and 6 or 0),
-		W.TextWidth(f.preset.label) + 32, W.TextWidth(f.empty))
-	local width = math.max(MIN_WIDTH, math.min(MAX_WIDTH, need + 2 * PAD))
+	local need = math.max(Measure(f, kind), Least(f.extra) + Least(f.all) + (pair and 6 or 0),
+		W.TextWidth(f.preset.label) + 32, W.TextWidth(f.empty), MIN_WIDTH - 2 * PAD)
+	local short = f.take:IsShown() and f.take.state.short
+	if short and f.take.least > need then
+		f.take:SetText(short)
+		f.take:SetWidth(1)
+		f.take.least = math.ceil(tonumber(f.take:GetWidth()) or 80)
+	end
+	need = math.max(need, Least(f.take))
+	local width = math.min(MAX_WIDTH, need + 2 * PAD)
 	f:SetWidth(width)
 	local y = DrawLines(f, kind)
 	if #visit.lines > 0 then y = y - 6 end

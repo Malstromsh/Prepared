@@ -107,7 +107,7 @@ function RUN()
 	-- the mailbox, no bank alt: the items, the name left to the player
 	ns.db.chars["Mule-Bite"] = { faction = ns.char.faction, realm = "Bite", name = "Mule", class = "DRUID", classID = 11, bags = {}, bank = {}, mail = {} }
 	WOW.Mail(true); Set({ { MONGOOSE, 5 }, { TITANS, 3 } })
-	check(all.text == "Fill mail: all" and Tip(all):find("You write who", 1, true), "no bank alt: said")
+	check(all.text == "Attach all" and Tip(all):find("You write who", 1, true), "no bank alt: said")
 	SendMailNameEditBox:SetText("Frien")
 	all:Click(); WOW.Advance(3)
 	check(Sent() == "5/3" and SendMailNameEditBox:GetText() == "Frien" and #WOW.sent == 0, "attached, what the player wrote kept, not sent")
@@ -148,9 +148,9 @@ function RUN()
 	-- one by default: this character's own setting, in Settings and the cog
 	ns.ConfigUI.OpenSettings()
 	local o = ns.ConfigUI.options
-	eq(o.bankAlt.text, "By hand", "none chosen")
+	eq(o.bankAlt.text, "None", "none chosen")
 	U.frame.gear:Click()
-	eq(WOW.MenuEntry("Mule").parent, "Bank alt: By hand", "the cog: a menu of its own, the choice in its name")
+	eq(WOW.MenuEntry("Mule").parent, "Bank alt: None", "the cog: a menu of its own, the choice in its name")
 	WOW.MenuClick("Mule"); WOW.Advance(0.1)
 	check(ns.Stock.BankAlt() == "Mule-Bite" and ns.char.bankAlt == "Mule-Bite" and o.bankAlt.text == "Mule", "chosen, for this character")
 	ShConsumsConfig:Hide()
