@@ -207,7 +207,7 @@ function RUN()
 	ns.Presets.Changed(); WOW.Advance(1)
 	-- the cog on its header: its settings; turning it off there, /cons button brings it back
 	frame.header.gear:Click()
-	for _, text in ipairs({ "Docked to the tracker", "Floating", "Show next consumable", "40 px", "All settings..." }) do
+	for _, text in ipairs({ "Docked to the tracker", "Floating", "Show next consumable", "40 px", "Settings" }) do
 		check(WOW.MenuEntry(text), "in its menu: " .. text)
 	end
 	WOW.MenuClick("56 px")

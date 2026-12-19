@@ -54,6 +54,27 @@ function W.Check(parent, label, onClick)
 	return cb
 end
 
+-- What a label does not say, in its tooltip: on a menu's entry, on a box.
+local function Explanation(tooltip, title, text)
+	tooltip:SetText(title)
+	tooltip:AddLine(text, 1, 1, 1, true)
+end
+function W.ExplainEntry(entry, title, text)
+	if entry and entry.SetTooltip then
+		entry:SetTooltip(function(tooltip) Explanation(tooltip, title, text) end)
+	end
+	return entry
+end
+function W.ExplainBox(cb, title, text)
+	cb:HookScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		Explanation(GameTooltip, title, text)
+		GameTooltip:Show()
+	end)
+	cb:HookScript("OnLeave", function() GameTooltip:Hide() end)
+	return cb
+end
+
 function W.Text(parent, template, text)
 	local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlightSmall")
 	if text then fs:SetText(text) end

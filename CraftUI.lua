@@ -1201,7 +1201,7 @@ function CraftUI.Menu(_, root)
 	root:CreateTitle(L["Scale"])
 	W.SizeRadios(root, CraftUI.GetScale, CraftUI.SetScale)
 	root:CreateDivider()
-	root:CreateButton(L["All settings..."], function() ns.ConfigUI.OpenSettings() end)
+	root:CreateButton(L["Settings"], function() ns.ConfigUI.OpenSettings() end)
 end
 
 function CraftUI.Has(id) return ns.RECIPES ~= nil and ns.RECIPES[id] ~= nil end

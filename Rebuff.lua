@@ -1036,7 +1036,7 @@ function Rebuff.Menu(_, root)
 			tooltip:AddLine(L["Back with /prep button, or in Settings (Show rebuff button on this character)."], 1, 1, 1, true)
 		end)
 	end
-	root:CreateButton(L["All settings..."], function() C.OpenSettings() end)
+	root:CreateButton(L["Settings"], function() C.OpenSettings() end)
 end
 
 -------------------------------------------------------------------------------

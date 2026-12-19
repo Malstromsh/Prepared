@@ -16,9 +16,48 @@ function RUN()
 	t.gear:Click()
 	check(not (C.frame and C.frame:IsShown()), "the cog does not open the editor")
 	for _, text in ipairs({ "Floating", "Lock floating tracker", "Show only rebuffs due", "Compact layout",
-		"100%", "All settings..." }) do
+		"100%", "Settings" }) do
 		check(WOW.MenuEntry(text), "in the tracker's menu: " .. text)
 	end
+	-- Settings first, a line under it, the minimap menu's word
+	local entries = WOW.lastMenu.entries
+	check(entries[1].text == "Settings" and entries[2].kind == "divider", "Settings first, then a separator")
+	local n = 0
+	for _, e in ipairs(entries) do if e.text == "Settings" then n = n + 1 end end
+	eq(n, 1, "once")
+	check(entries[#entries].kind ~= "divider", "no separator left at the end")
+	-- short labels, their explanation in a tooltip; the Settings tab's boxes
+	-- and its Placement menu say the same
+	local EXPLAINED = { ["Floating"] = "Drag it to move it.", ["Show only rebuffs due"] = "The tracker is hidden when all buffs are up.",
+		["Compact layout"] = "Icons and timers only." }
+	local function Explained(where, text)
+		for _, e in ipairs(WOW.lastMenu.entries) do
+			if e.text == text then
+				local title, line
+				check(e.tooltip, where .. ": a tooltip on " .. text)
+				e.tooltip({ SetText = function(_, t) title = t end, AddLine = function(_, t) line = t end })
+				eq(title .. ": " .. line, text .. ": " .. EXPLAINED[text], where)
+				return
+			end
+		end
+		check(false, where .. ": no entry " .. text)
+	end
+	for text in pairs(EXPLAINED) do Explained("the cog", text) end
+	C.OpenSettings()
+	for key, text in pairs({ onlyDue = "Show only rebuffs due", compact = "Compact layout" }) do
+		local box, line, add = C.options[key], nil, GameTooltip.AddLine
+		eq(box.label.text, text, "the Settings tab's box")
+		GameTooltip.AddLine = function(_, t) line = t end
+		box.scripts.OnEnter(box)
+		GameTooltip.AddLine = add
+		eq(GameTooltip:GetText() .. ": " .. line, text .. ": " .. EXPLAINED[text], "its tooltip")
+		box.scripts.OnLeave(box)
+		check(not GameTooltip:IsShown(), "hidden on leave")
+	end
+	C.options.placement:Click()
+	Explained("the Settings tab", "Floating")
+	C.frame:Hide()
+	t.gear:Click()
 	WOW.MenuClick("Compact layout")
 	eq(ns.Look().compact, true, "compact from the cog")
 	t.gear:Click()
@@ -84,9 +123,9 @@ function RUN()
 	hit.scripts.OnClick(hit)
 	check(not C.frame:IsShown(), "clicked again: closed")
 
-	-- All settings...: the Settings tab
+	-- Settings: the Settings tab
 	t.gear:Click()
-	WOW.MenuClick("All settings...")
+	WOW.MenuClick("Settings")
 	check(C.frame:IsShown() and C.page == C.PAGE_SETTINGS, "the Settings tab")
 	local o = C.options
 	eq(o.craftPlace:GetText(), "Under the tracker", "Craft or buy in the Settings tab")
@@ -108,7 +147,7 @@ function RUN()
 	ns.CraftUI.Open(id)
 	local f = PreparedCraftOrBuy
 	f.gear:Click()
-	for _, text in ipairs({ "Under the tracker", "Where I drag it", "120%", "All settings..." }) do
+	for _, text in ipairs({ "Under the tracker", "Where I drag it", "120%", "Settings" }) do
 		check(WOW.MenuEntry(text), "in its menu: " .. text)
 	end
 	WOW.MenuClick("Where I drag it")

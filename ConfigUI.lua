@@ -2983,10 +2983,11 @@ end
 
 local function PlacementMenu(_, root)
 	local s = ns.settings
-	for _, e in ipairs({ { "sheet", L["Docked to the character sheet"] }, { "float", L["Floating (drag it to move it)"] } }) do
-		root:CreateRadio(e[2], function() return s.placement == e[1] end, function()
+	for _, e in ipairs({ { "sheet", L["Docked to the character sheet"] }, { "float", L["Floating"], L["Drag it to move it."] } }) do
+		local entry = root:CreateRadio(e[2], function() return s.placement == e[1] end, function()
 			s.placement = e[1]; ns.TrackerUI.Place(); ns.TrackerUI.Refresh(); ConfigUI.RefreshSettings()
 		end)
+		if e[3] then W.ExplainEntry(entry, e[2], e[3]) end
 	end
 end
 ConfigUI.PlacementMenu = PlacementMenu -- the tracker's cog too
@@ -3390,7 +3391,7 @@ function ConfigUI.CreateSettingsPage(f)
 				ConfigUI.RefreshSettings()
 			end)
 		end
-		Choice(L["Written in each mail"], nil)
+		Choice(L["By hand"], nil)
 		for _, c in ipairs(ns.Stock.OtherChars()) do Choice(ConfigUI.CharName(c), c.key) end
 	end)
 	s:Row(L["Bank alt"], o.bankAlt)
@@ -3453,7 +3454,8 @@ function ConfigUI.CreateSettingsPage(f)
 	end))
 	-- what it lists
 	s:Sep(L["Content"])
-	o.onlyDue = s:Check(Look(s.panel, L["Show only rebuffs due (hidden when all is up)"], "onlyDue"))
+	o.onlyDue = s:Check(W.ExplainBox(Look(s.panel, L["Show only rebuffs due"], "onlyDue"),
+		L["Show only rebuffs due"], L["The tracker is hidden when all buffs are up."]))
 	o.warn = W.DropButton(s.panel, DROP_W, WarnMenu)
 	s:Row(L["Rebuff threshold"], o.warn)
 	o.showTitle = s:Check(Look(s.panel, L["Show title (preset name, settings button)"], "showTitle"))
@@ -3478,7 +3480,8 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Row(L["Light mode key"], o.lightKey)
 	-- how it looks
 	s:Sep(L["Appearance"])
-	o.compact = s:Check(Look(s.panel, L["Compact layout (icons and timers only)"], "compact"))
+	o.compact = s:Check(W.ExplainBox(Look(s.panel, L["Compact layout"], "compact"),
+		L["Compact layout"], L["Icons and timers only."]))
 	o.scale = LookSlider(s.panel, "scale", 0.5, 2, 0.05, function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
 	s:Row(L["Scale"], o.scale)
 	o.width = LookSlider(s.panel, "width", 150, 360, 2, function(v) return string.format("%d px", math.floor(v + 0.5)) end)
@@ -3612,7 +3615,7 @@ function ConfigUI.RefreshSettings()
 	o.showAll:SetChecked(ns.char.showAll)
 	o.minimap:SetChecked(not (ns.settings.minimap and ns.settings.minimap.hide))
 	local alt = ns.Stock.BankAlt()
-	o.bankAlt:SetText(alt and (ns.db.chars[alt].name or alt) or L["Written in each mail"])
+	o.bankAlt:SetText(alt and (ns.db.chars[alt].name or alt) or L["By hand"])
 	o.lower:SetChecked(ns.char.allLevels)
 	o.lower:SetEnabled(not ns.char.showAll) -- "Show all" includes the lower ranks
 	-- tracker
@@ -3872,7 +3875,7 @@ function ConfigUI.OpenPresets(id)
 	f:Show()
 	ConfigUI.SelectPage(1)
 end
--- The Settings tab, from a window's cog (All settings...).
+-- The Settings tab, from a window's cog (Settings).
 function ConfigUI.OpenSettings()
 	ConfigUI.Create():Show()
 	ConfigUI.SelectPage(PAGE_SETTINGS)

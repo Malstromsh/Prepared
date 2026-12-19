@@ -98,7 +98,7 @@ function RUN()
 	-- one by default: this character's own setting
 	Reset(); S[0] = { { MONGOOSE, 5 }, { TITANS, 2 } }; Away()
 	ns.ConfigUI.OpenSettings()
-	eq(ns.ConfigUI.options.bankAlt.text, "Written in each mail", "its row, none chosen")
+	eq(ns.ConfigUI.options.bankAlt.text, "By hand", "its row, none chosen")
 	ns.ConfigUI.options.bankAlt:Click()
 	eq(#WOW.lastMenu.entries, 2, "the other characters only, not this one")
 	WOW.MenuClick("Mule")

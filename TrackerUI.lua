@@ -565,6 +565,9 @@ end
 -- tab's words and values (one setting, two places); the rest there.
 function TrackerUI.Menu(_, root)
 	local C, s = ns.ConfigUI, ns.settings
+	-- first: a click away from the cog, the menu is tall
+	root:CreateButton(L["Settings"], function() C.OpenSettings() end)
+	root:CreateDivider()
 	root:CreateTitle(L["Placement"])
 	C.PlacementMenu(_, root)
 	local lock = root:CreateCheckbox(L["Lock floating tracker"], function() return s.trackerLocked and true or false end,
@@ -574,26 +577,24 @@ function TrackerUI.Menu(_, root)
 		end)
 	if lock and lock.SetEnabled then lock:SetEnabled(s.placement == "float") end
 	root:CreateTitle(L["Content"])
-	root:CreateCheckbox(L["Show only rebuffs due (hidden when all is up)"], function() return ns.Look().onlyDue and true or false end,
+	W.ExplainEntry(root:CreateCheckbox(L["Show only rebuffs due"], function() return ns.Look().onlyDue and true or false end,
 		function()
 			ns.Look().onlyDue = not ns.Look().onlyDue
 			C.LookChanged()
-		end)
+		end), L["Show only rebuffs due"], L["The tracker is hidden when all buffs are up."])
 	root:CreateTitle(L["Lines while preparing"])
 	C.ChoiceMenu("prepLines", C.LOOK_CHOICES.prepLines)(_, root)
 	root:CreateTitle(L["Appearance"])
-	root:CreateCheckbox(L["Compact layout (icons and timers only)"], function() return ns.Look().compact and true or false end,
+	W.ExplainEntry(root:CreateCheckbox(L["Compact layout"], function() return ns.Look().compact and true or false end,
 		function()
 			ns.Look().compact = not ns.Look().compact
 			C.LookChanged()
-		end)
+		end), L["Compact layout"], L["Icons and timers only."])
 	root:CreateTitle(L["Scale"])
 	W.SizeRadios(root, function() return ns.Look().scale end, function(v)
 		ns.Look().scale = v
 		C.LookChanged()
 	end)
-	root:CreateDivider()
-	root:CreateButton(L["All settings..."], function() C.OpenSettings() end)
 end
 
 -- Docked: child of the character sheet, at its right. Floating: free.
