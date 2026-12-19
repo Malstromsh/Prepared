@@ -3464,7 +3464,7 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Row(L["Scale"], o.craftScale)
 	o.craftReset = s:Reset(ResetMenu("craft", L["Craft or buy"], L["Size and placement (under the tracker)."]))
 	o.craftHelp = s:Help(L["Buy a consumable or craft it: what each costs, what you can make with what you have, the reagents to buy."],
-		L["A click on the price of buying or crafting it chooses, for each consumable. At the end of a reagent's line, the hammer (made) or the coin (bought ready made): a click changes it, in every recipe."],
+		L["A click on the price of buying or crafting it chooses, for each consumable. At the end of a reagent's line, the hammer crafts it, the coin buys it: a click changes it, in every recipe."],
 		L["Opened by a click on a line of the tracker while preparing at the auction house, or from a consumable's menu in the Presets tab."],
 		L["Under the tracker, it takes its width and the tracker scrolls to leave it room; dragged, it stays where you put it."])
 	y = s:Done()

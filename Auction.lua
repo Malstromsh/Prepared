@@ -486,7 +486,7 @@ function Auction.CraftLines(id)
 		lines[#lines + 1] = { L["Not crafted: a quest's hand-in, %d each time."]:format(craft.made), 0.6, 0.6, 0.6 }
 	end
 	for _, r in ipairs(craft.reagents) do
-		lines[#lines + 1] = { "   " .. r.count .. " " .. ns.Catalog.Name(r.id) .. (r.viaCraft and L[", made"] or ""), 0.7, 0.7, 0.7,
+		lines[#lines + 1] = { "   " .. r.count .. " " .. ns.Catalog.Name(r.id) .. (r.viaCraft and L[", crafted"] or ""), 0.7, 0.7, 0.7,
 			r.price and Auction.Money(r.price * r.count) or "?" }
 	end
 	if #craft.missing > 0 then

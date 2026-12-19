@@ -125,8 +125,8 @@ function CraftUI.WhereTooltip(owner, id)
 	if made then
 		local each, buy = ns.Auction.MadeCost(id), ns.Auction.UnitPrice(id)
 		GameTooltip:AddLine(" ")
-		GameTooltip:AddDoubleLine(L["Made, each"], each and ns.Auction.Money(each) or "?", 1, 0.82, 0, 1, 1, 1)
-		GameTooltip:AddDoubleLine(L["Bought, each"], buy and ns.Auction.Money(buy) or "?", 1, 0.82, 0, 1, 1, 1)
+		GameTooltip:AddDoubleLine(L["Craft, each"], each and ns.Auction.Money(each) or "?", 1, 0.82, 0, 1, 1, 1)
+		GameTooltip:AddDoubleLine(L["Buy, each"], buy and ns.Auction.Money(buy) or "?", 1, 0.82, 0, 1, 1, 1)
 		for _, raw in ipairs(made.raw) do
 			GameTooltip:AddLine(L["%d %s for %d:"]:format(raw.count, ns.Catalog.Name(raw.id), made.made), 0.7, 0.7, 0.7)
 			AddWhere(raw.id)
@@ -523,7 +523,7 @@ local function PriceButton(f, buying)
 	end)
 	b:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText(buying and L["Buy it ready made"] or L["Craft it"])
+		GameTooltip:SetText(buying and L["Buy"] or L["Craft"])
 		if buying and not ns.Auction.CanBuy(f.id) then
 			GameTooltip:AddLine(L["Never sold: it cannot be bought."], 1, 0.6, 0.2, true)
 		elseif ns.Auction.Buying(f.id) == buying then
@@ -540,9 +540,16 @@ local function PriceButton(f, buying)
 	return b
 end
 
--- The end of a reagent's line, when it is made itself: the hammer (made) or
--- the coin (bought ready made).
+-- The end of a reagent's line, when it is made itself: the hammer (craft)
+-- or the coin (buy).
 local WAY_ICON = { make = "Interface\\Icons\\INV_Hammer_20", buy = "Interface\\Icons\\INV_Misc_Coin_01" }
+local function WayLabel(way, label) return "|T" .. WAY_ICON[way] .. ":14:14:0:0:64:64:5:59:5:59|t " .. label end
+-- What a right-click goes back to: the way taken when the player chose none.
+local function CheapestWay(id, count, reagent)
+	for _, r in ipairs(CraftUI.PlanWith(id, count, reagent, nil).reagents) do
+		if r.id == reagent then return r.way end
+	end
+end
 local function WayTooltip(self)
 	local f, id = CraftUI.frame, self.id
 	local count = tonumber(f.count:GetText()) or 0
@@ -553,17 +560,25 @@ local function WayTooltip(self)
 		local c = self.way == way and { 1, 0.82, 0 } or { 0.6, 0.6, 0.6 }
 		GameTooltip:AddDoubleLine(label, L["%s each"]:format(Money(price)), c[1], c[2], c[3], 1, 1, 1)
 	end
-	Way("make", L["Made"], ns.Auction.MadeCost(id))
-	Way("buy", L["Bought ready made"], ns.Auction.UnitPrice(id))
+	Way("make", WayLabel("make", L["Craft"]), ns.Auction.MadeCost(id))
+	Way("buy", WayLabel("buy", L["Buy"]), ns.Auction.UnitPrice(id))
 	local saved = made.allCrafts - bought.allCrafts
 	if saved > 0 then
-		GameTooltip:AddLine(saved == 1 and L["Bought: 1 craft less"] or L["Bought: %d crafts less"]:format(saved), 1, 1, 1)
+		local text
+		if self.way == "buy" then
+			text = saved == 1 and L["Buying saves 1 craft."] or L["Buying saves %d crafts."]:format(saved)
+		else
+			text = saved == 1 and L["Crafting adds 1 craft."] or L["Crafting adds %d crafts."]:format(saved)
+		end
+		GameTooltip:AddLine(text, 1, 1, 1)
 	end
 	GameTooltip:AddLine(" ")
 	local chosen = ns.Auction.ReagentWay(id)
-	GameTooltip:AddLine(chosen and L["Your choice, in every recipe."] or L["The cheaper one, until you choose."], 0.7, 0.7, 0.7, true)
-	GameTooltip:AddLine(self.way == "make" and L["Click: buy it ready made."] or L["Click: make it."], 0.4, 0.87, 0.4)
-	if chosen then GameTooltip:AddLine(L["Right-click: the cheaper again."], 0.4, 0.87, 0.4) end
+	GameTooltip:AddLine(chosen and L["Applies to every recipe."] or L["The cheaper one, until you choose."], 0.7, 0.7, 0.7, true)
+	GameTooltip:AddLine(self.way == "make" and L["Click: buy"] or L["Click: craft"], 0.4, 0.87, 0.4)
+	if chosen and chosen ~= CheapestWay(f.id, count, id) then
+		GameTooltip:AddLine(L["Right-click: cheapest"], 0.4, 0.87, 0.4)
+	end
 	GameTooltip:Show()
 end
 

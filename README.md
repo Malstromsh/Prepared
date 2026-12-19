@@ -39,8 +39,8 @@ An addon for **World of Warcraft Forever**.
   spend on what you lack. Click the price of buying or crafting to choose, for each consumable.
   For a food, the others giving the same buff are compared beside it, and searched with it. A
   reagent that is made itself (Blackmouth Oil from Oily Blackmouth) counts at the cheaper of
-  buying or making it, until you choose: the hammer (made) or the coin (bought) at the end of its
-  line. What you spend, what you can make and the searches follow.
+  buying or making it, until you choose: the hammer crafts it, the coin buys it, at the end of
+  its line. What you spend, what you can make and the searches follow.
 - **WoWSims setups.** Start a preset from what [WoWSims Forever](https://github.com/wowsims/forever)
   sets up for your spec, or import a WoWSims export.
 - **Stacking rules.** The editor tells what each consumable really adds: elixirs that do not
