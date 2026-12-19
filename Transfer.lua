@@ -21,7 +21,7 @@ local function SlotInfo(bag, slot)
 	local C = Container()
 	if C.GetContainerItemInfo then
 		local info = C.GetContainerItemInfo(bag, slot)
-		if info then return info.itemID, info.stackCount or 1, info.isLocked end
+		if info then return info.itemID, info.stackCount or 1, info.isLocked, info.isBound end
 		return nil
 	end
 	if GetContainerItemInfo then
@@ -64,17 +64,32 @@ function MailPrep.Plan()
 	return out, inMail, p, key
 end
 
--- The bag slots to take each item from: whole stacks, the last one split.
+-- Putting away: all that can be mailed of the list, to the bank alt. nil
+-- without one, or on it.
+function MailPrep.PlanAway()
+	local p, key = ns.Presets.PuttingAway(), Stock.BankAlt()
+	if not (p and key) or key == ns.CharKey() then return nil end
+	local out = {}
+	for _, item in ipairs(ns.Presets.InBags(p)) do
+		if ns.Catalog.Tradable(item.id) ~= false then out[#out + 1] = item end
+	end
+	return out, 0, p, key
+end
+
+-- The bag slots to take each item from: whole stacks, the last one split. What
+-- one mail holds, and whether some is left for the next one. Neither a stack
+-- already attached (locked) nor one bound to the character.
 local function Steps(plan)
-	local steps, max = {}, ATTACHMENTS_MAX_SEND or 12
+	local steps, max, more = {}, ATTACHMENTS_MAX_SEND or 12, false
 	for _, item in ipairs(plan) do
 		local want, ids = item.n, {}
 		for _, i in ipairs(ns.Catalog.Equivalents(item.id)) do ids[i] = true end
 		for bag = 0, (NUM_BAG_SLOTS or 4) do
 			for slot = 1, NumSlots(bag) do
-				if want <= 0 or #steps >= max then break end
-				local id, count = SlotInfo(bag, slot)
-				if id and ids[id] then
+				if want <= 0 then break end
+				local id, count, locked, bound = SlotInfo(bag, slot)
+				if id and ids[id] and not locked and not bound then
+					if #steps >= max then more = true break end
 					local take = math.min(want, count)
 					steps[#steps + 1] = { id = id, bag = bag, slot = slot, n = take, whole = take == count }
 					want = want - take
@@ -82,11 +97,14 @@ local function Steps(plan)
 			end
 		end
 	end
-	return steps
+	return steps, more
 end
 
 local function Pickup(bag, slot) local C = Container(); (C.PickupContainerItem or PickupContainerItem)(bag, slot) end
 local function Split(bag, slot, n) local C = Container(); (C.SplitContainerItem or SplitContainerItem)(bag, slot, n) end
+
+-- Whether a plan takes more than one mail.
+function MailPrep.More(plan) return (select(2, Steps(plan))) end
 
 -- An empty slot of an ordinary bag (not a quiver, a soul or herb bag).
 local function EmptySlot()
@@ -471,9 +489,16 @@ local function AttachPart(step, done)
 	C_Timer.After(SPLIT_POLL, Landed)
 end
 
-function MailPrep.Fill()
+-- From the player's click: the mail to the character prepared for or, putting
+-- away, to the bank alt. again: the next one, once the last is sent, only what
+-- one mail could not hold; it says nothing.
+local batch -- { key, p }: the mail filled, when some is left for another
+function MailPrep.Fill(again)
+	batch = nil
+	if ns.InCombat() or not Stock.mailOpen then return end
 	local plan, inMail, p, key = MailPrep.Plan()
-	if not plan then return end
+	if not plan then plan, inMail, p, key = MailPrep.PlanAway() end
+	if not plan or (again and (#plan == 0 or Attached())) then return end
 	local name = ns.db.chars[key] and ns.db.chars[key].name or key
 	local recipient = Stock.FullName(key)
 	if Attached() then return ns.Print(L["the mail already holds items: send it or take them out first."]) end
@@ -489,12 +514,13 @@ function MailPrep.Fill()
 	end
 	if SendMailNameEditBox then SendMailNameEditBox:SetText(recipient) end
 	if SendMailSubjectEditBox then SendMailSubjectEditBox:SetText(ns.DISPLAY_NAME .. ": " .. p.name) end
-	local steps = Steps(plan)
+	local steps, more = Steps(plan)
+	if more then batch = { key = key, p = p } end
 	local i = 0
 	local function Next()
 		i = i + 1
 		local step = steps[i]
-		if not step or not Stock.mailOpen then
+		if not step or not Stock.mailOpen or ns.InCombat() then
 			return -- what still waits in the mailbox: the button's tooltip
 		end
 		if step.whole then
@@ -505,6 +531,20 @@ function MailPrep.Fill()
 		end
 	end
 	Next()
+end
+
+-- The player sent it, to the character it was filled for: the next one filled
+-- a moment later, once the game has emptied the mail. Another mail sent, the
+-- mode changed or the mailbox closed: no more.
+local AFTER_SEND, sentTo = 0.5, nil
+local function OnSent()
+	local last, to = batch, sentTo
+	batch, sentTo = nil, nil
+	if not last or to ~= last.key then return end
+	C_Timer.After(AFTER_SEND, function()
+		if ns.Presets.Mode() ~= last.p then return end
+		ns.SafeCall("next mail", MailPrep.Fill, true)
+	end)
 end
 
 -- The tracker's footer button (TrackerUI): what it fills.
@@ -523,9 +563,33 @@ function MailPrep.Tooltip(owner)
 end
 
 -------------------------------------------------------------------------------
--- Putting away ends by itself once the bags hold nothing of the list. Not at
--- login, before the bags are known, nor during a move or a fight.
+-- Putting away: to the bank, and its end.
 -------------------------------------------------------------------------------
+-- What a click on Store moves to the bank: all the bags hold of the list. Returns
+-- the moves that fit, how many free slots lack for the rest, and the items.
+function Transfer.PlanStore()
+	local p = ns.Presets.PuttingAway()
+	local items = p and Stock.bankOpen and ns.Presets.InBags(p) or {}
+	local all, missing = Moves(items, Stock.BagIds(), Stock.BankIds())
+	local moves = {}
+	for _, m in ipairs(all) do if not m.to.lost then moves[#moves + 1] = m end end
+	return moves, missing, items
+end
+
+-- From the player's click. Not all of it fits: asks first.
+function Transfer.Store()
+	if not Ready() then return end
+	local moves, missing = Transfer.PlanStore()
+	if missing == 0 then return Run(moves, BankOpen) end
+	if #moves == 0 then return ns.Print(L["The bank is full: %d more free slot(s) needed."], missing) end
+	ns.Widgets.Confirm(L["Not everything fits in the bank: %d more free slot(s) needed. Store what fits?"]:format(missing), function()
+		-- as things are now: the bank may be closed
+		if Stock.bankOpen and Ready() then Run((Transfer.PlanStore()), BankOpen) end
+	end, L["Continue"], CANCEL or L["Cancel"])
+end
+
+-- It ends by itself once the bags hold nothing of the list. Not at login, before
+-- the bags are known, nor during a move or a fight.
 local function EndAway()
 	if not Transfer.ready or Transfer.Busy() or ns.InCombat() then return end
 	local p = ns.Presets.PuttingAway()
@@ -539,5 +603,10 @@ function Transfer.OnLogin()
 	end)
 	Stock.Listen(EndAway)
 	ns.Presets.Listen(EndAway)
+	if hooksecurefunc and SendMail then
+		hooksecurefunc("SendMail", function(recipient) sentTo = Stock.KeyByName(recipient) end)
+	end
+	ns.On("MAIL_SEND_SUCCESS", OnSent)
+	ns.On("MAIL_CLOSED", function() batch, sentTo = nil, nil end)
 end
 ns.RegisterModule(Transfer)

@@ -339,14 +339,15 @@ end
 -- Asks for a line of text (a name); onAccept(text). Without the game's
 -- dialogs (tests) the default is accepted.
 -- A yes / no question; onAccept runs on yes.
-function W.Confirm(text, onAccept)
+-- yes, no: the buttons' texts (nil: the game's Yes and No).
+function W.Confirm(text, onAccept, yes, no)
 	if not (StaticPopup_Show and StaticPopupDialogs) then return onAccept() end
 	StaticPopupDialogs.SHCONSUMS_CONFIRM = StaticPopupDialogs.SHCONSUMS_CONFIRM or {
-		button1 = YES or "Yes", button2 = NO or "No",
 		OnAccept = function(_, data) if data and data.onAccept then data.onAccept() end end,
 		timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 	}
-	StaticPopupDialogs.SHCONSUMS_CONFIRM.text = text
+	local dialog = StaticPopupDialogs.SHCONSUMS_CONFIRM
+	dialog.text, dialog.button1, dialog.button2 = text, yes or YES or "Yes", no or NO or "No"
 	StaticPopup_Show("SHCONSUMS_CONFIRM", nil, nil, { onAccept = onAccept })
 end
 

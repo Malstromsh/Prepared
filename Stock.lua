@@ -147,6 +147,20 @@ function Stock.OtherChars()
 	return out
 end
 
+-- The bank alt: the character what is put away is mailed to, one for each realm
+-- and faction (settings.bankAlts). Returns its key, or nil: none chosen, or not
+-- known any more.
+local function Side() return (GetRealmName() or "") .. "|" .. (ns.char.faction or "") end
+function Stock.BankAlt()
+	local key = (ns.settings.bankAlts or {})[Side()]
+	return key and ns.db.chars[key] and key or nil
+end
+function Stock.SetBankAlt(key)
+	ns.settings.bankAlts = ns.settings.bankAlts or {}
+	ns.settings.bankAlts[Side()] = key
+	Stock.Changed()
+end
+
 -- What another character has of an item, as last seen: bags, bank, mail.
 function Stock.Of(key, id)
 	local char = ns.db.chars and ns.db.chars[key]

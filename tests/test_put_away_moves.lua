@@ -1,0 +1,134 @@
+-- Putting away: Store at the bank, Fill mail to the bank alt at the mailbox. The
+-- addon never sends: only WOW.Send, the player's click, does.
+local MONGOOSE, TITANS, BOUND = 13452, 13510, 12404
+
+function SETUP()
+	WOW.UseBags({ [0] = 16, [1] = 16, [-1] = 4, [5] = 2 })
+	WOW.items[MONGOOSE] = { name = "Elixir of the Mongoose", stack = 5 }
+	WOW.items[TITANS] = { name = "Flask of the Titans", stack = 5 }
+	WOW.items[BOUND] = { name = "Dense Sharpening Stone", stack = 20 }
+	StaticPopupDialogs = {}
+	StaticPopup_Show = function(name, _, _, data) WOW.popup = { text = StaticPopupDialogs[name].text, yes = StaticPopupDialogs[name].button1, data = data } end
+	SendMailNameEditBox = CreateFrame("EditBox", "SendMailNameEditBox")
+	SendMailSubjectEditBox = CreateFrame("EditBox", "SendMailSubjectEditBox")
+end
+
+function RUN()
+	MailFrame = CreateFrame("Frame", "MailFrame")
+	BankFrame = CreateFrame("Frame", "BankFrame")
+	login(); WOW.Advance(4)
+	local ns = ShConsums
+	local P, T, U, S, t = ns.Presets, ns.Transfer, ns.TransferUI, WOW.slots, ShConsumsTracker
+	ns.settings.placement = "float"; ns.TrackerUI.Place()
+	local p = P.New("Raid")
+	P.AddItem(p, MONGOOSE).want = 20
+	P.AddItem(p, TITANS).want = 2
+	P.Changed()
+	local function Reset()
+		for _, bag in ipairs({ 0, 1, -1, 5 }) do for i = 1, 16 do S[bag][i] = nil end end
+		WOW.popup, WOW.chat, WOW.moves, WOW.sendMail, WOW.sent = nil, {}, 0, {}, {}
+	end
+	local function Away() P.SetPuttingAway(p.id); WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1) end
+	local function Tip(b)
+		local lines, add = {}, GameTooltip.AddLine
+		GameTooltip.AddLine = function(_, l) lines[#lines + 1] = l end
+		b.scripts.OnEnter(b)
+		GameTooltip.AddLine = add
+		return table.concat(lines, " / ")
+	end
+	local function Where(id) ns.TrackerUI.Refresh(); for _, r in ipairs(t.rows) do if r:IsShown() and r.data and r.data.id == id then return r.sub.text end end end
+
+	-- all of the list, under the count to keep too; nothing else
+	Reset()
+	S[0] = { { MONGOOSE, 4 }, { 99, 1 }, { TITANS, 3 } }; S[-1] = { { MONGOOSE, 2 } }
+	WOW.Bank(true); check(not (U.button and U.button:IsShown()), "no mode: no Store")
+	Away()
+	check(U.button:IsShown() and U.button.text == "Store" and U.button.point[2] == BankFrame, "Store, on the bank")
+	check(Tip(U.button):find("4 .*Mongoose") and Tip(U.button):find("3 .*Titans"), "what it stores")
+	check(Where(MONGOOSE):find("bank", 1, true), "where it goes")
+	U.button:Click(); WOW.Advance(8)
+	eq(WOW.Have(MONGOOSE) + WOW.Have(TITANS), 0, "all stored")
+	eq(S[-1][1][2], 5, "the stack there completed first")
+	eq(S[0][2][1], 99, "what is not in the list stays")
+	eq(P.PuttingAway(), nil, "nothing left: over")
+	check(not U.button:IsShown() and #WOW.chat == 0, "no button any more, nothing said")
+
+	-- too much: asked, Cancel moves nothing, Continue what fits
+	Reset()
+	for i = 1, 4 do S[0][i] = { MONGOOSE, 5 } end
+	S[0][5] = { TITANS, 2 }
+	S[-1] = { { 99, 1 }, { 99, 1 }, { 99, 1 } } -- 1 + 2 free for 5
+	Away()
+	check(Tip(U.button):find("2 more free slot", 1, true), "its tooltip says it")
+	U.button:Click()
+	check(WOW.popup and WOW.popup.text:find("2 more free slot", 1, true) and WOW.popup.yes == "Continue", "asked")
+	eq(WOW.moves, 0, "nothing before the answer")
+	WOW.popup.data.onAccept(); WOW.Advance(10)
+	eq(WOW.Have(MONGOOSE) .. "/" .. WOW.Have(TITANS), "5/2", "what fits")
+	check(P.PuttingAway() == p and Where(MONGOOSE), "the rest keeps its line")
+	WOW.popup = nil; U.button:Click()
+	check(not WOW.popup and chatContains("The bank is full: 2 more"), "full: said, no question")
+	WOW.Bank(false)
+
+	-- the mailbox, no bank alt: the button says where to choose it
+	Reset(); S[0] = { { MONGOOSE, 5 }, { TITANS, 2 } }
+	ns.db.chars["Mule-Bite"] = { faction = ns.char.faction, realm = "Bite", name = "Mule", class = "DRUID", classID = 11, bags = {}, bank = {}, mail = {} }
+	WOW.Mail(true); Away()
+	check(U.button:IsShown() and U.button.text == "Fill mail" and Tip(U.button):find("No bank alt", 1, true), "no bank alt: said")
+	U.button:Click()
+	check(ShConsumsConfig:IsShown() and ns.ConfigUI.page == ns.ConfigUI.PAGE_SETTINGS and not next(WOW.sendMail), "its click: the settings")
+	ns.ConfigUI.options.bankAlt:Click()
+	WOW.MenuClick("Mule")
+	eq(ns.Stock.BankAlt(), "Mule-Bite", "chosen")
+	eq(ns.ConfigUI.options.bankAlt.text, "Mule", "its row")
+	ShConsumsConfig:Hide(); WOW.Advance(1)
+	check(Where(MONGOOSE):find("Mule mail", 1, true), "where it goes: " .. Where(MONGOOSE))
+	check(Tip(U.button):find("To Mule", 1, true) and Tip(U.button):find("then click Send", 1, true), "its tooltip")
+	U.button:Click(); WOW.Advance(3)
+	eq(SendMailNameEditBox:GetText(), "Mule", "to the bank alt")
+	eq(#WOW.sendMail, 2, "both attached")
+	eq(#WOW.sent, 0, "never sent by the addon")
+	eq(P.PuttingAway(), p, "attached, not sent: still on")
+	WOW.Send("Mule"); WOW.Advance(3)
+	eq(P.PuttingAway(), nil, "sent: nothing left, over")
+	eq(ns.db.chars["Mule-Bite"].mail[MONGOOSE], 5, "in its mailbox")
+
+	-- more than 12: the next one after the player's Send, then no more
+	Reset()
+	for i = 1, 15 do S[0][i] = { MONGOOSE, 5 } end
+	S[1][1] = { TITANS, 1, bound = true }
+	Away()
+	check(Tip(U.button):find("More than one mail", 1, true), "told")
+	U.button:Click(); WOW.Advance(10)
+	eq(#WOW.sendMail, 12, "a full mail")
+	WOW.Advance(20); eq(#WOW.sent, 0, "waits for the player")
+	WOW.Send("Mule"); WOW.Advance(10)
+	eq(#WOW.sendMail, 3, "the next one filled")
+	WOW.Send("Mule"); WOW.Advance(5)
+	check(not next(WOW.sendMail) and #WOW.chat == 0, "no third one, a bound item stays")
+	eq(WOW.Have(TITANS), 1, "still here")
+	-- sent to someone else, or the mode stopped: no next one
+	for _, case in ipairs({ "Stranger", "stop", "closed" }) do
+		Reset(); for i = 1, 15 do S[0][i] = { MONGOOSE, 5 } end
+		Away(); U.button:Click(); WOW.Advance(10)
+		WOW.Send(case == "Stranger" and case or "Mule")
+		if case == "stop" then P.SetPuttingAway(nil) elseif case == "closed" then WOW.Mail(false) end
+		WOW.Advance(10)
+		check(not next(WOW.sendMail), case .. ": no next one")
+		if case == "closed" then WOW.Mail(true) end
+	end
+
+	-- an item that cannot be mailed: said on its line
+	local tradable = ns.Catalog.Tradable
+	ns.Catalog.Tradable = function(id) if id == TITANS then return false, "bop" end return tradable(id) end
+	Reset(); S[0] = { { TITANS, 2 } }; Away()
+	check(Where(TITANS):find("cannot be mailed", 1, true) and not U.button:IsShown(), "bound: nothing to fill")
+	ns.Catalog.Tradable = tradable
+	-- on the bank alt itself: no mail
+	ns.Stock.SetBankAlt(ns.CharKey()); WOW.Advance(1)
+	check(not U.button:IsShown(), "on the bank alt: no Fill mail")
+	ns.Stock.SetBankAlt("Mule-Bite")
+	-- forgotten
+	ns.ForgetChar("Mule-Bite")
+	check(ns.Stock.BankAlt() == nil and next(ns.settings.bankAlts) == nil, "the character forgotten: none chosen")
+end

@@ -1,5 +1,5 @@
 -- ShConsums - TransferUI
--- The button of the open bank or mailbox, only in a mode (preparing), on its
+-- The button of the open bank or mailbox, only in a mode (preparing, putting away), on its
 -- window or in the tracker's footer. The windows, the game's or another
 -- addon's: which one is in sight, for the tracker to sit beside it too. No addon is
 -- needed: an unknown window is only not recognized.
@@ -150,11 +150,42 @@ local ACTIONS = {
 				end
 			end
 		end },
+	store = { window = "bank", text = L["Store"],
+		click = function() ns.Transfer.Store() end,
+		tip = function()
+			local _, missing, items = ns.Transfer.PlanStore()
+			Line(L["To the bank, all that your bags hold of the preset:"], { 1, 1, 1 })
+			Items(items)
+			if missing > 0 then Line(L["Not everything fits in the bank: %d more free slot(s) needed."]:format(missing), ORANGE) end
+		end },
+	fill = { window = "mail", text = L["Fill mail"],
+		click = function()
+			if ns.Stock.BankAlt() then ns.MailPrep.Fill() else ns.ConfigUI.OpenSettings() end
+		end,
+		tip = function()
+			local items, _, _, key = ns.MailPrep.PlanAway()
+			if not items then
+				Line(L["No bank alt chosen yet: the character that keeps your consumables. Settings, General section, Bank alt."], ORANGE)
+				Line(L["Click: open the settings"], GREEN)
+				return
+			end
+			Line(L["To %s, your bank alt: its name, a subject, and all that your bags hold of the preset. You check, then click Send."]
+				:format(ns.db.chars[key].name or key), { 1, 1, 1 })
+			Items(items)
+			if ns.MailPrep.More(items) then Line(L["More than one mail: the next one is filled once this one is sent."], { 0.7, 0.7, 0.7 }) end
+		end },
 }
 
 -- The one to show now, or nil. None in a fight.
 function TransferUI.Action()
-	if ns.InCombat() or not ns.Presets.Preparing() then return nil end
+	if ns.InCombat() then return nil end
+	if ns.Presets.PuttingAway() then
+		if ns.Stock.bankOpen then return #(select(3, ns.Transfer.PlanStore())) > 0 and "store" or nil end
+		if not ns.Stock.mailOpen or ns.Stock.BankAlt() == ns.CharKey() then return nil end
+		local items = ns.MailPrep.PlanAway()
+		return (not items or #items > 0) and "fill" or nil
+	end
+	if not ns.Presets.Preparing() then return nil end
 	if ns.Stock.bankOpen then return #(ns.Transfer.PlanBank()) > 0 and "takeBank" or nil end
 	if ns.Stock.mailOpen then return #(ns.Transfer.PlanMail()) > 0 and "takeMail" or nil end
 end
@@ -163,7 +194,16 @@ end
 TransferUI.AWAY_TEXT = L["The tracker lists what your bags still hold of this preset, to store in the bank or to mail, until nothing is left, you stop or you enter an instance."]
 
 -- Where an item being put away goes: { full text, color, short text }.
-function TransferUI.AwayTo()
+function TransferUI.AwayTo(id)
+	local alt, mailOpen = ns.Stock.BankAlt(), ns.Stock.mailOpen
+	if alt == ns.CharKey() then alt = nil end
+	local name = alt and (ns.db.chars[alt].name or alt)
+	local moves = ns.Catalog.Tradable(id) ~= false
+	if mailOpen and not moves then return { L["Bound: it cannot be mailed, only stored in the bank"], "farm", L["cannot be mailed"] } end
+	if mailOpen and name then return { L["To mail to %s"]:format(name), "mail", L["%s mail"]:format(name) } end
+	if name and moves and not ns.Stock.bankOpen then
+		return { L["To store in the bank, or to mail to %s"]:format(name), "bank", L["bank or %s"]:format(name) }
+	end
 	return { L["To store in the bank"], "bank", L["bank"] }
 end
 
@@ -222,7 +262,7 @@ function TransferUI.OnLogin()
 	-- (the bank opened or closed: Stock.Changed redraws, as for the bags)
 	ns.On("PLAYER_REGEN_DISABLED", function() if TransferUI.button then TransferUI.button:Hide() end end)
 	ns.On("PLAYER_REGEN_ENABLED", function()
-		if ns.Presets.Preparing() then ns.TrackerUI.RequestRefresh() end
+		if ns.Presets.Mode() then ns.TrackerUI.RequestRefresh() end
 	end)
 end
 ns.RegisterModule(TransferUI)

@@ -38,7 +38,7 @@ function RUN()
 	local gap = o.rebuffResetPos.points.LEFT[4] - 26 - 4
 	check(Width(o.rebuffLock.label) <= gap, "Verrouiller la position before its button (" .. Width(o.rebuffLock.label) .. " of " .. gap .. ")")
 	-- a row's name before its control
-	for _, k in ipairs({ "roles", "placement", "side", "grow", "warn", "prepLines", "lightKey", "scale", "width",
+	for _, k in ipairs({ "bankAlt", "roles", "placement", "side", "grow", "warn", "prepLines", "lightKey", "scale", "width",
 		"bg", "prepBg", "border", "bindKey", "rebuffPlace", "anchor", "size", "craftPlace", "craftScale" }) do
 		local c, label = o[k], o[k] and o[k].rowLabel
 		if c and label then

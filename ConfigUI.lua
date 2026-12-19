@@ -3124,7 +3124,7 @@ function ConfigUI.ResetAll(all)
 end
 local function ResetAllMenu(_, root)
 	root:CreateTitle(L["Reset all settings"])
-	local kept = "\n" .. L["Kept: the General section (appearance, minimap button, consumables offered), the rebuff key and the raid buffs."]
+	local kept = "\n" .. L["Kept: the General section (appearance, minimap button, bank alt, consumables offered), the rebuff key and the raid buffs."]
 	root:CreateButton(L["Appearance and position"], function()
 		W.Confirm(L["Back to the default appearance and position of the tracker, the rebuff button and the Craft or buy window?"] .. kept,
 			function() ConfigUI.ResetAll(false) end)
@@ -3383,6 +3383,18 @@ function ConfigUI.CreateSettingsPage(f)
 	o.minimap = s:Check(W.Check(s.panel, L["Show minimap button"], function(checked)
 		ns.Minimap.SetShown(checked)
 	end))
+	o.bankAlt = W.DropButton(s.panel, DROP_W, function(_, root)
+		local function Choice(text, key)
+			root:CreateRadio(text, function() return ns.Stock.BankAlt() == key end, function()
+				ns.Stock.SetBankAlt(key)
+				ConfigUI.RefreshSettings()
+			end)
+		end
+		Choice(L["None"], nil)
+		Choice(ns.char.name or UnitName("player"), ns.CharKey()) -- logged on it
+		for _, c in ipairs(ns.Stock.OtherChars()) do Choice(ConfigUI.CharName(c), c.key) end
+	end)
+	s:Row(L["Bank alt"], o.bankAlt)
 	s:Sep(L["Consumables offered"])
 	o.roles = W.DropButton(s.panel, DROP_W, RolesMenu)
 	s:Row(L["Roles"], o.roles)
@@ -3396,6 +3408,7 @@ function ConfigUI.CreateSettingsPage(f)
 	end))
 	o.generalHelp = s:Help(L["Appearance: the classic one, or EllesmereUI's for its users."],
 		L["Consumables offered: the list behind Add consumable in the Presets tab. It offers what suits your roles (from your talents, or chosen here) and the best ranks for your level; Show all consumables lifts every filter."],
+		L["Bank alt: the character that keeps your consumables. Put away fills the mails to it. One for each realm and faction."],
 		L["Minimap button: also in button bags and broker bars (Titan Panel, ChocolateBar...)."])
 	y = s:Done()
 
@@ -3599,6 +3612,8 @@ function ConfigUI.RefreshSettings()
 	o.roles:SetText(ns.char.roles == nil and L["My talents"] or (#names > 0 and table.concat(names, ", ") or L["nothing"]))
 	o.showAll:SetChecked(ns.char.showAll)
 	o.minimap:SetChecked(not (ns.settings.minimap and ns.settings.minimap.hide))
+	local alt = ns.Stock.BankAlt()
+	o.bankAlt:SetText(alt and (ns.db.chars[alt].name or alt) or L["None"])
 	o.lower:SetChecked(ns.char.allLevels)
 	o.lower:SetEnabled(not ns.char.showAll) -- "Show all" includes the lower ranks
 	-- tracker

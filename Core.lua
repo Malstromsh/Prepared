@@ -354,6 +354,9 @@ function ns.TakeOverChar(oldKey)
 	for _, c in pairs(db.chars) do
 		if c.preparingFor == oldKey then c.preparingFor = key end
 	end
+	for side, alt in pairs(db.settings.bankAlts or {}) do
+		if alt == oldKey then db.settings.bankAlts[side] = key end
+	end
 	db.chars[oldKey] = nil
 	return true
 end
@@ -379,6 +382,9 @@ function ns.ForgetChar(oldKey)
 	end
 	for _, c in pairs(db.chars) do
 		if c.preparingFor == oldKey then c.preparing, c.preparingFor = nil, nil end
+	end
+	for side, alt in pairs(db.settings.bankAlts or {}) do
+		if alt == oldKey then db.settings.bankAlts[side] = nil end
 	end
 	db.chars[oldKey] = nil
 	return true
