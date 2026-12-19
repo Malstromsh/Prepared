@@ -29,7 +29,7 @@ function RUN()
 		check(at and at[2] == b and at[3] == "TOPLEFT" and at[4] == 0 and at[5] > 0, what .. ": above, from its left edge")
 		check(not GameTooltip.points.TOP, what .. ": no other anchor left")
 	end
-	Above(f.cost, "the costs")
+	for _, key in ipairs({ "buff", "death", "hour" }) do Above(f.cost[key], "the cost, " .. key) end
 	Above(f.bags, "the bags")
 	Above(f.shopOpen, "Prepare")
 	Above(f.grip, "the resize grip")

@@ -7,6 +7,18 @@ function SETUP()
 	for _, id in ipairs({ TITANS, MONGOOSE, STEW, SCROLL, STONE }) do WOW.state.bags[id] = 5 end
 end
 
+-- an element's tooltip: its lines, a right part after " = "
+local function Tooltip(key)
+	local lines, line, double, set = {}, GameTooltip.AddLine, GameTooltip.AddDoubleLine, GameTooltip.SetText
+	GameTooltip.AddLine = function(_, text) lines[#lines + 1] = tostring(text) end
+	GameTooltip.SetText = GameTooltip.AddLine
+	GameTooltip.AddDoubleLine = function(_, l, r) lines[#lines + 1] = l .. " = " .. r end
+	local part = ShConsumsConfig.cost[key]
+	part.scripts.OnEnter(part)
+	GameTooltip.AddLine, GameTooltip.AddDoubleLine, GameTooltip.SetText = line, double, set
+	return lines
+end
+
 function RUN()
 	login()
 	local ns = ShConsums
@@ -23,7 +35,7 @@ function RUN()
 	local cost = ns.Auction.PresetCost(p)
 	eq(#cost.lines, 0, "no price: no line")
 	eq(#cost.unknown, 5, "five without a price")
-	check(ns.ConfigUI.CostText(p):find("unknown"), "text: prices unknown")
+	check(ns.ConfigUI.CostTexts(p).buff:find("unknown") and not ns.ConfigUI.CostTexts(p).death, "text: prices unknown")
 
 	-- prices noted (vendor): flask 10g, elixir 1g, food 50s, scroll 30s, stone 20s
 	ns.db.vendorPrices = { [TITANS] = 100000, [MONGOOSE] = 10000, [STEW] = 5000, [SCROLL] = 3000, [STONE] = 2000 }
@@ -32,8 +44,12 @@ function RUN()
 	eq(cost.death, 18000, "a death: elixir, food, scroll (1g 80s)")
 	-- an hour: flask 10g / 2h, elixir 1g / 1h, food 50s / 15 min, scroll 30s / 30 min, stone 20s / 30 min
 	eq(math.floor(cost.hour + 0.5), 50000 + 10000 + 20000 + 6000 + 4000, "an hour: 9g")
-	local text = ns.ConfigUI.CostText(p)
-	check(text:find("Buff") and text:find("Death") and text:find("Hour"), "text: " .. text)
+	local function Text()
+		local t = ns.ConfigUI.CostTexts(p)
+		return t.buff .. " " .. t.death .. " " .. t.hour
+	end
+	local text = Text()
+	check(text:find("Buff.*Death.*Hour"), "text: " .. text)
 	check(not text:find("%+"), "every price known: no +")
 	-- rounded without hiding what matters
 	local short = ns.Auction.ShortMoney(16000)
@@ -51,13 +67,13 @@ function RUN()
 	ns.db.vendorPrices[SCROLL] = nil
 	cost = ns.Auction.PresetCost(p)
 	eq(#cost.unknown, 1, "the scroll without a price")
-	check(not ns.ConfigUI.CostText(p):find("%+"), "no + when a price is missing (its tooltip lists them)")
+	check(not Text():find("%+"), "no + when a price is missing (its tooltip lists them)")
 	-- its tooltip: the dearest first, whatever the preset's order
 	local names = {}
 	local add = GameTooltip.AddDoubleLine
 	GameTooltip.AddDoubleLine = function(_, l) names[#names + 1] = l end
 	ns.ConfigUI.selected = p.id
-	ns.ConfigUI.CostTooltip(WOW.Stub)
+	ns.ConfigUI.CostTooltip(WOW.Stub, "buff")
 	GameTooltip.AddDoubleLine = add
 	local order = table.concat(names, "|")
 	local flask, stew = order:find(ns.Catalog.Name(TITANS), 1, true), order:find(ns.Catalog.Name(STEW), 1, true)
@@ -92,12 +108,17 @@ function RUN()
 		local c = ns.Auction.PresetCost(of or p)
 		return c.buff .. " " .. c.death .. " " .. c.hour
 	end
-	local function Title() ns.ConfigUI.CostTooltip(WOW.Stub); return GameTooltip.text end
+	local function Footer()
+		local c = ShConsumsConfig.cost
+		return c.buff.text.text .. " " .. c.death.text.text .. " " .. c.hour.text.text
+	end
+	-- the titles of the three tooltips
+	local function Titles() return Tooltip("buff")[1] .. Tooltip("death")[1] .. Tooltip("hour")[1] end
+	local function Teals(text) return select(2, text:gsub(TEAL, "")) end
 	ns.ConfigUI.Show(); ns.ConfigUI.selected = p.id; ns.ConfigUI.Refresh()
-	local f = ShConsumsConfig
-	local normal, normalText = Costs(), f.cost.text.text
+	local normal, normalText = Costs(), Footer()
 	eq(normal, "115000 15000 80000", "normal: the first flask, the elixir, the food")
-	check(not normalText:find(TEAL, 1, true) and not Title():find(TEAL, 1, true), "normal: no teal")
+	check(Teals(normalText) == 0 and Teals(Titles()) == 0, "normal: no teal")
 	ns.settings.placement = "float"; ns.TrackerUI.Place(); ns.TrackerUI.Refresh()
 	if not ns.OrderUI.Shown() then ns.OrderUI.Toggle() end
 	WOW.Advance(1)
@@ -110,18 +131,63 @@ function RUN()
 	}) do
 		way[2](); WOW.Advance(1)
 		eq(Costs(), "80000 10000 45000", way[1] .. ": the flask and the elixir marked Light")
-		local _, teal = f.cost.text.text:gsub(TEAL, "")
-		check(f.cost.text.text ~= normalText and teal == 3, way[1] .. ": the open footer at once, its three amounts in teal")
-		check(Title():find(TEAL, 1, true), way[1] .. ": the tooltip's title too")
+		check(Footer() ~= normalText and Teals(Footer()) == 3, way[1] .. ": the open footer at once, its three amounts in teal")
+		eq(Teals(Titles()), 3, way[1] .. ": the tooltips' titles too")
 		way[2](); WOW.Advance(1)
-		check(Costs() == normal and f.cost.text.text == normalText, way[1] .. ": back to normal")
+		check(Costs() == normal and Footer() == normalText, way[1] .. ": back to normal")
 	end
 	-- the preset edited, not the active one
 	local other = P.New("Other", p)
 	P.ToggleLight(p); WOW.Advance(1)
 	eq(Costs(other), normal, "another preset: its own mode")
 	ns.ConfigUI.selected = other.id; ns.ConfigUI.Refresh()
-	check(not f.cost.text.text:find(TEAL, 1, true), "edited: no teal")
+	eq(Teals(Footer()), 0, "edited: no teal")
 	P.ToggleLight(other); P.ToggleLight(p); WOW.Advance(1)
-	check(f.cost.text.text:find(TEAL, 1, true), "its mode on, the active one's off: teal")
+	eq(Teals(Footer()), 3, "its mode on, the active one's off: teal")
+
+	-- each element's tooltip: its own total beside the title, then its lines
+	local m, Icon = ns.Auction.Money, ns.Widgets.IconName
+	P.ToggleLight(other); WOW.Advance(1)
+	local function Expect(key, want, what) eq(table.concat(Tooltip(key), "\n"), table.concat(want, "\n"), what) end
+	Expect("buff", { "Full buff = " .. m(115000), "At buying price", " ",
+		Icon(TITANS) .. " = " .. m(100000), Icon(MONGOOSE) .. " = " .. m(10000), Icon(STEW) .. " = " .. m(5000) }, "Buff: all of it")
+	Expect("death", { "A death = " .. m(15000), "At buying price", " ",
+		Icon(MONGOOSE) .. " = " .. m(10000), Icon(STEW) .. " = " .. m(5000) }, "Death: without the flask")
+	Expect("hour", { "An hour = " .. m(80000), "At buying price", " ",
+		Icon(TITANS) .. " = " .. m(50000), Icon(STEW) .. " = " .. m(20000), Icon(MONGOOSE) .. " = " .. m(10000) }, "Hour: by its own cost, the stew before the elixir")
+	-- without a price: named where it counts
+	ns.db.vendorPrices[TITANS] = nil
+	check(table.concat(Tooltip("buff"), "\n"):find("not counted%): " .. ns.Catalog.Name(TITANS)), "Buff: the flask without a price")
+	check(not table.concat(Tooltip("death"), "\n"):find("not counted", 1, true), "Death: the flask has no place there")
+	ns.db.vendorPrices[TITANS] = 100000
+
+	-- the footer's places: side by side, as wide as their text
+	local c = ShConsumsConfig.cost
+	ns.ConfigUI.Refresh()
+	check(c.death.points.LEFT[2] == c.buff and c.hour.points.LEFT[2] == c.death and ShConsumsConfig.bags.points.LEFT[2] == c.hour, "one after the other, then the bags")
+	for _, key in ipairs({ "buff", "death", "hour" }) do
+		check(c[key]:GetWidth() >= c[key].text:GetStringWidth() and c[key]:GetWidth() > 1, key .. ": a width of its own")
+	end
+	ns.db.vendorPrices = {}
+	ns.ConfigUI.Refresh()
+	check(c.buff:IsShown() and not c.death:IsShown() and not c.hour:IsShown() and ShConsumsConfig.bags.points.LEFT[2] == c.buff, "no price: a word alone, then the bags")
+	eq(Tooltip("buff")[1], "Full buff", "its tooltip: no total")
+
+	-- a long list: 12 lines, the last one for the rest
+	local real, lines = ns.Auction.PresetCost, {}
+	ns.Auction.PresetCost = function()
+		local total = 0
+		for _, l in ipairs(lines) do total = total + l.price end
+		return { buff = total, death = total, hour = total, lines = lines, unknown = {}, untradable = {} }
+	end
+	for i = 1, 12 do lines[i] = { id = MONGOOSE, n = 1, price = i * 100, hour = i * 100 } end
+	local tip = Tooltip("buff")
+	check(#tip == 3 + 12 and not tip[#tip]:find("more"), "12: all of them")
+	lines[13] = { id = MONGOOSE, n = 1, price = 1300, hour = 1300 }
+	for _, key in ipairs({ "buff", "death", "hour" }) do
+		tip = Tooltip(key)
+		eq(#tip, 3 + 12, key .. ", 13: still 12 lines")
+		eq(tip[#tip], "and 2 more = " .. m(300), key .. ": the cheapest two, with their total")
+	end
+	ns.Auction.PresetCost = real
 end

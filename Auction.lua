@@ -295,6 +295,11 @@ local COST_KINDS = {
 }
 Auction.COST_KINDS = COST_KINDS
 
+function Auction.StaysOnDeath(id)
+	local c = ns.Catalog.Get(id)
+	return c ~= nil and COST_KINDS[c.k] ~= nil and COST_KINDS[c.k][2] == true
+end
+
 -- The buff's length: the one on the character when it is up, else the
 -- kind's usual length.
 local function BuffLength(c)
@@ -337,7 +342,7 @@ local function CostEntries(p)
 end
 
 -- { buff, death, hour (copper), lines = { { id, n (2: one a hand), price (of
--- the n), source, length, stays (on death) } }, unknown = { ids }, untradable =
+-- the n), hour, source, length, stays (on death) } }, unknown = { ids }, untradable =
 -- { ids } }: what buying costs (crafting: the Craft or buy window)
 function Auction.PresetCost(p)
 	local out = { buff = 0, death = 0, hour = 0, lines = {}, unknown = {}, untradable = {} }
@@ -354,11 +359,12 @@ function Auction.PresetCost(p)
 		elseif not each then
 			table.insert(out.unknown, id)
 		else
-			local price, length, stays = each * n, BuffLength(c), COST_KINDS[c.k][2] == true
+			local price, length, stays = each * n, BuffLength(c), Auction.StaysOnDeath(id)
+			local hour = price * 3600 / length
 			out.buff = out.buff + price
 			if not stays then out.death = out.death + price end
-			out.hour = out.hour + price * 3600 / length
-			table.insert(out.lines, { id = id, n = n, price = price, source = source, length = length, stays = stays })
+			out.hour = out.hour + hour
+			table.insert(out.lines, { id = id, n = n, price = price, hour = hour, source = source, length = length, stays = stays })
 		end
 	end
 	return out

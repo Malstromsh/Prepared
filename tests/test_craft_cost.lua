@@ -139,7 +139,7 @@ function RUN()
 	local right
 	local add = GameTooltip.AddDoubleLine
 	GameTooltip.AddDoubleLine = function(_, l, r) if l:find(ns.Catalog.Name(TITANS), 1, true) then right = r end end
-	ns.ConfigUI.CostTooltip(WOW.Stub)
+	ns.ConfigUI.CostTooltip(WOW.Stub, "buff")
 	GameTooltip.AddDoubleLine = add
 	eq(right, A.Money(1000000), "its tooltip: the buying price only")
 end

@@ -40,17 +40,17 @@ function RUN()
 	eq(cost.death, 0, "they stay through a death")
 	check(#cost.lines == 1 and cost.lines[1].n == 2 and cost.lines[1].price == 200, "one line for both")
 	ns.ConfigUI.Show(); ns.ConfigUI.selected = p.id; ns.ConfigUI.Refresh()
-	local two = ShConsumsConfig.cost.text.text
+	local two = ShConsumsConfig.cost.buff.text.text
 	local tip, add = {}, GameTooltip.AddDoubleLine
 	GameTooltip.AddDoubleLine = function(_, l) tip[#tip + 1] = l end
-	ns.ConfigUI.CostTooltip(WOW.Stub)
+	ns.ConfigUI.CostTooltip(WOW.Stub, "buff")
 	GameTooltip.AddDoubleLine = add
 	check(table.concat(tip, "|"):find(ns.Catalog.Name(SHARP) .. " x2", 1, true), "its tooltip: x2")
 	for _, w in ipairs({ { TWOHANDER }, { SWORD, SHIELD }, { SWORD, MACE } }) do
 		Wear(w[1], w[2])
 		eq(Cost().buff, 100, "one hand it goes on: one")
 	end
-	check(ShConsumsConfig.cost.text.text ~= two, "the open editor follows the weapons")
+	check(ShConsumsConfig.cost.buff.text.text ~= two, "the open editor follows the weapons")
 	Wear(MACE)
 	eq(Cost().buff, 0, "none it goes on: nothing")
 

@@ -2462,19 +2462,23 @@ function ConfigUI.Create()
 	f.cost = CreateFrame("Frame", nil, f.footer)
 	f.cost:SetHeight(20)
 	f.cost:SetPoint("LEFT", f.footer, "LEFT", 10, 0)
-	f.cost:EnableMouse(true)
-	-- no title: per buff, per death, per hour with coins says it is a cost
-	f.cost.text = FooterFont(W.Text(f.cost, "GameFontHighlightSmall", ""))
-	f.cost.text:SetPoint("LEFT")
-	if f.cost.text.SetJustifyH then f.cost.text:SetJustifyH("LEFT") end
-	if f.cost.text.SetWordWrap then f.cost.text:SetWordWrap(false) end
-	f.cost:SetScript("OnEnter", function(self) ConfigUI.CostTooltip(self) end)
-	f.cost:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- no title: per buff, per death, per hour with coins says it is a cost;
+	-- each its own tooltip (placed by FitFooter)
+	for _, key in ipairs({ "buff", "death", "hour" }) do
+		local part = CreateFrame("Frame", nil, f.cost)
+		f.cost[key] = part
+		part:SetHeight(20)
+		part:EnableMouse(true)
+		part.text = FooterFont(W.Text(part, "GameFontHighlightSmall", ""))
+		part.text:SetPoint("LEFT")
+		if part.text.SetJustifyH then part.text:SetJustifyH("LEFT") end
+		if part.text.SetWordWrap then part.text:SetWordWrap(false) end
+		part:SetScript("OnEnter", function(self) ConfigUI.CostTooltip(self, key) end)
+		part:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	end
 	-- after the costs: the bag room taking all of them asks (its own tooltip)
 	f.bags = CreateFrame("Frame", nil, f.footer)
 	f.bags:SetHeight(20)
-	f.bags:SetPoint("LEFT", f.cost.text, "RIGHT", 18, 0)
-	f.bags:SetFrameLevel(f.cost:GetFrameLevel() + 2)
 	f.bags:EnableMouse(true)
 	f.bags.text = FooterFont(W.Text(f.bags, "GameFontHighlightSmall", ""))
 	f.bags.text:SetPoint("LEFT")
@@ -2633,22 +2637,27 @@ function ConfigUI.SelectPage(i)
 	ConfigUI.ManualTipSoon()
 end
 
--- What the preset costs, at a glance: "Buff 12 30   Death 8 15   Hour 6 2"
--- (to the silver; the consumables without a price in its tooltip). In light
--- mode, what it counts alone, the amounts in the mode's color.
-function ConfigUI.CostText(p)
+-- What the preset costs, at a glance: "Buff 12 30", "Death 8 15", "Hour 6 2"
+-- (to the silver; the consumables without a price in their tooltips), each its
+-- own element of the footer ({ key = text }); without any price, a word in the
+-- first one's place. In light mode, what it counts alone, the amounts in the
+-- mode's color.
+local COST_PARTS = {
+	{ key = "buff", label = L["Buff"], title = L["Full buff"] },
+	{ key = "death", label = L["Death"], title = L["A death"] },
+	{ key = "hour", label = L["Hour"], title = L["An hour"] },
+}
+function ConfigUI.CostTexts(p)
 	local cost = ns.Auction.PresetCost(p)
 	if #cost.lines == 0 then
-		return W.Color(GREY, #cost.unknown > 0 and L["prices unknown"] or L["nothing to buy"])
+		return { buff = W.Color(GREY, #cost.unknown > 0 and L["prices unknown"] or L["nothing to buy"]) }
 	end
-	local light = ns.Presets.LightMode(p)
-	local function m(copper)
-		local text = ns.Auction.ShortMoney(copper, FOOTER_ICON)
-		return light and W.Color(ns.Presets.LIGHT_COLOR, text) or text
+	local light, out = ns.Presets.LightMode(p), {}
+	for _, part in ipairs(COST_PARTS) do
+		local money = ns.Auction.ShortMoney(cost[part.key], FOOTER_ICON)
+		out[part.key] = W.Color(GOLD, part.label) .. " " .. (light and W.Color(ns.Presets.LIGHT_COLOR, money) or money)
 	end
-	-- named parts, wide apart: "Buff 33 79   Death 3 49   Hour 20 6"
-	local function part(label, copper) return W.Color(GOLD, label) .. " " .. m(copper) end
-	return table.concat({ part(L["Buff"], cost.buff), part(L["Death"], cost.death), part(L["Hour"], cost.hour) }, "     ")
+	return out
 end
 
 -- The bag room, after the costs: "Bags +4" (red: 4 slots short), "Bags
@@ -2690,42 +2699,59 @@ function ConfigUI.BagsTooltip(owner)
 	GameTooltip:Show()
 end
 
-function ConfigUI.CostTooltip(owner)
+-- One of them in detail: its total beside the title (in the light mode's color
+-- when it is on), then what makes it, the dearest first. A death: what is to be
+-- done again, without what stays on through it.
+local COST_LINES = 12 -- at most; the end of a longer list on the last one
+function ConfigUI.CostTooltip(owner, key)
 	local p = Selected()
 	if not p then return end
-	local cost = ns.Auction.PresetCost(p)
+	local cost, m = ns.Auction.PresetCost(p), ns.Auction.Money
+	local title
+	for _, part in ipairs(COST_PARTS) do if part.key == key then title = part.title end end
+	if ns.Presets.LightMode(p) then title = W.Color(ns.Presets.LIGHT_COLOR, title) end
 	W.TooltipAbove(owner)
-	local title = L["What this preset costs"]
-	GameTooltip:SetText(ns.Presets.LightMode(p) and W.Color(ns.Presets.LIGHT_COLOR, title) or title)
-	local m = ns.Auction.Money
 	if #cost.lines > 0 then
-		GameTooltip:AddLine(" ")
-		GameTooltip:AddDoubleLine(L["Full buff"], m(cost.buff), 1, 0.82, 0, 1, 1, 1)
-		GameTooltip:AddDoubleLine(L["A death"], m(cost.death), 1, 0.82, 0, 1, 1, 1)
-		GameTooltip:AddDoubleLine(L["An hour"], m(cost.hour), 1, 0.82, 0, 1, 1, 1)
-		GameTooltip:AddLine(" ")
-		-- the dearest first
-		local lines = {}
-		for i, line in ipairs(cost.lines) do lines[i] = line end
-		table.sort(lines, function(a, b)
-			if a.price ~= b.price then return a.price > b.price end
-			return a.id < b.id
-		end)
-		for _, line in ipairs(lines) do
-			GameTooltip:AddDoubleLine(W.IconName(line.id) .. (line.n > 1 and " x" .. line.n or ""), m(line.price), 1, 1, 1, 1, 1, 1)
+		GameTooltip:AddDoubleLine(title, m(cost[key]), 1, 0.82, 0, 1, 1, 1)
+		GameTooltip:AddLine(L["At buying price"], 0.6, 0.6, 0.6)
+	else GameTooltip:SetText(title) end
+	local lines = {}
+	for _, line in ipairs(cost.lines) do
+		if key ~= "death" or not line.stays then
+			lines[#lines + 1] = { id = line.id, n = line.n, price = key == "hour" and line.hour or line.price }
 		end
 	end
-	if #cost.unknown > 0 then
-		GameTooltip:AddLine(" ")
+	table.sort(lines, function(a, b)
+		if a.price ~= b.price then return a.price > b.price end
+		return a.id < b.id
+	end)
+	if #lines > 0 then GameTooltip:AddLine(" ") end
+	local shown = #lines > COST_LINES and COST_LINES - 1 or #lines
+	for i = 1, shown do
+		local line = lines[i]
+		GameTooltip:AddDoubleLine(W.IconName(line.id) .. (line.n > 1 and " x" .. line.n or ""), m(line.price), 1, 1, 1, 1, 1, 1)
+	end
+	if shown < #lines then
+		local rest = 0
+		for i = shown + 1, #lines do rest = rest + lines[i].price end
+		GameTooltip:AddDoubleLine(L["and %d more"]:format(#lines - shown), m(rest), 0.6, 0.6, 0.6, 1, 1, 1)
+	end
+	-- those not counted, by name
+	local function Names(ids)
 		local names = {}
-		for _, id in ipairs(cost.unknown) do names[#names + 1] = ns.Catalog.Name(id) end
-		GameTooltip:AddLine(L["No price yet (not counted): %s"]:format(table.concat(names, ", ")), 1, 0.6, 0.2, true)
+		for _, id in ipairs(ids) do
+			if key ~= "death" or not ns.Auction.StaysOnDeath(id) then names[#names + 1] = ns.Catalog.Name(id) end
+		end
+		return #names > 0 and table.concat(names, ", ") or nil
+	end
+	local unknown, untradable = Names(cost.unknown), Names(cost.untradable)
+	if unknown then
+		GameTooltip:AddLine(" ")
+		GameTooltip:AddLine(L["No price yet (not counted): %s"]:format(unknown), 1, 0.6, 0.2, true)
 		GameTooltip:AddLine(L["Prices come from Auctionator's last scan, or from the vendor once you open its window."], 0.7, 0.7, 0.7, true)
 	end
-	if #cost.untradable > 0 then
-		local names = {}
-		for _, id in ipairs(cost.untradable) do names[#names + 1] = ns.Catalog.Name(id) end
-		GameTooltip:AddLine(L["Not bought (farmed or conjured): %s"]:format(table.concat(names, ", ")), 0.6, 0.6, 0.6, true)
+	if untradable then
+		GameTooltip:AddLine(L["Not bought (farmed or conjured): %s"]:format(untradable), 0.6, 0.6, 0.6, true)
 	end
 	GameTooltip:Show()
 end
@@ -2852,7 +2878,11 @@ function ConfigUI.Refresh()
 	ConfigUI.FitContent()
 	f.empty:SetShown(#p.items == 0)
 
-	f.cost.text:SetText(ConfigUI.CostText(p))
+	local costs = ConfigUI.CostTexts(p)
+	for _, part in ipairs(COST_PARTS) do
+		f.cost[part.key].text:SetText(costs[part.key] or "")
+		f.cost[part.key]:SetShown(costs[part.key] ~= nil)
+	end
 	f.bags.text:SetText(ConfigUI.BagsText(p))
 	f.bankSeen:SetText(ns.char.bankSeen and "" or W.Color(ORANGE, L["open your bank once to count it"]))
 	ConfigUI.FitFooter(f)
@@ -2869,8 +2899,8 @@ end
 -- The costs and the bag room before the Prepare button, whatever the
 -- window's size: the game draws a font at a size of its own at each scale
 -- (105% wider than 110%), so the text is measured, and a point smaller, then
--- the gap narrower, until it fits.
-local FOOTER_FITS = { { FOOTER_SIZE, 18 }, { FOOTER_SIZE - 1, 14 }, { FOOTER_SIZE - 2, 10 }, { FOOTER_SIZE - 3, 8 } }
+-- the gaps narrower (before the bag room, between the costs), until it fits.
+local FOOTER_FITS = { { FOOTER_SIZE, 18, 15 }, { FOOTER_SIZE - 1, 14, 13 }, { FOOTER_SIZE - 2, 10, 10 }, { FOOTER_SIZE - 3, 8, 8 } }
 function ConfigUI.FitFooter(f)
 	f = f or ConfigUI.frame
 	if not (f and f.cost and f.bags) then return end
@@ -2878,13 +2908,25 @@ function ConfigUI.FitFooter(f)
 	local room = (tonumber(f.footer:GetWidth()) or WIDTH) - 10 - 24 - (tonumber(f.shopOpen:GetWidth()) or 132) - 10
 		- (seen > 0 and seen + 10 or 0)
 	for i, fit in ipairs(FOOTER_FITS) do
-		FooterFont(f.cost.text, fit[1]); FooterFont(f.bags.text, fit[1])
+		FooterFont(f.bags.text, fit[1])
+		-- a frame without a width has no rect, and WoW draws none of its text
+		local used, last = 0, nil
+		for _, cost in ipairs(COST_PARTS) do
+			local part = f.cost[cost.key]
+			if part:IsShown() then
+				FooterFont(part.text, fit[1])
+				local width = math.max(1, W.TextWidth(part.text))
+				part:SetWidth(width)
+				part:ClearAllPoints()
+				part:SetPoint("LEFT", last or f.cost, last and "RIGHT" or "LEFT", last and fit[3] or 0, 0)
+				used, last = used + width + (last and fit[3] or 0), part
+			end
+		end
 		f.bags:ClearAllPoints()
-		f.bags:SetPoint("LEFT", f.cost.text, "RIGHT", fit[2], 0)
-		local used = (tonumber(f.cost.text:GetStringWidth()) or 0) + fit[2] + (tonumber(f.bags.text:GetStringWidth()) or 0)
+		f.bags:SetPoint("LEFT", last or f.cost, last and "RIGHT" or "LEFT", last and fit[2] or 0, 0)
+		used = used + fit[2] + (tonumber(f.bags.text:GetStringWidth()) or 0)
 		if used <= room or i == #FOOTER_FITS then break end
 	end
-	-- a frame without a width has no rect, and WoW draws none of its text
 	f.bags:SetWidth(math.max(1, tonumber(f.bags.text:GetStringWidth()) or 0))
 end
 

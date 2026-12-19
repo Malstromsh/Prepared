@@ -119,6 +119,9 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   marked still goes before the chili. Flasks and Blasted Lands buffs are added Manual (a click on
   the pill removes it, for good). The button's tooltip lists what it will use, in order, with the total at
   the buying price. Both marks travel with an exported preset.
+- **Cost** (the editor's footer): Buff, a full rebuff; Death, what a death makes you use again (without the flask and
+  what is on the weapons); Hour, each buff used again as often as it runs out. The tooltip of each details its total,
+  the dearest first (past 12 lines, the end of the list as one).
 - **Raid buffs** (in a group): a section of the tracker lists the class buffs the group can give
   (Fortitude, Divine Spirit, Arcane Intellect, Mark of the Wild, Battle Shout from the own party) and
   the paladin blessings, by priority, as many expected as there are paladins. A blessing not listed
