@@ -90,7 +90,9 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
     has Jujus). In the mail the attachments come whole: the exact count when some make it, else the smallest surplus,
     told in the button ("17 extra"), its tooltip lists them. Cash on delivery is never taken. Without the bag room nothing
     moves, and the number of slots lacking is said.
-  - "Store extra", "Store all": past the count to keep, or all that the bags hold of the list. The soulbound items go
+  - Under the lines, where the rest of what is missing is ("Elsewhere: Brioche 7, to buy 5"), each consumable in its
+    tooltip. "Prepare" prepares the preset chosen: the tracker then tells it line by line.
+  - "Store extra", "Store all": past the count to keep, or all that the bags hold of the list (not while preparing). The soulbound items go
     first; when it does not all fit, it asks before storing what does.
   - At the mailbox, "Attach extra" and "Attach all" put it in a mail. The recipient is the player's to write, or the
     bank alt: a default one, set for each character (Settings, or the window's cog). Past 12 stacks the next mail is

@@ -59,7 +59,11 @@ function RUN()
 		GameTooltip.AddLine = add
 		return said
 	end
-	check(Buttons() == "" and f.empty:IsShown() and f.empty.text == "Nothing to do here", "no button, said")
+	local function Else() return f.elsewhere:IsShown() and (f.elsewhere.text.text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) or "" end
+	check(Buttons() == "" and not f.empty:IsShown(), "no button for the bank")
+	local missing = f.preset.text == "Raid" and 20 or 2
+	eq(Else(), "Elsewhere: to buy " .. missing, "where what is missing is, alone")
+	check(f.prepare:IsShown() and f.prepare.text:find("Prepare$"), "not preparing: Prepare")
 	check(not f.sub:IsShown() and not f.bar:IsShown(), "no line under the title, no bar")
 	local low = f:GetHeight()
 	Visit(false); check(not Shown(), "closed with the bank")
@@ -73,7 +77,7 @@ function RUN()
 	eq(Title(), "Not listed: 1 not here", "what is not listed")
 	-- another one chosen: seen, kept for this visit, nothing else changed
 	f.preset:Click(); WOW.MenuClick("Raid"); WOW.Advance(0.1)
-	check(f.preset.text == "Raid" and f.empty:IsShown(), "that one: nothing to do")
+	check(f.preset.text == "Raid" and Buttons() == "", "that one: nothing to do")
 	Set({ { TITANS, 2 } }); check(f.preset.text == "Raid", "kept")
 	check(P.Preparing() == nil and P.Active() == nil, "neither prepared nor active by it")
 	-- closed by the player: until the next visit
@@ -178,7 +182,7 @@ function RUN()
 	check(Line(TITANS).move.text:find("+5", 1, true) and Tip(Line(TITANS)):find("Attachments taken: 5", 1, true) and Tip(Line(TITANS)):find("In the mail: 5", 1, true), "the line: what comes, its detail")
 	check(Tip(f.take):find("5 .*Titans") and Tip(f.take):find("+4 extra", 1, true), "its attachments")
 	f.take:Click(); WOW.Advance(5); eq(WOW.Have(TITANS), 6, "taken")
-	check(f.extra.text == "Attach extra" and f.all.text == "Attach all", "the two others' words there")
+	check(f.extra.text == "Attach extra" and not f.all:IsShown() and not f.prepare:IsShown(), "preparing: the surplus only, the bags are not emptied; no Prepare")
 	check(Tip(f.extra):find("4 .*Titans") and Tip(f.extra):find("You write who", 1, true) and Tip(f.extra):find("click Send", 1, true), "what and to whom")
 	f.extra:Click(); WOW.Advance(5)
 	local n4 = 0; for _, x in pairs(WOW.sendMail) do n4 = n4 + x[2] end
@@ -193,9 +197,29 @@ function RUN()
 	end end
 	check(told and told:find("+4 extra", 1, true), "its column on the right")
 	check(t.prepBtn:IsShown() and t.mailBtn == nil and t.awayBtn == nil, "its footer: Stop preparing")
-	-- not preparing: beside the mailbox
+	-- not preparing: all three, and Prepare
 	P.SetPreparing(nil); P.Force(nil); Set({ { TITANS, 1 } })
-	check(Shown() and f.point[2] == MailFrame, "not preparing: beside the mailbox")
+	check(Shown() and f.point[2] == MailFrame, "still beside the mailbox")
+	check(f.all:IsShown() and f.all.text == "Attach all" and f.prepare:IsShown(), "Attach all there")
+	-- elsewhere: by source, what is to get last; each consumable in the tooltip
+	ns.char.transferPick = nil
+	ns.db.chars["Brioche-Bite"] = { faction = ns.char.faction, realm = "Bite", name = "Brioche", bags = { [TITANS] = 1, [MONGOOSE] = 6 }, bank = {}, mail = {} }
+	P.AddItem(b, MONGOOSE).want = 15
+	S[-1] = { { MONGOOSE, 4 } }; ns.char.bank = { [MONGOOSE] = 4 }
+	Set({ { MONGOOSE, 1 } }, { { MONGOOSE, 4 } }, { { { MONGOOSE, 1 } } })
+	if f.preset.text ~= "Week 1" then f.preset:Click(); WOW.MenuClick("Week 1"); WOW.Advance(0.1) end
+	eq(Else(), "Elsewhere: Brioche 7, bank 4, to buy 4", "by source, over the consumables")
+	check(Line(MONGOOSE).move.text:find("+1", 1, true), "what is here on its line")
+	local double, add = {}, GameTooltip.AddDoubleLine
+	GameTooltip.AddDoubleLine = function(_, l, x) double[#double + 1] = (l:gsub("|T.-|t ?", "")) .. ": " .. x:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
+	f.elsewhere.scripts.OnEnter(f.elsewhere)
+	GameTooltip.AddDoubleLine = add
+	eq(table.concat(double, " / "), "Flask of the Titans: Brioche 1, to buy 1 / Elixir of the Mongoose: bank 4, Brioche 6, to buy 3", "each one")
+	-- Prepare: the preset chosen, the tracker then lists it
+	f.prepare.scripts.OnEnter(f.prepare); f.prepare:Click(); WOW.Advance(0.1)
+	check(P.Preparing() == b and Shown() and f.preset.text == "Week 1", "Prepare: the preset chosen")
+	check(not f.prepare:IsShown() and not f.all:IsShown() and f.take:IsShown(), "then neither Prepare nor Attach all")
+	P.SetPreparing(nil); P.RemoveItem(b, 2); ns.db.chars["Brioche-Bite"] = nil
 	-- cash on delivery, soulbound: greyed, why
 	Set({ { TITANS, 1 } }, nil, { { { TITANS, 5 }, cod = 10 } })
 	check(not f.take:IsShown() and not Line(TITANS) and Title():find("1 cash on delivery", 1, true), "cash on delivery: not listed, told")

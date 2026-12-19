@@ -75,6 +75,10 @@ function RUN()
 		WOW.bankOpen = event == "BANKFRAME_OPENED"
 		WOW.Fire(event); WOW.Advance(1); U.Open(); WOW.Advance(0.1)
 		local w = U.frame
+		-- the purse as drawn, not its texture code's length
+		w.prepare.GetStringWidth = function(self) return Width({ text = (self.text or ""):gsub("|T.-|t ?", "") }) + 14 end
+		U.Update()
+		check(w.prepare:IsShown() and w.prepare:GetWidth() <= w:GetWidth() - 20, "Prepare inside it")
 		check(w:IsShown(), event)
 		local room = w:GetWidth() - 20
 		local row = w.rows[1]

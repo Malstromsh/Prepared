@@ -148,7 +148,9 @@ local function Line(text, color) GameTooltip:AddLine(text, color[1], color[2], c
 local PAD, ROW_H, MIN_WIDTH, MAX_WIDTH = 10, 18, 170, 360
 local LEAST_ROWS, AROUND = 5, 200 -- a screen too short for the lines set: what it has room for (less that much), these at least
 local ICON_W, GAP, BUTTON_H = 18, 8, 20 -- an icon and its gap; between a line's columns
-local GREEN_HEX, ORANGE_HEX = "66dd66", "ff9933"
+local GREEN_HEX, ORANGE_HEX, GREY_HEX, RED_HEX, BLUE_HEX = "66dd66", "ff9933", "999999", "ff4040", "8888ff"
+local ELSEWHERE_W = 220 -- that line does not widen the window past this: it wraps
+local PREPARE_ICON = "|TInterface\\GossipFrame\\VendorGossipIcon:12:12:0:0|t "
 local WHITE, GREY = { 1, 1, 1 }, { 0.7, 0.7, 0.7 }
 
 -- One visit of the bank or the mailbox: choice = { p, forKey }, picked (by the
@@ -243,6 +245,50 @@ function TransferUI.Lines(kind, choice)
 	return out, left
 end
 
+-- Where the missing ones that are not here are: { { text, n, color } } by source,
+-- as the tracker's column (the bank or the mail, the characters, to get), and by
+-- consumable { { id, places = the same } }.
+function TransferUI.Elsewhere(kind, choice)
+	local sources, byKey, items, T = {}, {}, {}, ns.Transfer
+	for _, r in ipairs(ns.Presets.Shopping(choice.p, choice.forKey)) do
+		local places = {}
+		local function Add(text, n, color)
+			if (n or 0) <= 0 then return end
+			places[#places + 1] = { text, n, color }
+			local s = byKey[text]
+			if not s then
+				s = { text, 0, color }
+				byKey[text], sources[#sources + 1] = s, s
+			end
+			s[2] = s[2] + n
+		end
+		if not r.source then
+			if kind == "mail" then Add(L["bank"], T.HereBank(r, choice.forKey), ORANGE_HEX)
+			else Add(L["mail"], T.HereMail(r, choice.forKey), ORANGE_HEX) end
+			-- in the bank or the mailbox of the one prepared for
+			if choice.forKey then Add(CharName(choice.forKey), r.fromBank + r.fromMail, ORANGE_HEX) end
+			for _, a in ipairs(r.alts or {}) do Add(a.name, a.n, ORANGE_HEX) end
+			if r.untradable == "conjured" then Add(L["to conjure"], r.toGet, BLUE_HEX)
+			elseif r.untradable then Add(L["to farm"], r.toGet, BLUE_HEX)
+			else Add(L["to buy"], r.toGet, RED_HEX) end
+		end
+		if #places > 0 then items[#items + 1] = { id = r.id, places = places } end
+	end
+	-- what is to get last
+	local function Last(s) return s[3] ~= ORANGE_HEX and 1 or 0 end
+	for i, s in ipairs(sources) do s.at = i end
+	table.sort(sources, function(a, b)
+		if Last(a) ~= Last(b) then return Last(a) < Last(b) end
+		return a.at < b.at
+	end)
+	return sources, items
+end
+local function PlacesText(places)
+	local parts = {}
+	for _, s in ipairs(places) do parts[#parts + 1] = W.Color(s[3], s[1] .. " " .. s[2]) end
+	return table.concat(parts, W.Color(GREY_HEX, ", "))
+end
+
 local function TakeHere(kind, choice, id)
 	if kind == "bank" then ns.Transfer.TakeFromBank(choice, id) else ns.Transfer.TakeFromMail(choice, id) end
 end
@@ -333,6 +379,14 @@ local function ForState(choice)
 		Line(L["Its name, a subject, and what your bags hold of what it needs. You check, then click Send."], WHITE)
 		Items(plan)
 		if inMail > 0 then Line(L["%d in your mailbox: take them first."]:format(inMail), ORANGE) end
+	end }
+end
+
+-- Not preparing: the tracker then shows where everything of it is.
+local function PrepareState(choice)
+	if ns.Presets.Preparing() then return nil end
+	return { text = PREPARE_ICON .. L["Prepare"], click = function() ns.Presets.SetPreparing(choice.p.id) end, tip = function()
+		Line(L["The tracker lists this preset's consumables with what is missing and where to find it: bank, mail, your other characters, or to get. Until you stop or enter an instance."], WHITE)
 	end }
 end
 
@@ -513,7 +567,24 @@ local function Create()
 	-- as wide as the longest name and counts
 	f.measure = { name = W.Text(f, "GameFontHighlightSmall"), count = W.Text(f, "GameFontDisableSmall"), move = W.Text(f, "GameFontHighlightSmall") }
 	for _, t in pairs(f.measure) do t:Hide() end
-	f.take, f.extra, f.all = CreateAction(f), CreateAction(f), CreateAction(f)
+	f.take, f.extra, f.all, f.prepare = CreateAction(f), CreateAction(f), CreateAction(f), CreateAction(f)
+	-- under the lines: where what is not here is, in detail under the mouse
+	f.elsewhere = CreateFrame("Frame", nil, f)
+	f.elsewhere:EnableMouse(true)
+	f.elsewhere.text = W.Text(f.elsewhere, "GameFontHighlightSmall")
+	f.elsewhere.text:SetPoint("TOPLEFT")
+	f.elsewhere.text:SetJustifyH("LEFT")
+	if f.elsewhere.text.SetWordWrap then f.elsewhere.text:SetWordWrap(true) end
+	f.elsewhere:SetScript("OnEnter", function(self)
+		if not self.items then return end
+		W.TooltipAbove(self)
+		GameTooltip:SetText(L["Elsewhere"])
+		for _, item in ipairs(self.items) do
+			GameTooltip:AddDoubleLine(W.IconName(item.id), PlacesText(item.places), 1, 1, 1, 1, 1, 1)
+		end
+		GameTooltip:Show()
+	end)
+	f.elsewhere:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	if f.EnableMouseWheel then f:EnableMouseWheel(true) end
 	f:SetScript("OnMouseWheel", function(_, delta)
 		if not visit then return end
@@ -639,6 +710,19 @@ function TransferUI.Scroll(offset)
 	DrawLines(f, kind)
 end
 
+-- That line, from y down; returns the y under it.
+local function DrawElsewhere(f, y, room)
+	local e = f.elsewhere
+	if not e:IsShown() then return y end
+	e.text:SetWidth(room)
+	local height = tonumber(e.text:GetStringHeight()) or 0
+	if height <= 0 then height = 12 * math.ceil(W.TextWidth(e.text) / room) end
+	e:ClearAllPoints()
+	e:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y)
+	e:SetSize(room, height)
+	return y - height - 6
+end
+
 local function DrawWindow(f, kind)
 	local choice = visit.choice
 	Place(f, kind)
@@ -654,12 +738,21 @@ local function DrawWindow(f, kind)
 		SetState(f.all, nil)
 	else
 		SetState(f.extra, PutState(kind, choice, false))
-		SetState(f.all, PutState(kind, choice, true))
+		-- preparing: the bags are filled, not emptied
+		SetState(f.all, not ns.Presets.Preparing() and PutState(kind, choice, true) or nil)
 	end
+	SetState(f.prepare, PrepareState(choice))
+	local sources, items = TransferUI.Elsewhere(kind, choice)
+	local e = f.elsewhere
+	e.items = items
+	e:SetShown(#sources > 0)
+	e.text:SetWidth(0)
+	e.text:SetText(#sources > 0 and W.Color(GREY_HEX, L["Elsewhere: %s"]:format("")) .. PlacesText(sources) or "")
 	local function Least(b) return b:IsShown() and b.least or 0 end
 	local pair = f.extra:IsShown() and f.all:IsShown()
 	local need = math.max(Measure(f, kind), Least(f.extra) + Least(f.all) + (pair and 6 or 0),
-		W.TextWidth(f.preset.label) + 32, W.TextWidth(f.empty), MIN_WIDTH - 2 * PAD)
+		W.TextWidth(f.preset.label) + 32, W.TextWidth(f.empty), Least(f.prepare),
+		#sources > 0 and math.min(ELSEWHERE_W, W.TextWidth(e.text)) or 0, MIN_WIDTH - 2 * PAD)
 	local short = f.take:IsShown() and f.take.state.short
 	if short and f.take.least > need then
 		f.take:SetText(short)
@@ -672,6 +765,10 @@ local function DrawWindow(f, kind)
 	local y = DrawLines(f, kind)
 	if #visit.lines > 0 then y = y - 6 end
 	local room = width - 2 * PAD
+	y = DrawElsewhere(f, y, room)
+	local nothing = #visit.lines == 0 and #sources == 0 and not (f.take:IsShown() or f.extra:IsShown() or f.all:IsShown())
+	f.empty:SetShown(nothing)
+	if nothing then y = y - 20 end
 	local function Put(b, x, w)
 		b:SetWidth(w)
 		b:ClearAllPoints()
@@ -689,9 +786,10 @@ local function DrawWindow(f, kind)
 	elseif f.extra:IsShown() then Put(f.extra, 0, room)
 	elseif f.all:IsShown() then Put(f.all, 0, room) end
 	if f.extra:IsShown() or f.all:IsShown() then y = y - BUTTON_H - 4 end
-	local nothing = #visit.lines == 0 and not (f.take:IsShown() or f.extra:IsShown() or f.all:IsShown())
-	f.empty:SetShown(nothing)
-	if nothing then y = y - 20 end
+	if f.prepare:IsShown() then
+		Put(f.prepare, 0, room)
+		y = y - BUTTON_H - 4
+	end
 	f:SetHeight(-y + PAD - 4)
 end
 

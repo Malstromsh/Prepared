@@ -155,7 +155,7 @@ function Stock.OtherChars()
 	return out
 end
 
--- The bank alt: the character Fill mail writes to by default when it empties the
+-- The bank alt: the character the mails are written to by default when one empties the
 -- bags, chosen for each character (char.bankAlt): two of them may not have the
 -- same. Returns its key, or nil: none (the player writes the name in the mail),
 -- or not known any more.
