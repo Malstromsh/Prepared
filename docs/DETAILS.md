@@ -67,7 +67,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
 - **Preparing** (the Prepare button under a preset, `/cons prep`): the tracker lists that preset's
   consumables wherever the character is, every one with the count in the bags against the count to
   keep and, under each one missing, where the rest comes from (bank, mail, other characters, to get),
-  until Stop preparing or entering an instance. Shift-click on a line links the item (the chat, the
+  until Stop preparing or entering an instance. What is left to get is in full color, a complete line is
+  faded with a green tick before its count. Shift-click on a line links the item (the chat, the
   auction house's search). With Auctionator: the bottom line adds the cost of what is left to get at
   its last prices, and a click on it makes that an Auctionator shopping list with the counts
   ("Consumables: <preset>", its Shopping tab).

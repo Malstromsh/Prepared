@@ -219,6 +219,7 @@ local function NewObject(kind, name, parent)
 	function f:GetHeight() return self.height end
 	function f:SetTexture(t) self.texture = t end
 	function f:SetDesaturated(v) self.desaturated = v end
+	function f:SetAlpha(v) self.alpha = v end
 	function f:SetColorTexture() end
 	function f:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
 	function f:SetFrameStrata(v) self.strata = v end

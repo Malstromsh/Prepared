@@ -3402,8 +3402,8 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Row(L["Width"], o.width)
 	o.bg = W.Swatch(s.panel, function() return ns.Look().bg end, function(c) ns.Look().bg = c; ns.TrackerUI.ApplyLook() end)
 	s:Row(L["Background color"], o.bg)
-	-- while preparing: its own, the usual one until set
-	o.prepBg = W.Swatch(s.panel, function() return ns.Look().prepBg or ns.Look().bg end, function(c) ns.Look().prepBg = c; ns.TrackerUI.ApplyLook() end)
+	-- while preparing: its own; until set, TrackerUI.Background
+	o.prepBg = W.Swatch(s.panel, function() return ns.TrackerUI.Background(ns.Look(), true) end, function(c) ns.Look().prepBg = c; ns.TrackerUI.ApplyLook() end)
 	s:Row(L["Background while preparing"], o.prepBg)
 	o.border = W.Swatch(s.panel, function() return ns.Look().border end, function(c) ns.Look().border = c; ns.TrackerUI.ApplyLook() end)
 	o.borderShown = Look(s.panel, L["Show"], "borderShown")

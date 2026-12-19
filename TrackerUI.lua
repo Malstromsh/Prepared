@@ -29,6 +29,9 @@ local TITLE_RIGHT = 40 -- room right of the title for its arrow and the cog
 -- in the compact layout
 local HAND = "Interface\\CURSOR\\Point"
 local HAND_ICON = "|T" .. HAND .. ":12:12:0:0|t "
+-- the green tick of a complete line while preparing
+local TICK = "Interface\\RaidFrame\\ReadyCheck-Ready"
+local TICK_TEXT = "|T" .. TICK .. ":10:10:0:0|t "
 -- the purse of the Prepare button (the editor), at the start of the bottom line
 local PREPARE_ICON = "|TInterface\\GossipFrame\\VendorGossipIcon:12:12:0:0|t "
 
@@ -61,6 +64,11 @@ local function CreateRow(parent, i)
 	row.hand:SetPoint("TOPLEFT", row.icon, "TOPLEFT", -3, 3)
 	row.hand:SetTexture(HAND)
 	row.hand:Hide()
+	row.tick = row:CreateTexture(nil, "OVERLAY")
+	row.tick:SetSize(12, 12)
+	row.tick:SetPoint("TOPRIGHT", row.icon, "TOPRIGHT", 3, 3)
+	row.tick:SetTexture(TICK)
+	row.tick:Hide()
 	-- compact mode: the time left swept over the icon (the time is written
 	-- under it: no numbers, OmniCC told so too)
 	row.cd = CreateFrame("Cooldown", nil, row, "CooldownFrameTemplate")
@@ -718,11 +726,21 @@ end
 
 -- Colors, border, width and title from the Settings tab.
 local ConfigPreview = function() if ns.ConfigUI and ns.ConfigUI.RefreshPreviews then ns.ConfigUI.RefreshPreviews() end end
--- prep: the tracker while preparing (its own background color, unset: the
--- usual one; its title always shown, the Stop preparing way out). In light
+-- prep: the tracker while preparing (its own background color, see
+-- Background; its title always shown, the Stop preparing way out). In light
 -- mode the title always shows too, with its label.
 local function ShowTitle(f, look, prep) return look.showTitle or prep or f.light == "on" end
-local function Background(look, prep) return prep and look.prepBg or look.bg end
+-- Preparing: the color chosen for it, else the usual one when the player
+-- changed it, else a darker default (ns.PREP_BG).
+local function Background(look, prep)
+	if not prep then return look.bg end
+	if look.prepBg then return look.prepBg end
+	for i, v in ipairs(ns.LOOK_DEFAULTS.bg) do
+		if look.bg[i] ~= v then return look.bg end
+	end
+	return ns.PREP_BG
+end
+TrackerUI.Background = Background
 local function ApplyFrameLook(f, look, prep)
 	prep = prep and true or false
 	f.lookPrep, f.lookLight = prep, f.light == "on"
@@ -915,8 +933,13 @@ end
 -- The lines whose text on the right is a count in the bags, not a time.
 local COUNT_STATES = { stock = true, unknown = true, missing = true }
 
+-- A line being prepared with its whole count in the bags: discreet, a green
+-- tick before the count (on the icon's corner when compact).
+local function PrepDone(d) return d.prep and d.need <= 0 end
+
 -- hideCounts: in a fight, no counts (not preparing's, the shopping list).
 local function RowRight(d, now, hideCounts)
+	if PrepDone(d) then return TICK_TEXT .. W.Color(GREY, d.bags .. "/" .. d.want) end
 	if d.prep then return W.Color(TrackerUI.PrepCountColor(d), d.bags .. "/" .. d.want) end
 	if hideCounts and COUNT_STATES[d.state] then return "" end
 	if d.state == "stock" or d.state == "unknown" then
@@ -1221,7 +1244,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		local take = notice ~= nil and d == notice
 		row.take:SetShown(take); row.takeBar:SetShown(take)
 		row.prepCols = type(d) == "table" and d.prep or false
-		row.hand:Hide() -- shown again on a line that has it
+		row.hand:Hide(); row.tick:Hide() -- shown again on a line that has it
 		if row.prepCols then row.sub:SetText(PrepHow(d)) end
 		if type(d) == "string" then
 			row.data, row.timed = nil, nil
@@ -1265,9 +1288,14 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			row.data = d
 			local shownId = d.via or d.id
 			row.icon:SetTexture(ns.Catalog.Icon(shownId))
-			local dim = d.state == "missing" or d.state == "other" or d.state == "unfit" or (d.prep and d.bags == 0)
-			if row.icon.SetDesaturated then row.icon:SetDesaturated(dim) end
+			-- preparing: what is left to get in full color, what is complete
+			-- faded (its icon keeps its colors)
+			local done = PrepDone(d)
+			local grey = d.state == "other" or d.state == "unfit" or (d.state == "missing" and not d.prep)
+			local dim = grey or done
+			if row.icon.SetDesaturated then row.icon:SetDesaturated(grey) end
 			row.icon:SetAlpha(dim and 0.6 or 1)
+			row.tick:SetShown(done and look.compact and true or false)
 			local name = ns.Catalog.Name(shownId)
 			if d.coveredBy then name = d.coveredBy end
 			-- an auto enchant on both hands: which one, before the name (cut at its end)
@@ -1280,6 +1308,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			local right = RowRight(d, now, TrackerUI.fighting and f == TrackerUI.frame)
 			if look.compact and d.state == "other" then right = W.Color(ORANGE, "!") end
 			if look.compact and d.state == "unfit" then right = W.Color(GREY, "-") end
+			if look.compact and done then right = W.Color(GREY, d.bags .. "/" .. d.want) end
 			row.right:SetText(right)
 			row.rightText = right
 		end

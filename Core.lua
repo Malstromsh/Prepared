@@ -76,6 +76,9 @@ ns.LOOK_DEFAULTS = {
 	prepLines = 15,         -- preparing: lines shown at most, the rest scrolled (0: all)
 	rebuffSize = 40, rebuffAnchor = "below", rebuffHeader = true, rebuffPreview = true,
 }
+-- Preparing, no background chosen: darker than the usual default, to read it
+-- beside the auction house.
+ns.PREP_BG = { 0, 0, 0, 0.9 }
 function ns.Look() return ns.settings.look end
 
 -------------------------------------------------------------------------------
