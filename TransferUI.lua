@@ -1,9 +1,11 @@
 -- ShConsums - TransferUI
--- The windows of the bank and of the mail, the game's or another addon's:
--- which one is in sight, for the tracker to sit beside it. No addon is
+-- The button of the open bank or mailbox, only in a mode (preparing), on its
+-- window or in the tracker's footer. The windows, the game's or another
+-- addon's: which one is in sight, for the tracker to sit beside it too. No addon is
 -- needed: an unknown window is only not recognized.
 local _, ns = ...
 local L = ns.L -- the client's language (Locales.lua)
+local W = ns.Widgets
 
 local TransferUI = { name = "TransferUI" }
 ns.TransferUI = TransferUI
@@ -106,3 +108,113 @@ function TransferUI.RowLines(d)
 	end
 	return lines
 end
+
+-------------------------------------------------------------------------------
+-- The button: one at a time, as the bank and the mailbox are never open
+-- together. Above the window in sight (its tabs are often under it), else in
+-- the tracker's footer, which always works.
+-------------------------------------------------------------------------------
+local ORANGE = { 1, 0.6, 0.2 }
+
+local function Items(items)
+	for _, item in ipairs(items) do GameTooltip:AddLine(item.n .. " " .. W.IconName(item.id), 0.8, 0.8, 0.8) end
+end
+local function Line(text, color) GameTooltip:AddLine(text, color[1], color[2], color[3], true) end
+local function NoRoom(missing)
+	if missing > 0 then Line(L["Not enough bag room: %d more free slot(s) needed."]:format(missing), RED) end
+end
+
+local ACTIONS = {
+	takeBank = { window = "bank", text = L["Take from bank"],
+		click = function() ns.Transfer.TakeFromBank() end,
+		tip = function()
+			local _, missing, items = ns.Transfer.PlanBank()
+			Line(L["What the preset lacks, to the exact count:"], { 1, 1, 1 })
+			Items(items)
+			NoRoom(missing)
+		end },
+	takeMail = { window = "mail", text = L["Take from mail"],
+		click = function() ns.Transfer.TakeFromMail() end,
+		tip = function()
+			local _, missing, items = ns.Transfer.PlanMail()
+			Line(L["What the preset lacks, without a surplus:"], { 1, 1, 1 })
+			Items(items)
+			NoRoom(missing)
+			-- what would pass the need: by its line only
+			local taken = {}
+			for _, item in ipairs(items) do taken[item.id] = item.n end
+			for _, item in ipairs(ns.Transfer.MailItems()) do
+				local _, extra = ns.Transfer.MailTotal(item.id, item.n)
+				if extra > 0 and (taken[item.id] or 0) < item.n then
+					Line(L["%s: too many in one go, click its line in the tracker."]:format(ns.Catalog.Name(item.id)), ORANGE)
+				end
+			end
+		end },
+}
+
+-- The one to show now, or nil. None in a fight.
+function TransferUI.Action()
+	if ns.InCombat() or not ns.Presets.Preparing() then return nil end
+	if ns.Stock.bankOpen then return #(ns.Transfer.PlanBank()) > 0 and "takeBank" or nil end
+	if ns.Stock.mailOpen then return #(ns.Transfer.PlanMail()) > 0 and "takeMail" or nil end
+end
+
+-- A button that does the action it was given last (SetAction).
+function TransferUI.CreateButton(parent)
+	local b = W.Button(parent, "", 80, 18)
+	if b.SetNormalFontObject then b:SetNormalFontObject("GameFontNormalSmall") end
+	if b.SetHighlightFontObject then b:SetHighlightFontObject("GameFontHighlightSmall") end
+	local function Tip()
+		local a = ACTIONS[b.action]
+		if not a then return end
+		W.TooltipAbove(b)
+		GameTooltip:SetText(a.text)
+		a.tip()
+		GameTooltip:Show()
+	end
+	b:SetScript("OnClick", function() if ACTIONS[b.action] then ACTIONS[b.action].click() end end)
+	b:SetScript("OnEnter", function() b.hover = true; Tip() end)
+	b:SetScript("OnLeave", function() b.hover = nil; GameTooltip:Hide() end)
+	b:SetScript("OnHide", function() if b.hover then b.hover = nil; GameTooltip:Hide() end end)
+	function b:SetAction(key)
+		b.action = key
+		b:SetText(ACTIONS[key].text)
+		if b.hover then Tip() end -- what is left, as it moves
+	end
+	b:Hide()
+	return b
+end
+
+-- Before each redraw of the tracker: TransferUI.footer, the action its footer
+-- must hold (nil: none, or on a window).
+function TransferUI.Update()
+	local key = TransferUI.Action()
+	local host = key and TransferUI.Window(ACTIONS[key].window)
+	TransferUI.footer = not host and key or nil
+	local b = TransferUI.button
+	if not host then
+		if b then b:Hide() end
+		return
+	end
+	if not b then
+		b = TransferUI.CreateButton(UIParent)
+		TransferUI.button = b
+		b:SetHeight(22)
+		b:SetClampedToScreen(true)
+	end
+	b:SetAction(key)
+	b:ClearAllPoints()
+	b:SetPoint("BOTTOMLEFT", host, "TOPLEFT", 0, 2)
+	b:SetFrameStrata(host:GetFrameStrata())
+	b:SetFrameLevel((tonumber(host:GetFrameLevel()) or 1) + 10)
+	b:Show()
+end
+
+function TransferUI.OnLogin()
+	-- (the bank opened or closed: Stock.Changed redraws, as for the bags)
+	ns.On("PLAYER_REGEN_DISABLED", function() if TransferUI.button then TransferUI.button:Hide() end end)
+	ns.On("PLAYER_REGEN_ENABLED", function()
+		if ns.Presets.Preparing() then ns.TrackerUI.RequestRefresh() end
+	end)
+end
+ns.RegisterModule(TransferUI)

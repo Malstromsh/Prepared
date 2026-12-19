@@ -185,6 +185,7 @@ end
 -- items: { { id, n } }. Returns the moves { id, from, to, n } and how many free
 -- slots lack for all of it. Whole stacks first, then a part of the smallest.
 local function Moves(items, fromBags, toBags)
+	if #items == 0 then return {}, 0 end
 	local room, moves = Room(toBags), {}
 	for _, item in ipairs(items) do
 		local ids, stacks, want = ItemIds(item.id), {}, item.n
