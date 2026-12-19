@@ -285,8 +285,14 @@ MenuUtil = { CreateContextMenu = function(owner, generator)
 			element.SetTooltip = function(_, fn) e.tooltip = fn end
 			element.SetEnabled = function(_, on) e.disabled = not on end
 			element.SetScrollMode = function() end
+			element.entry = e
+			element.AddInitializer = function(_, fn) element.initializers = element.initializers or {}; table.insert(element.initializers, fn) end
+			target.children = target.children or {}
+			table.insert(target.children, element)
 			return element
 		end
+		target.HasElements = function() return target.children ~= nil end
+		target.EnumerateElementDescriptions = function() return ipairs(target.children or {}) end
 		target.CreateTitle = function(_, t) return add("title", t) end
 		target.CreateDivider = function() return add("divider") end
 		target.CreateButton = function(_, t, fn) return add("button", t, nil, fn) end

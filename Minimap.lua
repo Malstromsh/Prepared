@@ -42,7 +42,7 @@ function Minimap.OnClick(owner, button)
 		GameTooltip:Hide()
 		local tip = Minimap.icon and Minimap.icon.tooltip -- LibDBIcon's own
 		if tip then tip:Hide() end
-		return W.OpenMenu(owner, Minimap.Menu)
+		return W.OpenMenu(owner, Minimap.Menu, nil, true)
 	end
 	local ConfigUI = ns.ConfigUI
 	local f = ConfigUI.frame

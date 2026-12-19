@@ -214,8 +214,44 @@ function W.SizeRadios(root, get, set, sizes, fmt, default)
 	end
 end
 
+-- The owner's half of the screen: on the right, at the bottom.
+local function ScreenSide(owner)
+	local x, y = owner:GetCenter()
+	local cx, cy = UIParent:GetCenter()
+	x, y, cx, cy = tonumber(x), tonumber(y), tonumber(cx), tonumber(cy)
+	if not (x and y and cx and cy) then return false, false end
+	local s, us = tonumber(owner:GetEffectiveScale()) or 1, tonumber(UIParent:GetEffectiveScale()) or 1
+	return x * s > cx * us, y * s < cy * us
+end
+
+-- The submenus of root opened to its left, their arrows turned. The game
+-- has no setting for it (to the right, flipped only when out of room), but
+-- an entry's initializer gets its menu before the game checks the screen's
+-- edges: a submenu's first entry anchors it there, its top on its parent's.
+local function SubmenusToLeft(root)
+	if not root.EnumerateElementDescriptions then return end
+	for _, entry in root:EnumerateElementDescriptions() do
+		if entry:HasElements() then
+			local parent
+			entry:AddInitializer(function(frame)
+				parent = frame
+				if frame.arrow then frame.arrow:SetTexCoord(1, 0, 0, 1) end
+			end)
+			for _, first in entry:EnumerateElementDescriptions() do
+				first:AddInitializer(function(_, _, menu)
+					menu:ClearAllPoints()
+					menu:SetPoint("TOPRIGHT", parent, "TOPLEFT")
+				end)
+				break
+			end
+			SubmenusToLeft(entry)
+		end
+	end
+end
+
 -- force: open even if this button's menu was just closed (a reopen).
-function W.OpenMenu(owner, generator, force)
+-- inward: the menu and its submenus open toward the middle of the screen.
+function W.OpenMenu(owner, generator, force, inward)
 	if not (MenuUtil and MenuUtil.CreateContextMenu) then
 		return ns.Print(L["menus are not available on this client"])
 	end
@@ -234,12 +270,23 @@ function W.OpenMenu(owner, generator, force)
 		closedOwner = nil
 		return
 	end
+	local point, relative, y = "TOPLEFT", "BOTTOMLEFT", -2
+	if inward and owner then
+		local right, bottom = ScreenSide(owner)
+		local side = right and "RIGHT" or "LEFT"
+		point, relative, y = "TOP" .. side, "BOTTOM" .. side, -2
+		if bottom then point, relative, y = relative, point, 2 end
+		if right then
+			local fill = generator
+			generator = function(o, root) fill(o, root); SubmenusToLeft(root) end
+		end
+	end
 	if CanAnchorMenus() then
 		local ok, result = pcall(function()
 			local root = MenuUtil.CreateRootMenuDescription(MenuVariants.GetDefaultContextMenuMixin())
 			if root.AddMenuReleasedCallback then root:AddMenuReleasedCallback(function() MenuClosed(owner) end) end
 			Menu.PopulateDescription(generator, owner, root)
-			return Menu.GetManager():OpenMenu(owner, root, CreateAnchor("TOPLEFT", owner, "BOTTOMLEFT", 0, -2)) or false
+			return Menu.GetManager():OpenMenu(owner, root, CreateAnchor(point, owner, relative, 0, y)) or false
 		end)
 		if ok then
 			openMenu, openOwner = result or nil, owner
