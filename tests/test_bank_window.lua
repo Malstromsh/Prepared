@@ -183,9 +183,29 @@ function RUN()
 	Set({ { 20001, 1 } }); b.auto = true; Visit(true); ns.Commands.Run("bank"); WOW.Advance(0.1)
 	if f.preset.text ~= "Week 1" then f.preset:Click(); WOW.MenuClick("Week 1"); WOW.Advance(0.1) end
 	local n = 0; for _, r in ipairs(f.rows) do if r:IsShown() then n = n + 1 end end
-	check(n == 12 and f.more.text == "1 to 12 of 20", "12 at a time: " .. n .. " " .. f.more.text)
+	check(n == 12 and f.more.text == "1-12 of 20" and f.bar:IsShown(), "12 at a time, a bar: " .. n .. " " .. f.more.text)
+	-- scrolled: the lines alone drawn again, nothing worked out nor placed
+	local worked, shopping, place = 0, P.Shopping, f.SetPoint
+	P.Shopping = function(...) worked = worked + 1; return shopping(...) end
+	f.SetPoint = function(...) worked = worked + 1; return place(...) end
 	for _ = 1, 30 do f.scripts.OnMouseWheel(f, -1) end
-	eq(f.more.text, "9 to 20 of 20", "to the end")
+	eq(f.more.text, "9-20 of 20", "to the end")
+	eq(f.rows[1].data.id, 20009, "its lines")
+	f.bar.GetTop, f.bar.GetEffectiveScale = function() return 500 end, function() return 1 end
+	WOW.cursorY = 500; f.bar.scripts.OnMouseDown(f.bar)
+	eq(f.more.text, "1-12 of 20", "a click at the top of the bar")
+	WOW.cursorY = 500 - f.bar:GetHeight(); f.bar.scripts.OnUpdate(f.bar)
+	eq(f.more.text, "9-20 of 20", "dragged to its end")
+	f.bar.scripts.OnMouseUp(f.bar); eq(f.bar.scripts.OnUpdate, nil, "dropped")
+	eq(worked, 0, "nothing worked out again")
+	P.Shopping, f.SetPoint = shopping, place
+	-- an item the game cannot load: no drawing without end
+	local drawn, lines = 0, U.Lines
+	U.Lines = function(...) drawn = drawn + 1; return lines(...) end
+	for _ = 1, 5 do WOW.Fire("GET_ITEM_INFO_RECEIVED", 20001, false); WOW.Fire("GET_ITEM_INFO_RECEIVED", 99999, true); WOW.Advance(0.5) end
+	eq(drawn, 0, "not for one it lacks, nor another's")
+	WOW.Fire("GET_ITEM_INFO_RECEIVED", 20001, true); WOW.Advance(0.5); eq(drawn, 1, "once for its own")
+	U.Lines = lines
 
 	-- the minimap button's menu: while one is open
 	local o = LibStub("LibDataBroker-1.1").objects.ShConsums

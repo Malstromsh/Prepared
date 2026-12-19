@@ -1164,42 +1164,20 @@ end
 -- shown, where it is; a click on the bar goes there.
 local function DrawScrollBar(f, info)
 	if not f.scrollBar then
-		local bar = CreateFrame("Button", nil, f)
-		bar:SetWidth(6)
-		bar.track = bar:CreateTexture(nil, "BACKGROUND")
-		bar.track:SetPoint("TOP"); bar.track:SetPoint("BOTTOM")
-		bar.track:SetWidth(3)
-		bar.track:SetColorTexture(1, 1, 1, 0.12)
-		bar.thumb = bar:CreateTexture(nil, "ARTWORK")
-		bar.thumb:SetWidth(3)
-		bar.thumb:SetColorTexture(1, 0.82, 0, 0.8)
-		bar:SetScript("OnMouseDown", function(self)
-			local i = self.info
-			if not (i and GetCursorPosition) then return end
-			local _, cy = GetCursorPosition()
-			local scale = tonumber(self:GetEffectiveScale()) or 1
-			local top, h = tonumber(self:GetTop()), tonumber(self:GetHeight())
-			if not (top and h and h > 0) then return end
-			local at = (top - cy / scale) / h -- 0 at the top, 1 at the bottom
-			TrackerUI.prepOffset = math.floor(at * i.lines - i.room / 2 + 0.5)
+		f.scrollBar = W.LineBar(f, function(offset)
+			TrackerUI.prepOffset = offset
 			TrackerUI.Refresh()
 		end)
-		f.scrollBar = bar
 	end
 	local bar = f.scrollBar
 	if not info then return bar:Hide() end
-	bar.info = info
 	local h = info.room * ROW_HEIGHT
 	bar:ClearAllPoints()
 	-- at the frame's right edge, in its margin (the where-from column ends
 	-- at the lines' right)
 	local width = tonumber(f:GetWidth()) or Width()
 	bar:SetPoint("TOPRIGHT", f.content, "TOPLEFT", width - PAD - 2, -info.header * ROW_HEIGHT)
-	bar:SetHeight(h)
-	bar.thumb:ClearAllPoints()
-	bar.thumb:SetPoint("TOP", bar, "TOP", 0, -h * info.offset / info.lines)
-	bar.thumb:SetHeight(math.max(8, h * info.room / info.lines))
-	bar:Show()
+	bar:Set(info, h)
 end
 
 -- Preparing: the summary's line, over the whole width; under it Stop

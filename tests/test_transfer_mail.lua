@@ -145,4 +145,14 @@ function RUN()
 	eq(mail[MONGOOSE] .. "/" .. mail[TITANS], "20/2", "in the sender's mailbox")
 	eq(next(ns.char.mail), nil, "no longer in this one")
 	eq(#WOW.chat, 0, "a stranger's: nothing, not a word")
+
+	-- a full mailbox: read once for a drawing of the window, whatever its lines
+	local many = {}
+	for i = 1, 50 do many[i] = { { MONGOOSE, 1 } } end
+	P.SetPreparing(p.id); Inbox(unpack(many))
+	local read, item = 0, GetInboxItem
+	GetInboxItem = function(...) read = read + 1; return item(...) end
+	U.Update()
+	GetInboxItem = item
+	check(read <= 50 * 16, "read once: " .. read)
 end

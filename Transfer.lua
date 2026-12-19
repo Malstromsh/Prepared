@@ -438,16 +438,29 @@ end
 -------------------------------------------------------------------------------
 -- The attachments of an item { i, a, id, n } (its mail, its place in it).
 -- Never those of a mail with cash on delivery: taking them pays it.
-local function Attachments(id)
-	local ids, out = ItemIds(id), {}
-	for i = 1, (GetInboxNumItems and GetInboxNumItems() or 0) do
-		local cod = GetInboxHeaderInfo and tonumber((select(6, GetInboxHeaderInfo(i)))) or 0
-		for a = 1, (cod == 0 and (ATTACHMENTS_MAX_RECEIVE or 16) or 0) do
-			local _, itemID, _, count = GetInboxItem(i, a)
+-- The mailbox is read once a frame: fifty mails of sixteen places, asked for by
+-- each line of the window and each button.
+local inbox = { at = nil, list = nil }
+local function Inbox()
+	local now, count = GetTime(), GetInboxNumItems and GetInboxNumItems() or 0
+	if inbox.at == now and inbox.count == count then return inbox.list end
+	local list = {}
+	for i = 1, count do
+		local cod, _, items
+		if GetInboxHeaderInfo then cod, _, items = select(6, GetInboxHeaderInfo(i)) end
+		-- (a mail without any attachment: no place read)
+		for a = 1, ((tonumber(cod) or 0) == 0 and items ~= 0 and (ATTACHMENTS_MAX_RECEIVE or 16) or 0) do
+			local _, itemID, _, n = GetInboxItem(i, a)
 			itemID = tonumber(itemID)
-			if itemID and ids[itemID] then out[#out + 1] = { i = i, a = a, id = itemID, n = tonumber(count) or 1 } end
+			if itemID then list[#list + 1] = { i = i, a = a, id = itemID, n = tonumber(n) or 1 } end
 		end
 	end
+	inbox.at, inbox.count, inbox.list = now, count, list
+	return list
+end
+local function Attachments(id)
+	local ids, out = ItemIds(id), {}
+	for _, att in ipairs(Inbox()) do if ids[att.id] then out[#out + 1] = att end end
 	return out
 end
 

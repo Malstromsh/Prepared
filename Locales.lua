@@ -614,7 +614,6 @@ ns.AddLocale("frFR", {
 	["Fill mail to %s"] = "Remplir le courrier pour %s",
 	["Its name, a subject, and what your bags hold of what it needs. You check, then click Send."] = "Son nom, un objet, et ce que les sacs contiennent de ce dont il a besoin. À vérifier, puis cliquer sur Envoyer.",
 	["Beside its window"] = "À côté de sa fenêtre",
-	["%d to %d of %d"] = "%d à %d sur %d",
 	["open the bank or the mailbox first."] = "ouvrir d'abord la banque ou la boîte aux lettres.",
 	["/prep bank: opens the Bank or Mail window (alias: mail)"] = "/prep bank : ouvre la fenêtre Banque ou Courrier (alias : mail)",
 	["Click: take %d from bank"] = "Clic : en prendre %d à la banque",

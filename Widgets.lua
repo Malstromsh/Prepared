@@ -761,6 +761,49 @@ function W.Slider(parent, width, min, max, step, get, set, fmt)
 	return holder
 end
 
+-- The thin bar beside lines drawn a few at a time (the tracker preparing, the bank
+-- and mail window). bar:Set({ offset, room, lines }, height); a click or a drag on
+-- it: moved(offset), only when that changes.
+function W.LineBar(parent, moved)
+	local bar = CreateFrame("Button", nil, parent)
+	bar:SetWidth(6)
+	bar.track = bar:CreateTexture(nil, "BACKGROUND")
+	bar.track:SetPoint("TOP"); bar.track:SetPoint("BOTTOM")
+	bar.track:SetWidth(3)
+	bar.track:SetColorTexture(1, 1, 1, 0.12)
+	bar.thumb = bar:CreateTexture(nil, "ARTWORK")
+	bar.thumb:SetWidth(3)
+	bar.thumb:SetColorTexture(1, 0.82, 0, 0.8)
+	bar:SetHitRectInsets(-4, -4, 0, 0)
+	local function Follow(self)
+		local i = self.info
+		if not (i and GetCursorPosition) then return end
+		local _, cy = GetCursorPosition()
+		local scale = tonumber(self:GetEffectiveScale()) or 1
+		local top, h = tonumber(self:GetTop()), tonumber(self:GetHeight())
+		if not (top and h and h > 0) then return end
+		local at = (top - cy / scale) / h -- 0 at the top, 1 at the bottom
+		local offset = math.max(0, math.min(i.lines - i.room, math.floor(at * i.lines - i.room / 2 + 0.5)))
+		if offset ~= i.offset then moved(offset) end
+	end
+	local function Drop(self) self:SetScript("OnUpdate", nil) end
+	bar:SetScript("OnMouseDown", function(self)
+		Follow(self)
+		self:SetScript("OnUpdate", Follow)
+	end)
+	bar:SetScript("OnMouseUp", Drop)
+	bar:SetScript("OnHide", Drop)
+	function bar:Set(info, h)
+		self.info = info
+		self:SetHeight(h)
+		self.thumb:ClearAllPoints()
+		self.thumb:SetPoint("TOP", self, "TOP", 0, -h * info.offset / info.lines)
+		self.thumb:SetHeight(math.max(8, h * info.room / info.lines))
+		self:Show()
+	end
+	return bar
+end
+
 -------------------------------------------------------------------------------
 -- A frame of the addon in another window (the mailbox, the bank), as its child:
 -- the game brings both to the front at a click on either, and other windows over
@@ -770,11 +813,12 @@ end
 local OVER_WINDOW, TOP_LEVEL = 10, 9900 -- the game's highest is 10000
 -- The highest level in a window: its border, portrait, title and close button
 -- are some 500 over the window itself on the modern client. Read again when the
--- window's level changes, and every second (a tab, a panel shown).
+-- window's level changes, and every few seconds (a tab, a panel shown): hundreds
+-- of frames in some.
 local tops = setmetatable({}, { __mode = "k" })
 local function TopLevel(window)
 	local level, now, top = tonumber(window:GetFrameLevel()) or 1, GetTime(), tops[window]
-	if top and top.level == level and now - top.at < 1 then return top.highest end
+	if top and top.level == level and now - top.at < 3 then return top.highest end
 	local highest, strata = level, window:GetFrameStrata()
 	local function Visit(...)
 		for i = 1, select("#", ...) do

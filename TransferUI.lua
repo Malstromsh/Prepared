@@ -166,12 +166,16 @@ local function HasWork(kind, choice, all)
 	return #(T.PlanMail(choice)) > 0 or #(ns.MailPrep.Plan(choice, all)) > 0
 end
 
--- The preset prepared, else the active one, else the first with something to do.
-local function DefaultChoice(kind)
+-- The preset prepared, else the active one, else the first with something to do,
+-- and whether there is (opens: asked only when that may open the window).
+local function DefaultChoice(kind, opens)
 	local P = ns.Presets
-	if P.Preparing() then return { p = P.Preparing(), forKey = P.PreparingFor() }, HasWork(kind, { p = P.Preparing(), forKey = P.PreparingFor() }) end
-	local active = P.Active()
-	if active then return { p = active }, HasWork(kind, { p = active }) end
+	local p, forKey = P.Preparing(), P.PreparingFor()
+	if not p then p, forKey = P.Active(), nil end
+	if p then
+		local choice = { p = p, forKey = forKey }
+		return choice, opens and HasWork(kind, choice)
+	end
 	for _, p in ipairs(P.Mine()) do
 		if HasWork(kind, { p = p }, true) then return { p = p }, true end
 	end
@@ -183,7 +187,8 @@ local function PrepKey() return tostring(ns.char.preparing) .. "/" .. tostring(n
 local function Choose(choice, picked)
 	local old = visit.choice
 	if not (old and choice and old.p == choice.p and old.forKey == choice.forKey) then ns.MailPrep.Forget() end
-	visit.choice, visit.picked, visit.offset = choice, picked, 0
+	if not (old and choice and old.p == choice.p) then visit.offset = 0 end
+	visit.choice, visit.picked = choice, picked
 end
 
 local function CharName(key) return key and (ns.db.chars[key] and ns.db.chars[key].name or key) end
@@ -450,9 +455,10 @@ local function Create()
 	if f.EnableMouseWheel then f:EnableMouseWheel(true) end
 	f:SetScript("OnMouseWheel", function(_, delta)
 		if not visit then return end
-		visit.offset = math.max(0, (visit.offset or 0) - delta)
-		TransferUI.Update()
+		TransferUI.Scroll((visit.offset or 0) - delta)
 	end)
+	f.bar = W.LineBar(f, function(offset) TransferUI.Scroll(offset) end)
+	f.bar:Hide()
 	local since = 0
 	f:SetScript("OnUpdate", function(self, elapsed)
 		since = since + (elapsed or 0)
@@ -477,7 +483,7 @@ end
 local function Place(f, kind)
 	local host = TransferUI.Window(kind) or nil
 	f.host = host
-	f:SetParent(host or UIParent)
+	if f:GetParent() ~= (host or UIParent) then f:SetParent(host or UIParent) end
 	if f.SetIgnoreParentAlpha then f:SetIgnoreParentAlpha(host ~= nil) end
 	f:SetScale(W.ScaleIn(host, ns.settings.transferScale or 1))
 	f:SetFrameStrata(host and host:GetFrameStrata() or "HIGH")
@@ -496,8 +502,12 @@ local function Place(f, kind)
 		-- past the tabs of the game's bank
 		local tabs = 0
 		if host == rawget(_G, "BankFrame") then
-			local ok, w = pcall(TransferUI.BankTabsWidth, host)
-			tabs = ok and w / (tonumber(f:GetEffectiveScale()) or 1) or 0
+			-- they show a little after the window: measured until then, not each time
+			if not visit.tabs or GetTime() - visit.since < 2 then
+				local ok, w = pcall(TransferUI.BankTabsWidth, host)
+				visit.tabs = ok and w or 0
+			end
+			tabs = visit.tabs / (tonumber(f:GetEffectiveScale()) or 1)
 		end
 		f:SetPoint("TOPLEFT", host, "TOPRIGHT", 4 + tabs, 0)
 	else
@@ -528,21 +538,15 @@ local function DrawLine(row, kind, d)
 	if row.hover then LineTooltip(row) end
 end
 
-local function DrawWindow(f, kind)
-	local choice = visit.choice
-	local width = Place(f, kind)
-	ns.TrackerUI.PaintLike(f)
-	f.titleIcon:SetTexture(ns.ICON)
-	f.name:SetText(kind == "bank" and L["Bank"] or L["Mail"])
-	f.sub:SetText(ns.DISPLAY_NAME)
-	f.heads.here:SetText(kind == "bank" and L["bank"] or L["mail"])
-	f.preset:SetText(ChoiceName(choice))
-	local lines = TransferUI.Lines(kind, choice)
+-- The lines in sight, from visit.offset; returns the y under them.
+local function DrawLines(f, kind)
+	local lines = visit.lines
 	local most = f.underTracker and MAX_UNDER or MAX_ROWS
 	local shown = math.min(#lines, most)
 	visit.offset = math.max(0, math.min(visit.offset or 0, #lines - shown))
-	f.more:SetText(#lines > most and L["%d to %d of %d"]:format(visit.offset + 1, visit.offset + shown, #lines) or "")
-	local y = -PAD - 72
+	f.more:SetText(#lines > most and L["%d-%d of %d"]:format(visit.offset + 1, visit.offset + shown, #lines) or "")
+	local top = -PAD - 72
+	local y = top
 	for i = 1, shown do
 		local row = f.rows[i] or CreateLine(f, i)
 		row:ClearAllPoints()
@@ -553,6 +557,37 @@ local function DrawWindow(f, kind)
 		y = y - ROW_H
 	end
 	for i = shown + 1, #f.rows do f.rows[i]:Hide(); f.rows[i].data = nil end
+	if #lines > most then
+		f.bar:ClearAllPoints()
+		f.bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, top)
+		f.bar:Set({ offset = visit.offset, room = shown, lines = #lines }, shown * ROW_H)
+	else
+		f.bar:Hide()
+	end
+	return y
+end
+
+-- The wheel, the bar: the lines alone are drawn again, as they were worked out.
+function TransferUI.Scroll(offset)
+	local f, kind = TransferUI.frame, Kind()
+	if not (visit and visit.lines and kind and f and f:IsShown()) then return end
+	offset = math.max(0, math.min(offset, #visit.lines - (f.underTracker and MAX_UNDER or MAX_ROWS)))
+	if offset == visit.offset then return end
+	visit.offset = offset
+	DrawLines(f, kind)
+end
+
+local function DrawWindow(f, kind)
+	local choice = visit.choice
+	local width = Place(f, kind)
+	ns.TrackerUI.PaintLike(f)
+	f.titleIcon:SetTexture(ns.ICON)
+	f.name:SetText(kind == "bank" and L["Bank"] or L["Mail"])
+	f.sub:SetText(ns.DISPLAY_NAME)
+	f.heads.here:SetText(kind == "bank" and L["bank"] or L["mail"])
+	f.preset:SetText(ChoiceName(choice))
+	visit.lines = TransferUI.Lines(kind, choice)
+	local y = DrawLines(f, kind)
 	y = y - 6
 	local room = width - 2 * PAD
 	local function Put(b, x, w)
@@ -592,16 +627,16 @@ function TransferUI.Update()
 		if f then f:Hide() end
 		return
 	end
-	if not visit or visit.kind ~= kind then visit = { kind = kind } end
+	if not visit or visit.kind ~= kind then visit = { kind = kind, since = GetTime() } end
 	local p = visit.choice and visit.choice.p
 	local known = p and ns.Presets.Get(p.id) == p
 	-- the preparation changed: its preset, whatever was chosen
-	if not known or not visit.picked or visit.prep ~= PrepKey() then
-		local choice, work = DefaultChoice(kind)
-		-- once open, the first preset with something to do stays, done or not
-		if not (known and visit.open and visit.prep == PrepKey() and not ns.Presets.Preparing() and not ns.Presets.Active()) then
-			Choose(choice, false)
-		end
+	local same = known and visit.prep == PrepKey()
+	-- once open, the first preset with something to do stays, done or not
+	local stays = same and (visit.picked or (visit.open and not ns.Presets.Preparing() and not ns.Presets.Active()))
+	if not stays then
+		local choice, work = DefaultChoice(kind, not visit.open and not visit.closed)
+		Choose(choice, false)
 		if work and not visit.closed then visit.open = true end
 		visit.prep = PrepKey()
 	end
@@ -641,7 +676,13 @@ function TransferUI.OnLogin()
 	ns.Stock.Listen(TransferUI.RequestUpdate)
 	ns.Presets.Listen(TransferUI.RequestUpdate)
 	ns.On("MAIL_SHOW", TransferUI.RequestUpdate)
-	ns.On("GET_ITEM_INFO_RECEIVED", ns.Debounce(0.3, TransferUI.RequestUpdate, "bank and mail window (item data)"))
+	-- an item of its lines loaded; not one the game has not (asked for again at
+	-- each drawing, it would draw without end)
+	local loaded = ns.Debounce(0.3, TransferUI.RequestUpdate, "bank and mail window (item data)")
+	ns.On("GET_ITEM_INFO_RECEIVED", function(_, id, success)
+		if success == false or not (visit and visit.open) then return end
+		for _, d in ipairs(visit.lines or {}) do if d.id == id then return loaded() end end
+	end)
 	-- the bank's tabs, shown a little after its window
 	ns.On("BANKFRAME_OPENED", function() C_Timer.After(0.5, TransferUI.RequestUpdate) end)
 	ns.On("PLAYER_REGEN_DISABLED", function() if TransferUI.frame then TransferUI.frame:Hide() end end)
