@@ -13,8 +13,8 @@ are the live client's. Deleting a file here deletes it in game too.
 
 - Tests (offline, Lua 5.1 through lupa, mocked WoW API): `python tests/run.py`
   (one file: `python tests/run.py bags`). All 40+ files must PASS.
-- Strict globals: `python tools/strict.py`. 72 names at 0.6.0-beta.10,
-  nearly all WoW APIs absent from the mock, plus Auctionator, EllesmereUI,
+- Strict globals: `python tools/strict.py`. 74 names after
+  0.6.0-beta.10, nearly all WoW APIs absent from the mock, plus Auctionator, EllesmereUI,
   Syndicator, ShConsumsDB. A NEW name after a change is a bug (typo, a local
   used before its definition).
 - Generated data, never edit by hand: `Data.lua` (`tools/gen_data.py` from
@@ -68,6 +68,11 @@ reference addons' locales and the game's GlobalStrings).
 | consumable | consumable | consommable (never "conso") |
 | character | character, alts (short) | personnage (never "perso"), rerolls (short) |
 | before a raid | Prepare, preparing | Préparer, en préparation |
+| after a raid | Put away, putting away | Ranger, rangement |
+| take out of the bank, the mail | Take from bank, Take from mail | Prendre à la banque, Prendre au courrier |
+| put in the bank | Store | Déposer |
+| fill a mail (both modes) | Fill mail | Remplir le courrier |
+| the character that keeps the stock | bank alt | reroll banque |
 | light mode | light mode, pill "Light" | mode light, pill "Light" |
 | skipped by the button | Manual | Manuel |
 | preset activation | Auto / Never / Always | Auto / Jamais / Toujours |
@@ -99,6 +104,8 @@ reference addons' locales and the game's GlobalStrings).
   UI scale. Measure (`GetStringWidth`) and fit; never assume a width.
 - The mock's `GetStringWidth` counts characters, textures included; tests
   that depend on a width override it.
+- Tests that move items: `WOW.UseBags(sizes)` in SETUP gives real slots, locks
+  and a server delay.
 - Tooltip contents are tested by replacing `GameTooltip.AddLine` /
   `AddDoubleLine` in the test.
 - Food: any meal eaten removes Dragonbreath Chili (after the meal only); a
@@ -112,9 +119,11 @@ reference addons' locales and the game's GlobalStrings).
 Core (settings, defaults, version), Locales, Data / Recipes / WowSimsPresets
 (generated), Share / Link (import, export), Catalog (items, kinds, groups,
 alternatives), Context (where the player is), Presets (presets, activation,
-conflicts), Stock (counts, bag room), Auction (prices, costs), Tracker (buff
+conflicts), Stock (counts, bag room), Transfer (moves between bags, bank and mail, Fill
+mail), Auction (prices, costs), Tracker (buff
 states), RaidBuffs, Stacking, Widgets (W.* helpers), Tips (help bubbles),
-Skin (EllesmereUI), TrackerUI, Rebuff (the button, its order), RowClicks,
+Skin (EllesmereUI), TransferUI (bank and mail windows, their button),
+TrackerUI, Rebuff (the button, its order), RowClicks,
 ConfigUI (the /prep window, large), OrderUI (its Order drawer), CraftUI (Craft
 or buy), ImportUI,
 Commands (/prep).

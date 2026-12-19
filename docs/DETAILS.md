@@ -36,7 +36,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   consumables, active everywhere until told where) or an empty preset.
 - **Minimap button** (LibDBIcon, hidden from Settings > General): click opens the window on its
   presets (closes it when already there), right-click opens a menu: the tracker and the rebuff button
-  each shown or not on this character (both: `/prep hide`, `/prep show`), light mode, Prepare, Settings, and hiding the
+  each shown or not on this character (both: `/prep hide`, `/prep show`), light mode, Prepare and Put away (each with the character's presets), Settings, and hiding the
   minimap button. Its icon is greyed while the tracker or the rebuff button is hidden, and its tooltip says which. Minimap button collectors (SexyMap, EllesmereUI...) gather it; info bars (Titan Panel,
   ChocolateBar...) show the active preset and what is due (LibDataBroker). Also in the game's addons
   button by the minimap, with the same clicks. Embedded libraries in `Libs/`: LibStub, CallbackHandler-1.0,
@@ -75,6 +75,23 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   Prepare for (presets menu): another character's preset prepared from this one, a bank character
   say: that character's bags and counts, its bank and mail first, then what this one has ("here"),
   then the others, then to buy.
+  At the open bank, "Take from bank" takes what is missing, to the exact count: incomplete stacks in the bags are
+  filled first, the last stack is split. Without the bag room nothing moves, and the number of slots lacking is said.
+  At the open mailbox (counted before the bank there), "Take from mail" takes the attachments that make no surplus, an
+  attachment coming whole; cash on delivery is never taken. A click on a line takes that one alone, at the mailbox
+  with its surplus, told on the line ("20 mail, +15 extra"). The tooltip of a mail line tells when it expires within
+  3 days.
+- **Putting away** (Put away beside Prepare in the editor and the tracker, and in the minimap button's menu): the
+  contrary, after a raid. The tracker lists what the bags still hold of that preset's consumables (the disabled ones
+  and the healthstones are left out) and where it goes. At the bank, "Store" puts all of it there; when it does not
+  fit, it asks before storing what does. At the mailbox, "Fill mail" fills a mail to the bank alt, chosen once in
+  Settings (one for each realm and faction); past 12 stacks the next mail is filled once the player has sent the last.
+  The addon never sends a mail. It ends when nothing is left, with Stop putting away, or on entering an instance.
+  Starting one of the two modes stops the other, and out of them there is no bank or mail button. A mail sent to, or
+  returned to, another character of the account counts in its mailbox at once.
+- **Bank and mail buttons**: above the window of the bank or the mailbox when it is recognized: the game's, Baganator,
+  EllesmereUI Bags, Bagnon, ElvUI (these two not checked on Forever), Kerzo Postal Suite. Else in the tracker's
+  footer. Nothing moves in combat.
 - **WoWSims setups**: "From WoWSims" adds to a preset the consumables the simulator sets up for a spec
   or build of the class, with a default count to keep per kind, to adjust. A stone or an oil set up for one hand, or the
   same one for both, is added on Auto, and so are a sharpening stone and a weightstone, one a hand (they follow the
