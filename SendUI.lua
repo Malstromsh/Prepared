@@ -359,13 +359,27 @@ function SendUI.Open(choice, all, id)
 	SendUI.Draw()
 end
 
--- The player's click: what is listed, to who is written there.
-function SendUI.Send()
+-- The player's click: what is listed, to who is written there. To a stranger, a
+-- dialog asks first; agreed: the name it was asked for, the same summary.
+function SendUI.Send(agreed)
 	if not view or ns.MailPrep.Sending() then return end
 	local r = Recipient()
 	local _, ok = Status(r)
 	if not ok then return end
-	if not (r.key or r.favorite) and SendUI.frame.favorite:GetChecked() then ns.Stock.AddFavorite(r.name) end
+	local stranger = not (r.key or r.favorite)
+	if stranger and agreed ~= r.name then
+		if agreed then return SendUI.Draw() end -- another name since
+		local asked = view
+		local mails = ns.MailPrep.Mails(view.plan)
+		local text = L["Send %d mail(s) to %s?"]:format(mails, W.Color(ORANGE, r.name)) .. "\n\n"
+			.. (r.guild and L["In your guild, but neither one of your characters nor a favorite."] or L["Neither one of your characters nor a favorite."])
+			.. " " .. L["A mail sent cannot be taken back."]
+		-- (the dialog formats its text: a % typed in the name)
+		return W.Confirm(text:gsub("%%", "%%%%") .. "", function()
+			if view == asked then SendUI.Send(r.name) end
+		end, L["Send"], CANCEL or L["Cancel"])
+	end
+	if stranger and SendUI.frame.favorite:GetChecked() then ns.Stock.AddFavorite(r.name) end
 	-- not what was listed any more (the bags changed since): shown again first
 	local now, same = ns.MailPrep.Plan(view.choice, view.all, view.id), true
 	for i = 1, math.max(#now, #view.plan) do

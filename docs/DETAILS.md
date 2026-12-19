@@ -99,7 +99,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
     one or does not answer, in combat, when the mailbox closes, or with "Stop" (the mail under way ends). The recipient is
     typed (the account's characters, the favorites and the guild are suggested: a click, or the arrows then Enter or Tab)
     or picked; by default the bank alt, set for each character (Settings, or the window's cog). One that is neither
-    one of the account's characters nor a favorite is told before, "Send" then reads "Send anyway". The favorites (a
+    one of the account's characters nor a favorite is told before, "Send" then reads "Send anyway" and a dialog asks first. The favorites (a
     character of another account, a friend) are the account's, by realm; one can be the bank alt. "Attach only" fills one
     mail, the player sends it, then the next one is filled. Preparing for another character: "Send to <name>", what it
     needs, to it alone.

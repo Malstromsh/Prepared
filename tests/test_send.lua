@@ -7,6 +7,8 @@ function SETUP()
 	WOW.UseBags({ [0] = 16, [1] = 16, [2] = 16 })
 	WOW.items[MONGOOSE] = { name = "Elixir of the Mongoose", stack = 5 }
 	WOW.items[TITANS] = { name = "Flask of the Titans", stack = 5 }
+	StaticPopupDialogs = {}
+	StaticPopup_Show = function(name, _, _, data) WOW.popup = { text = StaticPopupDialogs[name].text, yes = StaticPopupDialogs[name].button1, data = data } end
 	WOW.money = 100000
 	GetMoney = function() return WOW.money end
 	-- the server: each mail answered a moment later
@@ -118,6 +120,12 @@ function RUN()
 
 	-- a favorite: kept by the box, no warning the next time, a bank alt too
 	Set(2); all:Click(); Type(f, "Alt Elsewhere"); f.favorite:SetChecked(true); f.send:Click(); WOW.Advance(20)
+	check(#WOW.sent == 0 and WOW.popup and WOW.popup.text:find("Send 1 mail(s) to |cffff9933Alt Elsewhere|r?", 1, true) and WOW.popup.yes == "Send", "a stranger: asked first")
+	check(#S.Favorites() == 0, "not a favorite before the answer")
+	-- another name written, the summary closed: that answer is for nothing
+	Type(f, "Someone"); WOW.popup.data.onAccept(); WOW.Advance(5); eq(#WOW.sent, 0, "another name since: not sent")
+	f.close:Click(); WOW.popup.data.onAccept(); WOW.Advance(5); eq(#WOW.sent, 0, "closed since: not sent")
+	all:Click(); Type(f, "Alt Elsewhere"); f.favorite:SetChecked(true); f.send:Click(); WOW.popup.data.onAccept(); WOW.popup = nil; WOW.Advance(20)
 	eq(#WOW.sent .. WOW.sent[1].to, "1Alt Elsewhere", "sent")
 	Set(2); all:Click(); Type(f, "alt elsewhere")
 	check(f.send.text == "Send" and f.status.text:find("favorites: Alt Elsewhere", 1, true), "a favorite now")
@@ -126,7 +134,7 @@ function RUN()
 	eq(S.BankAltName(), "Alt Elsewhere", "the bank alt, of another account")
 	eq(S.BankAlt(), nil, "not one of this one's"); check(WOW.lastMenu, "menu")
 	all:Click(); check(f.to:GetText() == "Alt Elsewhere" and f.send:IsEnabled(), "written there"); f.send:Click(); WOW.Advance(20)
-	eq(#WOW.sent, 1, "two clicks in all")
+	check(#WOW.sent == 1 and not WOW.popup, "two clicks in all, nothing asked")
 	S.RemoveFavorite("Alt Elsewhere"); eq(S.BankAltName(), nil, "removed: no bank alt")
 	S.SetBankAlt("Mule-Bite")
 
