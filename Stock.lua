@@ -450,6 +450,26 @@ function Stock.OnMailSent()
 	Stock.Changed()
 end
 
+-- A mail returned (a bank alt gives it back this way): in its sender's mailbox
+-- from now, when that is one of the account's characters. Read at once: the
+-- game still has it until its server answers.
+function Stock.OnReturnMail(index)
+	if not (GetInboxHeaderInfo and GetInboxItem) then return end
+	local key = Stock.KeyByName((select(3, GetInboxHeaderInfo(index))))
+	if not key or key == ns.CharKey() then return end
+	local char, any = ns.db.chars[key], false
+	for a = 1, (ATTACHMENTS_MAX_RECEIVE or 16) do
+		local _, itemID, _, count = GetInboxItem(index, a)
+		itemID = tonumber(itemID)
+		if itemID then
+			char.mail = char.mail or {}
+			char.mail[itemID] = (char.mail[itemID] or 0) + (tonumber(count) or 1)
+			any = true
+		end
+	end
+	if any then Stock.Changed() end
+end
+
 local listeners = {}
 function Stock.Listen(fn) table.insert(listeners, fn) end
 function Stock.Changed()
@@ -596,6 +616,7 @@ function Stock.OnLogin()
 	ns.On("MAIL_SEND_SUCCESS", Stock.OnMailSent)
 	ns.On("MAIL_FAILED", function() sending = nil end)
 	if hooksecurefunc and SendMail then hooksecurefunc("SendMail", Stock.OnSendMail) end
+	if hooksecurefunc and ReturnInboxItem then hooksecurefunc("ReturnInboxItem", Stock.OnReturnMail) end
 	ns.On("CHAT_MSG_SYSTEM", Stock.OnSystemMessage)
 	ns.On("AUCTION_HOUSE_SHOW", function() Stock.auctionOpen = true end)
 	ns.On("AUCTION_HOUSE_CLOSED", function() Stock.auctionOpen, Stock.auctionClosedAt = false, GetTime() end)

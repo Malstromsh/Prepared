@@ -114,4 +114,13 @@ function RUN()
 	check(Where(MONGOOSE):find("mail, +15 extra", 1, true), "its line: " .. Where(MONGOOSE))
 	Take()
 	eq(WOW.Have(MONGOOSE) .. "/" .. WOW.Have(TITANS), "0/2", "what makes no surplus")
+
+	-- a mail returned: counted at once in its sender's mailbox
+	P.SetPreparing(nil)
+	Inbox({ { MONGOOSE, 20 }, { TITANS, 2 }, sender = "Mule" }, { { TITANS, 1 }, sender = "Stranger" })
+	ReturnInboxItem(2); ReturnInboxItem(1); WOW.Advance(1)
+	local mail = ns.db.chars["Mule-Bite"].mail
+	eq(mail[MONGOOSE] .. "/" .. mail[TITANS], "20/2", "in the sender's mailbox")
+	eq(next(ns.char.mail), nil, "no longer in this one")
+	eq(#WOW.chat, 0, "a stranger's: nothing, not a word")
 end

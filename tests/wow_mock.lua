@@ -450,6 +450,13 @@ function WOW.UseBags(sizes)
 		local m = WOW.inbox[i]
 		if m then return nil, nil, m.sender or "Someone", "subject", 0, m.cod or 0, m.days or 30 end
 	end
+	function ReturnInboxItem(i)
+		local m = WOW.inbox[i]
+		C_Timer.After(WOW.lag, function()
+			for k, o in ipairs(WOW.inbox) do if o == m then table.remove(WOW.inbox, k) break end end
+			WOW.Fire("MAIL_INBOX_UPDATE")
+		end)
+	end
 	WOW.taken = 0
 	function TakeInboxItem(i, a)
 		local m = WOW.inbox[i]
