@@ -466,18 +466,12 @@ function WOW.UseBags(sizes)
 		if WOW.lost then return end
 		C_Timer.After(WOW.lag, function()
 			if m[a] ~= it then return end
+			-- in a free slot: the game completes no stack with it
+			local bag, slot
+			for b = 4, 0, -1 do for i = sizes[b] or 0, 1, -1 do if not Slot(b, i) then bag, slot = b, i end end end
+			if not bag then return end
+			WOW.slots[bag][slot] = { it[1], it[2] }
 			m[a] = nil
-			local left = it[2]
-			for pass = 1, 2 do
-				for bag = 0, 4 do
-					for slot = 1, sizes[bag] or 0 do
-						local s = Slot(bag, slot)
-						if left > 0 and pass == 1 and s and s[1] == it[1] then
-							local n = math.min(left, StackOf(it[1]) - s[2]); s[2] = s[2] + n; left = left - n
-						elseif left > 0 and pass == 2 and not s then WOW.slots[bag][slot] = { it[1], left }; left = 0 end
-					end
-				end
-			end
 			local empty = true
 			for k in pairs(m) do if type(k) == "number" then empty = false end end
 			if empty then for k, o in ipairs(WOW.inbox) do if o == m then table.remove(WOW.inbox, k) break end end end

@@ -76,26 +76,43 @@ function MailPrep.PlanAway()
 	return out, 0, p, key
 end
 
+-- The stacks to take a count from: whole ones, the largest first, then a part
+-- of the smallest left. take(stack, n) for each.
+local function Draw(stacks, want, take)
+	table.sort(stacks, function(a, b)
+		if a.n ~= b.n then return a.n > b.n end
+		return a.bag < b.bag or (a.bag == b.bag and a.slot < b.slot)
+	end)
+	while want > 0 and #stacks > 0 do
+		local at = #stacks
+		for i, s in ipairs(stacks) do if s.n <= want then at = i break end end
+		local s = table.remove(stacks, at)
+		local n = math.min(want, s.n)
+		want = want - n
+		take(s, n)
+	end
+end
+
 -- The bag slots to take each item from: whole stacks, the last one split. What
 -- one mail holds, and whether some is left for the next one. Neither a stack
 -- already attached (locked) nor one bound to the character.
 local function Steps(plan)
 	local steps, max, more = {}, ATTACHMENTS_MAX_SEND or 12, false
 	for _, item in ipairs(plan) do
-		local want, ids = item.n, {}
+		local stacks, ids = {}, {}
 		for _, i in ipairs(ns.Catalog.Equivalents(item.id)) do ids[i] = true end
 		for bag = 0, (NUM_BAG_SLOTS or 4) do
 			for slot = 1, NumSlots(bag) do
-				if want <= 0 then break end
 				local id, count, locked, bound = SlotInfo(bag, slot)
 				if id and ids[id] and not locked and not bound then
-					if #steps >= max then more = true break end
-					local take = math.min(want, count)
-					steps[#steps + 1] = { id = id, bag = bag, slot = slot, n = take, whole = take == count }
-					want = want - take
+					stacks[#stacks + 1] = { id = id, bag = bag, slot = slot, n = count }
 				end
 			end
 		end
+		Draw(stacks, item.n, function(stack, n)
+			if #steps >= max then more = true return end
+			steps[#steps + 1] = { id = stack.id, bag = stack.bag, slot = stack.slot, n = n, whole = n == stack.n }
+		end)
 	end
 	return steps, more
 end
@@ -103,8 +120,16 @@ end
 local function Pickup(bag, slot) local C = Container(); (C.PickupContainerItem or PickupContainerItem)(bag, slot) end
 local function Split(bag, slot, n) local C = Container(); (C.SplitContainerItem or SplitContainerItem)(bag, slot, n) end
 
--- Whether a plan takes more than one mail.
-function MailPrep.More(plan) return (select(2, Steps(plan))) end
+-- Whether a plan takes more than one mail, its stacks regrouped first.
+function MailPrep.More(plan)
+	local stacks = 0
+	for _, item in ipairs(plan) do
+		local stack = ns.Presets.StackSize(item.id)
+		if not stack then return (select(2, Steps(plan))) end
+		stacks = stacks + math.ceil(item.n / stack)
+	end
+	return stacks > (ATTACHMENTS_MAX_SEND or 12)
+end
 
 -- An empty slot of an ordinary bag (not a quiver, a soul or herb bag).
 local function EmptySlot()
@@ -151,9 +176,31 @@ local function ItemIds(id)
 	return ids
 end
 
+-- Regrouping the incomplete stacks of one item: the largest filled with the
+-- smallest (the game does not: 15 and 10 stay so). move(from, to, n) for each;
+-- their n follow, 0 for a stack emptied.
+local function Regroup(stacks, stack, move)
+	local parts = {}
+	for _, s in ipairs(stacks) do if s.n < stack then parts[#parts + 1] = s end end
+	table.sort(parts, function(a, b)
+		if a.n ~= b.n then return a.n > b.n end
+		return a.bag < b.bag or (a.bag == b.bag and a.slot < b.slot)
+	end)
+	local i, j = 1, #parts
+	while i < j do
+		local to, from = parts[i], parts[j]
+		local n = math.min(stack - to.n, from.n)
+		to.n, from.n = to.n + n, from.n - n
+		move(from, to, n)
+		if to.n == stack then i = i + 1 end
+		if from.n == 0 then j = j - 1 end
+	end
+end
+
 -- The room of containers: the stacks to complete by item, the free slots
--- (none in a herb, quiver or soul bag).
-local function Room(bags)
+-- (none in a herb, quiver or soul bag). items: those that will be regrouped
+-- first ({ { id } }), counted as if they were.
+local function Room(bags, items)
 	local C, room = Container(), { stacks = {}, free = {} }
 	for _, bag in ipairs(bags) do
 		local _, family
@@ -168,6 +215,17 @@ local function Room(bags)
 					room.stacks[id] = list
 					list[#list + 1] = { bag = bag, slot = slot, n = count }
 				end
+			end
+		end
+	end
+	for _, item in ipairs(items or {}) do
+		for id in pairs(ItemIds(item.id)) do
+			local list, stack = room.stacks[id], ns.Presets.StackSize(id)
+			if list and stack then
+				Regroup(list, stack, function(from)
+					if from.n == 0 then room.free[#room.free + 1] = from end
+				end)
+				for i = #list, 1, -1 do if list[i].n == 0 then table.remove(list, i) end end
 			end
 		end
 	end
@@ -201,39 +259,30 @@ local function Place(room, id, n, put)
 end
 
 -- items: { { id, n } }. Returns the moves { id, from, to, n } and how many free
--- slots lack for all of it. Whole stacks first, then a part of the smallest.
-local function Moves(items, fromBags, toBags)
+-- slots lack for all of it. regrouped: toBags counted as Restack leaves them.
+local function Moves(items, fromBags, toBags, regrouped)
 	if #items == 0 then return {}, 0 end
-	local room, moves = Room(toBags), {}
+	local room, moves = Room(toBags, regrouped and items), {}
 	for _, item in ipairs(items) do
-		local ids, stacks, want = ItemIds(item.id), {}, item.n
+		local ids, stacks = ItemIds(item.id), {}
 		for _, bag in ipairs(fromBags) do
 			for slot = 1, NumSlots(bag) do
 				local id, count = SlotInfo(bag, slot)
 				if id and ids[id] then stacks[#stacks + 1] = { id = id, bag = bag, slot = slot, n = count } end
 			end
 		end
-		table.sort(stacks, function(a, b)
-			if a.n ~= b.n then return a.n > b.n end
-			return a.bag < b.bag or (a.bag == b.bag and a.slot < b.slot)
-		end)
-		while want > 0 and #stacks > 0 do
-			local at = #stacks
-			for i, s in ipairs(stacks) do if s.n <= want then at = i break end end
-			local s = table.remove(stacks, at)
-			local take = math.min(want, s.n)
-			want = want - take
-			Place(room, s.id, take, function(to, n)
-				moves[#moves + 1] = { id = s.id, from = s, to = to, n = n }
+		Draw(stacks, item.n, function(from, n)
+			Place(room, from.id, n, function(to, part)
+				moves[#moves + 1] = { id = from.id, from = from, to = to, n = part }
 			end)
-		end
+		end)
 	end
 	return moves, room.missing or 0
 end
 
 -- One move at a time, each checked just before and waited for: the game locks
 -- the slots until its server answers. open(): false stops it (the window
--- closed), as a fight does. done() when all are over.
+-- closed), as a fight does.
 local LAND_WAIT, LAND_POLL = 3, 0.1
 local running
 function Transfer.Busy() return running ~= nil end
@@ -266,13 +315,18 @@ local function Start(open)
 end
 
 local STUCK = L["%s did not move: try again."]
-local function Run(moves, open)
-	if #moves == 0 or not Ready() then return end
+-- after(): once all have landed, not when stopped.
+local function Run(moves, open, after)
+	if not Ready() then return end
+	if #moves == 0 then return after and after() end
 	local Wait, i = Start(open), 0
 	local function Next()
 		i = i + 1
 		local m = moves[i]
-		if not m then return Finish() end
+		if not m then
+			Finish()
+			return after and after()
+		end
 		Wait(function()
 			local _, _, fromLocked = SlotInfo(m.from.bag, m.from.slot)
 			local _, _, toLocked = SlotInfo(m.to.bag, m.to.slot)
@@ -305,6 +359,37 @@ local function Bags()
 	return out
 end
 
+-- The moves that regroup the stacks of items ({ { id } }) in the bags. Not a
+-- stack locked: attached to a mail, on its way.
+local function RestackMoves(items)
+	local moves, stacks, order = {}, {}, {}
+	for _, item in ipairs(items) do
+		for id in pairs(ItemIds(item.id)) do
+			if not stacks[id] then stacks[id], order[#order + 1] = {}, id end
+		end
+	end
+	table.sort(order)
+	for _, bag in ipairs(Bags()) do
+		for slot = 1, NumSlots(bag) do
+			local id, count, locked = SlotInfo(bag, slot)
+			if id and stacks[id] and not locked then
+				local list = stacks[id]
+				list[#list + 1] = { bag = bag, slot = slot, n = count }
+			end
+		end
+	end
+	for _, id in ipairs(order) do
+		local stack = ns.Presets.StackSize(id)
+		if stack then
+			Regroup(stacks[id], stack, function(from, to, n) moves[#moves + 1] = { id = id, from = from, to = to, n = n } end)
+		end
+	end
+	return moves
+end
+
+-- Regroups them, then after() (at once when there is nothing to).
+local function Restack(items, open, after) Run(RestackMoves(items), open, after) end
+
 -- What the preparation takes from this character's bank: { { id, n } }, all of
 -- it or one item's.
 function Transfer.BankItems(id)
@@ -319,18 +404,21 @@ end
 
 function Transfer.PlanBank(id)
 	local items = Transfer.BankItems(id)
-	local moves, missing = Moves(items, Stock.BankIds(), Bags())
+	local moves, missing = Moves(items, Stock.BankIds(), Bags(), true)
 	return moves, missing, items
 end
 
 local function BankOpen() return Stock.bankOpen end
 
 -- From the player's click: the exact count, or nothing when it does not fit.
+-- Regrouped before, for the room, and after.
 function Transfer.TakeFromBank(id)
 	if not Ready() then return end
-	local moves, missing = Transfer.PlanBank(id)
+	local _, missing, items = Transfer.PlanBank(id)
 	if missing > 0 then return ns.Print(L["Not enough bag room: %d more free slot(s) needed."], missing) end
-	Run(moves, BankOpen)
+	Restack(items, BankOpen, function()
+		Run((Moves(items, Stock.BankIds(), Bags())), BankOpen, function() Restack(items, BankOpen) end)
+	end)
 end
 
 -------------------------------------------------------------------------------
@@ -404,16 +492,22 @@ end
 -- The attachments to take, how many free bag slots lack, and the counts by
 -- item { { id, n } }. Without over, what would pass the need stays.
 function Transfer.PlanMail(id, over)
-	local room, list, items = Room(Bags()), {}, {}
-	for _, item in ipairs(Transfer.MailItems(id)) do
+	local needs = Transfer.MailItems(id)
+	local room, list, items, missing = Room(Bags(), needs), {}, {}, 0
+	for _, item in ipairs(needs) do
 		local picked, total = Pick(Attachments(item.id), item.n, over)
 		for _, att in ipairs(picked) do
 			list[#list + 1] = att
+			-- it lands in a free slot, then completes the others (TakeFromMail)
+			if #room.free == 0 then
+				missing = missing + 1
+				room.free[1] = { n = 0 }
+			end
 			Place(room, att.id, att.n, function() end)
 		end
 		if total > 0 then items[#items + 1] = { id = item.id, n = total } end
 	end
-	return list, room.missing or 0, items
+	return list, missing, items
 end
 
 local ARRIVE_WAIT = 5
@@ -429,22 +523,30 @@ function Transfer.TakeFromMail(id, over)
 	if #list == 0 then return end
 	local goals = Transfer.MailItems(id)
 	for _, g in ipairs(goals) do g.goal = Stock.Bags(g.id) + g.n end
-	local Wait = Start(MailOpen)
+	local Wait, Begin
 	local function Next()
 		for _, g in ipairs(goals) do
 			local had = Stock.Bags(g.id)
 			local att = g.goal > had and Pick(Attachments(g.id), g.goal - had, over)[1]
 			if att then
-				local room = Room(Bags())
-				Place(room, att.id, att.n, function() end)
-				if room.missing then return Finish(L["Not enough bag room: %d more free slot(s) needed."], room.missing) end
+				if #Room(Bags()).free == 0 then
+					-- the stacks just taken, regrouped, may free one
+					if #RestackMoves(goals) == 0 then return Finish(L["Not enough bag room: %d more free slot(s) needed."], 1) end
+					running = nil
+					return Restack(goals, MailOpen, Begin)
+				end
 				TakeInboxItem(att.i, att.a)
 				return Wait(function() return Stock.Bags(g.id) > had end, Next, g.id, ARRIVE_WAIT, L["%s did not arrive from the mail: try again."])
 			end
 		end
 		Finish()
+		Restack(goals, MailOpen)
 	end
-	Next()
+	function Begin()
+		Wait = Start(MailOpen)
+		Next()
+	end
+	Restack(goals, MailOpen, Begin)
 end
 
 -- A whole stack: picked up, attached.
@@ -506,30 +608,33 @@ function MailPrep.Fill(again)
 		if inMail > 0 then return ns.Print(L["%d still in this character's mailbox: take them, then fill the mail."], inMail) end
 		return ns.Print(L["nothing in the bags to send to %s."], name)
 	end
-	if MailFrameTab2 and MailFrameTab2.Click then MailFrameTab2:Click() end
 	-- the full name: a first name alone is refused ("please use a full
 	-- character name"); unknown until that character logs on once
 	if not (ns.db.chars[key] and ns.db.chars[key].fullName) and GetRealmName and GetRealmName() == "" then
 		return ns.Print(L["%s's full name is not known yet: log on %s once with the addon."], name, name)
 	end
-	ns.TransferUI.WriteMail(recipient, ns.DISPLAY_NAME .. ": " .. p.name)
-	local steps, more = Steps(plan)
-	if more then batch = { key = key, p = p } end
-	local i = 0
-	local function Next()
-		i = i + 1
-		local step = steps[i]
-		if not step or not Stock.mailOpen or ns.InCombat() then
-			return -- what still waits in the mailbox: the button's tooltip
+	-- the stacks regrouped, then attached
+	Restack(plan, MailOpen, function()
+		if MailFrameTab2 and MailFrameTab2.Click then MailFrameTab2:Click() end
+		ns.TransferUI.WriteMail(recipient, ns.DISPLAY_NAME .. ": " .. p.name)
+		local steps, more = Steps(plan)
+		if more then batch = { key = key, p = p } end
+		local i = 0
+		local function Next()
+			i = i + 1
+			local step = steps[i]
+			if not step or not Stock.mailOpen or ns.InCombat() then
+				return -- what still waits in the mailbox: the button's tooltip
+			end
+			if step.whole then
+				AttachSlot(step.bag, step.slot)
+				C_Timer.After(STEP, Next)
+			else
+				AttachPart(step, function() C_Timer.After(STEP, Next) end)
+			end
 		end
-		if step.whole then
-			AttachSlot(step.bag, step.slot)
-			C_Timer.After(STEP, Next)
-		else
-			AttachPart(step, function() C_Timer.After(STEP, Next) end)
-		end
-	end
-	Next()
+		Next()
+	end)
 end
 
 -- The player sent it, to the character it was filled for: the next one filled
@@ -578,13 +683,16 @@ end
 -- From the player's click. Not all of it fits: asks first.
 function Transfer.Store()
 	if not Ready() then return end
-	local moves, missing = Transfer.PlanStore()
-	if missing == 0 then return Run(moves, BankOpen) end
+	local moves, missing, items = Transfer.PlanStore()
+	-- as things are then: the bank may be closed. Regrouped, then stored.
+	local function Go()
+		if not (Stock.bankOpen and Ready()) then return end
+		Restack(items, BankOpen, function() Run((Transfer.PlanStore()), BankOpen) end)
+	end
+	if missing == 0 then return Go() end
 	if #moves == 0 then return ns.Print(L["The bank is full: %d more free slot(s) needed."], missing) end
-	ns.Widgets.Confirm(L["Not everything fits in the bank: %d more free slot(s) needed. Store what fits?"]:format(missing), function()
-		-- as things are now: the bank may be closed
-		if Stock.bankOpen and Ready() then Run((Transfer.PlanStore()), BankOpen) end
-	end, L["Continue"], CANCEL or L["Cancel"])
+	ns.Widgets.Confirm(L["Not everything fits in the bank: %d more free slot(s) needed. Store what fits?"]:format(missing), Go,
+		L["Continue"], CANCEL or L["Cancel"])
 end
 
 -- It ends by itself once the bags hold nothing of the list. Not at login, before

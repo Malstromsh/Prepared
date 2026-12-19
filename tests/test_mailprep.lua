@@ -57,7 +57,7 @@ function RUN()
 	ns.db.chars["Garrosh-Bite"] = { name = "Garrosh", realm = "Bite", faction = ns.char.faction, class = "WARRIOR", classID = 1,
 		bags = { [MONGOOSE] = 10 }, bank = {}, mail = {} }
 	local raid = { id = 900, name = "Warrior raid", class = "WARRIOR", auto = true, cond = {}, items = {
-		{ id = MONGOOSE, want = 15 }, { id = TITANS, want = 2 } }, creator = "Garrosh-Bite" }
+		{ id = MONGOOSE, want = 14 }, { id = TITANS, want = 2 } }, creator = "Garrosh-Bite" }
 	table.insert(ns.db.presets, raid)
 	-- this character's bags: 7 Mongoose (2 + 5), 1 Titans
 	WOW.state.bags[MONGOOSE] = 7
@@ -112,7 +112,7 @@ function RUN()
 	check(chatContains("full name is not known yet") and next(WOW.sendMail) == nil, "no full name yet: nothing filled")
 	ns.db.chars["Garrosh-Bite"].fullName = "Garrosh Hurlenfer"
 
-	-- Garrosh needs 5 Mongoose and 2 Titans: 5 (2 + 3 split from the 5) and 1 here
+	-- Garrosh needs 4 Mongoose and 2 Titans: 4 (2 + 2 split from the 5) and 1 here
 	b:Click()
 	WOW.Advance(2)
 	eq(SendMailNameEditBox:GetText(), "Garrosh Hurlenfer", "to Garrosh, by its full name")
@@ -121,15 +121,15 @@ function RUN()
 	check(SendMailSubjectEditBox:GetText():find("Warrior raid"), "the subject")
 	local sent = {}
 	for _, a in pairs(WOW.sendMail) do sent[a[1]] = (sent[a[1]] or 0) + a[2] end
-	eq(sent[MONGOOSE], 5, "5 Mongoose attached (a stack, and 3 split off the 5 into a free slot)")
-	eq(WOW.slots[1][3][2], 2, "the rest of that stack stays in the bags")
+	eq(sent[MONGOOSE], 4, "4 Mongoose attached (a stack, and 2 split off the 5 into a free slot)")
+	eq(WOW.slots[1][3][2], 3, "the rest of that stack stays in the bags")
 	eq(sent[TITANS], 1, "the Titans attached")
 	check(WOW.cursorItem == nil, "nothing left on the cursor")
 	-- attached, not sent: still here, not to buy
-	WOW.state.bags[MONGOOSE], WOW.state.bags[TITANS] = 2, 0
+	WOW.state.bags[MONGOOSE], WOW.state.bags[TITANS] = 3, 0
 	local rows = {}
 	for _, r in ipairs(P.Shopping(raid, "Garrosh-Bite")) do rows[r.id] = r end
-	check(rows[MONGOOSE].fromHere == 5 and rows[MONGOOSE].toGet == 0, "the attached Mongoose count as here")
+	check(rows[MONGOOSE].fromHere == 4 and rows[MONGOOSE].toGet == 0, "the attached Mongoose count as here")
 	check(rows[TITANS].fromHere == 1 and rows[TITANS].toGet == 1, "the attached Titans too")
 	local plan = ns.MailPrep.Plan()
 	eq(#plan, 0, "nothing more to attach")

@@ -54,6 +54,11 @@ function RUN()
 	eq(P.PuttingAway(), nil, "nothing left: over")
 	check(not B:IsShown() and #WOW.chat == 0, "no button any more, nothing said")
 
+	-- regrouped in the bags first
+	Reset(); S[0] = { { MONGOOSE, 3 }, { MONGOOSE, 2 } }; Away()
+	B:Click(); WOW.Advance(0.3)
+	eq(WOW.Have(MONGOOSE), 5, "regrouped before it leaves")
+	WOW.Advance(5); eq(S[-1][1][2] .. "/" .. WOW.moves, "5/2", "one stack stored")
 	-- too much: asked, Cancel moves nothing, Continue what fits
 	Reset()
 	for i = 1, 4 do S[0][i] = { MONGOOSE, 5 } end
@@ -108,6 +113,15 @@ function RUN()
 	WOW.Send("Mule"); WOW.Advance(5)
 	check(not next(WOW.sendMail) and #WOW.chat == 0, "no third one, a bound item stays")
 	eq(WOW.Have(TITANS), 1, "still here")
+	-- regrouped first: 14 stacks of 4 are 12 of 5 at most, one mail
+	Reset(); for i = 1, 14 do S[0][i] = { MONGOOSE, 4 } end
+	Away()
+	check(not Tip(B):find("More than one mail", 1, true), "counted regrouped")
+	B:Click(); WOW.Advance(30)
+	eq(#WOW.sendMail, 12, "all in one mail")
+	eq(WOW.sendMail[1][2] + WOW.sendMail[11][2], 10, "in full stacks")
+	WOW.Send("Mule"); WOW.Advance(3)
+	eq(WOW.Have(MONGOOSE), 0, "nothing left")
 	-- sent to someone else, or the mode stopped: no next one
 	for _, case in ipairs({ "Stranger", "stop", "closed" }) do
 		Reset(); for i = 1, 15 do S[0][i] = { MONGOOSE, 5 } end
