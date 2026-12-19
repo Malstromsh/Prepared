@@ -1251,6 +1251,15 @@ local function MoveButtons(f, room)
 	f.moves = out
 	return out
 end
+-- The second row: in the corners, under Stop preparing and the list.
+local function PlaceCorners(f, btns, y)
+	for i, btn in ipairs(btns) do
+		local corner = i == 1 and "TOPLEFT" or "TOPRIGHT"
+		btn:ClearAllPoints()
+		btn:SetPoint(corner, f.footer, corner, 0, y)
+		btn:Show()
+	end
+end
 -- One row of them, from the footer's right edge.
 local function PlaceButtons(f, btns, y)
 	for i, btn in ipairs(btns) do
@@ -1444,7 +1453,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			local btns, moves = FooterButtons(f), f.moves or {}
 			if #moves > 0 and (tonumber(f.prepBtn:GetWidth()) or 90) + ButtonsWidth(btns) + ButtonsWidth(moves) > Inner() then
 				secondH = 22
-				PlaceButtons(f, moves, -lineH - secondH - 1)
+				PlaceCorners(f, moves, -lineH - secondH - 1)
 			else
 				for _, btn in ipairs(moves) do btns[#btns + 1] = btn end
 			end

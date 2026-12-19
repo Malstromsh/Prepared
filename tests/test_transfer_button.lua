@@ -53,6 +53,12 @@ function RUN()
 	B.GetWidth = function() return 190 end
 	ns.TrackerUI.Refresh()
 	eq(Row(), one + 22, "a second row")
+	check(B.point[1] == "TOPLEFT" and B.point[2] == t.footer and B.point[4] == 0, "in the left corner, under Stop preparing")
+	S[0][1] = { MONGOOSE, 12 }; WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
+	local second = t.moveBtns[2]
+	check(second:IsShown() and second.point[1] == "TOPRIGHT" and second.point[2] == t.footer and second.point[4] == 0
+		and second.point[5] == B.point[5], "the other in the right one, on the same row")
+	S[0][1] = nil; WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
 	eq(t.footer:GetHeight(), height + 22, "the footer taller")
 	check(t.width >= 190 + 20 and t.width < 110 + 190 + 20, "as wide as the longest row, not both: " .. t.width)
 	B.GetWidth = width
@@ -82,5 +88,18 @@ function RUN()
 	check(B.point[2] == t.mailBtn or Row() > 22, "side by side, or under it")
 	WOW.Mail(false)
 	check(not B:IsShown() and not t.mailBtn:IsShown(), "closed")
+	-- closed without MAIL_CLOSED, as on the modern client: the interaction's end
+	Enum = { PlayerInteractionType = { MailInfo = 17, Banker = 8, Vendor = 5 } }
+	WOW.Mail(true)
+	check(B:IsShown() and t.mailBtn:IsShown(), "open again")
+	WOW.Fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 5); WOW.Advance(0.1)
+	check(B:IsShown(), "a vendor left: still there")
+	WOW.Fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 17); WOW.Advance(0.1)
+	check(not ns.Stock.mailOpen and not B:IsShown() and not t.mailBtn:IsShown(), "the mailbox left: gone, Fill mail too")
+	P.SetPreparing(p.id); S[0] = {}; WOW.bankOpen = true; WOW.Fire("BANKFRAME_OPENED"); WOW.Advance(1)
+	S[-1] = { { MONGOOSE, 20 } }; WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
+	check(B:IsShown(), "at the bank")
+	WOW.bankOpen = false; WOW.Fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 8); WOW.Advance(0.1)
+	check(not ns.Stock.bankOpen and not B:IsShown(), "the bank left: gone")
 	eq(#WOW.chat, 0, "nothing in the chat")
 end
