@@ -127,7 +127,10 @@ local function CreateSuggestions(f)
 		row.name:SetJustifyH("LEFT")
 		if row.name.SetWordWrap then row.name:SetWordWrap(false) end
 		row:SetScript("OnEnter", function() Highlight(s, i) end)
-		row:SetScript("OnClick", function(self) PickSuggestion(self.pick) end)
+		-- as it is pressed: a click ends after the box lost the focus
+		row:SetScript("OnMouseDown", function(self, button)
+			if button == "LeftButton" then PickSuggestion(self.pick) end
+		end)
 	end
 	s:Hide()
 	return s
@@ -200,7 +203,11 @@ local function Create()
 		if SendUI.suggest and SendUI.suggest:IsShown() then return HideSuggestions() end
 		self:ClearFocus()
 	end)
-	f.to:SetScript("OnEditFocusLost", HideSuggestions)
+	-- the mouse pressed on a name takes the focus first: the list stays for it
+	f.to:SetScript("OnEditFocusLost", function()
+		if SendUI.suggest and SendUI.suggest:IsMouseOver() == true then return end
+		HideSuggestions()
+	end)
 	f.pick = W.DropButton(f, WIDTH - 2 * PAD, RecipientMenu)
 	f.pick:SetText(L["Characters and favorites"])
 	local function Text(template)

@@ -92,7 +92,14 @@ function RUN()
 	check(f.to:GetText() == "Mulgore Vent" and List() == "" and #WOW.sent == 0, "the arrows, Enter: written, not sent")
 	check(f.send.text == "Send anyway" and f.status.text:find("is in your guild", 1, true), "of the guild: told, still a warning")
 	Type(f, "mul"); Key("OnArrowPressed", "UP"); Key("OnTabPressed"); eq(f.to:GetText(), "Anna Mulder", "up from the first: the last; Tab")
-	Type(f, "él"); ns.SendUI.suggest.rows[1]:Click(); eq(f.to:GetText(), "Élan Noir", "an accent, a click")
+	Type(f, "él"); 
+	-- the game: the focus lost as the mouse is pressed, then the press
+	local sug = ns.SendUI.suggest
+	sug.IsMouseOver = function() return true end
+	Key("OnEditFocusLost"); check(sug:IsShown(), "the list stays under the mouse")
+	sug.rows[1].scripts.OnMouseDown(sug.rows[1], "LeftButton"); sug.IsMouseOver = function() return false end
+	eq(f.to:GetText(), "Élan Noir", "an accent, a click")
+	Type(f, "mul"); Key("OnEditFocusLost"); eq(List(), "", "a click elsewhere: closed")
 	Type(f, "mul"); Key("OnEscapePressed"); check(List() == "" and f:IsVisible(), "Escape: the list alone")
 	Type(f, "Anna Mulder"); eq(List(), "", "written in full: none"); Type(f, ""); eq(List(), "", "nothing typed: none")
 	Type(f, "zz"); eq(List(), "", "nobody")
