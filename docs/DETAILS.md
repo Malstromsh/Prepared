@@ -80,7 +80,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   At the open mailbox (counted before the bank there), "Take from mail" takes the attachments that make the exact
   count or, as they come whole, the smallest surplus: told in the button ("+17 extra", its tooltip lists them) and on
   the line ("20 mail, +15 extra"). Cash on delivery is never taken. A click on a line takes that one alone.
-  More in the bags than the count to keep: "Store extra" at the bank, "Fill mail" to the bank alt at the mailbox leave
+  More in the bags than the count to keep: "Store extra" at the bank, "Fill mail" at the mailbox leave
   only that count, or a click on the line ("+15 extra") for one; not when preparing for another character.
   The stacks are regrouped in the bags after each take, and before storing or filling a mail (the game leaves 15 and
   10 apart): an attachment needs a free slot to land in, counted with it. The tooltip of a mail line tells when it expires within
@@ -88,8 +88,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
 - **Putting away** (Put away beside Prepare in the editor and the tracker, and in the minimap button's menu): the
   contrary, after a raid. The tracker lists what the bags still hold of that preset's consumables (the disabled ones
   and the healthstones are left out) and where it goes. At the bank, "Store" puts all of it there; when it does not
-  fit, it asks before storing what does. At the mailbox, "Fill mail" fills a mail to the bank alt, chosen once in
-  Settings (one for each realm and faction); past 12 stacks the next mail is filled once the player has sent the last.
+  fit, it asks before storing what does. At the mailbox, "Fill mail" puts it in a mail,
+  whose recipient the player writes, or the bank alt: a default one, set for each character in Settings; past 12 stacks the next mail is filled once the player has sent the last.
   The addon never sends a mail. It ends when nothing is left, with Stop putting away, or on entering an instance.
   Starting one of the two modes stops the other, and out of them there is no bank or mail button. A mail sent to, or
   returned to, another character of the account counts in its mailbox at once.

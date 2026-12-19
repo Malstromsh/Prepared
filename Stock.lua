@@ -147,17 +147,16 @@ function Stock.OtherChars()
 	return out
 end
 
--- The bank alt: the character what is put away is mailed to, one for each realm
--- and faction (settings.bankAlts). Returns its key, or nil: none chosen, or not
--- known any more.
-local function Side() return (GetRealmName() or "") .. "|" .. (ns.char.faction or "") end
+-- The bank alt: the character Fill mail writes to by default when it empties the
+-- bags, chosen for each character (char.bankAlt): two of them may not have the
+-- same. Returns its key, or nil: none (the player writes the name in the mail),
+-- or not known any more.
 function Stock.BankAlt()
-	local key = (ns.settings.bankAlts or {})[Side()]
-	return key and ns.db.chars[key] and key or nil
+	local key = ns.char.bankAlt
+	return key and key ~= ns.CharKey() and ns.db.chars[key] and key or nil
 end
 function Stock.SetBankAlt(key)
-	ns.settings.bankAlts = ns.settings.bankAlts or {}
-	ns.settings.bankAlts[Side()] = key
+	ns.char.bankAlt = key
 	Stock.Changed()
 end
 

@@ -13,7 +13,7 @@ function RUN()
 	mine.scope, mine.owner, mine.creator = "char", "Old-Bite", "Old-Bite"
 	ns.db.chars["Old-Bite"].forced = mine.id
 	ns.char.raid = { off = { bshout = true } } -- the defaults of a first login
-	ns.Stock.SetBankAlt("Old-Bite")
+	ns.db.chars["Brioche-Bite"].bankAlt = "Old-Bite"
 	ns.Commands.Run("rename Old")
 	check(ns.db.chars["Old-Bite"] == nil, "the old record gone")
 	eq(mine.owner, me, "its own preset follows")
@@ -23,7 +23,7 @@ function RUN()
 	eq(ns.char.bank[13452], 3, "the bank last seen follows")
 	check((ns.char.bags or {})[13452] ~= 9, "the bags are this character's own reading")
 	eq(ns.db.chars["Brioche-Bite"].preparingFor, me, "another character preparing for it: for the new name")
-	eq(ns.settings.bankAlts["Bite|Alliance"], me, "the bank alt too")
+	eq(ns.db.chars["Brioche-Bite"].bankAlt, me, "the bank alt too")
 
 	-- back to a name it had (Chat, Sha, Chat again): this record keeps its settings
 	ns.charIsNew = false

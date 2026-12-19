@@ -87,11 +87,12 @@ function Transfer.Leaving(id)
 	return Transfer.ExtraItems(id)
 end
 
--- All of that which can be mailed, to the bank alt. nil without one, or on it.
+-- All of that which can be mailed, and to whom: the bank alt, or nil when the
+-- player writes the name. nil out of a mode, or preparing for another character.
 function MailPrep.PlanAway(id)
-	local p, key = ns.Presets.Mode(), Stock.BankAlt()
-	if not (p and key) or key == ns.CharKey() then return nil end
-	return Transfer.Mailable(Transfer.Leaving(id)), 0, p, key
+	local p = ns.Presets.Mode()
+	if not p or ns.Presets.PreparingFor() then return nil end
+	return Transfer.Mailable(Transfer.Leaving(id)), 0, p, Stock.BankAlt()
 end
 function Transfer.Mailable(items)
 	local out = {}
@@ -620,33 +621,37 @@ local function AttachPart(step, done)
 end
 
 -- From the player's click: the mail to the character prepared for or, putting
--- away, to the bank alt. again: the next one, once the last is sent, only what
--- one mail could not hold; it says nothing. id: a single item's surplus.
+-- away, to the bank alt, or to nobody yet: the player writes the name. again: the
+-- next one, once the last is sent (to: the same name), only what one mail could
+-- not hold; it says nothing. id: a single item's surplus.
 local batch -- { key, p, id }: the mail filled, when some is left for another
-function MailPrep.Fill(again, id)
+function MailPrep.Fill(again, id, to)
 	batch = nil
 	if ns.InCombat() or not Stock.mailOpen then return end
 	local plan, inMail, p, key = MailPrep.Plan()
+	local owed = plan ~= nil -- for another character: to it and no one else
 	if not plan then plan, inMail, p, key = MailPrep.PlanAway(id) end
 	if not plan or (again and (#plan == 0 or Attached())) then return end
-	local name = ns.db.chars[key] and ns.db.chars[key].name or key
-	local recipient = Stock.FullName(key)
+	local name = key and (ns.db.chars[key].name or key)
+	local recipient = to or key and Stock.FullName(key)
 	if Attached() then return ns.Print(L["the mail already holds items: send it or take them out first."]) end
 	if #plan == 0 then
 		if inMail > 0 then return ns.Print(L["%d still in this character's mailbox: take them, then fill the mail."], inMail) end
-		return ns.Print(L["nothing in the bags to send to %s."], name)
+		return name and ns.Print(L["nothing in the bags to send to %s."], name)
 	end
 	-- the full name: a first name alone is refused ("please use a full
 	-- character name"); unknown until that character logs on once
-	if not (ns.db.chars[key] and ns.db.chars[key].fullName) and GetRealmName and GetRealmName() == "" then
-		return ns.Print(L["%s's full name is not known yet: log on %s once with the addon."], name, name)
+	if key and not to and not ns.db.chars[key].fullName and GetRealmName and GetRealmName() == "" then
+		ns.Print(L["%s's full name is not known yet: log on %s once with the addon."], name, name)
+		if owed then return end
+		recipient = nil -- the items all the same, the name by hand
 	end
 	-- the stacks regrouped, then attached
 	Restack(plan, MailOpen, function()
 		if MailFrameTab2 and MailFrameTab2.Click then MailFrameTab2:Click() end
 		ns.TransferUI.WriteMail(recipient, ns.DISPLAY_NAME .. ": " .. p.name)
 		local steps, more = Steps(plan)
-		if more then batch = { key = key, p = p, id = id } end
+		if more then batch = { key = owed and key, p = p, id = id } end
 		local i = 0
 		local function Next()
 			i = i + 1
@@ -665,17 +670,17 @@ function MailPrep.Fill(again, id)
 	end)
 end
 
--- The player sent it, to the character it was filled for: the next one filled
--- a moment later, once the game has emptied the mail. Another mail sent, the
--- mode changed or the mailbox closed: no more.
+-- The player sent it: the next one filled a moment later, once the game has
+-- emptied the mail, to whom this one went. Filled for another character and sent
+-- elsewhere, the mode changed or the mailbox closed: no more.
 local AFTER_SEND, sentTo = 0.5, nil
 local function OnSent()
 	local last, to = batch, sentTo
 	batch, sentTo = nil, nil
-	if not last or to ~= last.key then return end
+	if not last or not to or (last.key and Stock.KeyByName(to) ~= last.key) then return end
 	C_Timer.After(AFTER_SEND, function()
 		if ns.Presets.Mode() ~= last.p then return end
-		ns.SafeCall("next mail", MailPrep.Fill, true, last.id)
+		ns.SafeCall("next mail", MailPrep.Fill, true, last.id, to)
 	end)
 end
 
@@ -738,7 +743,7 @@ function Transfer.OnLogin()
 	Stock.Listen(EndAway)
 	ns.Presets.Listen(EndAway)
 	if hooksecurefunc and SendMail then
-		hooksecurefunc("SendMail", function(recipient) sentTo = Stock.KeyByName(recipient) end)
+		hooksecurefunc("SendMail", function(recipient) sentTo = recipient end)
 	end
 	ns.On("MAIL_SEND_SUCCESS", OnSent)
 	ns.On("MAIL_SHOW", function() batch, sentTo = nil, nil end) -- none from the last time

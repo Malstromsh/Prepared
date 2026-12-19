@@ -76,16 +76,33 @@ function RUN()
 	check(not WOW.popup and chatContains("The bank is full: 2 more"), "full: said, no question")
 	WOW.Bank(false)
 
-	-- the mailbox, no bank alt: the button says where to choose it
+	-- the mailbox, no bank alt: the items, the name left to the player
 	Reset(); S[0] = { { MONGOOSE, 5 }, { TITANS, 2 } }
 	ns.db.chars["Mule-Bite"] = { faction = ns.char.faction, realm = "Bite", name = "Mule", class = "DRUID", classID = 11, bags = {}, bank = {}, mail = {} }
 	WOW.Mail(true); Away()
-	check(B:IsShown() and B.text == "Fill mail" and Tip(B):find("No bank alt", 1, true), "no bank alt: said")
-	B:Click()
-	check(ShConsumsConfig:IsShown() and ns.ConfigUI.page == ns.ConfigUI.PAGE_SETTINGS and not next(WOW.sendMail), "its click: the settings")
+	check(B:IsShown() and B.text == "Fill mail" and Tip(B):find("You write who", 1, true), "no bank alt: said")
+	check(Where(MONGOOSE):find("mail", 1, true) and not Where(MONGOOSE):find("Mule", 1, true), "where it goes")
+	SendMailNameEditBox:SetText("Frien")
+	B:Click(); WOW.Advance(3)
+	check(#WOW.sendMail == 2 and SendMailNameEditBox:GetText() == "Frien", "attached, what the player wrote kept")
+	check(not (ShConsumsConfig and ShConsumsConfig:IsShown()), "no settings to open")
+	WOW.Send("Friend"); WOW.Advance(3)
+	eq(P.PuttingAway(), nil, "sent: over")
+	-- past 12: the next one to the name the player wrote
+	Reset(); for i = 1, 14 do S[0][i] = { MONGOOSE, 5 } end
+	SendMailNameEditBox:SetText(""); Away(); B:Click(); WOW.Advance(10)
+	eq(SendMailNameEditBox:GetText(), "", "nobody yet")
+	WOW.Send("Friend"); WOW.Advance(10)
+	eq(#WOW.sendMail .. SendMailNameEditBox:GetText(), "2Friend", "the next one, to the same")
+	WOW.Send("Friend"); WOW.Advance(3)
+	-- one by default: this character's own setting
+	Reset(); S[0] = { { MONGOOSE, 5 }, { TITANS, 2 } }; Away()
+	ns.ConfigUI.OpenSettings()
+	eq(ns.ConfigUI.options.bankAlt.text, "Written in each mail", "its row, none chosen")
 	ns.ConfigUI.options.bankAlt:Click()
+	eq(#WOW.lastMenu.entries, 2, "the other characters only, not this one")
 	WOW.MenuClick("Mule")
-	eq(ns.Stock.BankAlt(), "Mule-Bite", "chosen")
+	check(ns.Stock.BankAlt() == "Mule-Bite" and ns.char.bankAlt == "Mule-Bite", "chosen, for this character")
 	eq(ns.ConfigUI.options.bankAlt.text, "Mule", "its row")
 	ShConsumsConfig:Hide(); WOW.Advance(1)
 	check(Where(MONGOOSE):find("Mule mail", 1, true), "where it goes: " .. Where(MONGOOSE))
@@ -122,11 +139,11 @@ function RUN()
 	eq(WOW.sendMail[1][2] + WOW.sendMail[11][2], 10, "in full stacks")
 	WOW.Send("Mule"); WOW.Advance(3)
 	eq(WOW.Have(MONGOOSE), 0, "nothing left")
-	-- sent to someone else, or the mode stopped: no next one
-	for _, case in ipairs({ "Stranger", "stop", "closed" }) do
+	-- the mode stopped, the mailbox closed: no next one
+	for _, case in ipairs({ "stop", "closed" }) do
 		Reset(); for i = 1, 15 do S[0][i] = { MONGOOSE, 5 } end
 		Away(); B:Click(); WOW.Advance(10)
-		WOW.Send(case == "Stranger" and case or "Mule")
+		WOW.Send("Mule")
 		if case == "stop" then P.SetPuttingAway(nil) elseif case == "closed" then WOW.Mail(false) end
 		WOW.Advance(10)
 		check(not next(WOW.sendMail), case .. ": no next one")
@@ -157,11 +174,14 @@ function RUN()
 	Reset(); S[0] = { { TITANS, 2 } }; Away()
 	check(Where(TITANS):find("cannot be mailed", 1, true) and not B:IsShown(), "bound: nothing to fill")
 	ns.Catalog.Tradable = tradable
-	-- on the bank alt itself: no mail
-	ns.Stock.SetBankAlt(ns.CharKey()); WOW.Advance(1)
-	check(not B:IsShown(), "on the bank alt: no Fill mail")
-	ns.Stock.SetBankAlt("Mule-Bite")
+	-- Forever, its full name not known yet: the items all the same, no name
+	local realm = GetRealmName
+	GetRealmName = function() return "" end
+	Reset(); S[0] = { { MONGOOSE, 5 } }; Away()
+	B:Click(); WOW.Advance(3)
+	check(chatContains("full name is not known") and #WOW.sendMail == 1 and SendMailNameEditBox:GetText() == "", "attached, its name to write")
+	GetRealmName = realm
 	-- forgotten
 	ns.ForgetChar("Mule-Bite")
-	check(ns.Stock.BankAlt() == nil and next(ns.settings.bankAlts) == nil, "the character forgotten: none chosen")
+	check(ns.Stock.BankAlt() == nil and ns.char.bankAlt == nil, "the character forgotten: none chosen")
 end

@@ -70,14 +70,12 @@ function RUN()
 	eq(WOW.Have(MONGOOSE) .. "/" .. WOW.Have(TITANS), "20/5", "what fits")
 	WOW.Bank(false)
 
-	-- the mailbox: to the bank alt, chosen first
+	-- the mailbox: to anyone, or to the bank alt
 	ns.db.chars["Mule-Bite"] = { faction = ns.char.faction, realm = "Bite", name = "Mule", class = "DRUID", classID = 11, bags = {}, bank = {}, mail = {} }
 	Set({ { MONGOOSE, 15 }, { MONGOOSE, 15 }, { MONGOOSE, 5 }, { TITANS, 3 } })
 	WOW.Mail(true)
-	check(Tip(MONGOOSE):find("choose the bank alt", 1, true), "no bank alt: said")
-	Button("Fill mail"):Click()
-	check(ShConsumsConfig:IsShown(), "its click: the settings")
-	ShConsumsConfig:Hide(); ns.Stock.SetBankAlt("Mule-Bite"); WOW.Advance(1)
+	eq(Tip(MONGOOSE), "Click: add 15 to a mail", "no bank alt: its click works too")
+	ns.Stock.SetBankAlt("Mule-Bite"); WOW.Advance(1)
 	eq(Tip(MONGOOSE), "Click: fill a mail to Mule with 15", "the line's click")
 	Button("Fill mail"):Click(); WOW.Advance(10)
 	local sent = {}

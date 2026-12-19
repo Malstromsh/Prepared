@@ -73,14 +73,18 @@ end
 -- sends it: the game's and, when it is in use, Kerzo Postal Suite's own, which
 -- sends from its own boxes. Opened empty when it is not yet (before anything is
 -- attached: opening it empties the mail); without them, the game's only.
+-- to nil: the name is the player's to write; only one written here before goes.
+local written
 function TransferUI.WriteMail(to, subject)
-	if SendMailNameEditBox then SendMailNameEditBox:SetText(to) end
+	local name = SendMailNameEditBox
+	if name and (to or (written and name:GetText() == written)) then name:SetText(to or "") end
+	written = to
 	if SendMailSubjectEditBox then SendMailSubjectEditBox:SetText(subject) end
 	local kerzo = rawget(_G, "KPE_MarcoRedaccion")
 	if type(kerzo) ~= "table" or not (InSight(kerzo) or InSight(rawget(_G, "KPE_BandejaEntrada"))) then return end
 	if not InSight(kerzo) and type(kerzo.AbrirNuevo) == "function" then pcall(kerzo.AbrirNuevo, kerzo) end
-	for name, text in pairs({ KPE_InputPara = to, KPE_InputAsunto = subject }) do
-		local box = rawget(_G, name)
+	for box, text in pairs({ KPE_InputPara = to, KPE_InputAsunto = subject }) do
+		box = rawget(_G, box)
 		if type(box) == "table" and type(box.SetText) == "function" then pcall(box.SetText, box, text) end
 	end
 end
@@ -90,17 +94,11 @@ end
 -- open mailbox, a click takes them; "+5 extra" there, a click puts them away.
 -------------------------------------------------------------------------------
 -- The surplus of the bags that can leave them where the character is: to the
--- open bank, or by the open mailbox to the bank alt (or to choose one).
+-- open bank, or by the open mailbox.
 function TransferUI.ExtraHere()
 	if ns.Stock.bankOpen then return ns.Transfer.ExtraItems() end
-	if ns.Stock.mailOpen and ns.Stock.BankAlt() ~= ns.CharKey() then
-		return ns.Transfer.Mailable(ns.Transfer.ExtraItems())
-	end
+	if ns.Stock.mailOpen then return ns.Transfer.Mailable(ns.Transfer.ExtraItems()) end
 	return {}
-end
-
-local function FillOrChoose(id)
-	if ns.Stock.BankAlt() then ns.MailPrep.Fill(nil, id) else ns.ConfigUI.OpenSettings() end
 end
 
 -- What a click on it does: takes from the "bank" or the "mail", puts its
@@ -118,7 +116,7 @@ function TransferUI.RowClick(d)
 	if from == "bank" then ns.Transfer.TakeFromBank(d.id)
 	elseif from == "mail" then ns.Transfer.TakeFromMail(d.id)
 	elseif from == "store" then ns.Transfer.Store(d.id)
-	elseif from == "fill" then FillOrChoose(d.id) end
+	elseif from == "fill" then ns.MailPrep.Fill(nil, d.id) end
 end
 
 local GREEN, RED = { 0.4, 0.87, 0.4 }, { 1, 0.25, 0.25 }
@@ -134,7 +132,7 @@ function TransferUI.RowLines(d)
 		if missing > 0 then Add(L["Not everything fits in the bank: %d more free slot(s) needed."]:format(missing), { 1, 0.6, 0.2 }) end
 	elseif from == "fill" then
 		local alt = ns.Stock.BankAlt()
-		Add(alt and L["Click: fill a mail to %s with %d"]:format(ns.db.chars[alt].name or alt, d.extra) or L["Click: choose the bank alt, in the settings"], GREEN)
+		Add(alt and L["Click: fill a mail to %s with %d"]:format(ns.db.chars[alt].name or alt, d.extra) or L["Click: add %d to a mail"]:format(d.extra), GREEN)
 	elseif from then
 		local n, missing, _ = d.bank, nil, nil
 		if from == "bank" then _, missing = ns.Transfer.PlanBank(d.id)
@@ -210,24 +208,25 @@ end
 ACTIONS.store = StoreAction(function() return L["Store"] end, L["To the bank, all that your bags hold of the preset:"])
 ACTIONS.storeExtra = StoreAction(function() return L["Store extra"], L["Extra"] end, L["To the bank, what your bags hold past the count to keep:"])
 
--- Fill mail to the bank alt, putting away or for the surplus.
+-- Fill mail, putting away or for the surplus: what goes in it, and to whom.
 local function FillAction(short, text)
 	return { label = function() return L["Fill mail"], short end,
-		click = function() FillOrChoose() end,
+		click = function() ns.MailPrep.Fill() end,
 		tip = function()
 			local items, _, _, key = ns.MailPrep.PlanAway()
-			if not items then
-				Line(L["No bank alt chosen yet: the character that keeps your consumables. Settings, General section, Bank alt."], ORANGE)
-				Line(L["Click: open the settings"], GREEN)
-				return
-			end
-			Line(text:format(ns.db.chars[key].name or key), { 1, 1, 1 })
+			if not items then return end
+			Line(text, { 1, 1, 1 })
 			Items(items)
+			if key then Line(L["To %s, your bank alt. You check, then click Send."]:format(ns.db.chars[key].name or key), { 1, 1, 1 })
+			else
+				Line(L["You write who it goes to, then click Send."], { 1, 1, 1 })
+				Line(L["Always the same character: Settings, General section, Bank alt."], { 0.7, 0.7, 0.7 })
+			end
 			if ns.MailPrep.More(items) then Line(L["More than one mail: the next one is filled once this one is sent."], { 0.7, 0.7, 0.7 }) end
 		end }
 end
-ACTIONS.fill = FillAction(nil, L["To %s, your bank alt: its name, a subject, and all that your bags hold of the preset. You check, then click Send."])
-ACTIONS.fillExtra = FillAction(L["Extra"], L["To %s, your bank alt: its name, a subject, and what your bags hold past the count to keep. You check, then click Send."])
+ACTIONS.fill = FillAction(nil, L["In a mail, all that your bags hold of the preset:"])
+ACTIONS.fillExtra = FillAction(L["Extra"], L["In a mail, what your bags hold past the count to keep:"])
 
 -- Those to show now, by their key. None in a fight.
 function TransferUI.Actions()
@@ -236,10 +235,7 @@ function TransferUI.Actions()
 	local function Add(key, shown) if shown then out[#out + 1] = key end end
 	if ns.Presets.PuttingAway() then
 		if ns.Stock.bankOpen then Add("store", #(select(3, ns.Transfer.PlanStore())) > 0)
-		elseif ns.Stock.mailOpen and ns.Stock.BankAlt() ~= ns.CharKey() then
-			local items = ns.MailPrep.PlanAway()
-			Add("fill", not items or #items > 0)
-		end
+		elseif ns.Stock.mailOpen then Add("fill", #(ns.MailPrep.PlanAway()) > 0) end
 	elseif ns.Presets.Preparing() then
 		if ns.Stock.bankOpen then
 			Add("takeBank", #(ns.Transfer.PlanBank()) > 0)
@@ -257,14 +253,17 @@ TransferUI.AWAY_TEXT = L["The tracker lists what your bags still hold of this pr
 
 -- Where an item being put away goes: { full text, color, short text }.
 function TransferUI.AwayTo(id)
-	local alt, mailOpen = ns.Stock.BankAlt(), ns.Stock.mailOpen
-	if alt == ns.CharKey() then alt = nil end
+	local alt = ns.Stock.BankAlt()
 	local name = alt and (ns.db.chars[alt].name or alt)
 	local moves = ns.Catalog.Tradable(id) ~= false
-	if mailOpen and not moves then return { L["Bound: it cannot be mailed, only stored in the bank"], "farm", L["cannot be mailed"] } end
-	if mailOpen and name then return { L["To mail to %s"]:format(name), "mail", L["%s mail"]:format(name) } end
-	if name and moves and not ns.Stock.bankOpen then
-		return { L["To store in the bank, or to mail to %s"]:format(name), "bank", L["bank or %s"]:format(name) }
+	if ns.Stock.mailOpen then
+		if not moves then return { L["Bound: it cannot be mailed, only stored in the bank"], "farm", L["cannot be mailed"] } end
+		if name then return { L["To mail to %s"]:format(name), "mail", L["%s mail"]:format(name) } end
+		return { L["To mail"], "mail", L["mail"] }
+	end
+	if moves and not ns.Stock.bankOpen then
+		if name then return { L["To store in the bank, or to mail to %s"]:format(name), "bank", L["bank or %s"]:format(name) } end
+		return { L["To store in the bank, or to mail"], "bank", L["bank or mail"] }
 	end
 	return { L["To store in the bank"], "bank", L["bank"] }
 end

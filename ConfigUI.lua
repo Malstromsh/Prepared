@@ -3390,8 +3390,7 @@ function ConfigUI.CreateSettingsPage(f)
 				ConfigUI.RefreshSettings()
 			end)
 		end
-		Choice(L["None"], nil)
-		Choice(ns.char.name or UnitName("player"), ns.CharKey()) -- logged on it
+		Choice(L["Written in each mail"], nil)
 		for _, c in ipairs(ns.Stock.OtherChars()) do Choice(ConfigUI.CharName(c), c.key) end
 	end)
 	s:Row(L["Bank alt"], o.bankAlt)
@@ -3408,7 +3407,7 @@ function ConfigUI.CreateSettingsPage(f)
 	end))
 	o.generalHelp = s:Help(L["Appearance: the classic one, or EllesmereUI's for its users."],
 		L["Consumables offered: the list behind Add consumable in the Presets tab. It offers what suits your roles (from your talents, or chosen here) and the best ranks for your level; Show all consumables lifts every filter."],
-		L["Bank alt: the character that keeps your consumables. Put away fills the mails to it. One for each realm and faction."],
+		L["Bank alt: who Fill mail writes to by default, for this character. Without one, you write the name in the mail."],
 		L["Minimap button: also in button bags and broker bars (Titan Panel, ChocolateBar...)."])
 	y = s:Done()
 
@@ -3613,7 +3612,7 @@ function ConfigUI.RefreshSettings()
 	o.showAll:SetChecked(ns.char.showAll)
 	o.minimap:SetChecked(not (ns.settings.minimap and ns.settings.minimap.hide))
 	local alt = ns.Stock.BankAlt()
-	o.bankAlt:SetText(alt and (ns.db.chars[alt].name or alt) or L["None"])
+	o.bankAlt:SetText(alt and (ns.db.chars[alt].name or alt) or L["Written in each mail"])
 	o.lower:SetChecked(ns.char.allLevels)
 	o.lower:SetEnabled(not ns.char.showAll) -- "Show all" includes the lower ranks
 	-- tracker

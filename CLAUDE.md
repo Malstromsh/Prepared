@@ -73,7 +73,7 @@ reference addons' locales and the game's GlobalStrings).
 | put in the bank | Store | Déposer |
 | past the count to keep | extra (+15 extra), Store extra | en trop (+15 en trop), Déposer le surplus |
 | fill a mail (both modes) | Fill mail | Remplir le courrier |
-| the character that keeps the stock | bank alt | reroll banque |
+| the default recipient of Fill mail, by character | bank alt | reroll banque |
 | light mode | light mode, pill "Light" | mode light, pill "Light" |
 | skipped by the button | Manual | Manuel |
 | preset activation | Auto / Never / Always | Auto / Jamais / Toujours |
