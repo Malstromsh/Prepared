@@ -65,10 +65,10 @@ local function NotInCombat(entry, label)
 end
 
 -- The right-click's menu: the tracker and the rebuff button each on its own
--- (the Settings tab's boxes), the active preset's light mode and preparation.
+-- (the Settings tab's boxes), the active preset's light mode, Prepare and Put away.
 function Minimap.Menu(_, root)
 	local P = ns.Presets
-	local p, preparing = P.Active(), P.Preparing()
+	local p, _, mode = P.Active(), P.Mode()
 	root:CreateTitle(ns.DISPLAY_NAME .. " " .. ns.VERSION)
 	root:CreateCheckbox(L["Tracker"], function() return not ns.TrackerHidden() end,
 		function() ns.SetHidden(not ns.TrackerHidden(), nil) end)
@@ -80,12 +80,12 @@ function Minimap.Menu(_, root)
 			if not ns.InCombat() and P.HasLight(p) then P.ToggleLight(p) end
 		end), L["Light mode"])
 	end
-	-- stopping stays possible without an active preset (a bank character)
-	if preparing then
-		root:CreateButton(L["Stop preparing"], function() P.SetPreparing(nil) end)
-	elseif p then
-		root:CreateButton(L["Prepare"], function() P.SetPreparing(p.id) end)
-	end
+	-- the two modes: each on any preset, none active in town
+	local any = #P.Mine() > 0
+	if mode == "prepare" then root:CreateButton(L["Stop preparing"], function() P.SetPreparing(nil) end)
+	elseif any then ns.ConfigUI.PrepareMenu(root) end
+	if mode == "away" then root:CreateButton(L["Stop putting away"], function() P.SetPuttingAway(nil) end)
+	elseif any then ns.ConfigUI.PutAwayMenu(root) end
 	root:CreateDivider()
 	root:CreateButton(L["Settings"], function() ns.ConfigUI.OpenSettings() end)
 	-- already hidden: the menu opened from a broker bar or the addon compartment

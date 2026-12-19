@@ -510,7 +510,7 @@ end
 function Rebuff.Next()
 	if ns.InCombat() then return nil, "combat" end
 	-- shopping: nothing is drunk by mistake (the 40g flask before the raid)
-	if ns.Presets.Preparing() then return nil, "preparing" end
+	if ns.Presets.Mode() then return nil, "preparing" end
 	local popup = Rebuff.ReplacePopup()
 	local asked = AskedFor(popup)
 	if asked then
@@ -958,7 +958,7 @@ function Rebuff.Create()
 		if late then
 			GameTooltip:AddLine(L["%s: after the meal (eating removes it)"]:format(ns.Catalog.Name(late.id)), 0.7, 0.7, 0.7, true)
 		end
-		local p = not ns.Presets.Preparing() and ns.Presets.Active()
+		local p = not ns.Presets.Mode() and ns.Presets.Active()
 		if p then
 			if ns.Presets.LightMode(p) then GameTooltip:AddLine(W.Color(ns.Presets.LIGHT_COLOR, L["Light mode"])) end
 			UpcomingLines(p)
@@ -1271,7 +1271,7 @@ function Rebuff.Refresh()
 		b.icon:SetTexture(PLACEHOLDER_ICON)
 		if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
 		b.count:SetText("")
-		b.label:SetText(W.Color("999999", why == "preparing" and L["preparing"] or L["nothing due"]))
+		b.label:SetText(W.Color("999999", why == "preparing" and (ns.Presets.PuttingAway() and L["putting away"] or L["preparing"]) or L["nothing due"]))
 	end
 	-- the one after; the chili greyed while it waits for a meal
 	local greyed = not action and late and late ~= held

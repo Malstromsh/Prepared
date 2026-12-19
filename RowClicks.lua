@@ -38,7 +38,7 @@ local function PreClick(self, button, down)
 		return
 	end
 	-- preparing at the auction house: a click searches the item there
-	if d and d.prep and ns.Auction.IsOpen() then
+	if d and d.prep and not d.away and ns.Auction.IsOpen() then
 		self:SetAttribute("type1", nil)
 		if not down then ns.CraftUI.SearchAndOpen(d.id) end
 		return

@@ -159,6 +159,14 @@ function TransferUI.Action()
 	if ns.Stock.mailOpen then return #(ns.Transfer.PlanMail()) > 0 and "takeMail" or nil end
 end
 
+-- Putting away, what it does (the tooltips of Put away).
+TransferUI.AWAY_TEXT = L["The tracker lists what your bags still hold of this preset, to store in the bank or to mail, until nothing is left, you stop or you enter an instance."]
+
+-- Where an item being put away goes: { full text, color, short text }.
+function TransferUI.AwayTo()
+	return { L["To store in the bank"], "bank", L["bank"] }
+end
+
 -- A button that does the action it was given last (SetAction).
 function TransferUI.CreateButton(parent)
 	local b = W.Button(parent, "", 80, 18)

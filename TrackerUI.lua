@@ -113,6 +113,12 @@ local function CreateRow(parent, i)
 		if self.data.others then return TrackerUI.OthersTooltip(self, self.data) end
 		-- a line being prepared: the item, the counts (where from is on the line)
 		if self.data.cache then return TrackerUI.CacheTooltip(self, self.data) end
+		if self.data.away then
+			local d = self.data
+			local lines = { { L["In bags: %d"]:format(d.bags), 0.7, 0.7, 0.7 } }
+			for _, h in ipairs(d.how) do lines[#lines + 1] = { h[1], 1, 0.6, 0.2 } end
+			return W.ItemTooltip(self, d.id, lines, TrackerUI.PastTracker(self))
+		end
 		if self.data.prep then
 			local d = self.data
 			local lines = { { string.format(L["In bags: %d (keep %d)"], d.bags, d.want), 0.7, 0.7, 0.7 } }
@@ -299,6 +305,11 @@ local function BuildFrame(f)
 	if f.prepBtn.SetNormalFontObject then f.prepBtn:SetNormalFontObject("GameFontNormalSmall") end
 	if f.prepBtn.SetHighlightFontObject then f.prepBtn:SetHighlightFontObject("GameFontHighlightSmall") end
 	f.prepBtn:Hide()
+	-- beside it: Put away, what the bags hold of the active preset
+	f.awayBtn = W.Button(f.footer, L["Put away"], 70, 20)
+	if f.awayBtn.SetNormalFontObject then f.awayBtn:SetNormalFontObject("GameFontNormalSmall") end
+	if f.awayBtn.SetHighlightFontObject then f.awayBtn:SetHighlightFontObject("GameFontHighlightSmall") end
+	f.awayBtn:Hide()
 	-- preparing, with Auctionator and something to buy: the shopping list
 	-- as a button at the bottom right
 	f.listBtn = W.Button(f.footer, L["Auctionator list"], 80, 18)
@@ -348,7 +359,7 @@ function TrackerUI.Create()
 		if not action then return end
 		W.TooltipAbove(self)
 		if action == "stop" then
-			GameTooltip:SetText(L["Click: stop preparing"])
+			GameTooltip:SetText(ns.Presets.PuttingAway() and L["Click: stop putting away"] or L["Click: stop preparing"])
 		else
 			GameTooltip:SetText(L["Click: prepare %s"]:format(p and p.name or ""))
 			if TrackerUI.footerTip then GameTooltip:AddLine(TrackerUI.footerTip, 1, 0.6, 0.2, true) end
@@ -357,6 +368,20 @@ function TrackerUI.Create()
 		GameTooltip:Show()
 	end)
 	f.prepBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	f.awayBtn:SetScript("OnClick", function()
+		local p = ns.Presets.Active()
+		if not p then return end
+		ns.Presets.SetPuttingAway(p.id)
+		GameTooltip:Hide()
+	end)
+	f.awayBtn:SetScript("OnEnter", function(self)
+		local p = ns.Presets.Active()
+		W.TooltipAbove(self)
+		GameTooltip:SetText(L["Click: put away %s"]:format(p and p.name or ""))
+		GameTooltip:AddLine(ns.TransferUI.AWAY_TEXT, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	f.awayBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.listBtn:SetScript("OnClick", function()
 		local p = ns.Presets.Preparing()
 		if p and ns.Auction.Available() then ns.Auction.ShoppingList(p, ns.Presets.PreparingFor()) end
@@ -480,7 +505,7 @@ function TrackerUI.TitleButton(f)
 	hit:SetScript("OnClick", function(self)
 		if self.dragged then self.dragged = nil; return end
 		-- the preset it shows: the one prepared, else the active one
-		local p = ns.Presets.Preparing() or ns.Presets.Active()
+		local p = ns.Presets.Mode() or ns.Presets.Active()
 		ns.ConfigUI.OpenPresets(p and p.id)
 	end)
 	-- seen as a link at rest: an arrow after the name; on hover, the band lit
@@ -594,8 +619,9 @@ end
 -- window (the shopping list next to the shop), back to its own place when
 -- the window closes or preparing stops.
 function TrackerUI.Dock()
-	if not ns.Presets.Preparing() then return nil end
-	if TrackerUI.auctionOpen then
+	local _, mode = ns.Presets.Mode()
+	if not mode then return nil end
+	if TrackerUI.auctionOpen and mode == "prepare" then
 		-- AuctionHouseFrame (newer clients) or AuctionFrame, whichever exists
 		if AuctionHouseFrame and AuctionHouseFrame:IsShown() then return AuctionHouseFrame end
 		if AuctionFrame and AuctionFrame:IsShown() then return AuctionFrame end
@@ -718,7 +744,7 @@ function TrackerUI.UpdateShown(p)
 	local f = TrackerUI.frame
 	if not f then return false end
 	-- preparing: its preset, even without an active one (a bank character)
-	if p == nil then p = ns.Presets.Preparing() or ns.Presets.Active() end
+	if p == nil then p = ns.Presets.Mode() or ns.Presets.Active() end
 	local want = true
 	local settingsOpen = ns.ConfigUI.SettingsOpen()
 	if ns.settings.hideNoPreset and not p and not TrackerUI.raidOnly and not settingsOpen then want = false end
@@ -801,7 +827,7 @@ function TrackerUI.PaintLike(f)
 		return
 	end
 	local look = ns.Look()
-	f:SetBackdropColor(unpack(Background(look, ns.Presets.Preparing() ~= nil)))
+	f:SetBackdropColor(unpack(Background(look, ns.Presets.Mode() ~= nil)))
 	local b = look.border
 	f:SetBackdropBorderColor(b[1], b[2], b[3], look.borderShown and b[4] or 0)
 end
@@ -810,7 +836,7 @@ function TrackerUI.ApplyLook()
 	local f = TrackerUI.frame
 	if not f then return end
 	local look = ns.Look()
-	ApplyFrameLook(f, look, ns.Presets.Preparing() ~= nil)
+	ApplyFrameLook(f, look, ns.Presets.Mode() ~= nil)
 	f:SetScale(look.scale or 1)
 	W.FitBorders()
 	TrackerUI.Refresh()
@@ -950,6 +976,7 @@ local function PrepDone(d) return d.prep and d.need <= 0 end
 
 -- hideCounts: in a fight, no counts (not preparing's, the shopping list).
 local function RowRight(d, now, hideCounts)
+	if d.away then return "x" .. d.bags end -- putting away: what is left here
 	if PrepDone(d) then return TICK_TEXT .. W.Color(GREY, d.bags .. "/" .. d.want) end
 	if d.prep then return W.Color(TrackerUI.PrepCountColor(d), d.bags .. "/" .. d.want) end
 	if hideCounts and COUNT_STATES[d.state] then return "" end
@@ -1210,7 +1237,7 @@ local function FooterButtons(f)
 	return out
 end
 local function PrepText(action)
-	return PREPARE_ICON .. (action == "stop" and W.Color(PREP_ACCENT, L["Stop preparing"]) or L["Prepare"])
+	return PREPARE_ICON .. (action == "stop" and W.Color(PREP_ACCENT, ns.Presets.PuttingAway() and L["Stop putting away"] or L["Stop preparing"]) or L["Prepare"])
 end
 
 local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon, action, maxH, maxLines)
@@ -1405,12 +1432,23 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		f.prepBtn:SetText(PrepText(action))
 		f.prepBtn:ClearAllPoints()
 		f.prepBtn:SetPoint("TOPLEFT", f.footer, "TOPLEFT", 0, -lineH)
-		f.prepBtn:Show()
+		f.prepBtn:SetShown(action ~= "away")
+		-- Put away beside it, under it when the tracker is too narrow, alone
+		local away = f == TrackerUI.frame and TrackerUI.footerAway or false
+		f.awayBtn:SetShown(away)
+		if away then
+			f.awayBtn:SetText(f.awayBtn:GetText()) -- fitted again, at today's scale
+			local used = action ~= "away" and (tonumber(f.prepBtn:GetWidth()) or 90) + BUTTON_GAP or 0
+			if used > 0 and used + (tonumber(f.awayBtn:GetWidth()) or 70) > Inner() then used, lineH = 0, lineH + 22 end
+			f.awayBtn:ClearAllPoints()
+			f.awayBtn:SetPoint("TOPLEFT", f.footer, "TOPLEFT", used, -lineH)
+		end
 		f.footer:SetHeight(lineH + 20)
 		f.footer:Show()
 		h = h + lineH + 22
 	else
 		f.prepBtn:Hide()
+		f.awayBtn:Hide()
 		f.footer:Hide()
 	end
 	f:SetHeight(h)
@@ -1444,7 +1482,7 @@ function TrackerUI.Tick()
 	local f = TrackerUI.frame
 	if not f then return end
 	-- preparing: nothing moves with time (the counts change by events)
-	if ns.Presets.Preparing() then return end
+	if ns.Presets.Mode() then return end
 	if TrackerUI.HiddenForFight() then return end
 	local now = GetTime()
 	if not TrackerUI.nextChange or now >= TrackerUI.nextChange then return TrackerUI.Refresh() end
@@ -1526,6 +1564,12 @@ function Redraw()
 	end
 	-- hidden in combat: nothing worked out until its end
 	if TrackerUI.HiddenForFight() then TrackerUI.UpdateShown(p or false) return end
+	local away = ns.Presets.PuttingAway()
+	if away then
+		TrackerUI.outKeys, f.outOfStock = nil, nil
+		f.light, f.notInMode = nil, nil
+		return TrackerUI.DrawPreparing(f, away, look, true)
+	end
 	f.light = ns.Presets.HasLight(p) and (ns.Presets.LightMode(p) and "on" or "off") or nil
 	f.accent:Hide(); f.tag:Hide() -- preparing's color, also when nothing is drawn
 	if f.lookPrep then ApplyFrameLook(f, look, false) end
@@ -1567,7 +1611,8 @@ function Redraw()
 	local icon = ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON
 	local empty = (not p and #raid == 0 and (#ns.Presets.Mine() == 0 and "setup" or "nopreset")) or ((#rows == 0 and #raid == 0) and "noitems") or "allup"
 	TrackerUI.footerButton = nil
-	TrackerUI.footerAction = (shopText and p) and "prepare" or nil
+	TrackerUI.footerAway = p ~= nil and not fight and ShopShown(look) and #ns.Presets.InBags(p) > 0
+	TrackerUI.footerAction = (shopText and p) and "prepare" or (TrackerUI.footerAway and "away") or nil
 	TrackerUI.footerTip = shopText -- what is missing and where, in the button's tooltip
 	local lines
 	lines, f.notInMode = GroupOthers(rows, f.light == "on")
@@ -1635,13 +1680,25 @@ function TrackerUI.CacheTooltip(owner, d)
 	W.ItemTooltip(owner, d.id, lines, TrackerUI.PastTracker(owner))
 end
 
-function TrackerUI.DrawPreparing(f, p, look)
+-- Putting away: what the bags still hold of the preset, and where it goes.
+function TrackerUI.AwayRows(p)
+	local rows = {}
+	for _, item in ipairs(ns.Presets.InBags(p)) do
+		rows[#rows + 1] = { prep = true, away = true, id = item.id, bags = item.n, want = item.n, need = item.n,
+			how = { ns.TransferUI.AwayTo(item.id) }, state = "missing" }
+	end
+	return rows
+end
+
+-- away: putting away, drawn the same way (its lines, its words).
+function TrackerUI.DrawPreparing(f, p, look, away)
+	TrackerUI.footerAway = false
 	TrackerUI.raidOnly, TrackerUI.allUp = false, false
 	if not TrackerUI.UpdateShown(p) or not f:IsVisible() then return end
-	local rows = TrackerUI.PrepRows(p)
+	local rows = away and TrackerUI.AwayRows(p) or TrackerUI.PrepRows(p)
 	-- the Cache of Mau'ari: to take from the open bank, on top, always in
 	-- sight; else a reminder in the list, just before the first Juju
-	local cache = TrackerUI.CacheRow(p)
+	local cache = not away and TrackerUI.CacheRow(p) or nil
 	f.notice = cache and cache.cache == "bank" and ns.Stock.bankOpen and cache or nil
 	if cache and not f.notice then
 		local at = 1
@@ -1666,11 +1723,12 @@ function TrackerUI.DrawPreparing(f, p, look)
 		for _, d in ipairs(rows) do Measure(d) end
 		if f.notice then Measure(f.notice) end
 	end
-	local forKey = ns.Presets.PreparingFor()
-	local c = ns.Presets.ShoppingCounts(p, forKey)
+	local forKey = not away and ns.Presets.PreparingFor() or nil
+	local c = away and { total = #rows, ready = 0, get = 0 } or ns.Presets.ShoppingCounts(p, forKey)
 	-- always a bottom line: it is where the preparation stops
 	local shopText = c.total > 0 and (c.ready == c.total and L["All ready"] or L["%d/%d ready"]:format(c.ready, c.total))
 		or L["Stop preparing"]
+	if away then shopText = L["%d to put away"]:format(#rows) end
 	-- what is left to get, at Auctionator's last prices ("+": some unknown)
 	if shopText and c.get > 0 and ns.Auction.Available() then
 		local cost, unknown = ns.Auction.Cost(p, forKey)
@@ -1708,7 +1766,7 @@ function TrackerUI.DrawPreparing(f, p, look)
 	end
 	local all = setmetatable({ onlyDue = false }, { __index = look })
 	local forName = forKey and (ns.db.chars[forKey].name or forKey)
-	local h = Draw(f, p.name, W.Color(PREP_ACCENT, forName and L["preparing for %s"]:format(forName) or L["preparing"]), rows, {},
+	local h = Draw(f, p.name, W.Color(PREP_ACCENT, away and L["putting away"] or forName and L["preparing for %s"]:format(forName) or L["preparing"]), rows, {},
 		c.total > 0 and shopText or nil, all, GetTime(), "prepnone",
 		ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON, "stop", TrackerUI.PrepMaxHeight(f),
 		(tonumber(look.prepLines) or 0) > 0 and look.prepLines or nil)
@@ -1723,7 +1781,7 @@ end
 function TrackerUI.FooterClick()
 	local action = TrackerUI.footerAction
 	if action == "stop" then
-		ns.Presets.SetPreparing(nil)
+		if ns.Presets.PuttingAway() then ns.Presets.SetPuttingAway(nil) else ns.Presets.SetPreparing(nil) end
 	elseif action == "prepare" then
 		local p = ns.Presets.Active()
 		if not p then return end
@@ -1779,7 +1837,7 @@ end
 -- An item the tracker has to do with: the preset's, or one drawn (another
 -- elixir that covers one of them).
 local function Concerns(id)
-	local p = ns.Presets.Preparing() or ns.Presets.Active()
+	local p = ns.Presets.Mode() or ns.Presets.Active()
 	for _, e in ipairs(p and p.items or {}) do if e.id == id then return true end end
 	for _, row in ipairs(TrackerUI.rows) do
 		local d = row.data

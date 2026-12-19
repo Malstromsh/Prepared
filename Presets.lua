@@ -842,7 +842,51 @@ function Presets.SetPreparing(id, forKey)
 	if ns.Auction and (id ~= ns.char.preparing or forKey ~= ns.char.preparingFor) then ns.Auction.DropList() end
 	ns.char.preparing = id
 	ns.char.preparingFor = id and forKey or nil
+	if id then ns.char.puttingAway = nil end
 	Presets.Changed()
+end
+
+-------------------------------------------------------------------------------
+-- Putting away: the contrary of preparing, after a raid. The tracker lists
+-- what the bags still hold of one preset's list, to store or to mail, until
+-- nothing is left of it, stopped or an instance entered. One mode at a time:
+-- starting one stops the other.
+-------------------------------------------------------------------------------
+function Presets.PuttingAway()
+	local p = ns.char.puttingAway and Presets.Get(ns.char.puttingAway)
+	return p and Presets.Visible(p) and p or nil
+end
+
+function Presets.SetPuttingAway(id)
+	if id and ns.char.preparing then
+		ns.Auction.DropList()
+		ns.char.preparing, ns.char.preparingFor = nil, nil
+	end
+	ns.char.puttingAway = id
+	Presets.Changed()
+end
+
+-- The preset of the mode running, and which: "prepare", "away", or nil.
+function Presets.Mode()
+	local p = Presets.Preparing()
+	if p then return p, "prepare" end
+	p = Presets.PuttingAway()
+	if p then return p, "away" end
+end
+
+-- What the bags hold of a preset's list: { { id, n } }, whatever the count to
+-- keep. Nothing conjured: neither the bank nor another day is for it.
+function Presets.InBags(p)
+	local out, seen = {}, {}
+	for _, e in ipairs(Presets.Enabled(p)) do
+		if not seen[e.id] and not ns.Catalog.Source(e.id) then
+			seen[e.id] = true
+			-- attached to the mail being written: still here until it is sent
+			local n = math.max(ns.Stock.Bags(e.id), ns.Stock.Attached(e.id))
+			if n > 0 and select(2, ns.Catalog.Tradable(e.id)) ~= "conjured" then out[#out + 1] = { id = e.id, n = n } end
+		end
+	end
+	return out
 end
 
 -- The presets another character sees, for "Prepare for".
@@ -898,6 +942,17 @@ function Presets.OnLogin()
 		for _, e in ipairs(p.items or {}) do Presets.CapUnique(e) end
 		if p.items then Presets.MergeHands(p) end
 	end
+	-- entering an instance ends putting away (started inside: it stays)
+	local function Inside()
+		local at = ns.Context.instance
+		return at ~= nil and at ~= "world"
+	end
+	local inside = Inside()
+	ns.Context.Listen(function()
+		local was = inside
+		inside = Inside()
+		if inside and not was and ns.char.puttingAway then Presets.SetPuttingAway(nil) end
+	end)
 	-- entering an instance ends a preparation
 	ns.Context.Listen(function()
 		if ns.char.preparing and ns.Context.instance and ns.Context.instance ~= "world" then

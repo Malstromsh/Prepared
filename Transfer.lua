@@ -8,7 +8,7 @@ local _, ns = ...
 local L = ns.L -- the client's language (Locales.lua)
 
 local Stock = ns.Stock
-local Transfer = {}
+local Transfer = { name = "Transfer" }
 ns.Transfer = Transfer
 local MailPrep = {}
 ns.MailPrep = MailPrep
@@ -521,3 +521,23 @@ function MailPrep.Tooltip(owner)
 	end
 	GameTooltip:Show()
 end
+
+-------------------------------------------------------------------------------
+-- Putting away ends by itself once the bags hold nothing of the list. Not at
+-- login, before the bags are known, nor during a move or a fight.
+-------------------------------------------------------------------------------
+local function EndAway()
+	if not Transfer.ready or Transfer.Busy() or ns.InCombat() then return end
+	local p = ns.Presets.PuttingAway()
+	if p and #ns.Presets.InBags(p) == 0 then ns.Presets.SetPuttingAway(nil) end
+end
+
+function Transfer.OnLogin()
+	C_Timer.After(3, function()
+		Transfer.ready = true
+		EndAway()
+	end)
+	Stock.Listen(EndAway)
+	ns.Presets.Listen(EndAway)
+end
+ns.RegisterModule(Transfer)
