@@ -140,6 +140,26 @@ function RUN()
 	Take()
 	eq(WOW.Have(MONGOOSE) .. "/" .. WOW.Have(TITANS), "5/2", "what the other one lacks")
 
+	-- the Cache of Mau'ari: with a Juju in the preset, missing in the bags
+	local CACHE, POWER = ns.Catalog.MAUARI_CACHE, 12451
+	P.SetPreparing(p.id)
+	Reset(); Fill(BANK, { CACHE, 1 }, { TITANS, 5 }); WOW.Advance(1)
+	Take()
+	eq(WOW.Have(CACHE) .. "/" .. WOW.Have(TITANS), "0/2", "no Juju: the Cache stays")
+	P.AddItem(p, POWER).want = 5; P.Changed()
+	eq(#T.BankItems(), 1, "a Juju: the Cache alone left to take")
+	WOW.Advance(1)
+	check(ShConsumsTracker.moveBtns[1]:IsShown(), "the button for it alone")
+	for bag = 0, 1 do for i = 1, 4 do S[bag][i] = S[bag][i] or { 99, 1 } end end
+	eq(select(2, T.PlanBank()), 1, "its slot counted")
+	S[1][4] = nil; Take()
+	eq(WOW.Have(CACHE), 1, "taken")
+	eq(#T.BankItems(), 0, "in the bags: nothing more")
+	S[BANK][1] = { CACHE, 1 }; S[1][4] = nil; WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
+	P.SetPreparing(p.id, "Mule-Bite"); WOW.Advance(1)
+	for _, item in ipairs(T.BankItems()) do check(item.id ~= CACHE, "not for another character") end
+	P.RemoveItem(p, 3)
+
 	-- the source open comes first
 	P.SetPreparing(p.id); Reset(); Fill(BANK, { TITANS, 5 }); WOW.Bank(false); WOW.Advance(2)
 	ns.char.bank[TITANS] = 5

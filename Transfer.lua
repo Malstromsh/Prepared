@@ -425,6 +425,11 @@ function Transfer.BankItems(id)
 		local n = Transfer.HereBank(r, forKey)
 		if n > 0 and (id == nil or r.id == id) then out[#out + 1] = { id = r.id, n = n } end
 	end
+	-- the Cache of Mau'ari too: the preset's Jujus need it, and it is there
+	local cache = ns.Catalog.MAUARI_CACHE
+	if p and Stock.bankOpen and (id == nil or id == cache) and ns.TrackerUI.CacheMissing(p) and Stock.CacheWhere() == "bank" then
+		out[#out + 1] = { id = cache, n = 1 }
+	end
 	return out
 end
 

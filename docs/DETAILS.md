@@ -75,7 +75,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   Prepare for (presets menu): another character's preset prepared from this one, a bank character
   say: that character's bags and counts, its bank and mail first, then what this one has ("here"),
   then the others, then to buy.
-  At the open bank, "Take from bank" takes what is missing, to the exact count: incomplete stacks in the bags are
+  At the open bank, "Take from bank" takes what is missing (and the Cache of Mau'ari when the preset has Jujus), to the exact count: incomplete stacks in the bags are
   filled first, the last stack is split. Without the bag room nothing moves, and the number of slots lacking is said.
   At the open mailbox (counted before the bank there), "Take from mail" takes the attachments that make the exact
   count or, as they come whole, the smallest surplus: told in the button ("+17 extra", its tooltip lists them) and on
