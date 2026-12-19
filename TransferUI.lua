@@ -1,7 +1,7 @@
 -- ShConsums - TransferUI
--- The button of the open bank or mailbox, only in a mode (preparing, putting away), on its
--- window or in the tracker's footer. The windows, the game's or another
--- addon's: which one is in sight, for the tracker to sit beside it too. No addon is
+-- The buttons of the open bank or mailbox, in the tracker's footer, only in a
+-- mode (preparing, putting away). The windows, the game's or another addon's:
+-- which one is in sight, for the tracker to sit beside it. No addon is
 -- needed: an unknown window is only not recognized.
 local _, ns = ...
 local L = ns.L -- the client's language (Locales.lua)
@@ -34,14 +34,6 @@ local function InSight(f)
 	return alpha == nil or alpha > 0
 end
 
--- Baganator's bank: a name by skin and by view, all in the list of the
--- windows Escape closes.
-local function Baganator()
-	for _, name in ipairs(UISpecialFrames or {}) do
-		if type(name) == "string" and name:find("^Baganator_.*BankViewFrame") and InSight(rawget(_G, name)) then return _G[name] end
-	end
-end
-
 -- Shown or hidden: the tracker follows. Hooked once, when first seen.
 local hooked = {}
 local function Follow(f)
@@ -51,6 +43,18 @@ local function Follow(f)
 	f:HookScript("OnShow", Changed)
 	f:HookScript("OnHide", Changed)
 	return f
+end
+
+-- Baganator's bank: a name by skin and by view, all in the list of the
+-- windows Escape closes.
+local function Baganator()
+	for _, name in ipairs(UISpecialFrames or {}) do
+		local f = type(name) == "string" and name:find("^Baganator_.*BankViewFrame") and rawget(_G, name)
+		if f then
+			Follow(f)
+			if InSight(f) then return f end
+		end
+	end
 end
 
 -- The window in sight of the open bank ("bank") or mailbox ("mail"), or nil.
@@ -126,9 +130,8 @@ function TransferUI.RowLines(d)
 end
 
 -------------------------------------------------------------------------------
--- The button: one at a time, as the bank and the mailbox are never open
--- together. Above the window in sight (its tabs are often under it), else in
--- the tracker's footer, which always works.
+-- The buttons: in the tracker's footer, with its own (TrackerUI). Not on the
+-- bank's or the mailbox's window: there they looked like another addon's.
 -------------------------------------------------------------------------------
 local ORANGE = { 1, 0.6, 0.2 }
 
@@ -141,7 +144,7 @@ local function NoRoom(missing)
 end
 
 local ACTIONS = {
-	takeBank = { window = "bank", text = L["Take from bank"],
+	takeBank = { text = L["Take from bank"],
 		click = function() ns.Transfer.TakeFromBank() end,
 		tip = function()
 			local _, missing, items = ns.Transfer.PlanBank()
@@ -149,7 +152,7 @@ local ACTIONS = {
 			Items(items)
 			NoRoom(missing)
 		end },
-	takeMail = { window = "mail", text = L["Take from mail"],
+	takeMail = { text = L["Take from mail"],
 		click = function() ns.Transfer.TakeFromMail() end,
 		tip = function()
 			local _, missing, items = ns.Transfer.PlanMail()
@@ -166,7 +169,7 @@ local ACTIONS = {
 				end
 			end
 		end },
-	store = { window = "bank", text = L["Store"],
+	store = { text = L["Store"],
 		click = function() ns.Transfer.Store() end,
 		tip = function()
 			local _, missing, items = ns.Transfer.PlanStore()
@@ -174,7 +177,7 @@ local ACTIONS = {
 			Items(items)
 			if missing > 0 then Line(L["Not everything fits in the bank: %d more free slot(s) needed."]:format(missing), ORANGE) end
 		end },
-	fill = { window = "mail", text = L["Fill mail"],
+	fill = { text = L["Fill mail"],
 		click = function()
 			if ns.Stock.BankAlt() then ns.MailPrep.Fill() else ns.ConfigUI.OpenSettings() end
 		end,
@@ -192,18 +195,22 @@ local ACTIONS = {
 		end },
 }
 
--- The one to show now, or nil. None in a fight.
-function TransferUI.Action()
-	if ns.InCombat() then return nil end
+-- Those to show now, by their key. None in a fight.
+function TransferUI.Actions()
+	local out = {}
+	if ns.InCombat() then return out end
+	local function Add(key, shown) if shown then out[#out + 1] = key end end
 	if ns.Presets.PuttingAway() then
-		if ns.Stock.bankOpen then return #(select(3, ns.Transfer.PlanStore())) > 0 and "store" or nil end
-		if not ns.Stock.mailOpen or ns.Stock.BankAlt() == ns.CharKey() then return nil end
-		local items = ns.MailPrep.PlanAway()
-		return (not items or #items > 0) and "fill" or nil
+		if ns.Stock.bankOpen then Add("store", #(select(3, ns.Transfer.PlanStore())) > 0)
+		elseif ns.Stock.mailOpen and ns.Stock.BankAlt() ~= ns.CharKey() then
+			local items = ns.MailPrep.PlanAway()
+			Add("fill", not items or #items > 0)
+		end
+	elseif ns.Presets.Preparing() then
+		if ns.Stock.bankOpen then Add("takeBank", #(ns.Transfer.PlanBank()) > 0)
+		elseif ns.Stock.mailOpen then Add("takeMail", #(ns.Transfer.PlanMail()) > 0) end
 	end
-	if not ns.Presets.Preparing() then return nil end
-	if ns.Stock.bankOpen then return #(ns.Transfer.PlanBank()) > 0 and "takeBank" or nil end
-	if ns.Stock.mailOpen then return #(ns.Transfer.PlanMail()) > 0 and "takeMail" or nil end
+	return out
 end
 
 -- Putting away, what it does (the tooltips of Put away).
@@ -249,36 +256,10 @@ function TransferUI.CreateButton(parent)
 	return b
 end
 
--- Before each redraw of the tracker: TransferUI.footer, the action its footer
--- must hold (nil: none, or on a window).
-function TransferUI.Update()
-	local key = TransferUI.Action()
-	local host = key and TransferUI.Window(ACTIONS[key].window)
-	TransferUI.footer = not host and key or nil
-	local b = TransferUI.button
-	if not host then
-		if b then b:Hide() end
-		return
-	end
-	if not b then
-		b = TransferUI.CreateButton(UIParent)
-		TransferUI.button = b
-		b:SetHeight(22)
-		b:SetClampedToScreen(true)
-	end
-	b:SetAction(key)
-	b:ClearAllPoints()
-	b:SetPoint("BOTTOMLEFT", host, "TOPLEFT", 0, 2)
-	b:SetFrameStrata(host:GetFrameStrata())
-	b:SetFrameLevel((tonumber(host:GetFrameLevel()) or 1) + 10)
-	b:Show()
-end
-
 function TransferUI.OnLogin()
 	-- (the bank opened or closed: Stock.Changed redraws, as for the bags)
-	ns.On("PLAYER_REGEN_DISABLED", function() if TransferUI.button then TransferUI.button:Hide() end end)
-	ns.On("PLAYER_REGEN_ENABLED", function()
-		if ns.Presets.Mode() then ns.TrackerUI.RequestRefresh() end
-	end)
+	local function Redraw() if ns.Presets.Mode() then ns.TrackerUI.RequestRefresh() end end
+	ns.On("PLAYER_REGEN_DISABLED", function() if ns.Stock.bankOpen or ns.Stock.mailOpen then Redraw() end end)
+	ns.On("PLAYER_REGEN_ENABLED", Redraw)
 end
 ns.RegisterModule(TransferUI)

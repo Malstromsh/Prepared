@@ -323,8 +323,8 @@ local function BuildFrame(f)
 	if f.mailBtn.SetHighlightFontObject then f.mailBtn:SetHighlightFontObject("GameFontHighlightSmall") end
 	f.mailBtn:SetPoint("RIGHT", f.footer, "RIGHT", 0, 0)
 	f.mailBtn:Hide()
-	-- at the bank or the mailbox, its window not recognized: what moves
-	f.moveBtn = ns.TransferUI.CreateButton(f.footer)
+	-- at the bank or the mailbox: what moves (two at most)
+	f.moveBtns = { ns.TransferUI.CreateButton(f.footer), ns.TransferUI.CreateButton(f.footer) }
 end
 
 function TrackerUI.Create()
@@ -615,7 +615,7 @@ function TrackerUI.SavePosition()
 	f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
 end
 
--- Preparing at the auction house or the mailbox: the tracker beside its
+-- Preparing at the auction house, the bank or the mailbox: the tracker beside its
 -- window (the shopping list next to the shop), back to its own place when
 -- the window closes or preparing stops.
 function TrackerUI.Dock()
@@ -626,16 +626,16 @@ function TrackerUI.Dock()
 		if AuctionHouseFrame and AuctionHouseFrame:IsShown() then return AuctionHouseFrame end
 		if AuctionFrame and AuctionFrame:IsShown() then return AuctionFrame end
 	end
-	-- the mailbox in sight: the game's or another addon's (a mail being read
-	-- or written: beside that one)
-	return ns.TransferUI.Window("mail")
+	-- the bank or the mailbox in sight: the game's or another addon's (a mail
+	-- being read: beside that one)
+	return ns.TransferUI.Window("bank") or ns.TransferUI.Window("mail")
 end
 TrackerUI.AuctionDock = TrackerUI.Dock
 
--- "auction" or "mail": the place kept beside each kind of window.
+-- "auction", "bank" or "mail": the place kept beside each kind of window.
 function TrackerUI.DockKind(dock)
 	if dock and (dock == AuctionFrame or dock == AuctionHouseFrame) then return "auction" end
-	return "mail"
+	return ns.Stock.bankOpen and "bank" or "mail"
 end
 
 -- Dragged while beside a window: its place from that window's top right
@@ -1226,15 +1226,33 @@ end
 -- preparing and, at the bottom right, the list or the mail. The tracker is
 -- widened to hold them (DrawPreparing).
 local SUMMARY_H, BUTTON_GAP = 16, 6
--- The buttons at the bottom right, from the right.
+-- The buttons at the bottom right: the list or the mail, beside Stop preparing;
+-- then those of the open bank or mailbox (TransferUI), beside them when they
+-- fit, else on a second row. Each with its width and the gap before it.
+local function ButtonsWidth(btns)
+	local w = 0
+	for _, btn in ipairs(btns) do w = w + BUTTON_GAP + (tonumber(btn:GetWidth()) or 80) end
+	return math.ceil(w)
+end
 local function FooterButtons(f)
+	return { (TrackerUI.footerButton == "list" and f.listBtn) or (TrackerUI.footerButton == "mail" and f.mailBtn) or nil }
+end
+local function MoveButtons(f)
 	local out = {}
-	if TrackerUI.footerButton == "list" then out[1] = f.listBtn elseif TrackerUI.footerButton == "mail" then out[1] = f.mailBtn end
-	if ns.TransferUI.footer and f == TrackerUI.frame then
-		f.moveBtn:SetAction(ns.TransferUI.footer)
-		out[#out + 1] = f.moveBtn
+	for i, key in ipairs(f == TrackerUI.frame and ns.TransferUI.Actions() or {}) do
+		f.moveBtns[i]:SetAction(key)
+		out[i] = f.moveBtns[i]
 	end
 	return out
+end
+-- One row of them, from the footer's right edge.
+local function PlaceButtons(f, btns, y)
+	for i, btn in ipairs(btns) do
+		btn:ClearAllPoints()
+		if i == 1 then btn:SetPoint("TOPRIGHT", f.footer, "TOPRIGHT", 0, y)
+		else btn:SetPoint("RIGHT", btns[i - 1], "LEFT", -BUTTON_GAP, 0) end
+		btn:Show()
+	end
 end
 local function PrepText(action)
 	return PREPARE_ICON .. (action == "stop" and W.Color(PREP_ACCENT, ns.Presets.PuttingAway() and L["Stop putting away"] or L["Stop preparing"]) or L["Prepare"])
@@ -1407,8 +1425,8 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		f.footer:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, -contentH - 2)
 		f.footer:SetWidth(Inner()) -- as wide as the tracker now (preparing widens it)
 		-- preparing: what is ready, the list or the mail on its right
-		local lineH = 0
-		local btns = FooterButtons(f)
+		local lineH, secondH = 0, 0
+		for _, btn in ipairs({ f.listBtn, f.mailBtn, f.moveBtns[1], f.moveBtns[2] }) do btn:Hide() end
 		if action == "stop" and shopText then
 			f.footer.text:SetText(W.Color(ORANGE, shopText))
 			f.footer.text:ClearAllPoints()
@@ -1417,17 +1435,18 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			f.footer.text:Show()
 			lineH = SUMMARY_H
 			-- the list or the mail at the bottom right, beside Stop preparing
-			for i, btn in ipairs(btns) do
-				btn:ClearAllPoints()
-				if i == 1 then btn:SetPoint("TOPRIGHT", f.footer, "TOPRIGHT", 0, -lineH - 1)
-				else btn:SetPoint("RIGHT", btns[i - 1], "LEFT", -BUTTON_GAP, 0) end
+			local btns, moves = FooterButtons(f), MoveButtons(f)
+			if #moves > 0 and (tonumber(f.prepBtn:GetWidth()) or 90) + ButtonsWidth(btns) + ButtonsWidth(moves) > Inner() then
+				secondH = 22
+				PlaceButtons(f, moves, -lineH - secondH - 1)
+			else
+				for _, btn in ipairs(moves) do btns[#btns + 1] = btn end
 			end
+			PlaceButtons(f, btns, -lineH - 1)
 		else
 			f.footer.text:SetText("")
 			f.footer.text:Hide()
-			btns = {}
 		end
-		for _, btn in ipairs({ f.listBtn, f.mailBtn, f.moveBtn }) do btn:SetShown(btn == btns[1] or btn == btns[2]) end
 		-- the button: Prepare, or Stop preparing
 		f.prepBtn:SetText(PrepText(action))
 		f.prepBtn:ClearAllPoints()
@@ -1443,9 +1462,9 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			f.awayBtn:ClearAllPoints()
 			f.awayBtn:SetPoint("TOPLEFT", f.footer, "TOPLEFT", used, -lineH)
 		end
-		f.footer:SetHeight(lineH + 20)
+		f.footer:SetHeight(lineH + secondH + 20)
 		f.footer:Show()
-		h = h + lineH + 22
+		h = h + lineH + secondH + 22
 	else
 		f.prepBtn:Hide()
 		f.awayBtn:Hide()
@@ -1536,7 +1555,6 @@ end
 -- { redraws, total, max (ms), start, length (seconds, once over) }
 local Redraw
 function TrackerUI.Refresh()
-	ns.TransferUI.Update()
 	local fight = TrackerUI.lastFight
 	if not (fight and not fight.length and debugprofilestop) then return Redraw() end
 	local start = debugprofilestop()
@@ -1745,16 +1763,15 @@ function TrackerUI.DrawPreparing(f, p, look, away)
 	end
 	if not TrackerUI.footerButton and c.get > 0 and ns.Auction.Available() then TrackerUI.footerButton = "list" end
 	TrackerUI.footerAction = "stop"
-	-- wide enough for the where-from column, the two buttons side by side
-	-- and the summary on one line (the width set is back once stopped)
+	-- wide enough for the where-from column, each row of buttons and the
+	-- summary on one line (the width set is back once stopped)
 	local minWidth = ((look and look.width) or 214) + (howW > 0 and howW + HOW_GAP or 0)
 	if c.total > 0 then
 		f.prepBtn:SetText(PrepText("stop"))
-		local buttons = tonumber(f.prepBtn:GetWidth()) or 90
-		for _, btn in ipairs(FooterButtons(f)) do
-			btn:SetText(btn:GetText()) -- fitted again, in its own font and at today's scale
-			buttons = buttons + BUTTON_GAP + (tonumber(btn:GetWidth()) or 80)
-		end
+		local btns, moves = FooterButtons(f), MoveButtons(f)
+		for _, btn in ipairs(btns) do btn:SetText(btn:GetText()) end -- fitted again, in its own font and at today's scale
+		local buttons = (tonumber(f.prepBtn:GetWidth()) or 90) + ButtonsWidth(btns)
+		buttons = math.max(buttons, ButtonsWidth(moves) - BUTTON_GAP)
 		f.measureSummary:SetText(shopText)
 		minWidth = math.max(minWidth, 2 * PAD + math.ceil(buttons), 2 * PAD + W.TextWidth(f.measureSummary))
 	end
