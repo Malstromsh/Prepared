@@ -47,8 +47,21 @@ function RUN()
 	ns.Commands.Run("bank"); WOW.Advance(0.1)
 	check(Shown(), "/prep bank")
 	local f = U.frame
-	for _, x in ipairs({ f.take, f.extra, f.all }) do check(not x:IsEnabled(), "greyed: " .. x.text) end
-	check(Tip(f.take):find("Nothing of what is missing", 1, true) and Tip(f.extra):find("Nothing past", 1, true) and Tip(f.all):find("None of its", 1, true), "each with its reason")
+	local function Buttons()
+		local out = {}
+		for _, x in ipairs({ f.take, f.extra, f.all }) do if x:IsShown() then out[#out + 1] = x.text end end
+		return table.concat(out, ", ")
+	end
+	local function Title() -- what is not listed
+		local said, add = "", GameTooltip.AddLine
+		GameTooltip.AddLine = function(_, l) said = l end
+		f.titleHit.scripts.OnEnter(f.titleHit); f.titleHit.scripts.OnLeave(f.titleHit)
+		GameTooltip.AddLine = add
+		return said
+	end
+	check(Buttons() == "" and f.empty:IsShown() and f.empty.text == "Nothing to do here", "no button, said")
+	check(not f.sub:IsShown() and not f.bar:IsShown(), "no line under the title, no bar")
+	local low = f:GetHeight()
 	Visit(false); check(not Shown(), "closed with the bank")
 	ns.Commands.Run("mail"); check(chatContains("open the bank or the mailbox first") and not Shown(), "neither open: said")
 
@@ -56,10 +69,11 @@ function RUN()
 	Set({ { TITANS, 1 } }); Visit(true)
 	check(Shown() and f.preset.text == "Week 1" and f.name.text == "Bank", "opened on the preset with something in the bags")
 	check(f:GetParent() == BankFrame and f.point[2] == BankFrame, "beside the bank, in its window")
-	check(f.all:IsEnabled() and not f.take:IsEnabled(), "Store all alone")
+	check(Buttons() == "Store all" and not Line(TITANS) and not f.empty:IsShown(), "Store all alone, no line: nothing of it to take nor too much")
+	eq(Title(), "Not listed: 1 not here", "what is not listed")
 	-- another one chosen: seen, kept for this visit, nothing else changed
 	f.preset:Click(); WOW.MenuClick("Raid"); WOW.Advance(0.1)
-	check(f.preset.text == "Raid" and Line(MONGOOSE) and not Line(TITANS), "its lines")
+	check(f.preset.text == "Raid" and f.empty:IsShown(), "that one: nothing to do")
 	Set({ { TITANS, 2 } }); check(f.preset.text == "Raid", "kept")
 	check(P.Preparing() == nil and P.Active() == nil, "neither prepared nor active by it")
 	-- closed by the player: until the next visit
@@ -75,16 +89,18 @@ function RUN()
 	Set({ { MONGOOSE, 20 } }); Visit(true); check(not Shown(), "exact counts: closed, other presets too")
 	Set({ { MONGOOSE, 23 } }); check(Shown(), "a surplus: opened")
 	eq(f.preset.text, "Raid", "the active preset")
-	check(Line(MONGOOSE).cols.bags.text:find("23/20", 1, true) and Line(MONGOOSE).cols.extra.text:find("+3", 1, true), "its line")
+	check(Line(MONGOOSE).count.text == "23/20" and Line(MONGOOSE).move.text:find("ff9933-3", 1, true), "its line: what moves, in orange")
+	check(f:GetHeight() > low, "taller by what it shows")
 	Visit(false)
 	-- the one prepared first
 	P.SetPreparing(b.id); Set({ { TITANS, 1 } }, { { TITANS, 5 }, { MONGOOSE, 20 } }); Visit(true)
-	check(f.preset.text == "Week 1" and Line(TITANS).cols.here.text == "5", "the preset prepared, what the bank has")
+	check(f.preset.text == "Week 1" and Line(TITANS).count.text == "1/2" and Line(TITANS).move.text:find("66dd66+1", 1, true), "the preset prepared, what to take in green")
+	check(Tip(Line(TITANS)):find("In the bank: 5", 1, true), "what the bank has, in the tooltip")
 	check(t.point[2] ~= BankFrame and not (t.docked or ns.TrackerUI.docked), "the tracker at its place")
 	check(Tip(f.take):find("1 .*Titans") and f.take.text == "Take what's missing", "what it takes")
 	f.take:Click(); WOW.Advance(5)
 	eq(WOW.Have(TITANS), 2, "taken")
-	check(Shown() and not f.take:IsEnabled(), "still open, nothing more to take")
+	check(Shown() and not f.take:IsShown() and not Line(TITANS) and Title():find("1 complete", 1, true), "still open, nothing more to take")
 	-- its lines: take, then the surplus
 	Set({ { TITANS, 1 } }, { { TITANS, 5 } })
 	check(Tip(Line(TITANS)):find("Click: take 1 from bank", 1, true), "a line's click told")
@@ -103,12 +119,13 @@ function RUN()
 	Set(nil, { { TITANS, 5 } })
 	for i = 1, 8 do S[0][i] = { 99, 1 }; S[1][i] = { 99, 1 } end
 	WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
-	check(not f.take:IsEnabled() and Tip(f.take):find("1 more free slot", 1, true), "no room: greyed, said")
+	check(Tip(f.take):find("1 more free slot", 1, true), "no room: said")
+	f.take:Click(); check(WOW.moves == 0 and chatContains("1 more free slot"), "nothing moves, its click says it")
 	S[1] = {}
 	-- the Cache of Mau'ari: a line with a Juju
 	P.AddItem(b, JUJU).want = 5
 	Set(nil, { { ns.Catalog.MAUARI_CACHE, 1 } })
-	check(Line(ns.Catalog.MAUARI_CACHE) and f.take:IsEnabled(), "the Cache: a line, taken with the rest")
+	check(Line(ns.Catalog.MAUARI_CACHE) and f.take:IsShown(), "the Cache: a line, taken with the rest")
 	Line(ns.Catalog.MAUARI_CACHE):Click(); WOW.Advance(5)
 	eq(WOW.Have(ns.Catalog.MAUARI_CACHE), 1, "its click")
 	P.RemoveItem(b, 2)
@@ -134,12 +151,13 @@ function RUN()
 
 	-- the mailbox, preparing: under the tracker, which leaves it room
 	Set({ { TITANS, 1 } }, nil, { { { TITANS, 5 } } }); WOW.Mail(true)
-	check(Shown() and f.name.text == "Mail" and f.heads.here.text == "mail", "the Mail window")
+	check(Shown() and f.name.text == "Mail", "the Mail window")
 	check(t.point[2] == MailFrame and f.point[2] == t and U.Docked() == f and f:GetParent() == MailFrame, "under the tracker")
 	t.GetTop = function() return 700 end
 	check(ns.TrackerUI.PrepMaxHeight(t) and ns.TrackerUI.PrepMaxHeight(t) < 700 - f:GetHeight(), "the tracker keeps to the room left")
 	t.GetTop = nil
 	eq(f.take.text, "Take what's missing (+4)", "a surplus: in the text")
+	check(Line(TITANS).move.text:find("+5", 1, true) and Tip(Line(TITANS)):find("Attachments taken: 5", 1, true) and Tip(Line(TITANS)):find("In the mail: 5", 1, true), "the line: what comes, its detail")
 	check(Tip(f.take):find("5 .*Titans") and Tip(f.take):find("+4 extra", 1, true), "its attachments")
 	f.take:Click(); WOW.Advance(5); eq(WOW.Have(TITANS), 6, "taken")
 	check(f.extra.text == "Fill mail: extra" and f.all.text == "Fill mail: all", "the two others' words there")
@@ -162,10 +180,10 @@ function RUN()
 	check(Shown() and f.point[2] == MailFrame, "not preparing: beside the mailbox")
 	-- cash on delivery, soulbound: greyed, why
 	Set({ { TITANS, 1 } }, nil, { { { TITANS, 5 }, cod = 10 } })
-	check(not f.take:IsEnabled() and Tip(f.take):find("Cash on delivery", 1, true), "cash on delivery")
+	check(not f.take:IsShown() and not Line(TITANS) and Title():find("1 cash on delivery", 1, true), "cash on delivery: not listed, told")
 	local tradable = ns.Catalog.Tradable
 	ns.Catalog.Tradable = function(id) if id == TITANS then return false, "bop" end return tradable(id) end
-	Set({ { TITANS, 5 } }); check(not f.all:IsEnabled() and Tip(f.all):find("cannot be mailed", 1, true), "soulbound")
+	Set({ { TITANS, 5 } }); check(not Shown() or Buttons() == "", "soulbound: nothing to mail")
 	ns.Catalog.Tradable = tradable
 	WOW.Mail(false); check(not Shown(), "closed with the mailbox")
 
@@ -173,32 +191,34 @@ function RUN()
 	ns.db.chars["Mule-Bite"] = { faction = ns.char.faction, realm = "Bite", name = "Mule", class = "DRUID", classID = 11, bags = {}, bank = {}, mail = {} }
 	P.SetPreparing(b.id, "Mule-Bite"); Set({ { TITANS, 5 } }); WOW.Mail(true)
 	check(Shown() and f.preset.text == "Week 1 (for Mule)", "for Mule: said")
-	check(f.extra.text == "Fill mail to Mule" and f.extra:IsEnabled() and not f.all:IsShown(), "one button: the mail to it")
+	check(f.extra.text == "Fill mail to Mule" and f.extra:IsShown() and not f.all:IsShown(), "one button: the mail to it")
 	f.extra:Click(); WOW.Advance(5)
 	check(WOW.sendMail[1][2] == 2 and SendMailNameEditBox:GetText() == "Mule", "what it needs, to it")
 	WOW.sendMail = {}; WOW.Mail(false)
 	Set({ { TITANS, 5 } }, { { TITANS, 5 } }); Visit(true); ns.Commands.Run("bank"); WOW.Advance(0.1)
-	check(not f.extra:IsEnabled() and Tip(f.extra):find("Mule's", 1, true) and not f.all:IsEnabled(), "at the bank: the counts are Mule's")
+	check(not f.extra:IsShown() and not f.all:IsShown(), "at the bank: the counts are Mule's, nothing to store")
 	P.SetPreparing(nil); Visit(false)
 
 	-- many consumables: the wheel
 	for i = 1, 20 do b.items[i] = { id = 20000 + i, want = 1 } end
-	Set({ { 20001, 1 } }); b.auto = true; Visit(true); ns.Commands.Run("bank"); WOW.Advance(0.1)
+	local all20 = {}; for i = 1, 8 do all20[i] = { 20000 + i, 1 } end
+	local more = {}; for i = 9, 20 do more[i - 8] = { { 20000 + i, 1 } } end
+	ns.Presets.Changed(); Set(nil, nil, more); WOW.Mail(false); for i = 1, 8 do WOW.inbox[#WOW.inbox + 1] = { { 20000 + i, 1 } } end
+	b.auto = true; WOW.Mail(true); ns.Commands.Run("bank"); WOW.Advance(0.1)
 	if f.preset.text ~= "Week 1" then f.preset:Click(); WOW.MenuClick("Week 1"); WOW.Advance(0.1) end
 	local n = 0; for _, r in ipairs(f.rows) do if r:IsShown() then n = n + 1 end end
-	check(n == 12 and f.more.text == "1-12 of 20" and f.bar:IsShown(), "12 at a time, a bar: " .. n .. " " .. f.more.text)
+	check(n == 12 and f.bar:IsShown(), "12 at a time, a bar: " .. n)
 	-- scrolled: the lines alone drawn again, nothing worked out nor placed
 	local worked, shopping, place = 0, P.Shopping, f.SetPoint
 	P.Shopping = function(...) worked = worked + 1; return shopping(...) end
 	f.SetPoint = function(...) worked = worked + 1; return place(...) end
 	for _ = 1, 30 do f.scripts.OnMouseWheel(f, -1) end
-	eq(f.more.text, "9-20 of 20", "to the end")
-	eq(f.rows[1].data.id, 20009, "its lines")
+	eq(f.rows[1].data.id, 20009, "to the end")
 	f.bar.GetTop, f.bar.GetEffectiveScale = function() return 500 end, function() return 1 end
 	WOW.cursorY = 500; f.bar.scripts.OnMouseDown(f.bar)
-	eq(f.more.text, "1-12 of 20", "a click at the top of the bar")
+	eq(f.rows[1].data.id, 20001, "a click at the top of the bar")
 	WOW.cursorY = 500 - f.bar:GetHeight(); f.bar.scripts.OnUpdate(f.bar)
-	eq(f.more.text, "9-20 of 20", "dragged to its end")
+	eq(f.rows[1].data.id, 20009, "dragged to its end")
 	f.bar.scripts.OnMouseUp(f.bar); eq(f.bar.scripts.OnUpdate, nil, "dropped")
 	eq(worked, 0, "nothing worked out again")
 	P.Shopping, f.SetPoint = shopping, place
@@ -212,7 +232,7 @@ function RUN()
 
 	-- the minimap button's menu: while one is open
 	local o = LibStub("LibDataBroker-1.1").objects.ShConsums
-	f.close:Click(); o.OnClick(nil, "RightButton")
+	WOW.Mail(false); Visit(true); f.close:Click(); o.OnClick(nil, "RightButton")
 	WOW.MenuClick("Bank window"); WOW.Advance(0.1); check(Shown(), "from the minimap button")
 	Visit(false); o.OnClick(nil, "RightButton"); eq(WOW.MenuEntry("Bank window"), nil, "closed: no entry")
 end

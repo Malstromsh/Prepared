@@ -88,7 +88,7 @@ function RUN()
 	Take(); Take(MONGOOSE)
 	eq(WOW.taken, 0, "cash on delivery: not taken")
 	ns.TransferUI.Open(); WOW.Advance(0.1)
-	check(Lines(MONGOOSE):find("Cash on delivery", 1, true) and not B:IsEnabled(), "said, greyed")
+	check(not Mine(MONGOOSE) and not B:IsShown() and U.frame.empty:IsShown(), "nothing to do with it")
 
 	-- no bag room: nothing
 	Inbox({ { MONGOOSE, 20 } }, { { TITANS, 2 } })

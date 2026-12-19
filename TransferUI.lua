@@ -141,14 +141,15 @@ local function Line(text, color) GameTooltip:AddLine(text, color[1], color[2], c
 
 -------------------------------------------------------------------------------
 -- The Bank / Mail window: one window, named after what is open, beside it. One
--- preset, chosen there: a line for each of its consumables (in the bags, here,
--- the surplus), and what can be done: take what is missing, put away the surplus
--- or all of it. Opened by itself when there is something to take or too much.
+-- preset, chosen there: a line for each of its consumables with something to do
+-- here (what is missing to take, what is too many to put away), and the buttons
+-- that have something to do. Opened by itself when there is something to take or
+-- too much.
 -------------------------------------------------------------------------------
-local PAD, ROW_H, WIDTH, MIN_WIDTH = 10, 18, 340, 300
+local PAD, ROW_H, MIN_WIDTH, MAX_WIDTH = 10, 18, 170, 360
 local MAX_ROWS, MAX_UNDER = 12, 8 -- lines before it scrolls; fewer under the tracker
-local COLS = { { key = "bags", w = 52 }, { key = "here", w = 58 }, { key = "extra", w = 50 } }
-local GREEN_HEX, ORANGE_HEX, GREY_HEX, RED_HEX = "66dd66", "ff9933", "999999", "ff4040"
+local ICON_W, GAP, BUTTON_H = 18, 8, 20 -- an icon and its gap; between a line's columns
+local GREEN_HEX, ORANGE_HEX = "66dd66", "ff9933"
 local WHITE, GREY = { 1, 1, 1 }, { 0.7, 0.7, 0.7 }
 
 -- One visit of the bank or the mailbox: choice = { p, forKey }, picked (by the
@@ -196,10 +197,17 @@ local function ChoiceName(choice)
 	return choice.forKey and L["%s (for %s)"]:format(choice.p.name, CharName(choice.forKey)) or choice.p.name
 end
 
--- The lines: { id, bags, want, here, take (missing, here), over (of the
--- attachments taken), extra, cache }.
+-- What a click on a line does: "take", "extra" or nil.
+local function LineAction(kind, d)
+	if d.take > 0 and not (kind == "mail" and d.total == 0) then return "take" end
+	if d.extra and (kind == "bank" or ns.Catalog.Tradable(d.id) ~= false) then return "extra" end
+end
+
+-- The lines with something to do here: { id, bags, want, here, take (missing,
+-- here), total and over (of the attachments taken), extra, cache }; and how many
+-- are left out: { complete, away (not here), cod (cash on delivery) }.
 function TransferUI.Lines(kind, choice)
-	local out, T, S = {}, ns.Transfer, ns.Stock
+	local out, left, T, S = {}, { complete = 0, away = 0, cod = 0 }, ns.Transfer, ns.Stock
 	local extras = {}
 	for _, item in ipairs(T.ExtraItems(choice)) do extras[item.id] = item.n end
 	for _, item in ipairs(T.BankItems(choice, ns.Catalog.MAUARI_CACHE)) do
@@ -210,16 +218,13 @@ function TransferUI.Lines(kind, choice)
 			local d = { id = r.id, bags = r.bags, want = r.want, here = kind == "bank" and S.Bank(r.id) or S.Mail(r.id),
 				take = kind == "bank" and T.HereBank(r, choice.forKey) or T.HereMail(r, choice.forKey), extra = extras[r.id] }
 			if kind == "mail" and d.take > 0 then d.total, d.over = T.MailTotal(r.id, d.take) end
-			out[#out + 1] = d
+			if LineAction(kind, d) then out[#out + 1] = d
+			elseif d.take > 0 then left.cod = left.cod + 1
+			elseif d.bags < d.want then left.away = left.away + 1
+			elseif d.want > 0 then left.complete = left.complete + 1 end
 		end
 	end
-	return out
-end
-
--- What a click on a line does: "take", "extra" or nil.
-local function LineAction(kind, d)
-	if d.take > 0 and not (kind == "mail" and d.total == 0) then return "take" end
-	if d.extra and (kind == "bank" or ns.Catalog.Tradable(d.id) ~= false) then return "extra" end
+	return out, left
 end
 
 local function TakeHere(kind, choice, id)
@@ -235,22 +240,29 @@ local function LineTooltip(row)
 	local T, lines = ns.Transfer, {}
 	local function Add(text, color) lines[#lines + 1] = { text, color[1], color[2], color[3] } end
 	Add(L["In bags: %d (keep %d)"]:format(d.bags, d.want), GREY)
+	Add((kind == "bank" and L["In the bank: %d"] or L["In the mail: %d"]):format(d.here), GREY)
 	if d.cache then Add(L["%s must be in the bags to use the Jujus."]:format(ns.Catalog.Name(d.id)), WHITE) end
 	local action = LineAction(kind, d)
 	if action == "take" then
-		local missing = select(2, (kind == "bank" and T.PlanBank or T.PlanMail)(choice, d.id))
+		local list, missing = (kind == "bank" and T.PlanBank or T.PlanMail)(choice, d.id)
+		if kind == "mail" then
+			local counts = {}
+			for _, att in ipairs(list) do counts[#counts + 1] = att.n end
+			Add(L["Attachments taken: %s"]:format(table.concat(counts, " + ")), WHITE)
+		end
 		if (d.over or 0) > 0 then Add(L["+%d extra: the attachments come whole."]:format(d.over), ORANGE) end
 		if missing > 0 then Add(L["Not enough bag room: %d more free slot(s) needed."]:format(missing), RED)
 		else Add((kind == "bank" and L["Click: take %d from bank"] or L["Click: take %d from mail"]):format(d.total or d.take), GREEN) end
 	elseif action == "extra" then
+		Add(L["%d past the count to keep"]:format(d.extra), ORANGE)
 		Add((kind == "bank" and L["Click: store %d in the bank"] or L["Click: add %d to a mail"]):format(d.extra), GREEN)
-	elseif d.take > 0 then Add(L["Cash on delivery: to take by hand."], ORANGE)
-	elseif d.extra then Add(L["Bound: it cannot be mailed, only stored in the bank"], ORANGE) end
+	end
 	if kind == "mail" then lines[#lines + 1] = Expiry(ns.CharKey(), d.id) end
 	W.ItemTooltip(row, d.id, lines)
 end
 
--- The buttons. Each: { text, why (greyed, the reason) or nil, tip() }.
+-- The buttons with something to do. Each: { text, click(), tip() }; nil without.
+-- One that cannot be done now (no room) says so in its tooltip, and its click.
 local function ToWhom(key)
 	if key then return Line(L["To %s, your bank alt. You check, then click Send."]:format(ns.Stock.FullName(key) or key), WHITE) end
 	Line(L["You write who it goes to, then click Send."], WHITE)
@@ -259,78 +271,75 @@ end
 
 local function TakeState(kind, choice)
 	local T = ns.Transfer
-	local text = L["Take what's missing"]
+	local text, list, missing, extras, extra = L["Take what's missing"], nil, nil, {}, 0
 	if kind == "bank" then
-		local _, missing, items = T.PlanBank(choice)
-		local why = #items == 0 and L["Nothing of what is missing is in the bank."]
-			or missing > 0 and L["Not enough bag room: %d more free slot(s) needed."]:format(missing) or nil
-		return { text = text, why = why, tip = function() Items(items) end }
+		local _
+		_, missing, list = T.PlanBank(choice)
+	else
+		list, missing, extras, extra = T.PlanMail(choice)
 	end
-	local list, missing, extras, extra = T.PlanMail(choice)
-	local why = #list == 0 and (#T.MailItems(choice) > 0 and L["Cash on delivery: to take by hand."] or L["Nothing of what is missing is in the mail."])
-		or missing > 0 and L["Not enough bag room: %d more free slot(s) needed."]:format(missing) or nil
-	return { text = extra > 0 and text .. " (+" .. extra .. ")" or text, why = why, tip = function()
+	if #list == 0 then return nil end
+	return { text = extra > 0 and text .. " (+" .. extra .. ")" or text, click = function() TakeHere(Kind(), choice) end, tip = function()
 		Items(list)
 		for _, item in ipairs(extras) do Line(L["+%d extra"]:format(item.n) .. ": " .. ns.Catalog.Name(item.id), ORANGE) end
+		if missing > 0 then Line(L["Not enough bag room: %d more free slot(s) needed."]:format(missing), RED) end
 	end }
 end
 
 local function PutState(kind, choice, all)
 	local T = ns.Transfer
-	local items = T.Leaving(choice, all)
-	local why = choice.forKey and L["The counts are %s's: nothing here is too many."]:format(CharName(choice.forKey))
-		or #items == 0 and (all and L["None of its consumables in your bags."] or L["Nothing past the counts to keep."]) or nil
+	local click = function() PutHere(Kind(), choice, all) end
 	if kind == "bank" then
-		local moves, missing = T.PlanStore(choice, all)
-		if not why and #moves == 0 then why = L["The bank is full: %d more free slot(s) needed."]:format(missing) end
-		return { text = all and L["Store all"] or L["Store extra"], why = why, tip = function()
-			Items(select(3, T.PlanStore(choice, all)))
-			if missing > 0 then Line(L["Not everything fits in the bank: %d more free slot(s) needed."]:format(missing), ORANGE) end
+		local moves, missing, items = T.PlanStore(choice, all)
+		if #items == 0 then return nil end
+		return { text = all and L["Store all"] or L["Store extra"], click = click, tip = function()
+			Items(items)
+			if #moves == 0 then Line(L["The bank is full: %d more free slot(s) needed."]:format(missing), RED)
+			elseif missing > 0 then Line(L["Not everything fits in the bank: %d more free slot(s) needed."]:format(missing), ORANGE) end
 		end }
 	end
 	local plan, key = ns.MailPrep.Plan(choice, all)
-	if not why and #plan == 0 then why = L["Bound: it cannot be mailed, only stored in the bank"] end
-	return { text = all and L["Fill mail: all"] or L["Fill mail: extra"], why = why, tip = function()
+	if #plan == 0 then return nil end
+	return { text = all and L["Fill mail: all"] or L["Fill mail: extra"], click = click, tip = function()
 		Items(plan)
 		ToWhom(key)
 		if ns.MailPrep.More(plan) then Line(L["More than one mail: the next one is filled once this one is sent."], GREY) end
 	end }
 end
 
--- For another character: what it needs, in a mail to it.
+-- For another character at the mailbox: what it needs, in a mail to it.
 local function ForState(choice)
 	local plan, _, inMail = ns.MailPrep.Plan(choice)
-	local name = CharName(choice.forKey)
-	local why = #plan == 0 and (inMail > 0 and L["%d in your mailbox: take them first."]:format(inMail)
-		or L["nothing in the bags to send to %s."]:format(name)) or nil
-	return { text = L["Fill mail to %s"]:format(name), why = why, tip = function()
+	if #plan == 0 then return nil end
+	return { text = L["Fill mail to %s"]:format(CharName(choice.forKey)), click = function() PutHere(Kind(), choice, false) end, tip = function()
 		Line(L["Its name, a subject, and what your bags hold of what it needs. You check, then click Send."], WHITE)
 		Items(plan)
 		if inMail > 0 then Line(L["%d in your mailbox: take them first."]:format(inMail), ORANGE) end
 	end }
 end
 
-local function SetState(b, state, click)
-	b.state, b.click = state, click
+local function SetState(b, state)
+	b.state = state
+	b:SetShown(state ~= nil)
+	if not state then return end
 	b:SetText(state.text)
-	b:SetEnabled(state.why == nil)
+	b:SetWidth(1) -- never narrower than its text: its least width
+	b.least = math.ceil(tonumber(b:GetWidth()) or 80)
 	if b.hover then b.Tip() end -- what is left, as it moves
 end
 
 local function CreateAction(f)
-	local b = W.Button(f, "", 60, 20)
+	local b = W.Button(f, "", 60, BUTTON_H)
 	if b.SetNormalFontObject then b:SetNormalFontObject("GameFontNormalSmall") end
 	if b.SetHighlightFontObject then b:SetHighlightFontObject("GameFontHighlightSmall") end
-	if b.SetDisabledFontObject then b:SetDisabledFontObject("GameFontDisableSmall") end
-	if b.SetMotionScriptsWhileDisabled then b:SetMotionScriptsWhileDisabled(true) end
 	function b.Tip()
 		if not b.state then return end
 		W.TooltipAbove(b)
 		GameTooltip:SetText(b.state.text)
-		if b.state.why then Line(b.state.why, ORANGE) else b.state.tip() end
+		b.state.tip()
 		GameTooltip:Show()
 	end
-	b:SetScript("OnClick", function() if b.state and not b.state.why then b.click() end end)
+	b:SetScript("OnClick", function() if b.state then b.state.click() end end)
 	b:SetScript("OnEnter", function() b.hover = true; b.Tip() end)
 	b:SetScript("OnLeave", function() b.hover = nil; GameTooltip:Hide() end)
 	b:SetScript("OnHide", function() if b.hover then b.hover = nil; GameTooltip:Hide() end end)
@@ -345,21 +354,16 @@ local function CreateLine(f, i)
 	row.icon:SetSize(14, 14)
 	row.icon:SetPoint("LEFT", 0, 0)
 	row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-	row.cols = {}
-	local right = 0
-	for j = #COLS, 1, -1 do
-		local t = W.Text(row, "GameFontHighlightSmall")
-		t:SetJustifyH("RIGHT")
-		t:SetWidth(COLS[j].w)
-		t:SetPoint("RIGHT", row, "RIGHT", -right, 0)
-		right = right + COLS[j].w
-		row.cols[COLS[j].key] = t
-	end
+	-- on the right: "15/20", then what moves: "+5" to take, "-3" to put away
+	row.move = W.Text(row, "GameFontHighlightSmall")
+	row.move:SetJustifyH("RIGHT")
+	row.move:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+	row.count = W.Text(row, "GameFontDisableSmall")
+	row.count:SetJustifyH("RIGHT")
 	row.name = W.Text(row, "GameFontHighlightSmall")
 	row.name:SetJustifyH("LEFT")
 	if row.name.SetWordWrap then row.name:SetWordWrap(false) end
-	row.name:SetPoint("LEFT", row.icon, "RIGHT", 4, 0)
-	row.name:SetPoint("RIGHT", row, "RIGHT", -right, 0)
+	row.name:SetPoint("LEFT", row, "LEFT", ICON_W, 0)
 	row:SetScript("OnClick", function(self)
 		local kind, d = Kind(), self.data
 		if not (d and kind and visit) or ns.InCombat() then return end
@@ -426,7 +430,7 @@ function TransferUI.KeepPlace()
 end
 
 local function Create()
-	local f = W.SideWindow("PreparedTransfer", WIDTH, PAD, CogMenu, function() TransferUI.KeepPlace() end)
+	local f = W.SideWindow("PreparedTransfer", MIN_WIDTH, PAD, CogMenu, function() TransferUI.KeepPlace() end)
 	TransferUI.frame = f
 	f.overWindow = true -- W.SyncOver
 	f.rows = {}
@@ -436,22 +440,36 @@ local function Create()
 		f:Hide()
 	end)
 	f.preset = W.DropButton(f, 120, PresetMenu)
-	f.preset:SetPoint("TOPLEFT", PAD, -PAD - 30)
+	f.preset:SetPoint("TOPLEFT", PAD, -PAD - 20)
 	f.preset:SetPoint("RIGHT", f, "RIGHT", -PAD, 0)
-	f.heads = {}
-	local right = PAD
-	for j = #COLS, 1, -1 do
-		local t = W.Text(f, "GameFontDisableSmall")
-		t:SetJustifyH("RIGHT")
-		t:SetWidth(COLS[j].w)
-		t:SetPoint("TOPRIGHT", f, "TOPRIGHT", -right, -PAD - 58)
-		right = right + COLS[j].w
-		f.heads[COLS[j].key] = t
-	end
-	f.heads.bags:SetText(L["bags"])
-	f.heads.extra:SetText(L["extra"])
-	f.more = W.Text(f, "GameFontDisableSmall")
-	f.more:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -PAD - 58)
+	f.sub:Hide()
+	-- the title: what is not listed, in its tooltip; a drag moves the window too
+	local hit = CreateFrame("Frame", nil, f)
+	f.titleHit = hit
+	hit:SetPoint("TOPLEFT", f.titleIcon, "TOPLEFT", -2, 2)
+	hit:SetPoint("BOTTOMRIGHT", f.name, "BOTTOMRIGHT", 0, -2)
+	hit:EnableMouse(true)
+	hit:RegisterForDrag("LeftButton")
+	hit:SetScript("OnDragStart", function() f:GetScript("OnDragStart")(f) end)
+	hit:SetScript("OnDragStop", function() f:GetScript("OnDragStop")(f) end)
+	hit:SetScript("OnEnter", function(self)
+		local left = visit and visit.left
+		if not left then return end
+		local parts = {}
+		if left.complete > 0 then parts[#parts + 1] = L["%d complete"]:format(left.complete) end
+		if left.away > 0 then parts[#parts + 1] = L["%d not here"]:format(left.away) end
+		if left.cod > 0 then parts[#parts + 1] = L["%d cash on delivery"]:format(left.cod) end
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText(f.name:GetText())
+		if #parts > 0 then GameTooltip:AddLine(L["Not listed: %s"]:format(table.concat(parts, ", ")), 1, 1, 1, true) end
+		GameTooltip:Show()
+	end)
+	hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	f.empty = W.Text(f, "GameFontDisableSmall", L["Nothing to do here"])
+	f.empty:SetPoint("TOPLEFT", PAD, -PAD - 50)
+	-- as wide as the longest name and counts
+	f.measure = { name = W.Text(f, "GameFontHighlightSmall"), count = W.Text(f, "GameFontDisableSmall"), move = W.Text(f, "GameFontHighlightSmall") }
+	for _, t in pairs(f.measure) do t:Hide() end
 	f.take, f.extra, f.all = CreateAction(f), CreateAction(f), CreateAction(f)
 	if f.EnableMouseWheel then f:EnableMouseWheel(true) end
 	f:SetScript("OnMouseWheel", function(_, delta)
@@ -490,15 +508,13 @@ local function Place(f, kind)
 	f:SetFrameStrata(host and host:GetFrameStrata() or "HIGH")
 	f:ClearAllPoints()
 	local pos = (ns.settings.transferPos or {})[kind]
-	local tracker, width = ns.TrackerUI.frame, WIDTH
+	local tracker = ns.TrackerUI.frame
 	f.underTracker = false
 	if pos then
 		f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos[1], pos[2])
 	elseif kind == "mail" and tracker and ns.TrackerUI.docked and tracker:IsVisible() then
 		f:SetPoint("TOPLEFT", tracker, "BOTTOMLEFT", 0, -4)
 		f.underTracker = true
-		local tw, ts, fs = tonumber(tracker:GetWidth()), tonumber(tracker:GetEffectiveScale()) or 1, tonumber(f:GetEffectiveScale()) or 1
-		if tw then width = math.max(MIN_WIDTH, tw * ts / fs) end
 	elseif host then
 		-- past the tabs of the game's bank
 		local tabs = 0
@@ -514,9 +530,7 @@ local function Place(f, kind)
 	else
 		f:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
 	end
-	f:SetWidth(width)
 	W.SyncOver(f, host)
-	return width
 end
 
 -- The window when it is under the tracker (it leaves it room), else nil.
@@ -525,18 +539,34 @@ function TransferUI.Docked()
 	return f and f:IsShown() and f.underTracker and f or nil
 end
 
-local function DrawLine(row, kind, d)
+local function CountText(d) return d.want > 0 and d.bags .. "/" .. d.want or tostring(d.bags) end
+local function MoveText(kind, d)
+	if LineAction(kind, d) == "take" then return W.Color(GREEN_HEX, "+" .. (d.total or d.take)) end
+	return W.Color(ORANGE_HEX, "-" .. d.extra)
+end
+
+local function DrawLine(row, kind, d, moveW, countW)
 	row.data = d
 	row.icon:SetTexture(ns.Catalog.Icon(d.id))
-	local action = LineAction(kind, d)
-	local name = ns.Catalog.Name(d.id)
-	row.name:SetText(action and name or W.Color(GREY_HEX, name))
-	local count = d.want > 0 and d.bags .. "/" .. d.want or tostring(d.bags)
-	row.cols.bags:SetText(W.Color(d.bags < d.want and (d.take > 0 and ORANGE_HEX or RED_HEX) or GREEN_HEX, count))
-	row.cols.here:SetText(d.here > 0 and tostring(d.here) or W.Color(GREY_HEX, "-"))
-	local extra = d.extra or ((d.over or 0) > 0 and d.over) or nil
-	row.cols.extra:SetText(extra and W.Color(ORANGE_HEX, "+" .. extra) or "")
+	row.name:SetText(ns.Catalog.Name(d.id))
+	row.count:SetText(CountText(d))
+	row.count:SetPoint("RIGHT", row, "RIGHT", -moveW - GAP, 0)
+	row.name:SetPoint("RIGHT", row, "RIGHT", -moveW - countW - 2 * GAP, 0)
+	row.move:SetText(MoveText(kind, d))
 	if row.hover then LineTooltip(row) end
+end
+
+-- The widths of the columns, over every line (the same as it scrolls).
+local function Measure(f, kind)
+	local w = { name = 0, count = 0, move = 0 }
+	for _, d in ipairs(visit.lines) do
+		for key, text in pairs({ name = ns.Catalog.Name(d.id), count = CountText(d), move = MoveText(kind, d) }) do
+			f.measure[key]:SetText(text)
+			w[key] = math.max(w[key], W.TextWidth(f.measure[key]))
+		end
+	end
+	visit.widths = w
+	return #visit.lines > 0 and ICON_W + w.name + w.count + w.move + 2 * GAP or 0
 end
 
 -- The lines in sight, from visit.offset; returns the y under them.
@@ -545,15 +575,14 @@ local function DrawLines(f, kind)
 	local most = f.underTracker and MAX_UNDER or MAX_ROWS
 	local shown = math.min(#lines, most)
 	visit.offset = math.max(0, math.min(visit.offset or 0, #lines - shown))
-	f.more:SetText(#lines > most and L["%d-%d of %d"]:format(visit.offset + 1, visit.offset + shown, #lines) or "")
-	local top = -PAD - 72
+	local top = -PAD - 48
 	local y = top
 	for i = 1, shown do
 		local row = f.rows[i] or CreateLine(f, i)
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y)
 		row:SetPoint("RIGHT", f, "RIGHT", -PAD, 0)
-		DrawLine(row, kind, lines[visit.offset + i])
+		DrawLine(row, kind, lines[visit.offset + i], visit.widths.move, visit.widths.count)
 		row:Show()
 		y = y - ROW_H
 	end
@@ -580,35 +609,51 @@ end
 
 local function DrawWindow(f, kind)
 	local choice = visit.choice
-	local width = Place(f, kind)
+	Place(f, kind)
 	ns.TrackerUI.PaintLike(f)
 	f.titleIcon:SetTexture(ns.ICON)
 	f.name:SetText(kind == "bank" and L["Bank"] or L["Mail"])
-	f.sub:SetText(ns.DISPLAY_NAME)
-	f.heads.here:SetText(kind == "bank" and L["bank"] or L["mail"])
 	f.preset:SetText(ChoiceName(choice))
-	visit.lines = TransferUI.Lines(kind, choice)
+	visit.lines, visit.left = TransferUI.Lines(kind, choice)
+	SetState(f.take, TakeState(kind, choice))
+	if choice.forKey then
+		-- its counts are its own: nothing here is too many, but for a mail to it
+		SetState(f.extra, kind == "mail" and ForState(choice) or nil)
+		SetState(f.all, nil)
+	else
+		SetState(f.extra, PutState(kind, choice, false))
+		SetState(f.all, PutState(kind, choice, true))
+	end
+	local function Least(b) return b:IsShown() and b.least or 0 end
+	local pair = f.extra:IsShown() and f.all:IsShown()
+	local need = math.max(Measure(f, kind), Least(f.take), Least(f.extra) + Least(f.all) + (pair and 6 or 0),
+		W.TextWidth(f.preset.label) + 32, W.TextWidth(f.empty))
+	local width = math.max(MIN_WIDTH, math.min(MAX_WIDTH, need + 2 * PAD))
+	f:SetWidth(width)
 	local y = DrawLines(f, kind)
-	y = y - 6
+	if #visit.lines > 0 then y = y - 6 end
 	local room = width - 2 * PAD
 	local function Put(b, x, w)
 		b:SetWidth(w)
 		b:ClearAllPoints()
 		b:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + x, y)
 	end
-	Put(f.take, 0, room)
-	SetState(f.take, TakeState(kind, choice), function() TakeHere(Kind(), choice) end)
-	y = y - 24
-	-- for another character at the mailbox: the mail to it, alone
-	local owed = kind == "mail" and choice.forKey ~= nil
-	local half = math.floor((room - 6) / 2)
-	Put(f.extra, 0, owed and room or half)
-	Put(f.all, half + 6, half)
-	f.all:SetShown(not owed)
-	SetState(f.extra, owed and ForState(choice) or PutState(kind, choice, false), function() PutHere(Kind(), choice, false) end)
-	if not owed then SetState(f.all, PutState(kind, choice, true), function() PutHere(Kind(), choice, true) end) end
-	y = y - 20
-	f:SetHeight(-y + PAD)
+	if f.take:IsShown() then
+		Put(f.take, 0, room)
+		y = y - BUTTON_H - 4
+	end
+	if pair then
+		-- what is over shared between the two
+		local more = math.floor((room - 6 - f.extra.least - f.all.least) / 2)
+		Put(f.extra, 0, f.extra.least + more)
+		Put(f.all, f.extra.least + more + 6, room - f.extra.least - more - 6)
+	elseif f.extra:IsShown() then Put(f.extra, 0, room)
+	elseif f.all:IsShown() then Put(f.all, 0, room) end
+	if f.extra:IsShown() or f.all:IsShown() then y = y - BUTTON_H - 4 end
+	local nothing = #visit.lines == 0 and not (f.take:IsShown() or f.extra:IsShown() or f.all:IsShown())
+	f.empty:SetShown(nothing)
+	if nothing then y = y - 20 end
+	f:SetHeight(-y + PAD - 4)
 	if f.underTracker and f.drawnHeight ~= f:GetHeight() then
 		f.drawnHeight = f:GetHeight()
 		ns.TrackerUI.RequestRefresh()

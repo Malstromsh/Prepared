@@ -81,8 +81,9 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
 - **Bank / Mail window**: a window of its own beside the bank's or the mailbox's (under the tracker when preparing at
   the mailbox), draggable, its place kept for each. On top, the preset: the one prepared, else the active one, else the
   first with something to do here; another can be chosen, which neither prepares nor activates it. A line for each of
-  its consumables: in the bags against the count to keep, what the bank or the mail has, what is too many. A click on a
-  line takes what is missing of it, or puts its surplus away.
+  its consumables with something to do here: the count in the bags against the one to keep, then what moves, "+5" to take
+  or "-3" to put away; its tooltip has the rest (what the bank or the mail holds, the attachments). A click on it does it.
+  What is complete or not here is not listed: the title's tooltip counts them. The window is as wide and tall as it needs.
   - "Take what's missing": to the exact count at the bank, the last stack split (and the Cache of Mau'ari when the preset
     has Jujus). In the mail the attachments come whole: the exact count when some make it, else the smallest surplus,
     told in the button ("+17"), its tooltip lists them. Cash on delivery is never taken. Without the bag room nothing
@@ -94,7 +95,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
     filled once the player has sent the last. Preparing for another character: "Fill mail to <name>", what it needs.
     The addon never sends a mail.
 
-  A button with nothing to do is greyed, its tooltip says why. It opens by itself when the preset prepared or active has
+  Only the buttons with something to do show, none: "Nothing to do here". It opens by itself when the preset prepared or active has
   something to take here or a surplus (without either, when a preset has anything in the bags or to take here); closed by
   its cross, it stays so until the next visit. `/prep bank` (or mail) and the minimap button's menu open it too. Hidden in
   combat, closed with the bank or the mailbox.

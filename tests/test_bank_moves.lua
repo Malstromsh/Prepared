@@ -63,7 +63,7 @@ function RUN()
 	eq(Have(), "0/0", "all stored")
 	eq(S[-1][1][2], 5, "the stack there completed first")
 	eq(S[0][2][1], 99, "what is not in the list stays")
-	check(not all:IsEnabled() and U.frame:IsShown() and #WOW.chat == 0, "nothing left: greyed, the window stays")
+	check(not all:IsShown() and not extra:IsShown() and U.frame.take:IsShown() and #WOW.chat == 0, "nothing left in the bags: only to take back")
 
 	-- the surplus: 20 kept of 35, whatever the stacks
 	WOW.items[MONGOOSE].stack = 20
@@ -89,7 +89,9 @@ function RUN()
 	check(WOW.popup and WOW.popup.text:find("2 more free slot", 1, true) and WOW.popup.yes == "Continue" and WOW.moves == 0, "asked first")
 	WOW.popup.data.onAccept(); WOW.Advance(10)
 	eq(Have(), "5/2", "what fits")
-	check(not all:IsEnabled() and Tip(all):find("The bank is full: 2 more", 1, true), "full: greyed, why")
+	check(Tip(all):find("The bank is full: 2 more", 1, true), "full: its tooltip")
+	WOW.popup = nil; all:Click()
+	check(not WOW.popup and chatContains("The bank is full: 2 more"), "its click says it too")
 	-- one free slot: the soulbound ones first, told by the item or by its stack
 	local known = ns.Catalog.Tradable
 	for _, how in ipairs({ "item", "stack" }) do

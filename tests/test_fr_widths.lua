@@ -66,24 +66,28 @@ function RUN()
 	ns.ConfigUI.HighlightRows()
 	eq(line.name.points.RIGHT[4], -120 - light:GetWidth() - 4 - hand:GetWidth() - 6, "the name stops before both")
 
-	-- the Bank / Mail window, at its narrowest: each button as wide as its place,
-	-- the titles of its columns inside them
+	-- the Bank / Mail window: as wide as its longest name and counts ask, its buttons
+	-- and its empty text inside it
 	local U = ns.TransferUI
 	p.name = "Raid"; ns.Presets.Force(p.id)
 	p.items[1].want = 1
-	local alone = 300 - 20 -- its least width, without its margins
 	for _, event in ipairs({ "BANKFRAME_OPENED", "MAIL_SHOW" }) do
 		WOW.bankOpen = event == "BANKFRAME_OPENED"
 		WOW.Fire(event); WOW.Advance(1); U.Open(); WOW.Advance(0.1)
 		local w = U.frame
 		check(w:IsShown(), event)
-		check(Width(w.take) + 5 * CHAR + 20 <= alone, w.take.text .. " (+17)")
+		local room = w:GetWidth() - 20
+		local row = w.rows[1]
+		check(row:IsShown() and 18 + Width(row.name) + 8 + Width(row.count) + 8 + Width(row.move) <= room, "a line: " .. row.name.text)
+		local used = -6
 		for _, b in ipairs({ w.extra, w.all }) do
-			check(Width(b) + 20 <= math.floor((alone - 6) / 2), b.text .. ": half the width")
+			check(b:IsShown() and Width(b) + 20 <= b:GetWidth(), b.text .. ": its text inside")
+			used = used + 6 + b:GetWidth()
 		end
-		for key, width in pairs({ bags = 52, here = 58, extra = 50 }) do
-			check(Width(w.heads[key]) <= width, w.heads[key].text .. ": its column")
-		end
+		check(used <= room, w.extra.text .. " + " .. w.all.text .. ": " .. used .. " of " .. room)
+		check(w:GetWidth() < 340, "narrower than before: " .. w:GetWidth())
+		eq(w.empty.text, "Rien à faire ici", "the empty text")
+		check(Width(w.empty) <= room, "inside it")
 		WOW.bankOpen = false; WOW.Fire("BANKFRAME_CLOSED"); WOW.Fire("MAIL_CLOSED"); WOW.Advance(0.1)
 	end
 end
