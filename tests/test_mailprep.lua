@@ -101,7 +101,7 @@ function RUN()
 	ns.TrackerUI.Refresh()
 	check(t.point[2] == OpenMailFrame, "beside the mail being read")
 	OpenMailFrame:Hide()
-	ns.TrackerUI.Refresh()
+	WOW.Advance(0.1)
 	check(t.point[2] == MailFrame, "back beside the mailbox")
 
 	-- Forever: no realm, a first name and a surname; a first name alone is
@@ -143,9 +143,11 @@ function RUN()
 	for _ in pairs(WOW.sendMail) do m = m + 1 end
 	eq(m, n, "the mail already holds items: left as it is")
 
-	-- the mailbox's window hidden: back to its place at once, before the event
+	-- the mailbox's window hidden: back to its place at once, before the
+	-- event (an addon may hide that window: test_windows.lua)
 	MailFrame:Hide()
-	if MailFrame.scripts.OnHide then MailFrame.scripts.OnHide(MailFrame) end
-	check(not b:IsShown() and t.point[2] ~= MailFrame, "its place again at once, no button")
+	WOW.Advance(0.1)
+	check(t.point[2] ~= MailFrame, "its place again at once")
 	WOW.Fire("MAIL_CLOSED")
+	check(not b:IsShown(), "closed: no button")
 end

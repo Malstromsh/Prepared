@@ -188,7 +188,7 @@ function MailPrep.Fill()
 	local function Next()
 		i = i + 1
 		local step = steps[i]
-		if not step or not (MailFrame and MailFrame:IsShown()) then
+		if not step or not Stock.mailOpen then
 			return -- what still waits in the mailbox: the button's tooltip
 		end
 		if step.whole then

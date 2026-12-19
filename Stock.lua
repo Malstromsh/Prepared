@@ -112,7 +112,7 @@ end
 -- key "Name-Realm".
 -- What the mail being written holds (attached, not sent yet): still here.
 function Stock.Attached(id)
-	if not (GetSendMailItem and MailFrame and MailFrame:IsShown()) then return 0 end
+	if not (GetSendMailItem and Stock.mailOpen) then return 0 end
 	local ids, n = {}, 0
 	for _, i in ipairs(ns.Catalog.Equivalents(id)) do ids[i] = true end
 	for i = 1, (ATTACHMENTS_MAX_SEND or 12) do
@@ -308,7 +308,7 @@ function Stock.Check()
 		out.ok[#out.ok + 1] = L["bank: open it to check it too"]
 	end
 	-- the mailbox, open
-	if MailFrame and MailFrame:IsShown() then
+	if Stock.mailOpen then
 		local live = Stock.ReadMail() or {}
 		if Compare(L["mail kept"], ns.char.mail or {}, live, out, Union(ns.char.mail or {}, live)) then
 			out.ok[#out.ok + 1] = L["mailbox read right"]
@@ -557,7 +557,9 @@ function Stock.OnLogin()
 	ns.Presets.Listen(Stock.ForgetTracked)
 	C_Timer.After(3, Stock.ScanBags)
 	local scanMail = ns.Debounce(0.3, Stock.ScanMail, "mailbox read")
-	ns.On("MAIL_SHOW", scanMail)
+	-- open by the game's events, not by its window: an addon may hide it
+	ns.On("MAIL_SHOW", function() Stock.mailOpen = true; scanMail() end)
+	ns.On("MAIL_CLOSED", function() Stock.mailOpen = false end)
 	ns.On("MAIL_INBOX_UPDATE", scanMail)
 	ns.On("MAIL_SEND_SUCCESS", Stock.OnMailSent)
 	ns.On("MAIL_FAILED", function() sending = nil end)

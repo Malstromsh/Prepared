@@ -1,0 +1,54 @@
+-- The windows of the bank and of the mail, the game's or another addon's:
+-- the one in sight (TransferUI.Window), open by the game's events.
+function RUN()
+	MailFrame = CreateFrame("Frame", "MailFrame"); MailFrame:Hide()
+	BankFrame = CreateFrame("Frame", "BankFrame"); BankFrame:Hide()
+	login()
+	local ns = ShConsums
+	local P, t = ns.Presets, ShConsumsTracker
+	local Window = ns.TransferUI.Window
+	ns.settings.placement = "float"; ns.TrackerUI.Place()
+	ns.db.chars["Mule-Bite"] = { faction = ns.char.faction, realm = "Bite", name = "Mule", class = "DRUID", classID = 11, bags = {}, bank = {}, mail = {} }
+	local p = P.New("Raid")
+	P.AddItem(p, 13452).want = 5
+	WOW.state.bags[13452] = 5
+	P.SetPreparing(p.id, "Mule-Bite"); WOW.Advance(1)
+
+	-- shown but the mailbox closed: none
+	MailFrame:Show()
+	eq(Window("mail"), nil, "no event: not open")
+	WOW.Fire("MAIL_SHOW"); WOW.Advance(1)
+	check(Window("mail") == MailFrame and t.point[2] == MailFrame, "the game's mailbox")
+	-- Kerzo: the game's one shown at alpha 0, its own over it
+	WOW.Fire("MAIL_CLOSED"); MailFrame:SetAlpha(0)
+	local kerzo = CreateFrame("Frame", "KPE_BandejaEntrada")
+	WOW.Fire("MAIL_SHOW"); WOW.Advance(1)
+	check(Window("mail") == kerzo and t.point[2] == kerzo, "Kerzo's window: the tracker beside it")
+	check(t.mailBtn:IsShown(), "Fill mail with it")
+	-- opened later, closed, opened again: followed
+	kerzo:Hide(); WOW.Advance(0.1)
+	check(Window("mail") == nil and t.point[2] ~= kerzo and t.point[2] ~= MailFrame, "none in sight: its own place, not an invisible window")
+	check(t.mailBtn:IsShown(), "an unknown window: Fill mail still there")
+	kerzo:Show(); WOW.Advance(0.1)
+	check(t.point[2] == kerzo, "back beside it")
+	WOW.Fire("MAIL_CLOSED"); WOW.Advance(0.1)
+	check(not t.mailBtn:IsShown() and t.point[2] ~= kerzo, "closed")
+
+	-- the bank
+	BankFrame:Show()
+	eq(Window("bank"), nil, "the bank not open")
+	WOW.bankOpen = true; WOW.Fire("BANKFRAME_OPENED"); WOW.Advance(1)
+	check(Window("bank") == BankFrame, "the game's bank")
+	for _, name in ipairs({ "EUI_BankFrame", "BagnonBank1", "ElvUI_BankContainerFrame", "Baganator_CategoryViewBankViewFrameblizzard" }) do
+		local f = CreateFrame("Frame", name)
+		if name:find("Baganator") then
+			UISpecialFrames[#UISpecialFrames + 1] = "Baganator_SingleViewBankViewFrameblizzard" -- never created
+			UISpecialFrames[#UISpecialFrames + 1] = name
+		end
+		check(Window("bank") == f, name)
+		f:Hide()
+	end
+	check(Window("bank") == BankFrame, "theirs hidden: the game's")
+	WOW.bankOpen = false; WOW.Fire("BANKFRAME_CLOSED")
+	eq(Window("bank"), nil, "closed")
+end

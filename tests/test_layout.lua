@@ -185,11 +185,11 @@ function RUN()
 	local plan = ns.MailPrep.Plan
 	ns.MailPrep.Plan = function() return { { id = MONGOOSE, n = 1 } }, 0, p end
 	P.SetPreparing(p.id, "Mule-Bite")
-	T.mailOpen = true
+	ns.Stock.mailOpen = true
 	T.Refresh()
 	Bottom(t.mailBtn, "the mail")
 	check(not t.listBtn:IsShown(), "one button")
-	T.mailOpen, ns.MailPrep.Plan = false, plan
+	ns.Stock.mailOpen, ns.MailPrep.Plan = false, plan
 	P.SetPreparing(nil)
 
 	-- the version: the window's title bar, the tracker title's tooltip

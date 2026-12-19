@@ -597,11 +597,9 @@ function TrackerUI.Dock()
 		if AuctionHouseFrame and AuctionHouseFrame:IsShown() then return AuctionHouseFrame end
 		if AuctionFrame and AuctionFrame:IsShown() then return AuctionFrame end
 	end
-	if TrackerUI.mailOpen and MailFrame and MailFrame:IsShown() then
-		-- a mail being read opens on the mailbox's right: beside it then
-		if OpenMailFrame and OpenMailFrame:IsShown() then return OpenMailFrame end
-		return MailFrame
-	end
+	-- the mailbox in sight: the game's or another addon's (a mail being read
+	-- or written: beside that one)
+	return ns.TransferUI.Window("mail")
 end
 TrackerUI.AuctionDock = TrackerUI.Dock
 
@@ -1661,7 +1659,7 @@ function TrackerUI.DrawPreparing(f, p, look)
 	-- the footer's button: the mail to the other character at the mailbox,
 	-- else the Auctionator list
 	TrackerUI.footerButton = nil
-	if TrackerUI.mailOpen and forKey then
+	if ns.Stock.mailOpen and forKey then
 		local plan, inMail = ns.MailPrep.Plan()
 		if plan and (#plan > 0 or inMail > 0) then
 			TrackerUI.footerButton = "mail"
@@ -1806,26 +1804,9 @@ function TrackerUI.OnLogin()
 		TrackerUI.auctionOpen = false
 		TrackerUI.Refresh()
 	end)
-	ns.On("MAIL_SHOW", function()
-		TrackerUI.mailOpen = true
-		C_Timer.After(0, TrackerUI.Refresh)
-	end)
-	ns.On("MAIL_CLOSED", function()
-		TrackerUI.mailOpen = false
-		TrackerUI.Refresh()
-	end)
-	-- the mailbox's window hidden: back at once (the event can come late)
-	if MailFrame and MailFrame.HookScript then
-		MailFrame:HookScript("OnHide", function()
-			TrackerUI.mailOpen = false
-			TrackerUI.Refresh()
-		end)
-	end
-	-- a mail opened or closed: beside the right window
-	if OpenMailFrame and OpenMailFrame.HookScript then
-		OpenMailFrame:HookScript("OnShow", function() TrackerUI.Refresh() end)
-		OpenMailFrame:HookScript("OnHide", function() TrackerUI.Refresh() end)
-	end
+	-- (its window shown or hidden later, a mail opened: TransferUI.Window)
+	ns.On("MAIL_SHOW", function() C_Timer.After(0, TrackerUI.Refresh) end)
+	ns.On("MAIL_CLOSED", function() TrackerUI.Refresh() end)
 	if CharacterFrame and CharacterFrame.HookScript then
 		CharacterFrame:HookScript("OnShow", function()
 			-- the tabs have their final place once the sheet is laid out
