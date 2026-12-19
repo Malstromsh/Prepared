@@ -100,6 +100,37 @@ function RUN()
 	S[0][1] = { 99, 1 }
 	check(Lines(TITANS):find("1 more free slot", 1, true), "the line too")
 
+	-- the next one as soon as the mailbox confirms the last, before the bags show it
+	Inbox({ { MONGOOSE, 5 }, { MONGOOSE, 5 }, { MONGOOSE, 5 }, { MONGOOSE, 5 }, { MONGOOSE, 5 }, { TITANS, 2 } })
+	WOW.bagLag = 1
+	local take, times = TakeInboxItem, {}
+	TakeInboxItem = function(...) times[#times + 1] = WOW.now; return take(...) end
+	T.TakeFromMail(Choice()); WOW.Advance(10)
+	eq(#times, 5, "five taken")
+	check(times[5] - times[1] < 4 * 0.15 + 0.1, "at the mailbox's pace: " .. times[5] - times[1])
+	eq(WOW.Have(MONGOOSE) .. "/" .. WOW.Have(TITANS), "20/2", "the exact count all the same")
+	check(not T.Busy() and #WOW.chat == 0, "over")
+	-- the bags nearly full: those on their way have their slot kept
+	times = {}
+	Inbox({ { MONGOOSE, 10 } }, { { MONGOOSE, 10 } }, { { TITANS, 2 } })
+	for s = 1, 4 do S[0][s] = { 99, 1 } end
+	for s = 1, 2 do S[1][s] = { 99, 1 } end
+	WOW.bagFull = nil
+	T.TakeFromMail(Choice()); WOW.Advance(20)
+	eq(WOW.Have(MONGOOSE) .. "/" .. WOW.Have(TITANS), "20/2", "all in")
+	check(not WOW.bagFull and #WOW.chat == 0, "none without a slot")
+	-- the mailbox says taken, the bags never get it: told
+	WOW.bagLag = 60
+	Inbox({ { TITANS, 2 } }); Take()
+	check(chatContains("did not arrive") and not T.Busy(), "never in the bags: said")
+	WOW.Advance(60); WOW.bagLag = nil
+	-- the game still at work on the last one: waited for
+	times = {}
+	C_Mail = { IsCommandPending = function() return #times > 0 and WOW.now - times[#times] < 0.5 end }
+	Inbox({ { MONGOOSE, 10 }, { MONGOOSE, 10 } }); Take()
+	check(#times == 2 and times[2] - times[1] >= 0.5, "not before the game is done")
+	C_Mail, TakeInboxItem = nil, take
+
 	-- one that does not arrive; then taken by another addon
 	Inbox({ { TITANS, 2 } })
 	WOW.lost = true; Take(); WOW.lost = nil

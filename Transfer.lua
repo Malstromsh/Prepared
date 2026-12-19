@@ -304,21 +304,43 @@ local function Finish(text, ...)
 end
 
 -- Starts a transfer: Wait(test, after, id, limit, text) goes on with after()
--- once test() is true, or ends it saying text about the item.
+-- once test(seconds waited) is true, or ends it saying text about the item.
+-- Tested every LAND_POLL, and as soon as the bags or the mailbox change (Wake).
 local function Start(open)
 	local me = {}
 	running = me
-	local function Wait(test, after, id, limit, text, waited)
-		waited = waited or 0
-		if running ~= me then return end
-		if ns.InCombat() or not open() then return Finish() end
-		if test() then return after() end
-		if waited >= limit then return Finish(text, ns.Catalog.Name(id)) end
-		C_Timer.After(LAND_POLL, function()
-			ns.SafeCall("transfer", Wait, test, after, id, limit, text, waited + LAND_POLL)
-		end)
+	return function(test, after, id, limit, text)
+		local from = GetTime()
+		local function Check()
+			if running ~= me or me.check ~= Check then return end
+			if ns.InCombat() or not open() then return Finish() end
+			local waited = GetTime() - from
+			if test(waited) then
+				me.check = nil
+				return after()
+			end
+			if waited >= limit then return Finish(text, ns.Catalog.Name(id)) end
+		end
+		local function Poll()
+			Check()
+			if running == me and me.check == Check then
+				C_Timer.After(LAND_POLL, function() ns.SafeCall("transfer", Poll) end)
+			end
+		end
+		me.check = Check
+		Poll()
 	end
-	return Wait
+end
+
+-- The next frame, once for a burst of events: the game has then updated it all.
+local waking = false
+local function Wake()
+	if waking or not (running and running.check) then return end
+	waking = true
+	C_Timer.After(0, function()
+		waking = false
+		if running and running.check then ns.SafeCall("transfer", running.check) end
+	end)
 end
 
 local STUCK = L["%s did not move: try again."]
@@ -538,42 +560,87 @@ function Transfer.PlanMail(choice, id)
 	return list, missing, extras, extra
 end
 
-local ARRIVE_WAIT = 5
+local ARRIVE_WAIT, CONFIRM_WAIT = 5, 1
 local function MailOpen() return Stock.mailOpen end
+
+-- How many of an item the mailbox still holds.
+local function InMail(id)
+	local n = 0
+	for _, att in ipairs(Attachments(id)) do n = n + att.n end
+	return n
+end
+-- The game refuses a take before the last one is answered.
+local function MailPending()
+	return C_Mail and C_Mail.IsCommandPending and C_Mail.IsCommandPending() == true
+end
 
 -- From the player's click. The mailbox is read again for each attachment: a
 -- mail emptied goes and the others move up, another addon may take some. The
--- goal is a count in the bags, wherever they came from.
+-- goal is a count in the bags, wherever they came from. The next one is taken
+-- once the mailbox no longer holds the last: the bags show it a little later,
+-- it is counted until then (g.taken).
 function Transfer.TakeFromMail(choice, id)
 	if not Ready() then return end
 	local list, missing = Transfer.PlanMail(choice, id)
 	if missing > 0 then return ns.Print(L["Not enough bag room: %d more free slot(s) needed."], missing) end
 	if #list == 0 then return end
 	local goals = Transfer.MailItems(choice, id)
-	for _, g in ipairs(goals) do g.goal = Stock.Bags(g.id) + g.n end
+	for _, g in ipairs(goals) do
+		g.from, g.taken = Stock.Bags(g.id), 0
+		g.goal = g.from + g.n
+	end
 	local Wait, Begin
+	local flying = 0 -- attachments taken, maybe not in the bags yet: a free slot each
+	local function Late(g) return Stock.Bags(g.id) < g.from + g.taken end
+	local LOST = L["%s did not arrive from the mail: try again."]
+	-- after(): once all that was taken is in the bags
+	local function Arrived(after)
+		for _, g in ipairs(goals) do
+			if Late(g) then
+				return Wait(function() return not Late(g) end, function() Arrived(after) end, g.id, ARRIVE_WAIT, LOST)
+			end
+		end
+		flying = 0
+		after()
+	end
 	local function Next()
 		for _, g in ipairs(goals) do
-			local had = Stock.Bags(g.id)
+			local had = math.max(Stock.Bags(g.id), g.from + g.taken)
 			local att = g.goal > had and Pick(Attachments(g.id), g.goal - had)[1]
 			if att then
-				if #Room(Bags()).free == 0 then
+				local free = #Room(Bags()).free
+				if free <= flying and flying > 0 then return Arrived(Next) end
+				if free == 0 then
 					-- the stacks just taken, regrouped, may free one
 					if #RestackMoves(goals) == 0 then return Finish(L["Not enough bag room: %d more free slot(s) needed."], 1) end
 					running = nil
 					return Restack(goals, MailOpen, Begin)
 				end
+				local before = InMail(g.id)
+				flying = flying + 1
 				TakeInboxItem(att.i, att.a)
-				return Wait(function() return Stock.Bags(g.id) > had end, Next, g.id, ARRIVE_WAIT, L["%s did not arrive from the mail: try again."])
+				return Wait(function(waited)
+					local left = InMail(g.id)
+					if left < before and not MailPending() then
+						g.taken = g.taken + before - left
+						return true
+					end
+					-- the mailbox not told: the bags alone, as they show it
+					return waited >= CONFIRM_WAIT and Stock.Bags(g.id) > had
+				end, Next, g.id, ARRIVE_WAIT, LOST)
 			end
 		end
-		Finish()
-		Restack(goals, MailOpen)
+		Arrived(function()
+			Finish()
+			Restack(goals, MailOpen)
+		end)
 	end
 	function Begin()
 		Wait = Start(MailOpen)
 		Next()
 	end
+	-- a slot for each to land in: regrouped at the end only
+	if #Room(Bags()).free >= #list then return Begin() end
 	Restack(goals, MailOpen, Begin)
 end
 
@@ -734,6 +801,12 @@ function Transfer.OnLogin()
 		hooksecurefunc("SendMail", function(recipient) sentTo = recipient end)
 	end
 	ns.On("MAIL_SEND_SUCCESS", OnSent)
+	ns.On("MAIL_SUCCESS", Wake)
+	ns.On("MAIL_INBOX_UPDATE", function()
+		inbox.at = nil -- read again, even in this frame
+		Wake()
+	end)
+	ns.On("BAG_UPDATE_DELAYED", Wake)
 	ns.On("MAIL_SHOW", function() batch, sentTo = nil, nil end) -- none from the last time
 end
 ns.RegisterModule(Transfer)

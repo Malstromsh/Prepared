@@ -380,6 +380,7 @@ function GetCursorPosition() return WOW.cursorX or 0, WOW.cursorY or 0 end
 -- (call it in SETUP). sizes = { [container] = slots }; WOW.slots[container][slot]
 -- = { itemID, count, locked =, bound = }. A move lands after WOW.lag seconds, its
 -- slots locked until then (WOW.lost: it never does). WOW.moves counts them.
+-- WOW.bagLag: an attachment taken is in the bags that long after it left the mail.
 function WOW.UseBags(sizes)
 	WOW.slots, WOW.families, WOW.lag, WOW.moves, WOW.sent = {}, {}, 0.15, 0, {}
 	for bag in pairs(sizes) do WOW.slots[bag] = {} end
@@ -481,7 +482,14 @@ function WOW.UseBags(sizes)
 			local bag, slot
 			for b = 4, 0, -1 do for i = sizes[b] or 0, 1, -1 do if not Slot(b, i) then bag, slot = b, i end end end
 			if not bag then return end
-			WOW.slots[bag][slot] = { it[1], it[2] }
+			local function Land() WOW.slots[bag][slot] = { it[1], it[2] }; Changed() end
+			if WOW.bagLag then
+				C_Timer.After(WOW.bagLag, function()
+					bag = nil
+					for b = 4, 0, -1 do for i = sizes[b] or 0, 1, -1 do if not Slot(b, i) then bag, slot = b, i end end end
+					if bag then Land() else WOW.bagFull = true end
+				end)
+			else Land() end
 			m[a] = nil
 			local empty = true
 			for k in pairs(m) do if type(k) == "number" then empty = false end end

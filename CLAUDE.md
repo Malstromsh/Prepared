@@ -13,8 +13,8 @@ are the live client's. Deleting a file here deletes it in game too.
 
 - Tests (offline, Lua 5.1 through lupa, mocked WoW API): `python tests/run.py`
   (one file: `python tests/run.py bags`). All 40+ files must PASS.
-- Strict globals: `python tools/strict.py`. 75 names after
-  0.6.0-beta.10, nearly all WoW APIs absent from the mock, plus Auctionator, EllesmereUI,
+- Strict globals: `python tools/strict.py`. 76 names after
+  0.6.0-beta.11, nearly all WoW APIs absent from the mock, plus Auctionator, EllesmereUI,
   Syndicator, ShConsumsDB. A NEW name after a change is a bug (typo, a local
   used before its definition).
 - Generated data, never edit by hand: `Data.lua` (`tools/gen_data.py` from
