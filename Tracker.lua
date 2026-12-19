@@ -465,8 +465,10 @@ function Tracker.Unfit(e, entries)
 	return c ~= nil and ns.Catalog.WEAPON_KINDS[c.k] == true and Tracker.Row(e, nil, entries).state == "unfit"
 end
 
+local HAND_DUE = { missing = true, low = true, other = true }
 -- row.mark = true on the weapon enchants' lines when there are some for both
--- hands: each line then says its hand.
+-- hands: each line then says its hand. row.short = true when the bags hold
+-- fewer of it than the hands it is due on.
 function Tracker.Rows(p)
 	local now, rows, entries, hands = Now(), {}, Tracker.Entries(p), {}
 	local light = ns.Presets.LightMode(p)
@@ -478,8 +480,15 @@ function Tracker.Rows(p)
 		if row.c and ns.Catalog.WEAPON_KINDS[row.c.k] and e.slot ~= "auto" then hands[e.slot or "mh"] = true end
 	end
 	if hands.mh and hands.oh then
+		local due = {}
 		for _, row in ipairs(rows) do
-			if row.c and ns.Catalog.WEAPON_KINDS[row.c.k] and row.entry.slot ~= "auto" then row.mark = true end
+			if row.c and ns.Catalog.WEAPON_KINDS[row.c.k] and row.entry.slot ~= "auto" then
+				row.mark = true
+				if HAND_DUE[row.state] then due[row.id] = (due[row.id] or 0) + 1 end
+			end
+		end
+		for _, row in ipairs(rows) do
+			if row.mark and HAND_DUE[row.state] and row.bags < due[row.id] then row.short = true end
 		end
 	end
 	return rows

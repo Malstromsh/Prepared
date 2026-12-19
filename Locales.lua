@@ -538,6 +538,7 @@ ns.AddLocale("frFR", {
 	["Does not go on the weapons in hand"] = "Ne va pas sur les armes équipées",
 	["No melee weapon in hand"] = "Pas d'arme de mêlée en main",
 	["%s (auto)"] = "%s (auto)",
+	["Not enough for both hands"] = "Pas assez pour les deux mains",
 	["MH"] = "MD",
 	["OH"] = "MG",
 	["No weapon in the off hand"] = "Pas d'arme en main gauche",

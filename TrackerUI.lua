@@ -147,6 +147,7 @@ local function CreateRow(parent, i)
 			lines[#lines + 1] = { d.entry.auto and L["%s (auto)"]:format(hand) or hand, 0.7, 0.7, 0.7 }
 		end
 		lines[#lines + 1] = { string.format(L["In bags: %d (keep %d), in bank: %d"], d.bags, d.entry.want or 0, ns.Stock.Bank(d.id)), 0.7, 0.7, 0.7 }
+		if d.short and d.bags > 0 then lines[#lines + 1] = { L["Not enough for both hands"], 1, 0.25, 0.25 } end
 		W.ItemTooltip(self, d.via or d.id, lines, TrackerUI.PastTracker(self))
 	end)
 	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -955,7 +956,7 @@ local function RowRight(d, now, hideCounts)
 		local want = d.entry.want or 0
 		return W.Color(d.bags < want and RED or GREY, want > 0 and (d.bags .. "/" .. want) or ("x" .. d.bags))
 	end
-	if d.state == "missing" then return W.Color(d.bags > 0 and GREY or RED, "x" .. d.bags) end
+	if d.state == "missing" then return W.Color(d.bags > 0 and not d.short and GREY or RED, "x" .. d.bags) end
 	if d.state == "other" then return W.Color(ORANGE, L["other"]) end
 	if d.state == "unfit" then return W.Color(GREY, d.unfit == "empty" and L["no weapon"] or L["not this weapon"]) end
 	local left = ns.Tracker.FormatLeft(d.expires, now)

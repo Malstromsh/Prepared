@@ -202,6 +202,24 @@ function RUN()
 		GameTooltip.AddLine = add
 		return table.concat(tip, "|")
 	end
+	-- the count in red when it does not do the hands due
+	local function Counts(bags)
+		WOW.state.bags[SHARP] = bags
+		WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
+		local out, text = {}, Tip()
+		for _, r in ipairs(ns.TrackerUI.rows) do
+			if r:IsShown() and r.data then out[#out + 1] = r.right.text:find("ff4040") and "red" or r.right.text:find("x%d") and "grey" or "time" end
+		end
+		return table.concat(out, " "), text:find("Not enough for both hands") ~= nil
+	end
+	Preset({ SHARP, "auto" })
+	local colors, said = Counts(1)
+	check(colors == "red red" and said, "one for two hands: " .. colors)
+	colors, said = Counts(2)
+	check(colors == "grey grey" and not said, "two: " .. colors)
+	On(E_SHARP)
+	colors, said = Counts(1)
+	check(colors == "time grey" and not said, "one hand left to do, one stone: " .. colors)
 	Wear(MACE, SHIELD)
 	Preset({ SHARP, "auto" })
 	eq(Lines(), SHARP .. "/auto/unfit", "a mace and a shield: one greyed line")
