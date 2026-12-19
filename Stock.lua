@@ -770,7 +770,7 @@ end
 -- The tracker's footer button (TrackerUI): what it fills.
 function MailPrep.Tooltip(owner)
 	local plan, inMail, p = MailPrep.Plan()
-	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+	ns.Widgets.TooltipAbove(owner)
 	GameTooltip:SetText(L["Fill mail"])
 	GameTooltip:AddLine(L["To the character you prepare %s for: its name, a subject, and what your bags hold of what it needs. You check, then click Send."]:format(p and p.name or ""), 1, 1, 1, true)
 	for _, item in ipairs(plan or {}) do

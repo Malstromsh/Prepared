@@ -758,7 +758,7 @@ local function Create()
 	f.searchReagents:SetScript("OnClick", function() CraftUI.SearchReagents() end)
 	for _, b in ipairs({ f.searchItem, f.searchReagents }) do
 		b:SetScript("OnEnter", function(self)
-			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			W.TooltipAbove(self)
 			if self == f.searchItem then
 				GameTooltip:SetText(#CraftUI.SameBuffList(f.id) > 0 and L["With the foods giving the same buff."]
 					or L["Search it at the auction house"], 1, 1, 1, 1, true)

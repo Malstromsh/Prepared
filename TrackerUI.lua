@@ -343,7 +343,7 @@ function TrackerUI.Create()
 	f.prepBtn:SetScript("OnEnter", function(self)
 		local action, p = TrackerUI.footerAction, ns.Presets.Active()
 		if not action then return end
-		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		W.TooltipAbove(self)
 		if action == "stop" then
 			GameTooltip:SetText(L["Click: stop preparing"])
 		else
@@ -359,7 +359,7 @@ function TrackerUI.Create()
 		if p and ns.Auction.Available() then ns.Auction.ShoppingList(p, ns.Presets.PreparingFor()) end
 	end)
 	f.listBtn:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		W.TooltipAbove(self)
 		GameTooltip:SetText(L["Auctionator shopping list"])
 		GameTooltip:AddLine(L["What is left to buy, with the counts: Auctionator's Shopping tab. One list, removed when you stop preparing."], 1, 1, 1, true)
 		GameTooltip:Show()
