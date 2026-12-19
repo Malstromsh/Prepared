@@ -1,6 +1,7 @@
 -- What a preset costs: a full buff, a death (the flask and the weapon stay),
 -- an hour (each buff as often as it runs out).
 local TITANS, MONGOOSE, STEW, SCROLL, STONE = 13510, 13452, 250068, 10310, 12404
+local SUPREME = 13512
 
 function SETUP()
 	for _, id in ipairs({ TITANS, MONGOOSE, STEW, SCROLL, STONE }) do WOW.state.bags[id] = 5 end
@@ -77,4 +78,50 @@ function RUN()
 	eq(blCost.lines[1].price, 3 * 100 + 2 * 200 + 300, "3 jowls, 2 lungs, a pincer")
 	eq(blCost.lines[1].source, "handin", "from its parts")
 	eq(blCost.lines[1].length, 3600, "an hour")
+
+	-- light mode: those marked Light alone, as the rebuff button
+	WOW.state.auras = {}; WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	local P = ns.Presets
+	local TEAL = "|cff" .. P.LIGHT_COLOR
+	ns.db.vendorPrices = { [TITANS] = 100000, [SUPREME] = 70000, [MONGOOSE] = 10000, [STEW] = 5000 }
+	p = P.New("Light")
+	for _, id in ipairs({ TITANS, SUPREME, MONGOOSE, STEW }) do P.AddItem(p, id) end
+	p.items[2].light, p.items[3].light = true, true
+	P.Force(p.id); P.Changed(); WOW.Advance(1)
+	local function Costs(of)
+		local c = ns.Auction.PresetCost(of or p)
+		return c.buff .. " " .. c.death .. " " .. c.hour
+	end
+	local function Title() ns.ConfigUI.CostTooltip(WOW.Stub); return GameTooltip.text end
+	ns.ConfigUI.Show(); ns.ConfigUI.selected = p.id; ns.ConfigUI.Refresh()
+	local f = ShConsumsConfig
+	local normal, normalText = Costs(), f.cost.text.text
+	eq(normal, "115000 15000 80000", "normal: the first flask, the elixir, the food")
+	check(not normalText:find(TEAL, 1, true) and not Title():find(TEAL, 1, true), "normal: no teal")
+	ns.settings.placement = "float"; ns.TrackerUI.Place(); ns.TrackerUI.Refresh()
+	if not ns.OrderUI.Shown() then ns.OrderUI.Toggle() end
+	WOW.Advance(1)
+	local broker = LibStub("LibDataBroker-1.1").objects.ShConsums
+	for _, way in ipairs({
+		{ "the tracker", function() ns.TrackerUI.frame.lightBtn:Click() end },
+		{ "the order preview", function() ns.OrderUI.drawer.lightBtn:Click() end },
+		{ "the minimap menu", function() broker.OnClick(nil, "RightButton"); WOW.MenuClick("Light mode") end },
+		{ "the key", function() P.ToggleLight() end },
+	}) do
+		way[2](); WOW.Advance(1)
+		eq(Costs(), "80000 10000 45000", way[1] .. ": the flask and the elixir marked Light")
+		local _, teal = f.cost.text.text:gsub(TEAL, "")
+		check(f.cost.text.text ~= normalText and teal == 3, way[1] .. ": the open footer at once, its three amounts in teal")
+		check(Title():find(TEAL, 1, true), way[1] .. ": the tooltip's title too")
+		way[2](); WOW.Advance(1)
+		check(Costs() == normal and f.cost.text.text == normalText, way[1] .. ": back to normal")
+	end
+	-- the preset edited, not the active one
+	local other = P.New("Other", p)
+	P.ToggleLight(p); WOW.Advance(1)
+	eq(Costs(other), normal, "another preset: its own mode")
+	ns.ConfigUI.selected = other.id; ns.ConfigUI.Refresh()
+	check(not f.cost.text.text:find(TEAL, 1, true), "edited: no teal")
+	P.ToggleLight(other); P.ToggleLight(p); WOW.Advance(1)
+	check(f.cost.text.text:find(TEAL, 1, true), "its mode on, the active one's off: teal")
 end

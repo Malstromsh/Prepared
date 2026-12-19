@@ -44,8 +44,7 @@ end
 local function Shopping()
 	local out = {}
 	for _, r in ipairs(P.Shopping(p)) do out[#out + 1] = r.id .. ":" .. r.want end
-	local cost = ns.Auction.PresetCost(p)
-	return table.concat(out, " ") .. " / " .. cost.buff .. " " .. cost.death .. " " .. cost.hour
+	return table.concat(out, " ")
 end
 
 function RUN()
@@ -154,7 +153,7 @@ function RUN()
 	ns.Look().onlyDue = false; T.Refresh()
 	local click = CreateFrame("Button")
 	check(Tooltip(button):find("Light mode"), "the button's tooltip names the mode")
-	eq(Shopping(), shopping, "the shopping and the costs count them all")
+	eq(Shopping(), shopping, "the shopping counts them all")
 	P.SetPreparing(p.id); WOW.Advance(1)
 	check(not f.lightBtn:IsShown(), "preparing: no switch")
 	eq(#T.PrepRows(p), 4, "every consumable listed")

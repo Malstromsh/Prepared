@@ -490,7 +490,8 @@ end
 -------------------------------------------------------------------------------
 -- Light mode: a preset with consumables marked Light (e.light) can be
 -- switched to them alone, for the trash or the first tries. It limits the
--- rebuff button only: the shopping and the costs count every consumable.
+-- rebuff button and the costs: the shopping and the bag room count every
+-- consumable.
 -- Kept for each preset, by character (char.lightMode = { [preset id] = true }).
 -------------------------------------------------------------------------------
 Presets.LIGHT_COLOR, Presets.LIGHT_RGB = "4dd9c7", { 0.3, 0.85, 0.78 }

@@ -2639,13 +2639,18 @@ function ConfigUI.SelectPage(i)
 end
 
 -- What the preset costs, at a glance: "Buff 12 30   Death 8 15   Hour 6 2"
--- (to the silver; the consumables without a price in its tooltip).
+-- (to the silver; the consumables without a price in its tooltip). In light
+-- mode, what it counts alone, the amounts in the mode's color.
 function ConfigUI.CostText(p)
 	local cost = ns.Auction.PresetCost(p)
 	if #cost.lines == 0 then
 		return W.Color(GREY, #cost.unknown > 0 and L["prices unknown"] or L["nothing to buy"])
 	end
-	local function m(copper) return ns.Auction.ShortMoney(copper, FOOTER_ICON) end
+	local light = ns.Presets.LightMode(p)
+	local function m(copper)
+		local text = ns.Auction.ShortMoney(copper, FOOTER_ICON)
+		return light and W.Color(ns.Presets.LIGHT_COLOR, text) or text
+	end
 	-- named parts, wide apart: "Buff 33 79   Death 3 49   Hour 20 6"
 	local function part(label, copper) return W.Color(GOLD, label) .. " " .. m(copper) end
 	return table.concat({ part(L["Buff"], cost.buff), part(L["Death"], cost.death), part(L["Hour"], cost.hour) }, "     ")
@@ -2695,7 +2700,8 @@ function ConfigUI.CostTooltip(owner)
 	if not p then return end
 	local cost = ns.Auction.PresetCost(p)
 	W.TooltipAbove(owner)
-	GameTooltip:SetText(L["What this preset costs"])
+	local title = L["What this preset costs"]
+	GameTooltip:SetText(ns.Presets.LightMode(p) and W.Color(ns.Presets.LIGHT_COLOR, title) or title)
 	local m = ns.Auction.Money
 	if #cost.lines > 0 then
 		GameTooltip:AddLine(" ")

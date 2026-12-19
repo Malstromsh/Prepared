@@ -74,4 +74,12 @@ function RUN()
 	eq(Cost().buff, 8000, "two flasks: the first")
 	p.items[1].off = true
 	eq(Cost().buff, 5000, "the first off: the other one")
+
+	-- light mode: a stone on Auto marked Light, still on both hands
+	Wear(SWORD, SWORD)
+	Preset({ SHARP, "auto" }, { TITANS })
+	p.items[1].light = true
+	eq(Cost().buff, 5200, "normal mode: both")
+	ns.Presets.ToggleLight(p)
+	eq(Cost().buff, 200, "light mode: its two stones")
 end

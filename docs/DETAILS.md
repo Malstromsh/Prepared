@@ -113,8 +113,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   tab or Key Bindings > AddOns, or `/prep light`) where the rebuff button
   uses only those, for the trash or the first tries. A "Light" label in the header says it is on, the others
   are one line at the bottom, "N not in light mode", its tooltip lists them. Kept per character for each preset;
-  back to normal when nothing is marked anymore; never switched in combat. The shopping and the costs count every
-  consumable, but only the first of those that do not stack in the costs. "Use manually" (the amber "Manual" pill on a line): the rebuff button skips it,
+  back to normal when nothing is marked anymore; never switched in combat. The shopping and the bag room count every
+  consumable; the costs count those marked Light only (their amounts in teal), and the first of those that do not stack. "Use manually" (the amber "Manual" pill on a line): the rebuff button skips it,
   it stays tracked, with a hand on its line, whose click uses it; a meal so
   marked still goes before the chili. Flasks and Blasted Lands buffs are added Manual (a click on
   the pill removes it, for good). The button's tooltip lists what it will use, in order, with the total at

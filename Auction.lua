@@ -321,11 +321,12 @@ end
 
 -- What a full rebuff uses, for the costs: the entries whose buff is bought, a
 -- stone or an oil once for each hand it goes on (the weapons in hand now), and
--- of those that do not stack (two flasks) the first of the preset only.
+-- of those that do not stack (two flasks) the first of the preset only. In
+-- light mode, those marked Light alone, as the rebuff button.
 local function CostEntries(p)
-	local out, entries = {}, ns.Tracker.Entries(p)
+	local out, entries, light = {}, ns.Tracker.Entries(p), ns.Presets.LightMode(p)
 	for _, e in ipairs(entries) do
-		local c = ns.Catalog.Get(e.id)
+		local c = (e.light or not light) and ns.Catalog.Get(e.id)
 		local used = c and COST_KINDS[c.k] ~= nil and not ns.Tracker.Unfit(e, entries)
 		for _, o in ipairs(used and out or {}) do
 			if ns.Presets.Clash(e, o) then used = false break end
