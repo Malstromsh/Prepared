@@ -763,8 +763,7 @@ function TrackerUI.SyncStrata()
 end
 
 -- How far the bank's tabs stick out of its window's right edge, on the screen:
--- what starts about there and goes a little past it. 0 without any (another
--- addon's window).
+-- what starts about there and goes a little past it. 0 without any.
 local TAB_START, TAB_MOST = 12, 120
 local function BankTabsWidth(window)
 	local scale = tonumber(window:GetEffectiveScale()) or 1
@@ -788,11 +787,11 @@ local function BankTabsWidth(window)
 	return math.floor(most + 0.5)
 end
 
--- Beside the bank at its default place: past the tabs, which may come a little
+-- Beside the game's bank (not another addon's) at its default place: past the tabs, which may come a little
 -- after the window (Redraw places it again then).
 local function DockShift()
 	local window = TrackerUI.InWindow()
-	if not window or TrackerUI.DockKind(window) ~= "bank" or (ns.settings.dockOffsets or {}).bank then return 0 end
+	if not window or window ~= rawget(_G, "BankFrame") or (ns.settings.dockOffsets or {}).bank then return 0 end
 	local ok, width = pcall(BankTabsWidth, window)
 	return ok and width or 0
 end
