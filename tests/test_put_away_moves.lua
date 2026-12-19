@@ -174,6 +174,17 @@ function RUN()
 	Reset(); S[0] = { { TITANS, 2 } }; Away()
 	check(Where(TITANS):find("cannot be mailed", 1, true) and not B:IsShown(), "bound: nothing to fill")
 	ns.Catalog.Tradable = tradable
+	-- its full name: in the setting and the tooltip, the first name on the line
+	ns.db.chars["Mule-Bite"].fullName = "Mule Hurlenfer"
+	Reset(); S[0] = { { MONGOOSE, 5 } }; Away(); ns.ConfigUI.RefreshSettings()
+	eq(ns.ConfigUI.options.bankAlt.text, "Mule Hurlenfer", "the setting")
+	ns.ConfigUI.options.bankAlt:Click()
+	check(WOW.MenuEntry("Mule Hurlenfer"), "its menu")
+	check(Tip(B):find("To Mule Hurlenfer", 1, true) and Where(MONGOOSE):find("Mule mail", 1, true), "the tooltip, the line")
+	B:Click(); WOW.Advance(3)
+	eq(SendMailNameEditBox:GetText(), "Mule Hurlenfer", "the mail")
+	WOW.Send("Mule Hurlenfer"); WOW.Advance(3)
+	ns.db.chars["Mule-Bite"].fullName = nil
 	-- Forever, its full name not known yet: the items all the same, no name
 	local realm = GetRealmName
 	GetRealmName = function() return "" end

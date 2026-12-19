@@ -1221,10 +1221,11 @@ function ConfigUI.OthersPresets()
 	return out
 end
 
--- the name in its class colour
-function ConfigUI.CharName(o)
+-- the name in its class colour; full: with the surname (Forever)
+function ConfigUI.CharName(o, full)
 	local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[o.char.class or ""]
-	return color and color.colorStr and ("|c" .. color.colorStr .. o.name .. "|r") or o.name
+	local name = full and ns.Stock.FullName(o.key) or o.name
+	return color and color.colorStr and ("|c" .. color.colorStr .. name .. "|r") or name
 end
 
 -- "ready", "2 to fetch" (bank, mail, here, alts), "3 to get"
@@ -3392,7 +3393,7 @@ function ConfigUI.CreateSettingsPage(f)
 			end)
 		end
 		Choice(L["By hand"], nil)
-		for _, c in ipairs(ns.Stock.OtherChars()) do Choice(ConfigUI.CharName(c), c.key) end
+		for _, c in ipairs(ns.Stock.OtherChars()) do Choice(ConfigUI.CharName(c, true), c.key) end
 	end)
 	s:Row(L["Bank alt"], o.bankAlt)
 	s:Sep(L["Consumables offered"])
@@ -3615,7 +3616,7 @@ function ConfigUI.RefreshSettings()
 	o.showAll:SetChecked(ns.char.showAll)
 	o.minimap:SetChecked(not (ns.settings.minimap and ns.settings.minimap.hide))
 	local alt = ns.Stock.BankAlt()
-	o.bankAlt:SetText(alt and (ns.db.chars[alt].name or alt) or L["By hand"])
+	o.bankAlt:SetText(alt and (ns.Stock.FullName(alt) or alt) or L["By hand"])
 	o.lower:SetChecked(ns.char.allLevels)
 	o.lower:SetEnabled(not ns.char.showAll) -- "Show all" includes the lower ranks
 	-- tracker

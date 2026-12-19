@@ -132,7 +132,7 @@ function TransferUI.RowLines(d)
 		if missing > 0 then Add(L["Not everything fits in the bank: %d more free slot(s) needed."]:format(missing), { 1, 0.6, 0.2 }) end
 	elseif from == "fill" then
 		local alt = ns.Stock.BankAlt()
-		Add(alt and L["Click: fill a mail to %s with %d"]:format(ns.db.chars[alt].name or alt, d.extra) or L["Click: add %d to a mail"]:format(d.extra), GREEN)
+		Add(alt and L["Click: fill a mail to %s with %d"]:format(ns.Stock.FullName(alt) or alt, d.extra) or L["Click: add %d to a mail"]:format(d.extra), GREEN)
 	elseif from then
 		local n, missing, _ = d.bank, nil, nil
 		if from == "bank" then _, missing = ns.Transfer.PlanBank(d.id)
@@ -217,7 +217,7 @@ local function FillAction(short, text)
 			if not items then return end
 			Line(text, { 1, 1, 1 })
 			Items(items)
-			if key then Line(L["To %s, your bank alt. You check, then click Send."]:format(ns.db.chars[key].name or key), { 1, 1, 1 })
+			if key then Line(L["To %s, your bank alt. You check, then click Send."]:format(ns.Stock.FullName(key) or key), { 1, 1, 1 })
 			else
 				Line(L["You write who it goes to, then click Send."], { 1, 1, 1 })
 				Line(L["Always the same character: Settings, General section, Bank alt."], { 0.7, 0.7, 0.7 })
@@ -254,15 +254,17 @@ TransferUI.AWAY_TEXT = L["The tracker lists what your bags still hold of this pr
 -- Where an item being put away goes: { full text, color, short text }.
 function TransferUI.AwayTo(id)
 	local alt = ns.Stock.BankAlt()
+	-- the surname too in the tooltip, not on the line: it is narrow
 	local name = alt and (ns.db.chars[alt].name or alt)
+	local full = alt and ns.Stock.FullName(alt) or name
 	local moves = ns.Catalog.Tradable(id) ~= false
 	if ns.Stock.mailOpen then
 		if not moves then return { L["Bound: it cannot be mailed, only stored in the bank"], "farm", L["cannot be mailed"] } end
-		if name then return { L["To mail to %s"]:format(name), "mail", L["%s mail"]:format(name) } end
+		if name then return { L["To mail to %s"]:format(full), "mail", L["%s mail"]:format(name) } end
 		return { L["To mail"], "mail", L["mail"] }
 	end
 	if moves and not ns.Stock.bankOpen then
-		if name then return { L["To store in the bank, or to mail to %s"]:format(name), "bank", L["bank or %s"]:format(name) } end
+		if name then return { L["To store in the bank, or to mail to %s"]:format(full), "bank", L["bank or %s"]:format(name) } end
 		return { L["To store in the bank, or to mail"], "bank", L["bank or mail"] }
 	end
 	return { L["To store in the bank"], "bank", L["bank"] }
