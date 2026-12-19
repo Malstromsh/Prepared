@@ -281,7 +281,7 @@ function RUN()
 		local right
 		local double = GameTooltip.AddDoubleLine
 		GameTooltip.AddDoubleLine = function(_, l, r) if l:find(ns.Catalog.Name(TITANS), 1, true) then right = r end end
-		ns.ConfigUI.CostTooltip(WOW.Stub, "buff")
+		ns.ConfigUI.CostTooltip(WOW.Stub)
 		GameTooltip.AddDoubleLine = double
 		return right
 	end
