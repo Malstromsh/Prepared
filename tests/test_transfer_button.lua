@@ -37,6 +37,21 @@ function RUN()
 	check(B:IsShown() and B.text == "Take from bank" and B.parent == t.footer, "preparing: in the tracker's footer")
 	check(t.point[2] == BankFrame and ns.TrackerUI.DockKind(t.point[2]) == "bank", "the tracker beside the bank")
 	check(ns.TransferUI.button == nil, "nothing on the bank's window")
+	-- past the bank's tabs on its right, which may come later; what is inside the
+	-- window or far from it does not count; dragged: where it was put
+	eq(t.point[4], 4, "no tab: right beside it")
+	local function At(f, left, right) f.GetLeft, f.GetRight = function() return left end, function() return right end return f end
+	local panel = CreateFrame("Frame", nil, BankFrame)
+	At(BankFrame, 0, 400); At(panel, 0, 400)
+	local tab = At(CreateFrame("Button", nil, panel), 398, 452)
+	At(CreateFrame("Button", nil, panel), 300, 430); At(CreateFrame("Button", nil, panel), 420, 700)
+	ns.TrackerUI.Refresh()
+	eq(t.point[4], 56, "past the tabs")
+	tab:Hide(); ns.TrackerUI.Refresh()
+	eq(t.point[4], 4, "no longer there")
+	tab:Show(); ns.settings.dockOffsets = { bank = { 20, -5 } }; ns.TrackerUI.Place()
+	eq(t.point[4], 20, "dragged: its place kept")
+	ns.settings.dockOffsets = nil; ns.TrackerUI.Place()
 	local tip = Tip(B)
 	check(tip:find("10 .*Mongoose") and tip:find("2 .*Titans") and not tip:find("Not enough"), "what it takes: " .. tip)
 	for i = 1, 4 do S[0][i] = { 99, 1 }; S[1][i] = { 99, 1 } end

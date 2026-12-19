@@ -762,6 +762,41 @@ function TrackerUI.SyncStrata()
 	SyncConfig((dock or storage) and f:IsShown() and (high or usual) or nil)
 end
 
+-- How far the bank's tabs stick out of its window's right edge, on the screen:
+-- what starts about there and goes a little past it. 0 without any (another
+-- addon's window).
+local TAB_START, TAB_MOST = 12, 120
+local function BankTabsWidth(window)
+	local scale = tonumber(window:GetEffectiveScale()) or 1
+	local edge, most = tonumber(window:GetRight()), 0
+	if not edge then return 0 end
+	edge = edge * scale
+	local function Visit(...)
+		for i = 1, select("#", ...) do
+			local child = select(i, ...)
+			if child ~= TrackerUI.frame and not (child.IsForbidden and child:IsForbidden() == true) and child:IsShown() then
+				local s = tonumber(child:GetEffectiveScale()) or 1
+				local left, right = tonumber(child:GetLeft()), tonumber(child:GetRight())
+				if left and right and left * s >= edge - TAB_START * scale and right * s <= edge + TAB_MOST * scale then
+					most = math.max(most, right * s - edge)
+				end
+				Visit(child:GetChildren())
+			end
+		end
+	end
+	Visit(window:GetChildren())
+	return math.floor(most + 0.5)
+end
+
+-- Beside the bank at its default place: past the tabs, which may come a little
+-- after the window (Redraw places it again then).
+local function DockShift()
+	local window = TrackerUI.InWindow()
+	if not window or TrackerUI.DockKind(window) ~= "bank" or (ns.settings.dockOffsets or {}).bank then return 0 end
+	local ok, width = pcall(BankTabsWidth, window)
+	return ok and width or 0
+end
+
 function TrackerUI.Place()
 	local f = TrackerUI.frame
 	if not f then return end
@@ -774,7 +809,10 @@ function TrackerUI.Place()
 		f:SetParent(window or UIParent)
 		-- where it was dragged last beside this kind of window, else on its right
 		local off = (ns.settings.dockOffsets or {})[TrackerUI.DockKind(dock)]
-		f:SetPoint("TOPLEFT", dock, "TOPRIGHT", off and off[1] or 4, off and off[2] or 0)
+		f:SetScale(Scale()) -- the offsets are in its own units
+		TrackerUI.shift = DockShift()
+		local shift = TrackerUI.shift / (tonumber(f:GetEffectiveScale()) or 1)
+		f:SetPoint("TOPLEFT", dock, "TOPRIGHT", off and off[1] or 4 + shift, off and off[2] or 0)
 		TrackerUI.UpdateShown()
 	elseif ns.settings.placement == "sheet" and CharacterFrame then
 		f:SetParent(CharacterFrame)
@@ -1651,7 +1689,8 @@ function Redraw()
 	local f = TrackerUI.frame
 	if not f then return end
 	-- preparing started or stopped at the auction house
-	if (TrackerUI.Dock() or false) ~= (TrackerUI.docked or false) then TrackerUI.Place() end
+	if (TrackerUI.Dock() or false) ~= (TrackerUI.docked or false)
+		or (TrackerUI.docked and not f.dragging and DockShift() ~= (TrackerUI.shift or 0)) then TrackerUI.Place() end
 	TrackerUI.SyncStrata()
 	local p, how = ns.Presets.Active()
 	-- docked to a closed character sheet: nothing to draw
@@ -1992,6 +2031,10 @@ function TrackerUI.OnLogin()
 	-- (its window shown or hidden later, a mail opened: TransferUI.Window)
 	ns.On("MAIL_SHOW", function() C_Timer.After(0, TrackerUI.Refresh) end)
 	ns.On("MAIL_CLOSED", function() TrackerUI.Refresh() end)
+	-- the bank's tabs, shown a little after its window
+	ns.On("BANKFRAME_OPENED", function()
+		C_Timer.After(0.5, function() if TrackerUI.InWindow() then TrackerUI.RequestRefresh() end end)
+	end)
 	if CharacterFrame and CharacterFrame.HookScript then
 		CharacterFrame:HookScript("OnShow", function()
 			-- the tabs have their final place once the sheet is laid out
