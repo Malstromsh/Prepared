@@ -71,6 +71,7 @@ reference addons' locales and the game's GlobalStrings).
 | after a raid | Put away, putting away | Ranger, rangement |
 | take out of the bank, the mail | Take from bank, Take from mail | Prendre à la banque, Prendre au courrier |
 | put in the bank | Store | Déposer |
+| past the count to keep | extra (+15 extra), Store extra | en trop (+15 en trop), Déposer le surplus |
 | fill a mail (both modes) | Fill mail | Remplir le courrier |
 | the character that keeps the stock | bank alt | reroll banque |
 | light mode | light mode, pill "Light" | mode light, pill "Light" |
@@ -122,7 +123,7 @@ alternatives), Context (where the player is), Presets (presets, activation,
 conflicts), Stock (counts, bag room), Transfer (moves between bags, bank and mail, Fill
 mail), Auction (prices, costs), Tracker (buff
 states), RaidBuffs, Stacking, Widgets (W.* helpers), Tips (help bubbles),
-Skin (EllesmereUI), TransferUI (bank and mail windows, their button),
+Skin (EllesmereUI), TransferUI (bank and mail buttons, their windows),
 TrackerUI, Rebuff (the button, its order), RowClicks,
 ConfigUI (the /prep window, large), OrderUI (its Order drawer), CraftUI (Craft
 or buy), ImportUI,

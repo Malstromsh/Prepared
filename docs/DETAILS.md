@@ -77,9 +77,13 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   then the others, then to buy.
   At the open bank, "Take from bank" takes what is missing, to the exact count: incomplete stacks in the bags are
   filled first, the last stack is split. Without the bag room nothing moves, and the number of slots lacking is said.
-  At the open mailbox (counted before the bank there), "Take from mail" takes the attachments that make no surplus, an
-  attachment coming whole; cash on delivery is never taken. A click on a line takes that one alone, at the mailbox
-  with its surplus, told on the line ("20 mail, +15 extra"). The tooltip of a mail line tells when it expires within
+  At the open mailbox (counted before the bank there), "Take from mail" takes the attachments that make the exact
+  count or, as they come whole, the smallest surplus: told in the button ("+17 extra", its tooltip lists them) and on
+  the line ("20 mail, +15 extra"). Cash on delivery is never taken. A click on a line takes that one alone.
+  More in the bags than the count to keep: "Store extra" at the bank, "Fill mail" to the bank alt at the mailbox leave
+  only that count, or a click on the line ("+15 extra") for one; not when preparing for another character.
+  The stacks are regrouped in the bags after each take, and before storing or filling a mail (the game leaves 15 and
+  10 apart): an attachment needs a free slot to land in, counted with it. The tooltip of a mail line tells when it expires within
   3 days.
 - **Putting away** (Put away beside Prepare in the editor and the tracker, and in the minimap button's menu): the
   contrary, after a raid. The tracker lists what the bags still hold of that preset's consumables (the disabled ones
@@ -89,9 +93,10 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   The addon never sends a mail. It ends when nothing is left, with Stop putting away, or on entering an instance.
   Starting one of the two modes stops the other, and out of them there is no bank or mail button. A mail sent to, or
   returned to, another character of the account counts in its mailbox at once.
-- **Bank and mail buttons**: above the window of the bank or the mailbox when it is recognized: the game's, Baganator,
-  EllesmereUI Bags, Bagnon, ElvUI (these two not checked on Forever), Kerzo Postal Suite. Else in the tracker's
-  footer. Nothing moves in combat.
+- **Bank and mail buttons**: in the tracker's footer, on a second row when they do not fit beside Stop, shorter in a
+  narrow tracker (the whole text in the tooltip). In both modes the tracker sits beside the window of the bank or the
+  mailbox when it is recognized: the game's, Baganator, EllesmereUI Bags, Bagnon, ElvUI (these two not checked on
+  Forever), Kerzo Postal Suite. Nothing moves in combat.
 - **WoWSims setups**: "From WoWSims" adds to a preset the consumables the simulator sets up for a spec
   or build of the class, with a default count to keep per kind, to adjust. A stone or an oil set up for one hand, or the
   same one for both, is added on Auto, and so are a sharpening stone and a weightstone, one a hand (they follow the
