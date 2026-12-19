@@ -74,6 +74,17 @@ function RUN()
 	check(P.PuttingAway() == p and Where(MONGOOSE), "the rest keeps its line")
 	WOW.popup = nil; B:Click()
 	check(not WOW.popup and chatContains("The bank is full: 2 more"), "full: said, no question")
+	-- one free slot: the soulbound ones first, told by the item or by its stack
+	local known = ns.Catalog.Tradable
+	for _, how in ipairs({ "item", "stack" }) do
+		if how == "item" then ns.Catalog.Tradable = function(id) if id == TITANS then return false, "bop" end return known(id) end end
+		Reset()
+		S[0] = { { MONGOOSE, 5 }, { TITANS, 2, bound = how == "stack" } }
+		S[-1] = { { 99, 1 }, { 99, 1 }, { 99, 1 } }; S[5] = { { 99, 1 }, { 99, 1 } }
+		Away(); B:Click(); WOW.popup.data.onAccept(); WOW.Advance(5)
+		eq(WOW.Have(MONGOOSE) .. "/" .. WOW.Have(TITANS), "5/0", "the soulbound one stored, by its " .. how)
+		ns.Catalog.Tradable = known
+	end
 	WOW.Bank(false)
 
 	-- the mailbox, no bank alt: the items, the name left to the player

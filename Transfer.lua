@@ -707,10 +707,28 @@ end
 -------------------------------------------------------------------------------
 -- Putting away: to the bank, and its end.
 -------------------------------------------------------------------------------
+-- The soulbound items first, else in their order: the bank is their only place,
+-- the others can go by mail when it is too full for all.
+local function BoundFirst(items)
+	local first, rest = {}, {}
+	for _, item in ipairs(items) do
+		local bound, ids = ns.Catalog.Tradable(item.id) == false, ItemIds(item.id)
+		for _, bag in ipairs(bound and {} or Stock.BagIds()) do
+			for slot = 1, NumSlots(bag) do
+				local id, _, _, isBound = SlotInfo(bag, slot)
+				if id and ids[id] and isBound then bound = true end
+			end
+		end
+		table.insert(bound and first or rest, item)
+	end
+	for _, item in ipairs(rest) do first[#first + 1] = item end
+	return first
+end
+
 -- What a click on Store or Store extra moves to the bank (Transfer.Leaving).
 -- Returns the moves that fit, how many free slots lack for the rest, the items.
 function Transfer.PlanStore(id)
-	local items = Stock.bankOpen and Transfer.Leaving(id) or {}
+	local items = Stock.bankOpen and BoundFirst(Transfer.Leaving(id)) or {}
 	local all, missing = Moves(items, Stock.BagIds(), Stock.BankIds())
 	local moves = {}
 	for _, m in ipairs(all) do if not m.to.lost then moves[#moves + 1] = m end end
