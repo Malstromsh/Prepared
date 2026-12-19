@@ -1,5 +1,5 @@
 -- Preparing for another character, at the mailbox: the mail filled in one
--- click (MailPrep.lua); sending stays the player's.
+-- click (Transfer.lua); sending stays the player's.
 local MONGOOSE, TITANS = 13452, 13510
 
 function SETUP()
