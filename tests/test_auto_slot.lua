@@ -172,6 +172,25 @@ function RUN()
 	Preset({ SHARP, "mh" })
 	check(not Names():find("MH "), "one entry for one hand: not said")
 
+	-- a stone on a hand: its line only, the others of that hand back with it gone
+	Preset({ SHARP, "auto" }, { SOLID_SHARP, "auto" })
+	local function Count() local n = 0; for _ in (Names() .. ";"):gmatch("[^;]+;") do n = n + 1 end return n end
+	eq(Count(), 4, "none on: every choice")
+	On(E_SOLID)
+	local hands = Names()
+	eq(Count(), 3, "one on the main hand: its line, the off hand's two: " .. hands)
+	eq(select(2, hands:gsub("MH ", "")), 1, "the main hand once")
+	check(hands:find("MH " .. ns.Catalog.Name(SOLID_SHARP), 1, true), "the one on it")
+	On(E_SHARP, E_SOLID)
+	eq(Count(), 2, "both on: a line a hand")
+	p.items[1].light = true
+	ns.Presets.ToggleLight(p); WOW.Advance(1)
+	check(Names():find("OH " .. ns.Catalog.Name(SOLID_SHARP), 1, true), "light mode, covered by one out of the list: its line stays")
+	ns.Presets.ToggleLight(p)
+	WOW.state.bags[SOLID_SHARP] = nil; On(E_SHARP)
+	WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
+	eq(Count(), 3, "the covered one none left, the off hand's out of stock: " .. Names())
+
 	-- no weapon it goes on
 	local tip
 	local add = GameTooltip.AddLine

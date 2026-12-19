@@ -991,6 +991,25 @@ local function GroupOut(rows, keys)
 	return kept, #ids > 0 and { out = true, ids = ids } or nil
 end
 
+-- A weapon enchant on a hand: one line for it, its own. Those it covers (the
+-- preset's other stones for that hand) have none while it is on.
+local function HandKey(d) return d.c.k .. ":" .. (d.entry.slot or "mh") end
+local function OnePerHand(rows)
+	local covered, on = false, {}
+	for _, d in ipairs(rows) do
+		if d.c and ns.Catalog.WEAPON_KINDS[d.c.k] then
+			if d.via then covered = true
+			elseif d.state == "active" or d.state == "low" then on[HandKey(d)] = d.id end
+		end
+	end
+	if not covered then return rows end
+	local kept = {}
+	for _, d in ipairs(rows) do
+		if not (d.via and ns.Catalog.WEAPON_KINDS[d.c.k] and on[HandKey(d)] == d.via) then kept[#kept + 1] = d end
+	end
+	return kept
+end
+
 -- In light mode, the consumables not marked Light: out of the list too, in
 -- one line under it (grey lines passed for those out of stock). Returns the
 -- lines left, and that line's data or nil.
@@ -1541,6 +1560,7 @@ function Redraw()
 	TrackerUI.footerTip = shopText -- what is missing and where, in the button's tooltip
 	local lines
 	lines, f.notInMode = GroupOthers(rows, f.light == "on")
+	lines = OnePerHand(lines)
 	lines, f.outOfStock = GroupOut(lines, TrackerUI.outKeys)
 	local h = Draw(f, title, sub, lines, raid, nil, look, GetTime(), empty, icon, TrackerUI.footerAction)
 	if ns.RowClicks then ns.RowClicks.Update() end

@@ -49,7 +49,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   preset is set to always. An elixir
   of the same exclusive group (they do not stack) counts as done. Two flasks, or two enchants for the same hand, are one or the
   other too: the rebuff button uses the first of the preset that is in the bags, the others are then
-  covered. A sharpening stone needs a bladed weapon in its hand, a weightstone a blunt one (the Elemental
+  covered (for the weapons, the one on a hand has its only line). A sharpening stone needs a bladed weapon in its hand, a weightstone a blunt one (the Elemental
   Sharpening Stone any melee weapon): one that does not fit is greyed with the reason and never offered,
   as is any enchant for a hand without a melee weapon. A stone or an oil added to a preset is on Auto:
   each melee weapon in hand it goes on, a line for each hand (MH / OH) when both have one; the count to
