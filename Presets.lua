@@ -874,6 +874,17 @@ function Presets.Mode()
 	if p then return p, "away" end
 end
 
+-- This character's presets with something in the bags: { { p, n } }, n the
+-- consumables of its list there (Put away's choices).
+function Presets.WithInBags()
+	local out = {}
+	for _, p in ipairs(Presets.Mine()) do
+		local n = #Presets.InBags(p)
+		if n > 0 then out[#out + 1] = { p = p, n = n } end
+	end
+	return out
+end
+
 -- What the bags hold of a preset's list: { { id, n } }, whatever the count to
 -- keep. Nothing conjured: neither the bank nor another day is for it.
 function Presets.InBags(p)

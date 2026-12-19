@@ -307,7 +307,7 @@ local function BuildFrame(f)
 	if f.prepBtn.SetNormalFontObject then f.prepBtn:SetNormalFontObject("GameFontNormalSmall") end
 	if f.prepBtn.SetHighlightFontObject then f.prepBtn:SetHighlightFontObject("GameFontHighlightSmall") end
 	f.prepBtn:Hide()
-	-- beside it: Put away, what the bags hold of the active preset
+	-- beside it, the bank or the mailbox open and no mode on: Put away
 	f.awayBtn = W.Button(f.footer, L["Put away"], 70, 20)
 	if f.awayBtn.SetNormalFontObject then f.awayBtn:SetNormalFontObject("GameFontNormalSmall") end
 	if f.awayBtn.SetHighlightFontObject then f.awayBtn:SetHighlightFontObject("GameFontHighlightSmall") end
@@ -370,17 +370,15 @@ function TrackerUI.Create()
 		GameTooltip:Show()
 	end)
 	f.prepBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	f.awayBtn:SetScript("OnClick", function()
-		local p = ns.Presets.Active()
-		if not p then return end
-		ns.Presets.SetPuttingAway(p.id)
+	f.awayBtn:SetScript("OnClick", function(self)
 		GameTooltip:Hide()
+		W.OpenMenu(self, function(_, root) ns.ConfigUI.PutAwayMenu(root, true) end)
 	end)
 	f.awayBtn:SetScript("OnEnter", function(self)
-		local p = ns.Presets.Active()
 		W.TooltipAbove(self)
-		GameTooltip:SetText(L["Click: put away %s"]:format(p and p.name or ""))
+		GameTooltip:SetText(L["Put away"])
 		GameTooltip:AddLine(ns.TransferUI.AWAY_TEXT, 1, 1, 1, true)
+		GameTooltip:AddLine(L["Click: choose the preset"], 0.4, 0.87, 0.4)
 		GameTooltip:Show()
 	end)
 	f.awayBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -624,7 +622,9 @@ end
 -- the window closes or preparing stops.
 function TrackerUI.Dock()
 	local _, mode = ns.Presets.Mode()
-	if not mode then return nil end
+	-- no mode, but Put away to offer and the character sheet closed: beside the
+	-- window too (floating, the tracker stays at its place)
+	if not mode and not (TrackerUI.footerAway and ns.settings.placement == "sheet") then return nil end
 	if TrackerUI.auctionOpen and mode == "prepare" then
 		-- AuctionHouseFrame (newer clients) or AuctionFrame, whichever exists
 		if AuctionHouseFrame and AuctionHouseFrame:IsShown() then return AuctionHouseFrame end
@@ -852,8 +852,9 @@ function TrackerUI.UpdateShown(p)
 	if p == nil then p = ns.Presets.Mode() or ns.Presets.Active() end
 	local want = true
 	local settingsOpen = ns.ConfigUI.SettingsOpen()
-	if ns.settings.hideNoPreset and not p and not TrackerUI.raidOnly and not settingsOpen then want = false end
-	if TrackerUI.allUp and not settingsOpen then want = false end
+	local needed = settingsOpen or TrackerUI.footerAway -- or Put away would have no place
+	if ns.settings.hideNoPreset and not p and not TrackerUI.raidOnly and not needed then want = false end
+	if TrackerUI.allUp and not needed then want = false end
 	if ns.TrackerHidden() then want = false end -- hidden on this character
 	if TrackerUI.HiddenForFight() then want = false end
 	if want ~= (f:IsShown() and true or false) then
@@ -1687,6 +1688,10 @@ end
 function Redraw()
 	local f = TrackerUI.frame
 	if not f then return end
+	-- Put away in the footer: at the bank or the mailbox, no mode on, with
+	-- something of a preset in the bags. The tracker shows for it.
+	TrackerUI.footerAway = (ns.Stock.bankOpen or ns.Stock.mailOpen) and not ns.Presets.Mode() and not ns.InCombat()
+		and not TrackerUI.fighting and #ns.Presets.WithInBags() > 0 or false
 	-- preparing started or stopped at the auction house
 	if (TrackerUI.Dock() or false) ~= (TrackerUI.docked or false)
 		or (TrackerUI.docked and not f.dragging and DockShift() ~= (TrackerUI.shift or 0)) then TrackerUI.Place() end
@@ -1751,7 +1756,6 @@ function Redraw()
 	local icon = ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON
 	local empty = (not p and #raid == 0 and (#ns.Presets.Mine() == 0 and "setup" or "nopreset")) or ((#rows == 0 and #raid == 0) and "noitems") or "allup"
 	TrackerUI.footerButton = nil
-	TrackerUI.footerAway = p ~= nil and not fight and ShopShown(look) and #ns.Presets.InBags(p) > 0
 	TrackerUI.footerAction = (shopText and p) and "prepare" or (TrackerUI.footerAway and "away") or nil
 	TrackerUI.footerTip = shopText -- what is missing and where, in the button's tooltip
 	local lines

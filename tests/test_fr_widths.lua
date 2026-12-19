@@ -101,4 +101,20 @@ function RUN()
 	eq(Row(17, "takeMail", "fillExtra"), "Courrier (+17) + Surplus", "at the mailbox: short")
 	eq(t.width, alone, "still not widened")
 	ns.Transfer.PlanMail, TUI.Actions = plan, actions
+
+	-- the editor's footer: its one button stops putting away, the texts before it
+	ns.Presets.SetPreparing(nil); ns.Presets.SetPuttingAway(p.id)
+	ns.ConfigUI.Refresh()
+	local e = ShConsumsConfig
+	-- the purse as drawn, 14 wide, not its texture code's length
+	local purse = "|TInterface\\GossipFrame\\VendorGossipIcon:14:14:0:0|t "
+	local function ButtonWidth(text) return math.max(132, #(text:gsub("[\128-\191]", "")) * CHAR + 18 + 20) end
+	eq(e.shopOpen.text, purse .. "Arrêter le rangement", "its text")
+	check(ButtonWidth("Arrêter le rangement") <= ButtonWidth("Arrêter la préparation"), "no wider than Stop preparing")
+	e.shopOpen.GetWidth = function() return ButtonWidth("Arrêter le rangement") end
+	e.footer.GetWidth = function() return 520 end
+	e.cost.text.GetStringWidth, e.bags.text.GetStringWidth = function() return 200 end, function() return 70 end
+	ns.ConfigUI.FitFooter(e)
+	local used = 10 + 200 + e.bags.points.LEFT[4] + 70 + 10 + ButtonWidth("Arrêter le rangement") + 24
+	check(used <= 520, "the costs and the bags before it: " .. used)
 end

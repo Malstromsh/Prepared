@@ -14,16 +14,18 @@ function RUN()
 	local function Bags(m, f) WOW.state.bags[MONGOOSE], WOW.state.bags[TITANS] = m, f; WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(2) end
 	WOW.Advance(5)
 
-	-- from the editor's footer, beside Prepare
+	-- the editor's footer: one button, Prepare, then the mode's Stop
 	ns.ConfigUI.Show(); ns.ConfigUI.selected = p.id; ns.ConfigUI.Refresh()
 	local f = ShConsumsConfig
-	check(f.awayOpen:IsShown() and not f.awayOpen:IsEnabled(), "nothing in the bags: greyed")
-	f.awayOpen.scripts.OnEnter(f.awayOpen)
 	Bags(7, 3); ns.ConfigUI.Refresh()
-	check(f.awayOpen:IsEnabled() and f.awayOpen.label == "Put away", "with something: on")
-	f.awayOpen:Click(); WOW.Advance(1)
+	check(f.awayOpen == nil and f.shopOpen.text:find("Prepare$"), "no Put away there")
+	eq(f.bankSeen.points.RIGHT[2], f.shopOpen, "the texts up to it")
+	P.SetPuttingAway(p.id); ns.ConfigUI.Refresh()
+	check(f.shopOpen.text:find("Stop putting away$"), "putting away: its button stops")
+	f.shopOpen.scripts.OnEnter(f.shopOpen); f.shopOpen:Click()
+	check(not P.PuttingAway() and not P.Preparing() and f.shopOpen.text:find("Prepare$"), "stopped, not preparing")
+	P.SetPuttingAway(p.id); ns.ConfigUI.Refresh(); WOW.Advance(1)
 	eq(P.PuttingAway(), p, "putting it away")
-	eq(f.awayOpen.label, "Stop putting away", "its button stops")
 	eq(f.statePill.text.text, "Putting away", "the state says so")
 
 	-- the tracker: the preset, what is left, where to; under the count too
@@ -75,16 +77,50 @@ function RUN()
 	eq(P.PuttingAway(), p, "and on the way out")
 	P.SetPuttingAway(nil)
 
-	-- the tracker's footer, beside Prepare, in a capital
-	p.cond = {}; P.Force(p.id)
-	ns.TrackerUI.Refresh()
-	check(not t.awayBtn:IsShown(), "not outside")
-	WOW.maps[1453] = { "Stormwind City", 3, 1415 }; WOW.GoTo(1453); ns.TrackerUI.Refresh()
+	-- the tracker's footer: the bank or the mailbox open, no mode, something of any
+	-- preset in the bags. The tracker shows for it without an active preset.
+	local other, third = P.New("Week 1"), P.New("Empty")
+	for _, q in ipairs({ other, third }) do q.cond = p.cond end
+	P.AddItem(other, TITANS); P.AddItem(third, 12404); P.Changed()
+	WOW.maps[1453] = { "Stormwind City", 3, 1415 }; WOW.GoTo(1453); WOW.Advance(1)
+	check(P.Active() == nil and not t:IsShown(), "no active preset: hidden, in a capital too")
+	local function Open(event) WOW.Fire(event); WOW.Advance(1) end
+	WOW.bankOpen = true; Open("BANKFRAME_OPENED")
+	check(t:IsShown() and t.awayBtn:IsShown() and not t.prepBtn:IsShown(), "at the bank: shown, with Put away")
+	t.awayBtn.scripts.OnEnter(t.awayBtn); t.awayBtn:Click()
+	local list = {}
+	for _, e in ipairs(WOW.lastMenu.entries) do if e.kind == "button" then list[#list + 1] = e.text:gsub("|T.-|t ?", "") end end
+	table.sort(list)
+	eq(table.concat(list, ", "), "Raid: 2 in bags, Week 1: 1 in bags", "the presets with something, and how much")
+	eq(P.PuttingAway(), nil, "none guessed")
+	WOW.MenuClick("Week 1"); WOW.Advance(1)
+	eq(P.PuttingAway(), other, "the one chosen")
+	check(not t.awayBtn:IsShown() and t.prepBtn.text:find("Stop putting away", 1, true), "then Stop alone")
+	P.SetPreparing(p.id); WOW.Advance(1)
+	check(not t.awayBtn:IsShown(), "never while preparing")
+	P.SetPreparing(nil); WOW.Advance(1)
+	check(t.awayBtn:IsShown(), "no mode: there again")
+	Bags(0, 0); check(not t:IsShown(), "nothing in the bags: hidden")
+	Bags(1, 1); check(t:IsShown(), "back")
+	WOW.bankOpen = false; Open("BANKFRAME_CLOSED")
+	check(not t:IsShown(), "closed: hidden again")
+	Open("MAIL_SHOW"); check(t:IsShown() and t.awayBtn:IsShown(), "at the mailbox too")
+	Open("MAIL_CLOSED"); check(not t:IsShown(), "and hidden after it")
+	-- hidden on this character: it stays so
+	ns.SetHidden(true); Open("MAIL_SHOW"); check(not t:IsShown(), "a hidden tracker stays hidden")
+	Open("MAIL_CLOSED"); ns.SetHidden(false)
+	-- an active preset: beside Prepare, at the bank only; all up, it shows for it
+	p.cond = {}; P.Force(p.id); WOW.Advance(1)
+	check(not t.awayBtn:IsShown(), "in the capital, no bank open: no Put away")
+	WOW.bankOpen = true; Open("BANKFRAME_OPENED")
 	check(t.prepBtn:IsShown() and t.awayBtn:IsShown(), "both")
-	Bags(20, 2); ns.TrackerUI.Refresh()
-	check(not t.prepBtn:IsShown() and t.awayBtn:IsShown(), "all there: Put away alone")
-	t.awayBtn.scripts.OnEnter(t.awayBtn)
-	t.awayBtn:Click(); WOW.Advance(1)
-	eq(P.PuttingAway(), p, "from the tracker")
-	check(not t.awayBtn:IsShown(), "then Stop alone")
+	WOW.bankOpen = false; Open("BANKFRAME_CLOSED")
+	-- beside the character sheet: beside the bank's window then
+	P.Force(nil); p.cond = { instance = { raid = true } }; P.Changed()
+	ns.settings.placement = "sheet"; ns.TrackerUI.Place()
+	BankFrame = CreateFrame("Frame", "BankFrame")
+	WOW.bankOpen = true; Open("BANKFRAME_OPENED")
+	check(t.point[2] == BankFrame and t.awayBtn:IsVisible(), "docked to the sheet: beside the bank")
+	BankFrame:Hide(); WOW.bankOpen = false; Open("BANKFRAME_CLOSED")
+	check(t.point[2] == CharacterFrame, "then back")
 end

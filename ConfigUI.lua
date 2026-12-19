@@ -419,7 +419,6 @@ end
 
 -- the merchant bag of the gossip menus: drawn on transparency, no pointer
 local PREPARE_ICON = "|TInterface\\GossipFrame\\VendorGossipIcon:14:14:0:0|t "
-local AWAY_ICON = "|TInterface\\Icons\\INV_Misc_Bag_08:14:14:0:0:64:64:5:59:5:59|t "
 
 local function NewPreset()
 	W.Prompt(L["Name of the new preset"], L["New preset"], function(name) Select(ConfigUI.NewPreset(name).id) end)
@@ -1283,18 +1282,19 @@ function ConfigUI.PrepareMenu(root)
 			function() ns.Presets.SetPreparing(id) end)
 	end
 end
--- those with something in the bags only; greyed when none has
-function ConfigUI.PutAwayMenu(root)
-	local sub, any = root:CreateButton(L["Put away"]), false
-	for _, q in ipairs(ns.Presets.Mine()) do
-		local id, n = q.id, #ns.Presets.InBags(q)
-		if n > 0 then
-			any = true
-			sub:CreateButton(IconText(ConfigUI.PresetIcon(q), q.name) .. "   " .. W.Color(GREY, L["%d to put away"]:format(n)),
-				function() ns.Presets.SetPuttingAway(id) end)
-		end
+-- Put away's: those with something in the bags only, with how many of their
+-- consumables ("Week 1: 5 in bags"). direct: in root itself (the tracker's
+-- button), else in a submenu, greyed when there is none.
+function ConfigUI.PutAwayMenu(root, direct)
+	local list = ns.Presets.WithInBags()
+	local sub = direct and root or root:CreateButton(L["Put away"])
+	if direct then root:CreateTitle(L["Put away"]) end
+	for _, e in ipairs(list) do
+		local id = e.p.id
+		sub:CreateButton(IconText(ConfigUI.PresetIcon(e.p), L["%s: %d in bags"]:format(L[e.p.name], e.n)),
+			function() ns.Presets.SetPuttingAway(id) end)
 	end
-	if not any and sub.SetEnabled then sub:SetEnabled(false) end
+	if not direct and #list == 0 and sub.SetEnabled then sub:SetEnabled(false) end
 end
 
 -- "Shared with": who sees the preset.
@@ -2514,30 +2514,15 @@ function ConfigUI.Create()
 	-- the word)
 	f.shopOpen = W.Button(f.footer, PREPARE_ICON .. L["Prepare"], 132, 22)
 	f.shopOpen:SetPoint("RIGHT", f.footer, "RIGHT", -24, 0) -- clear of the resize grip
-	-- Put away: the tracker lists what to store of it; its icon alone when the
-	-- costs need the room (FitFooter)
-	f.awayOpen = W.Button(f.footer, AWAY_ICON .. L["Put away"], 26, 22)
-	f.awayOpen:SetPoint("RIGHT", f.shopOpen, "LEFT", -6, 0)
-	if f.awayOpen.SetMotionScriptsWhileDisabled then f.awayOpen:SetMotionScriptsWhileDisabled(true) end
-	f.awayOpen:SetScript("OnEnter", function(self)
-		local p = Selected()
-		W.TooltipAbove(self)
-		GameTooltip:SetText(self.label or L["Put away"])
-		GameTooltip:AddLine(ns.TransferUI.AWAY_TEXT, 1, 1, 1, true)
-		if p and #ns.Presets.InBags(p) == 0 then GameTooltip:AddLine(L["None of its consumables in your bags."], 1, 0.6, 0.2, true) end
-		GameTooltip:Show()
-	end)
-	f.awayOpen:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	f.awayOpen:SetScript("OnClick", function()
-		local p = Selected()
-		if not p then return end
-		ns.Presets.SetPuttingAway(ns.Presets.PuttingAway() ~= p and p.id or nil)
-		ConfigUI.Refresh()
-	end)
-	f.bankSeen:SetPoint("RIGHT", f.awayOpen, "LEFT", -10, 0)
+	f.bankSeen:SetPoint("RIGHT", f.shopOpen, "LEFT", -10, 0)
 	f.cost:SetPoint("RIGHT", f.bankSeen, "LEFT", -10, 0)
 	f.shopOpen:SetScript("OnEnter", function(self)
 		W.TooltipAbove(self)
+		if ns.Presets.PuttingAway() and ns.Presets.PuttingAway() == Selected() then
+			GameTooltip:SetText(L["Stop putting away"])
+			GameTooltip:AddLine(ns.TransferUI.AWAY_TEXT, 1, 1, 1, true)
+			return GameTooltip:Show()
+		end
 		GameTooltip:SetText(L["Prepare"])
 		GameTooltip:AddLine(L["The tracker lists this preset's consumables with what is missing and where to find it: bank, mail, your other characters, or to get. Until you stop or enter an instance."], 1, 1, 1, true)
 		GameTooltip:Show()
@@ -2547,7 +2532,8 @@ function ConfigUI.Create()
 		local id = ConfigUI.selected
 		if not id then return end
 		local mine = ns.char.preparing == id and not ns.Presets.PreparingFor()
-		ns.Presets.SetPreparing(not mine and id or nil)
+		if ns.Presets.PuttingAway() == Selected() then ns.Presets.SetPuttingAway(nil)
+		else ns.Presets.SetPreparing(not mine and id or nil) end
 		ConfigUI.Refresh()
 	end)
 
@@ -2811,7 +2797,7 @@ function ConfigUI.Refresh()
 	-- the search's list kept up to date (another preset: other greyed lines)
 	if f.search and f.search:IsShown() then ConfigUI.UpdateSearch() end
 	for _, w in ipairs({ f.presetIcon, f.linkBtn, f.mode, f.statePill, f.activation, f.itemsTitle, f.statsInfo, f.add, f.cost, f.bags, f.order,
-		f.itemBox, f.itemAdd, f.itemsPanel, f.bankSeen, f.shopOpen, f.awayOpen }) do
+		f.itemBox, f.itemAdd, f.itemsPanel, f.bankSeen, f.shopOpen }) do
 		w:SetShown(hasPreset)
 	end
 	for _, w in ipairs({ f.none, f.new, f.classIcon, f.noneSub, f.footHint }) do w:SetShown(not hasPreset) end
@@ -2824,10 +2810,8 @@ function ConfigUI.Refresh()
 	ns.OrderUI.Refresh(p)
 	if not p then return ConfigUI.RefreshNoPreset() end
 	local preparingThis = ns.char.preparing == p.id and not ns.Presets.PreparingFor()
-	f.shopOpen:SetText(PREPARE_ICON .. (preparingThis and L["Stop preparing"] or L["Prepare"]))
-	local awayThis = ns.Presets.PuttingAway() == p
-	f.awayOpen.label = awayThis and L["Stop putting away"] or L["Put away"]
-	f.awayOpen:SetEnabled(awayThis or #ns.Presets.InBags(p) > 0)
+	local awayThis = ns.Presets.PuttingAway() == p -- (started from the tracker or the minimap button)
+	f.shopOpen:SetText(PREPARE_ICON .. (preparingThis and L["Stop preparing"] or awayThis and L["Stop putting away"] or L["Prepare"]))
 	f.presetBtn:SetText(p.name)
 	f.presetIcon.icon:SetTexture(ConfigUI.PresetIcon(p))
 	f.mode:SetValue(ns.char.forced == p.id and "forced" or (p.auto and "auto" or "off"))
@@ -2938,22 +2922,14 @@ function ConfigUI.FitFooter(f)
 	f = f or ConfigUI.frame
 	if not (f and f.cost and f.bags) then return end
 	local seen = f.bankSeen and (tonumber(f.bankSeen:GetStringWidth()) or 0) or 0
-	local function Fits()
-		local room = (tonumber(f.footer:GetWidth()) or WIDTH) - 10 - 24 - (tonumber(f.shopOpen:GetWidth()) or 132) - 10
-			- (tonumber(f.awayOpen:GetWidth()) or 80) - 6 - (seen > 0 and seen + 10 or 0)
-		for _, fit in ipairs(FOOTER_FITS) do
-			FooterFont(f.cost.text, fit[1]); FooterFont(f.bags.text, fit[1])
-			f.bags:ClearAllPoints()
-			f.bags:SetPoint("LEFT", f.cost.text, "RIGHT", fit[2], 0)
-			local used = (tonumber(f.cost.text:GetStringWidth()) or 0) + fit[2] + (tonumber(f.bags.text:GetStringWidth()) or 0)
-			if used <= room then return true end
-		end
-	end
-	-- Put away in full, or its icon alone
-	f.awayOpen:SetText(AWAY_ICON .. (f.awayOpen.label or L["Put away"]))
-	if not Fits() then
-		f.awayOpen:SetText((AWAY_ICON:gsub(" $", "")))
-		Fits()
+	local room = (tonumber(f.footer:GetWidth()) or WIDTH) - 10 - 24 - (tonumber(f.shopOpen:GetWidth()) or 132) - 10
+		- (seen > 0 and seen + 10 or 0)
+	for i, fit in ipairs(FOOTER_FITS) do
+		FooterFont(f.cost.text, fit[1]); FooterFont(f.bags.text, fit[1])
+		f.bags:ClearAllPoints()
+		f.bags:SetPoint("LEFT", f.cost.text, "RIGHT", fit[2], 0)
+		local used = (tonumber(f.cost.text:GetStringWidth()) or 0) + fit[2] + (tonumber(f.bags.text:GetStringWidth()) or 0)
+		if used <= room or i == #FOOTER_FITS then break end
 	end
 	-- a frame without a width has no rect, and WoW draws none of its text
 	f.bags:SetWidth(math.max(1, tonumber(f.bags.text:GetStringWidth()) or 0))

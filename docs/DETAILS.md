@@ -85,8 +85,9 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   The stacks are regrouped in the bags after each take, and before storing or filling a mail (the game leaves 15 and
   10 apart): an attachment needs a free slot to land in, counted with it. The tooltip of a mail line tells when it expires within
   3 days.
-- **Putting away** (Put away beside Prepare in the editor and the tracker, and in the minimap button's menu): the
-  contrary, after a raid. The tracker lists what the bags still hold of that preset's consumables (the disabled ones
+- **Putting away** (Put away in the tracker's footer, at the open bank or mailbox with something of a preset in the bags:
+  the tracker shows for it, without an active preset too; or in the minimap button's menu; each lists the presets with
+  something to put away): the contrary of preparing, after a raid. The tracker lists what the bags still hold of that preset's consumables (the disabled ones
   and the healthstones are left out) and where it goes. At the bank, "Store" puts all of it there; when it does not
   fit, it asks before storing what does. At the mailbox, "Fill mail" puts it in a mail,
   whose recipient the player writes, or the bank alt: a default one, set for each character in Settings; past 12 stacks the next mail is filled once the player has sent the last.

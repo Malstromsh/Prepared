@@ -321,7 +321,7 @@ end
 
 function TransferUI.OnLogin()
 	-- (the bank opened or closed: Stock.Changed redraws, as for the bags)
-	local function Redraw() if ns.Presets.Mode() then ns.TrackerUI.RequestRefresh() end end
+	local function Redraw() if ns.Presets.Mode() or ns.Stock.bankOpen or ns.Stock.mailOpen then ns.TrackerUI.RequestRefresh() end end
 	ns.On("PLAYER_REGEN_DISABLED", function() if ns.Stock.bankOpen or ns.Stock.mailOpen then Redraw() end end)
 	ns.On("PLAYER_REGEN_ENABLED", Redraw)
 end
