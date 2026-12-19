@@ -166,10 +166,29 @@ local function HasWork(kind, choice, all)
 	return #(T.PlanMail(choice)) > 0 or #(ns.MailPrep.Plan(choice, all)) > 0
 end
 
--- The preset prepared, else the active one, else the first with something to do,
--- and whether there is (opens: asked only when that may open the window).
+local function PrepKey() return tostring(ns.char.preparing) .. "/" .. tostring(ns.char.preparingFor) end
+
+-- The preset the player chose last in the window, kept from one visit to the next
+-- (char.transferPick) until another preparation starts (Presets.SetPreparing); nil
+-- once the preset is gone.
+local function Picked()
+	local P, pick = ns.Presets, ns.char.transferPick
+	local p = pick and P.Get(pick.id)
+	local forKey = p and pick.forKey and P.PreparingFor() or nil
+	if not p or not P.VisibleFor(p, forKey or ns.CharKey()) then return nil end
+	return { p = p, forKey = forKey }
+end
+
+-- That one, else the preset prepared, else the active one, else the first with
+-- something to do; and whether there is (opens: asked only when that may open the
+-- window).
 local function DefaultChoice(kind, opens)
 	local P = ns.Presets
+	local picked = Picked()
+	if picked then
+		-- nothing prepared nor active: emptying the bags of it counts too
+		return picked, opens and HasWork(kind, picked, not P.Preparing() and not P.Active())
+	end
 	local p, forKey = P.Preparing(), P.PreparingFor()
 	if not p then p, forKey = P.Active(), nil end
 	if p then
@@ -181,8 +200,6 @@ local function DefaultChoice(kind, opens)
 	end
 	return P.Mine()[1] and { p = P.Mine()[1] } or nil, false
 end
-
-local function PrepKey() return tostring(ns.char.preparing) .. "/" .. tostring(ns.char.preparingFor) end
 
 local function Choose(choice, picked)
 	local old = visit.choice
@@ -433,6 +450,7 @@ local function PresetMenu(_, root)
 			function()
 				if not visit then return end
 				Choose(choice, true)
+				ns.char.transferPick = { id = choice.p.id, forKey = choice.forKey ~= nil or nil }
 				TransferUI.Update()
 			end)
 	end

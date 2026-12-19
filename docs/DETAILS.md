@@ -80,7 +80,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   line tells when it expires within 3 days. What moves is in the Bank / Mail window.
 - **Bank / Mail window**: a window of its own beside the bank's or the mailbox's (the tracker stays
   at its own place there), draggable, its place kept for each. On top, the preset: the one prepared, else the active one, else the
-  first with something to do here; another can be chosen, which neither prepares nor activates it. A line for each of
+  first with something to do here. Another can be chosen, which neither prepares nor activates it: kept for the next
+  visits of this character, until another preparation starts. A line for each of
   its consumables with something to do here: the count in the bags against the one to keep, then what moves, "+5" to take
   or "-3" to put away; its tooltip has the rest (what the bank or the mail holds, the attachments). A click on it does it.
   What is complete or not here is not listed: the title's tooltip counts them. The window is as wide and tall as it needs,

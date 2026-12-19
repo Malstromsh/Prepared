@@ -81,7 +81,16 @@ function RUN()
 	check(not Shown(), "closed: stays so")
 	ns.Commands.Run("bank"); WOW.Advance(0.1); check(Shown(), "but for the command")
 	f.close:Click(); Visit(false); Visit(true)
-	check(Shown() and f.preset.text == "Week 1", "the next visit: opened again, the default preset")
+	check(not Shown(), "the next visit: the preset chosen has nothing to do here")
+	ns.Commands.Run("bank"); WOW.Advance(0.1)
+	eq(f.preset.text, "Raid", "still the one chosen last")
+	Set({ { MONGOOSE, 1 } }); Visit(false); WOW.Mail(true)
+	check(Shown() and f.preset.text == "Raid", "at the mailbox too, opened for it")
+	WOW.Mail(false)
+	-- deleted since: the default one
+	ns.char.transferPick.id = 999; Set({ { TITANS, 1 } }); Visit(true)
+	check(Shown() and f.preset.text == "Week 1", "no longer there: the first with something to do")
+	ns.char.transferPick = nil
 	Visit(false)
 
 	-- the active one: opened to take or for a surplus, not for exact counts
@@ -114,6 +123,7 @@ function RUN()
 	eq(f.preset.text, "Raid", "the same preparation: the choice kept")
 	P.SetPreparing(a.id, nil); WOW.Advance(0.1); P.SetPreparing(b.id); WOW.Advance(0.1)
 	eq(f.preset.text, "Week 1", "another preparation: its preset")
+	ns.char.transferPick = nil
 
 	-- no bag room: greyed, how many slots
 	Set(nil, { { TITANS, 5 } })
