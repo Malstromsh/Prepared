@@ -287,8 +287,30 @@ function TransferUI.CreateButton(parent)
 	b:SetScript("OnEnter", function() b.hover = true; Tip() end)
 	b:SetScript("OnLeave", function() b.hover = nil; GameTooltip:Hide() end)
 	b:SetScript("OnHide", function() if b.hover then b.hover = nil; GameTooltip:Hide() end end)
+	-- Fill mail without a bank alt: a cog on its right, to its setting
+	local cog = CreateFrame("Button", nil, b)
+	b.cog = cog
+	cog:SetSize(16, 16)
+	cog:SetPoint("LEFT", b, "RIGHT", 2, 0)
+	cog:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
+	cog:SetScript("OnClick", function()
+		GameTooltip:Hide()
+		ns.ConfigUI.ShowBankAlt()
+	end)
+	cog:SetScript("OnEnter", function(self)
+		W.TooltipAbove(self)
+		GameTooltip:SetText(L["Bank alt"])
+		GameTooltip:AddLine(L["Click: choose a default recipient"], 0.4, 0.87, 0.4, true)
+		GameTooltip:Show()
+	end)
+	cog:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	cog:Hide()
 	function b:SetAction(key, short)
 		b.action = key
+		-- (no other character known: nothing to choose yet)
+		local ask = (key == "fill" or key == "fillExtra") and not ns.Stock.BankAlt() and #ns.Stock.OtherChars() > 0
+		cog:SetShown(ask)
+		b.beside = ask and 18 or 0
 		local full, brief = ACTIONS[key].label()
 		b:SetText(short and brief or full)
 		if b.hover then Tip() end -- what is left, as it moves

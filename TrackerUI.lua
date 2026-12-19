@@ -1237,10 +1237,11 @@ end
 local SUMMARY_H, BUTTON_GAP = 16, 6
 -- The buttons at the bottom right: the list or the mail, beside Stop preparing;
 -- then those of the open bank or mailbox (TransferUI), beside them when they
--- fit, else on a second row. Each with its width and the gap before it.
+-- fit, else on a second row. Each with its width, what it has beside it on its
+-- right (Fill mail's cog: btn.beside) and the gap before it.
 local function ButtonsWidth(btns)
 	local w = 0
-	for _, btn in ipairs(btns) do w = w + BUTTON_GAP + (tonumber(btn:GetWidth()) or 80) end
+	for _, btn in ipairs(btns) do w = w + BUTTON_GAP + (tonumber(btn:GetWidth()) or 80) + (btn.beside or 0) end
 	return math.ceil(w)
 end
 local function FooterButtons(f)
@@ -1265,7 +1266,7 @@ local function PlaceCorners(f, btns, y)
 	for i, btn in ipairs(btns) do
 		local corner = i == 1 and "TOPLEFT" or "TOPRIGHT"
 		btn:ClearAllPoints()
-		btn:SetPoint(corner, f.footer, corner, 0, y)
+		btn:SetPoint(corner, f.footer, corner, i == 1 and 0 or -(btn.beside or 0), y)
 		btn:Show()
 	end
 end
@@ -1273,8 +1274,8 @@ end
 local function PlaceButtons(f, btns, y)
 	for i, btn in ipairs(btns) do
 		btn:ClearAllPoints()
-		if i == 1 then btn:SetPoint("TOPRIGHT", f.footer, "TOPRIGHT", 0, y)
-		else btn:SetPoint("RIGHT", btns[i - 1], "LEFT", -BUTTON_GAP, 0) end
+		if i == 1 then btn:SetPoint("TOPRIGHT", f.footer, "TOPRIGHT", -(btn.beside or 0), y)
+		else btn:SetPoint("RIGHT", btns[i - 1], "LEFT", -BUTTON_GAP - (btn.beside or 0), 0) end
 		btn:Show()
 	end
 end

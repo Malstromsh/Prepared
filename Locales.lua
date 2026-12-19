@@ -601,6 +601,7 @@ ns.AddLocale("frFR", {
 	["To %s, your bank alt. You check, then click Send."] = "À %s, le reroll banque. À vérifier, puis cliquer sur Envoyer.",
 	["You write who it goes to, then click Send."] = "Le destinataire est à écrire, puis cliquer sur Envoyer.",
 	["Always the same character: Settings, General section, Bank alt."] = "Toujours le même personnage : Réglages, section Général, Reroll banque.",
+	["Click: choose a default recipient"] = "Clic : choisir un destinataire par défaut",
 	["Click: add %d to a mail"] = "Clic : en mettre %d dans un courrier",
 	["To mail"] = "À envoyer par courrier",
 	["mail"] = "courrier",

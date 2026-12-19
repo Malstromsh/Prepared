@@ -3069,6 +3069,7 @@ end
 -- Row/Check/Add; Done sizes the panel and returns the y under it.
 -- labels on the left, controls from 190 to 390
 local ROW_H, CONTROL_X, DROP_W = 26, 190, 200
+local GLOW_TIME, GLOW_PULSES = 2.4, 3 -- seconds, how many times
 
 -- A slider for a look number (scale, width, size), applied as it moves.
 local function LookSlider(parent, field, min, max, step, fmt)
@@ -3396,6 +3397,21 @@ function ConfigUI.CreateSettingsPage(f)
 		for _, c in ipairs(ns.Stock.OtherChars()) do Choice(ConfigUI.CharName(c, true), c.key) end
 	end)
 	s:Row(L["Bank alt"], o.bankAlt)
+	-- its row lit for a moment, when it is what one came for (ShowBankAlt)
+	local glow = CreateFrame("Frame", nil, s.panel)
+	o.bankAltGlow = glow
+	glow:SetPoint("TOPLEFT", o.bankAlt, "TOPLEFT", 6 - CONTROL_X, 2)
+	glow:SetPoint("BOTTOMRIGHT", o.bankAlt, "BOTTOMRIGHT", 6, -2)
+	local light = glow:CreateTexture(nil, "ARTWORK")
+	light:SetAllPoints()
+	light:SetColorTexture(1, 0.82, 0, 1)
+	glow:Hide()
+	glow:SetScript("OnUpdate", function(self, elapsed)
+		self.at = (self.at or 0) + (elapsed or 0)
+		if self.at >= GLOW_TIME then return self:Hide() end
+		self:SetAlpha(0.4 * math.abs(math.sin(self.at / GLOW_TIME * GLOW_PULSES * math.pi)))
+	end)
+	glow:SetScript("OnHide", function(self) self:Hide() end) -- the window closed: not again at its next opening
 	s:Sep(L["Consumables offered"])
 	o.roles = W.DropButton(s.panel, DROP_W, RolesMenu)
 	s:Row(L["Roles"], o.roles)
@@ -3880,6 +3896,16 @@ end
 function ConfigUI.OpenSettings()
 	ConfigUI.Create():Show()
 	ConfigUI.SelectPage(PAGE_SETTINGS)
+end
+-- The same on the bank alt's row (the first section), lit for a moment.
+function ConfigUI.ShowBankAlt()
+	ConfigUI.OpenSettings()
+	local o = ConfigUI.options
+	o.scroll.scrollTarget = 0
+	o.scroll:SetVerticalScroll(0)
+	o.bankAltGlow.at = 0
+	o.bankAltGlow:SetAlpha(0)
+	o.bankAltGlow:Show()
 end
 function ConfigUI.Toggle()
 	local f = ConfigUI.Create()
