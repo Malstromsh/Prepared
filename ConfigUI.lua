@@ -2882,6 +2882,10 @@ function ConfigUI.Refresh()
 	for _, part in ipairs(COST_PARTS) do
 		f.cost[part.key].text:SetText(costs[part.key] or "")
 		f.cost[part.key]:SetShown(costs[part.key] ~= nil)
+		-- its tooltip open (the light mode's key, the mouse on it): drawn again
+		if costs[part.key] and GameTooltip:IsShown() and GameTooltip:IsOwned(f.cost[part.key]) == true then
+			ConfigUI.CostTooltip(f.cost[part.key], part.key)
+		end
 	end
 	f.bags.text:SetText(ConfigUI.BagsText(p))
 	f.bankSeen:SetText(ns.char.bankSeen and "" or W.Color(ORANGE, L["open your bank once to count it"]))

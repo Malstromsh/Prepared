@@ -155,6 +155,26 @@ function RUN()
 		Icon(MONGOOSE) .. " = " .. m(10000), Icon(STEW) .. " = " .. m(5000) }, "Death: without the flask")
 	Expect("hour", { "An hour = " .. m(80000), "At buying price", " ",
 		Icon(TITANS) .. " = " .. m(50000), Icon(STEW) .. " = " .. m(20000), Icon(MONGOOSE) .. " = " .. m(10000) }, "Hour: by its own cost, the stew before the elixir")
+	-- the mouse already on it, the mode switched by the key: the tooltip at once
+	local owner, setOwner = nil, GameTooltip.SetOwner
+	GameTooltip.SetOwner = function(_, o) owner = o end
+	GameTooltip.IsOwned = function(_, o) return owner == o end
+	P.Force(other.id); WOW.Advance(1)
+	local hovered = ShConsumsConfig.cost.death
+	hovered.scripts.OnEnter(hovered)
+	local titles, addDouble = {}, GameTooltip.AddDoubleLine
+	GameTooltip.AddDoubleLine = function(_, l, r) titles[#titles + 1] = l .. " = " .. r end
+	P.ToggleLight(); WOW.Advance(1)
+	eq(titles[1], ns.Widgets.Color(P.LIGHT_COLOR, "A death") .. " = " .. m(10000), "the key: the open tooltip in light mode")
+	titles = {}
+	P.ToggleLight(); WOW.Advance(1)
+	eq(titles[1], "A death = " .. m(15000), "and back")
+	check(owner == hovered, "still the same element's")
+	titles = {}
+	hovered.scripts.OnLeave(hovered)
+	P.ToggleLight(); P.ToggleLight(); WOW.Advance(1)
+	eq(#titles, 0, "the mouse gone: not opened again")
+	GameTooltip.AddDoubleLine, GameTooltip.SetOwner, GameTooltip.IsOwned = addDouble, setOwner, nil
 	-- without a price: named where it counts
 	ns.db.vendorPrices[TITANS] = nil
 	check(table.concat(Tooltip("buff"), "\n"):find("not counted%): " .. ns.Catalog.Name(TITANS)), "Buff: the flask without a price")
