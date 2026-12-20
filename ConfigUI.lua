@@ -2992,7 +2992,7 @@ function ConfigUI.ShowNextMenu(root, back, stay)
 				return stay and MenuResponse and MenuResponse.Refresh or nil
 			end)
 		if c[1] ~= "button" then
-			W.ExplainEntry(entry, c[2], OUTLINE_TEXT .. (back and c[1] == "tracker" and "\n" .. back or ""))
+			W.ExplainEntry(entry, c[2], OUTLINE_TEXT .. (c[1] == "tracker" and "\n" .. L["Nothing shows while the tracker is hidden."] .. (back and "\n" .. back or "") or ""))
 		end
 	end
 end
