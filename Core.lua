@@ -73,8 +73,7 @@ ns.LOOK_DEFAULTS = {
 	hideInCombat = true,    -- docked or floating, not while preparing (auras unreadable in combat)
 	compact = false,        -- bare icons in a grid (not while preparing), by the settings below
 	compactSize = 30, compactGapX = 5, compactGapY = 5, compactPerLine = 6, -- near the game's own buffs
-	compactDir = "rightdown", -- "rightdown", "leftdown", "rightup", "leftup": along a line, then the next ones
-	compactCenterX = false, compactCenterY = false,
+	compactDir = "rightdown", -- the grid's direction, first then second (TrackerUI.DIRECTIONS)
 	compactTime = "in",     -- the time left on the icon, or "under" it
 	compactSweep = true, compactStock = true, -- the time swept over the icon; the count in the bags in its corner
 	grow = "down",          -- floating tracker: the edge that stays when its height changes
@@ -282,6 +281,9 @@ function ns.InitDB()
 		look.compactPerLine = math.max(1, math.min(20, math.floor(((tonumber(look.width) or 214) - 20) / 34)))
 		look.compactDir = look.grow == "up" and "rightup" or "rightdown"
 	end
+	-- the centering, a setting of its own for a time: in the direction now
+	if look.compactCenterX then look.compactDir = (look.compactDir or ""):find("up$") and "centerup" or "centerdown" end
+	look.compactCenterX, look.compactCenterY = nil, nil
 	Defaults(db.settings.look, ns.LOOK_DEFAULTS)
 	-- once per account: hiding in combat, off by default before, is now on.
 	-- The old default was saved as a choice is: on for everyone.

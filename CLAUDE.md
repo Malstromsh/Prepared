@@ -123,7 +123,8 @@ reference addons' locales and the game's GlobalStrings).
 | slider in pixels | size | taille |
 | look | appearance | apparence |
 | compact | compact layout | disposition compacte |
-| the way its icons fill | direction ("Right, then down") | sens ("Vers la droite, puis le bas") |
+| the way its icons fill (WeakAuras' words) | grid direction ("Right, then Down") | sens de la grille ("Droite, puis bas") |
+| its icons in a line, by the direction | icons per row, icons per column | icônes par ligne, icônes par colonne |
 | the time left swept over an icon | sweep | balayage |
 | what moves it, unlocked | bar | barre |
 

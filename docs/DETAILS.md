@@ -186,8 +186,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
 - **The cogs' menus** stay open while settings are changed in them. Their first entry, All settings, opens the Settings tab
   at the section of the window it comes from, its heading lit for a moment.
 - **Compact layout** (Settings, Tracker; its box in the tracker's cog too): bare icons, without frame, title, headers or
-  bottom line. Its settings show under its box: icon size, spacing, icons per line, direction (right or left, then down
-  or up), centered lines, the time left on or under the icon, its sweep, the count in the bags in a corner. The raid buffs
+  bottom line. Its settings show under its box: icon size, spacing, icons per row (or column), grid direction
+  (ten, as WeakAuras' grids: "Right, then Down", "Centered Horizontal, then Up", "Down, then Left"...), the time left on or under the icon, its sweep, the count in the bags in a corner. The raid buffs
   have a line of their own. One out of stock keeps its icon, paler, with a red 0; its tooltip says where some is left.
   A list again while preparing, from the same place. Floating and unlocked, a bar over the icons moves it, shown out of
   combat even with nothing missing; **Lock tracker** (Settings, the cog, the minimap button's menu) hides it. Unlocking a

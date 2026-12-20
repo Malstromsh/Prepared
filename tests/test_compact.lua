@@ -26,7 +26,25 @@ function RUN()
 	look = ns.Look()
 	check(look.compact == false and look.compactSize == 30 and look.compactPerLine == 6 and look.compactTime == "in", "the others: the defaults")
 
-	-- the grid: each direction and alignment, 3 in a line, 5 icons then 2
+	-- the centering once apart: in the direction
+	local function Migrated(dir, x, y)
+		ShConsumsDB.settings.look = { compact = true, compactSize = 30, compactDir = dir, compactCenterX = x, compactCenterY = y }
+		ns.InitDB()
+		local l = ns.Look()
+		check(l.compactCenterX == nil and l.compactCenterY == nil, "no longer saved")
+		return l.compactDir
+	end
+	for dir, want in pairs({ rightdown = "centerdown", leftdown = "centerdown", rightup = "centerup", leftup = "centerup" }) do
+		eq(Migrated(dir, true, false), want, dir .. ", centered")
+		eq(Migrated(dir, true, true), want, dir .. ", centered both ways")
+		eq(Migrated(dir, false, true), dir, dir .. ", centered vertically: ignored")
+		eq(Migrated(dir, false, false), dir, dir .. ": kept")
+	end
+	for dir in pairs(T.DIRECTIONS) do eq(Migrated(dir), dir, dir .. ": kept") end
+	ShConsumsDB.settings.look = {}; ns.InitDB()
+	look = ns.Look()
+
+	-- the grid: each direction, 3 in a row or a column, 5 icons then 2 raid buffs
 	look.compactSize, look.compactGapX, look.compactGapY, look.compactPerLine = 30, 5, 10, 3
 	local function Grid(groups)
 		local spots, w, h = T.Grid(groups, look)
@@ -34,27 +52,26 @@ function RUN()
 		for _, s in ipairs(spots) do out[#out + 1] = s[1] .. "," .. s[2] end
 		return table.concat(out, " "), w, h
 	end
-	local X = { -- the lines, from the first: each icon's x
-		right = { "0 35 70", "0 35", "0 35" }, left = { "70 35 0", "70 35", "70 35" },
-		rightCentered = { "0 35 70", "17 52", "17 52" }, leftCentered = { "70 35 0", "52 17", "52 17" },
-	}
-	for _, side in ipairs({ "right", "left" }) do
-		for _, way in ipairs({ "down", "up" }) do
-			for _, cx in ipairs({ false, true }) do
-				for _, cy in ipairs({ false, true }) do
-					look.compactDir, look.compactCenterX, look.compactCenterY = side .. way, cx, cy
-					local want = {}
-					for l, xs in ipairs(X[side .. (cx and "Centered" or "")]) do
-						for x in xs:gmatch("%d+") do want[#want + 1] = x .. "," .. (way == "down" and l - 1 or 3 - l) * 40 end
-					end
-					local got, w, h = Grid({ 5, 2 })
-					eq(got, table.concat(want, " "), look.compactDir .. (cx and ", centered" or ""))
-					check(w == 100 and h == 110, "its size: " .. w .. " x " .. h)
-				end
-			end
-		end
+	local n = 0
+	for dir, want in pairs({
+		rightdown = "0,0 35,0 70,0 0,40 35,40 0,80 35,80", rightup = "0,80 35,80 70,80 0,40 35,40 0,0 35,0",
+		leftdown = "70,0 35,0 0,0 70,40 35,40 70,80 35,80", leftup = "70,80 35,80 0,80 70,40 35,40 70,0 35,0",
+		centerdown = "0,0 35,0 70,0 17,40 52,40 17,80 52,80", centerup = "0,80 35,80 70,80 17,40 52,40 17,0 52,0",
+		downright = "0,0 0,40 0,80 35,0 35,40 70,0 70,40", downleft = "70,0 70,40 70,80 35,0 35,40 0,0 0,40",
+		upright = "0,80 0,40 0,0 35,80 35,40 70,80 70,40", upleft = "70,80 70,40 70,0 35,80 35,40 0,80 0,40",
+	}) do
+		n = n + 1
+		look.compactDir = dir
+		local got, w, h = Grid({ 5, 2 })
+		eq(got, want, dir)
+		check(w == 100 and h == 110, dir .. ", its size: " .. w .. " x " .. h)
+		check(T.DIRECTIONS[dir], dir .. ": known")
 	end
-	look.compactDir, look.compactCenterX, look.compactCenterY = "rightdown", false, false
+	eq(n, 10, "ten directions")
+	look.compactDir, look.compactPerLine, look.compactTime = "downright", 20, "under"
+	local _, cw, ch = Grid({ 7, 2 })
+	check(cw == 65 and ch == 7 * 54 - 10, "columns: the raid buffs' own, the time under each icon")
+	look.compactDir, look.compactTime = "rightdown", "in"
 	look.compactPerLine = 1
 	eq(Grid({ 3 }), "0,0 0,40 0,80", "one in a line")
 	look.compactPerLine = 20
@@ -188,20 +205,21 @@ function RUN()
 	check(f.dragging, "dragged by the bar")
 	bar.scripts.OnDragStop(bar)
 	eq(Pos(), "TOPLEFT BOTTOMLEFT 100 500", "its first corner")
-	for _, c in ipairs({ { "leftdown", false, false, "TOPRIGHT BOTTOMLEFT 300 500", "BOTTOMRIGHT" },
-		{ "rightup", false, false, "BOTTOMLEFT BOTTOMLEFT 100 400", "BOTTOMLEFT" }, { "leftup", false, false, "BOTTOMRIGHT BOTTOMLEFT 300 400", "BOTTOMRIGHT" },
-		{ "rightdown", true, false, "TOP BOTTOMLEFT 200 500", "BOTTOM" }, { "rightup", true, false, "BOTTOM BOTTOMLEFT 200 400", "BOTTOM" },
-		{ "leftdown", false, true, "RIGHT BOTTOMLEFT 300 450", "BOTTOMRIGHT" }, { "rightdown", true, true, "CENTER BOTTOMLEFT 200 450", "BOTTOM" } }) do
-		look.compactDir, look.compactCenterX, look.compactCenterY = c[1], c[2], c[3]
+	for _, c in ipairs({ { "leftdown", "TOPRIGHT BOTTOMLEFT 300 500", "BOTTOMRIGHT" },
+		{ "rightup", "BOTTOMLEFT BOTTOMLEFT 100 400", "BOTTOMLEFT" }, { "leftup", "BOTTOMRIGHT BOTTOMLEFT 300 400", "BOTTOMRIGHT" },
+		{ "centerdown", "TOP BOTTOMLEFT 200 500", "BOTTOM" }, { "centerup", "BOTTOM BOTTOMLEFT 200 400", "BOTTOM" },
+		{ "downright", "TOPLEFT BOTTOMLEFT 100 500", "BOTTOMLEFT" }, { "downleft", "TOPRIGHT BOTTOMLEFT 300 500", "BOTTOMRIGHT" },
+		{ "upright", "BOTTOMLEFT BOTTOMLEFT 100 400", "BOTTOMLEFT" }, { "upleft", "BOTTOMRIGHT BOTTOMLEFT 300 400", "BOTTOMRIGHT" } }) do
+		look.compactDir = c[1]
 		ns.ConfigUI.LookChanged()
-		eq(Pos(), c[4], c[1] .. ": the same place, held by its own point")
+		eq(Pos(), c[2], c[1] .. ": the same place, held by its own point")
 		check(f.point[1] == s.trackerPos[1], "anchored by it")
-		eq(bar.point[1], c[5], "the bar on that side")
+		eq(bar.point[1], c[3], "the bar on that side")
 	end
 
 	-- the list put against the top of the screen while preparing: stopped, the bar
 	-- over the icons is on the screen too
-	look.compactDir, look.compactCenterX, look.compactCenterY = "rightdown", false, false
+	look.compactDir = "rightdown"
 	UIParent.width, UIParent.height = 1000, 800
 	for _, scale in ipairs({ 1, 2 }) do
 		f.GetEffectiveScale = function() return scale end
@@ -233,7 +251,7 @@ function RUN()
 		look.compactDir = "rightdown"
 	end
 	f.GetEffectiveScale, UIParent.width, UIParent.height = nil, nil, nil
-	look.compactDir, look.compactCenterX, look.compactCenterY = "rightdown", true, true
+	look.compactDir = "centerdown"
 
 	-- the rebuff button on that side, over the bar
 	s.rebuffPlacement = "tracker"
@@ -241,9 +259,9 @@ function RUN()
 	local at = ShConsumsRebuff
 	look.rebuffAnchor = "below"; ns.Rebuff.Place()
 	check(at.point[1] == "TOP" and at.point[4] == 200 and at.point[5] == 396, "centered: under its middle")
-	look.compactDir, look.compactCenterX, look.compactCenterY = "leftdown", false, false
+	look.compactDir = "downleft"
 	ns.Rebuff.Place()
-	check(at.point[1] == "TOPRIGHT" and at.point[4] == 300, "from right to left: at its right")
+	check(at.point[1] == "TOPRIGHT" and at.point[4] == 300, "towards the left: at its right")
 	look.rebuffAnchor = "above"; ns.Rebuff.Place()
 	check(at.point[1] == "BOTTOMRIGHT" and at.point[5] == 500 + 16 + 4, "above: over the bar")
 	look.rebuffAnchor, look.compactDir = "below", "rightdown"

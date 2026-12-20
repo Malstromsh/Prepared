@@ -2982,8 +2982,11 @@ local LOOK_CHOICES = {
 	rebuffAnchor = { { "below", L["Below the tracker"] }, { "above", L["Above the tracker"] },
 		{ "left", L["Left of the tracker"] }, { "right", L["Right of the tracker"] } },
 	prepLines = { { 10, "10" }, { 15, "15" }, { 20, "20" }, { 0, L["All"] } },
-	compactDir = { { "rightdown", L["Right, then down"] }, { "leftdown", L["Left, then down"] },
-		{ "rightup", L["Right, then up"] }, { "leftup", L["Left, then up"] } },
+	compactDir = { { "rightdown", L["Right, then Down"] }, { "rightup", L["Right, then Up"] },
+		{ "leftdown", L["Left, then Down"] }, { "leftup", L["Left, then Up"] },
+		{ "centerdown", L["Centered Horizontal, then Down"] }, { "centerup", L["Centered Horizontal, then Up"] },
+		{ "downright", L["Down, then Right"] }, { "downleft", L["Down, then Left"] },
+		{ "upright", L["Up, then Right"] }, { "upleft", L["Up, then Left"] } },
 	compactTime = { { "in", L["On the icon"] }, { "under", L["Under the icon"] } },
 }
 
@@ -3010,7 +3013,7 @@ local RESETS = {
 	tracker = {
 		look = { "bg", "prepBg", "border", "borderShown", "scale", "width", "side", "grow", "showTitle", "compact", "prepLines",
 			"compactSize", "compactGapX", "compactGapY", "compactPerLine", "compactDir",
-			"compactCenterX", "compactCenterY", "compactTime", "compactSweep", "compactStock" },
+			"compactTime", "compactSweep", "compactStock" },
 		options = { look = { "onlyDue", "hideInCombat", "shopCapitalOnly" },
 			settings = { "placement", "refreshShare", "refreshMin", "trackerLocked", "hideNoPreset" } },
 		pos = "trackerPos",
@@ -3455,16 +3458,19 @@ function ConfigUI.CreateSettingsPage(f)
 	local function Pixels(v) return string.format("%d px", v) end
 	local function Number(v) return string.format("%d", v) end
 	for _, e in ipairs({ { "compactSize", L["Icon size"], 16, 64, Pixels }, { "compactGapX", L["Horizontal spacing"], 0, 30, Pixels },
-		{ "compactGapY", L["Vertical spacing"], 0, 30, Pixels }, { "compactPerLine", L["Icons per line"], 1, 20, Number } }) do
+		{ "compactGapY", L["Vertical spacing"], 0, 30, Pixels }, { "compactPerLine", L["Icons per row"], 1, 20, Number } }) do
 		o[e[1]] = LookSlider(sub.panel, e[1], e[3], e[4], 1, e[5])
 		sub:Row(e[2], o[e[1]])
 	end
-	o.compactDir = W.DropButton(sub.panel, DROP_W, ChoiceMenu("compactDir", LOOK_CHOICES.compactDir))
-	sub:Row(L["Direction"], o.compactDir)
-	o.compactCenterX = sub:Check(W.ExplainBox(Look(sub.panel, L["Center icons horizontally"], "compactCenterX"),
-		L["Center icons horizontally"], L["Each line stays centered as icons come and go."]))
-	o.compactCenterY = sub:Check(W.ExplainBox(Look(sub.panel, L["Center icons vertically"], "compactCenterY"),
-		L["Center icons vertically"], L["Floating: the lines grow upwards and downwards alike."]))
+	-- as wide as its longest choice, inside the panel
+	local measure, longest = W.Text(sub.panel, "GameFontHighlightSmall"), 0
+	measure:Hide()
+	for _, c in ipairs(LOOK_CHOICES.compactDir) do
+		measure:SetText(c[2])
+		longest = math.max(longest, W.TextWidth(measure))
+	end
+	o.compactDir = W.DropButton(sub.panel, math.max(DROP_W, math.min(sw - CONTROL_X - 10, longest + 34)), ChoiceMenu("compactDir", LOOK_CHOICES.compactDir))
+	sub:Row(L["Grid direction"], o.compactDir)
 	o.compactTime = W.DropButton(sub.panel, DROP_W, ChoiceMenu("compactTime", LOOK_CHOICES.compactTime))
 	sub:Row(L["Time left"], o.compactTime)
 	o.compactSweep = sub:Check(Look(sub.panel, L["Show time left sweep"], "compactSweep"))
@@ -3671,8 +3677,9 @@ function ConfigUI.RefreshSettings()
 	o.compact:SetChecked(look.compact)
 	ConfigUI.FitCompact()
 	for _, k in ipairs({ "compactSize", "compactGapX", "compactGapY", "compactPerLine" }) do o[k]:Refresh() end
+	o.compactPerLine.rowLabel:SetText(ns.TrackerUI.ByColumn(look) and L["Icons per column"] or L["Icons per row"])
 	for _, k in ipairs({ "compactDir", "compactTime" }) do o[k]:SetText(ChoiceText(k)) end
-	for _, k in ipairs({ "compactCenterX", "compactCenterY", "compactSweep", "compactStock" }) do o[k]:SetChecked(look[k]) end
+	for _, k in ipairs({ "compactSweep", "compactStock" }) do o[k]:SetChecked(look[k]) end
 	o.prepLines:SetText(ChoiceText("prepLines"))
 	o.shopCapital:SetChecked(not look.shopCapitalOnly)
 	-- rebuff button

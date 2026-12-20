@@ -674,20 +674,36 @@ function TrackerUI.Menu(cog, root)
 end
 
 -- Docked: child of the character sheet, at its right. Floating: free.
+-- Compact, the ways its grid fills: along the first direction, then the rows or
+-- the columns along the second. "center": rows centered on the tracker's place.
+TrackerUI.DIRECTIONS = {
+	rightdown = { "right", "down" }, rightup = { "right", "up" }, leftdown = { "left", "down" }, leftup = { "left", "up" },
+	centerdown = { "center", "down" }, centerup = { "center", "up" },
+	downright = { "down", "right" }, downleft = { "down", "left" }, upright = { "up", "right" }, upleft = { "up", "left" },
+}
+function TrackerUI.Direction(look)
+	local d = TrackerUI.DIRECTIONS[look.compactDir] or TrackerUI.DIRECTIONS.rightdown
+	return d[1], d[2]
+end
+function TrackerUI.ByColumn(look)
+	local first = TrackerUI.Direction(look)
+	return first == "down" or first == "up"
+end
+
 -- The floating tracker's place, by the point that stays when its size
 -- changes: a list that grows downward, its top; upward, its bottom; compact, the
--- first icon's corner, or the middle when centered. While preparing too: the list
+-- first icon's corner, or the middle of its side when centered. While preparing too: the list
 -- opens from the icons' place. Returns the point, its side ("LEFT", "RIGHT", "")
--- and its height ("TOP", "BOTTOM", "").
+-- and its height ("TOP", "BOTTOM").
 function TrackerUI.Held()
 	local look = ns.Look()
 	local side, height = "LEFT", look.grow == "up" and "BOTTOM" or "TOP"
 	if look.compact then
-		side = look.compactCenterX and "" or look.compactDir:find("^left") and "RIGHT" or "LEFT"
-		height = look.compactCenterY and "" or look.compactDir:find("up$") and "BOTTOM" or "TOP"
+		local first, second = TrackerUI.Direction(look)
+		side = first == "center" and "" or (first == "left" or second == "left") and "RIGHT" or "LEFT"
+		height = (first == "up" or second == "up") and "BOTTOM" or "TOP"
 	end
-	local point = height .. side
-	return point == "" and "CENTER" or point, side, height
+	return height .. side, side, height
 end
 
 -- In the frame's own units, as its anchor offsets are.
@@ -699,7 +715,7 @@ function TrackerUI.SavePosition()
 	local point, side, height = TrackerUI.Held()
 	ns.settings.trackerPos = { point, "BOTTOMLEFT",
 		side == "LEFT" and left or side == "RIGHT" and right or (left + right) / 2,
-		height == "TOP" and top or height == "BOTTOM" and bottom or (top + bottom) / 2 }
+		height == "TOP" and top or bottom }
 	f:ClearAllPoints()
 	local pos = ns.settings.trackerPos
 	f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
@@ -1019,14 +1035,14 @@ end
 
 -- Compact: the place of each icon, from the grid's top left corner (x, y
 -- downwards), then the grid's width and height. groups: how many icons in each,
--- a group starts a new line. The lines fill along the direction chosen, the next
--- ones under or above; centered, each line is, a short one too.
+-- a group starts a new row, or a new column. An incomplete one keeps to the side
+-- the icons start from, or to the middle when centered.
 function TrackerUI.Grid(groups, look)
 	local size, per = look.compactSize, math.max(1, look.compactPerLine)
-	local stepX = size + look.compactGapX
-	local lineH = size + (look.compactTime == "under" and TimeFont(size) + 2 or 0)
-	local stepY = lineH + look.compactGapY
-	local left, up = look.compactDir:find("^left") ~= nil, look.compactDir:find("up$") ~= nil
+	local gapX, gapY = look.compactGapX, look.compactGapY
+	local stepX = size + gapX
+	local stepY = size + (look.compactTime == "under" and TimeFont(size) + 2 or 0) + gapY
+	local first, second = TrackerUI.Direction(look)
 	local lines, longest = {}, 0
 	for _, n in ipairs(groups) do
 		while n > 0 do
@@ -1035,14 +1051,20 @@ function TrackerUI.Grid(groups, look)
 		end
 	end
 	if #lines == 0 then return {}, 0, 0 end
-	local width, spots = longest * stepX - look.compactGapX, {}
-	for l, k in ipairs(lines) do
-		local lineW = k * stepX - look.compactGapX
-		local x = look.compactCenterX and math.floor((width - lineW) / 2) or (left and width - lineW or 0)
-		local y = (up and #lines - l or l - 1) * stepY
-		for i = 1, k do spots[#spots + 1] = { x + (left and k - i or i - 1) * stepX, y } end
+	local spots = {}
+	if TrackerUI.ByColumn(look) then
+		for l, k in ipairs(lines) do
+			local x = (second == "left" and #lines - l or l - 1) * stepX
+			for i = 1, k do spots[#spots + 1] = { x, (first == "up" and longest - i or i - 1) * stepY } end
+		end
+		return spots, #lines * stepX - gapX, longest * stepY - gapY
 	end
-	return spots, width, #lines * stepY - look.compactGapY
+	for l, k in ipairs(lines) do
+		local y = (second == "up" and #lines - l or l - 1) * stepY
+		local shift = first == "center" and math.floor((longest - k) * stepX / 2) or 0
+		for i = 1, k do spots[#spots + 1] = { first == "left" and (longest - i) * stepX or shift + (i - 1) * stepX, y } end
+	end
+	return spots, longest * stepX - gapX, #lines * stepY - gapY
 end
 
 -- Places the slots in a list or, compact, in a grid; returns the content's
@@ -1317,7 +1339,7 @@ function TrackerUI.PrepMaxHeight(f)
 	local craft, ah = ns.CraftUI and ns.CraftUI.Docked(), TrackerUI.docked
 	local moved = not ah or (ns.settings.dockOffsets or {}).auction ~= nil
 	if not moved and not craft then return nil end
-	-- held by its bottom or its middle (no auction house window to sit beside):
+	-- held by its bottom (no auction house window to sit beside):
 	-- its top follows its height, nothing to measure from
 	if not ah and select(3, TrackerUI.Held()) ~= "TOP" then return nil end
 	local top = tonumber(f:GetTop())

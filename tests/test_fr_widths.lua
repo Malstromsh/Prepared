@@ -30,7 +30,7 @@ function RUN()
 
 	-- every box: its text inside its section
 	local boxes = { "minimap", "showAll", "lower", "trackerShown", "hideNoPreset", "lock", "hideInCombat", "onlyDue",
-		"showTitle", "shopCapital", "compact", "compactCenterX", "compactCenterY", "compactSweep", "compactStock", "rebuff", "rebuffConfirm", "flaskAfter", "rebuffLock", "header", "preview" }
+		"showTitle", "shopCapital", "compact", "compactSweep", "compactStock", "rebuff", "rebuffConfirm", "flaskAfter", "rebuffLock", "header", "preview" }
 	for _, k in ipairs(boxes) do
 		local cb = o[k]
 		local panel = cb.points.TOPLEFT[2]
@@ -48,6 +48,18 @@ function RUN()
 			check(12 + Width(label) + 4 <= c.points.TOPLEFT[4], k .. ": " .. label.text .. " before its control")
 		end
 	end
+	-- the grid's direction: each choice whole in its list, the list in the panel
+	local dir = o.compactDir
+	eq(#ns.ConfigUI.LOOK_CHOICES.compactDir, 10, "ten directions")
+	for _, c in ipairs(ns.ConfigUI.LOOK_CHOICES.compactDir) do
+		dir:SetText(c[2])
+		check(Width(dir.label) <= dir:GetWidth() - 30, c[2] .. ": " .. Width(dir.label) .. " of " .. dir:GetWidth() - 30)
+	end
+	check(dir.points.TOPLEFT[4] + dir:GetWidth() <= o.trackerPanel:GetWidth(), "inside the panel")
+	ns.Look().compactDir = "downright"; ns.ConfigUI.RefreshSettings()
+	eq(o.compactPerLine.rowLabel.text, "Icônes par colonne", "by column")
+	check(12 + Width(o.compactPerLine.rowLabel) + 4 <= o.compactPerLine.points.TOPLEFT[4], "before its slider")
+	ns.Look().compactDir = "rightdown"; ns.ConfigUI.RefreshSettings()
 	eq(o.grow.rowLabel.text, "Sens d'agrandissement", "a renamed row")
 	eq(o.scale.rowLabel.text, "Échelle", "the tracker's scale")
 
