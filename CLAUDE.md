@@ -113,11 +113,14 @@ reference addons' locales and the game's GlobalStrings).
 | auction house | auction house (AH) | hôtel des ventes (HV) |
 | bags, bank, mail | bags, bank, mail | sacs, banque, courrier |
 | docked / floating | docked / floating | ancré / flottant (a window: ancrée / flottante) |
-| lock | lock | verrouiller |
+| lock | lock ("Lock tracker") | verrouiller |
 | slider in percent | scale | échelle |
 | slider in pixels | size | taille |
 | look | appearance | apparence |
 | compact | compact layout | disposition compacte |
+| the way its icons fill | direction ("Right, then down") | sens ("Vers la droite, puis le bas") |
+| the time left swept over an icon | sweep | balayage |
+| what moves it, unlocked | bar | barre |
 
 ## Pitfalls seen before
 

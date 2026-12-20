@@ -37,7 +37,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
 - **Minimap button** (LibDBIcon, hidden from Settings > General): click opens the window on its
   presets (closes it when already there), right-click opens a menu: the tracker and the rebuff button
   each shown or not on this character (both: `/prep hide`, `/prep show`), light mode, Prepare (with the
-  character's presets), the Bank or Mail window while one is open, Settings, and hiding the
+  character's presets), Lock tracker, the Bank or Mail window while one is open, Settings, and hiding the
   minimap button. Its icon is greyed while the tracker or the rebuff button is hidden, and its tooltip says which. Minimap button collectors (SexyMap, EllesmereUI...) gather it; info bars (Titan Panel,
   ChocolateBar...) show the active preset (LibDataBroker). Also in the game's addons
   button by the minimap, with the same clicks. Embedded libraries in `Libs/`: LibStub, CallbackHandler-1.0,
@@ -181,8 +181,15 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
 - **Settings** (third tab, one scrolling page with a section per element: general (style, item picker), tracker,
   rebuff button; live previews of the tracker and the button in a drawer beside the window): tracker placement, refresh threshold, background and border colors, scale, width, side of the
   character sheet when docked, title, "Only show missing buffs", hidden in combat,
-  compact mode (icons and times in a grid), shopping line in capital cities only (and while the bank is open); rebuff button size, side of the tracker it sits on, header, and a small icon of the
+  compact layout (below), shopping line in capital cities only (and while the bank is open); rebuff button size, side of the tracker it sits on, header, and a small icon of the
   consumable after the next one.
+- **Compact layout** (Settings, Tracker; its box in the tracker's cog too): bare icons, without frame, title, headers or
+  bottom line. Its settings show under its box: icon size, spacing, icons per line, direction (right or left, then down
+  or up), centered lines, the time left on or under the icon, its sweep, the count in the bags in a corner. The raid buffs
+  have a line of their own. One out of stock keeps its icon, paler, with a red 0; its tooltip says where some is left.
+  A list again while preparing, from the same place. Floating and unlocked, a bar over the icons moves it, shown out of
+  combat even with nothing missing; **Lock tracker** (Settings, the cog, the minimap button's menu) hides it. Unlocking a
+  floating list from there shows it too, until it is locked or the interface reloaded.
 - **Version panel** (a click on the name or the version in the window's title bar, or `/prep about`): the version, the author's
   Discord name and the GitHub link in read-only boxes to copy from. Its logos: `Media/`, drawn by `tools/gen_media.py`
   from the official SVGs in `tools/logos/`.
