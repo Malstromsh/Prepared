@@ -57,9 +57,10 @@ end
 -------------------------------------------------------------------------------
 -- Tooltips. One of an element of a window of the addon opens against that window,
 -- outside it, level with the element; it grows upwards rather than under the
--- window. The side is the window's, the same for all its elements: the right (the
--- editor: the left), the other one without room there or with another window of
--- the addon in the way. Never further than against the window: with no free side it
+-- window. On the right, or the side its tipSide says: "near", the nearest to the
+-- element (the editor), "left" for all in it (its Order drawer: a row of icons
+-- keeps one side). The other one without room there or with another window of the
+-- addon in the way. Never further than against the window: with no free side it
 -- covers the other one, near the mouse. W.TipOpen(owner), its lines, then
 -- W.TipShow() (again after a line added later).
 -------------------------------------------------------------------------------
@@ -68,9 +69,9 @@ local TIP_ROOM = 300 -- the width a side is chosen for: the same whatever the to
 local tipWindows, tipOwner = {}, nil
 local tipFilling, tipLong = false, false -- between W.TipOpen and W.TipShow; a list cut short in it
 
--- f is one of these windows; left: its tooltips on its left.
-function W.TipWindow(f, left)
-	f.tipWindow, f.tipLeft = true, left
+-- f is one of these windows; side: its tipSide (a part of it may have its own).
+function W.TipWindow(f, side)
+	f.tipWindow, f.tipSide = true, side
 	tipWindows[#tipWindows + 1] = f
 	return f
 end
@@ -87,6 +88,14 @@ local function WindowOf(owner)
 	local f = owner
 	while f and not f.tipWindow do f = f:GetParent() end
 	return f or owner
+end
+
+-- The side asked for: that of the closest of its parents with one, up to the window.
+local function RightFirst(owner, window, o, rect)
+	local f = owner
+	while f ~= window and not f.tipSide do f = f:GetParent() end
+	if f.tipSide == "near" then return rect.right - o.right <= o.left - rect.left end
+	return f.tipSide ~= "left"
 end
 
 -- Whether that side of the window has that width on the screen.
@@ -114,7 +123,7 @@ local function PlaceTip()
 		return tip:SetPoint("TOPLEFT", window, "TOPRIGHT", TIP_GAP, 0)
 	end
 	width, height = (width + TIP_GAP) * scale, height * scale
-	local first, room, right = not window.tipLeft, (TIP_ROOM + TIP_GAP) * scale, nil
+	local first, room, right = RightFirst(tipOwner, window, o, rect), (TIP_ROOM + TIP_GAP) * scale, nil
 	for _, free in ipairs({ true, false }) do
 		for _, side in ipairs({ first, not first }) do
 			if right == nil and OnScreen(rect, screen, side, room) and (not free or Free(window, rect, side, room)) then right = side end

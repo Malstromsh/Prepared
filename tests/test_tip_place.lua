@@ -54,6 +54,7 @@ function RUN()
 	None(f.shopOpen, "Stop preparing")
 	ns.Presets.SetPreparing(nil); WOW.Advance(1)
 	ns.OrderUI.Toggle()
+	check(f.tipSide == "near" and ns.OrderUI.drawer.tipSide == "left", "the nearest side, one only for the drawer")
 	Beside(f, ns.OrderUI.drawer.icons[1], "an icon of the order")
 	Beside(f, ns.OrderUI.drawer.lightBtn, "its light mode")
 

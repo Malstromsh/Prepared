@@ -52,12 +52,16 @@ function RUN()
 	eq(Tip(), "TOPLEFT 804 600", "no free side: against its window, over the other one")
 	beside:Hide()
 
-	-- the editor: always on its left, whatever the element or the tooltip
-	window.tipLeft = true
+	-- the editor: the side nearest to the element
+	window.tipSide = "near"
 	At(window, 500, 1000, 700, 300)
+	At(b, 520, 560, 600, 580); eq(Tip(), "TOPRIGHT 496 600", "on its left")
+	At(b, 900, 980, 600, 580); eq(Tip(), "TOPLEFT 1004 600", "on its right")
+	-- a part of it with its own side (the Order drawer): the same for all its icons
+	inner.tipSide = "left"
 	for _, x in ipairs({ 520, 940 }) do
 		At(b, x, x + 40, 600, 580)
-		eq(Tip(100), "TOPRIGHT 496 600", "on its left")
+		eq(Tip(100), "TOPRIGHT 496 600", "the drawer: on the left")
 		eq(Tip(300), "TOPRIGHT 496 600", "a wide one too")
 	end
 	At(window, 200, 700, 700, 300)

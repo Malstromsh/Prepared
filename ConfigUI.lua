@@ -2077,7 +2077,7 @@ ConfigUI.BODY_TOP = BODY_TOP
 
 function ConfigUI.Create()
 	if ConfigUI.frame then return ConfigUI.frame end
-	local f = W.TipWindow(CreateFrame("Frame", "ShConsumsConfig", UIParent, "ButtonFrameTemplate"), true)
+	local f = W.TipWindow(CreateFrame("Frame", "ShConsumsConfig", UIParent, "ButtonFrameTemplate"), "near")
 	ConfigUI.frame = f
 	if ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(f) end
 	if ButtonFrameTemplate_HideButtonBar then ButtonFrameTemplate_HideButtonBar(f) end

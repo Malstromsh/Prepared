@@ -45,8 +45,9 @@ with `check`, `eq`, `login()`, `WOW.*` from `tests/wow_mock.lua`).
   Bank / Mail at the bank and the mailbox: no bank or mail action in the tracker
   nor in the editor's footer, which takes nothing more.
 - Tooltips. Place: against the window of their element, outside it, level with it,
-  growing upwards rather than under the window. One side for all its elements (the
-  right, the editor: the left), the other when there is no room or another Prepared
+  growing upwards rather than under the window. On the right; in
+  the editor the side nearest to the element, but always the left for its Order
+  drawer (a row of icons keeps one side). The other when there is no room or another Prepared
   window in the way; never past that one: near the mouse first. `W.TipOpen(owner)`,
   the lines, `W.TipShow()`, never `GameTooltip:SetOwner`. (A menu's are placed by the
   game, the minimap button's by LibDBIcon.)

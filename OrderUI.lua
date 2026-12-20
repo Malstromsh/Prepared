@@ -181,6 +181,7 @@ end
 local function CreateDrawer(f)
 	local d = CreateFrame("Frame", "PreparedOrder", f.presetsPage)
 	OrderUI.drawer = d
+	d.tipSide = "left" -- W.TipWindow: from an icon to the next, the tooltip stays there
 	d:Hide()
 	-- over the list's lines, under the drop zone and the questions
 	local function Raise() d:SetFrameLevel((tonumber(f:GetFrameLevel()) or 1) + 20) end
