@@ -37,7 +37,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
 - **Minimap button** (LibDBIcon, hidden from Settings > General): click opens the window on its
   presets (closes it when already there), right-click opens a menu: the tracker and the rebuff button
   each shown or not on this character (both: `/prep hide`, `/prep show`), light mode, Prepare (with the
-  character's presets), Lock tracker, the Bank or Mail window while one is open, Settings, and hiding the
+  character's presets), Lock tracker, Click through tracker, the Bank or Mail window while one is open, Settings, and hiding the
   minimap button. Its icon is greyed while the tracker or the rebuff button is hidden, and its tooltip says which. Minimap button collectors (SexyMap, EllesmereUI...) gather it; info bars (Titan Panel,
   ChocolateBar...) show the active preset (LibDataBroker). Also in the game's addons
   button by the minimap, with the same clicks. Embedded libraries in `Libs/`: LibStub, CallbackHandler-1.0,
@@ -153,6 +153,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   on it, whatever the game's "on key down" option. Released elsewhere, or dragged (the list moves by its lines too), it uses nothing.
   Outside instances the first click only asks, as the rebuff button does: a note beside the tracker, a second click on
   the same line uses it, then a minute without asking, the button's included ("Confirm first use outside instances").
+- **Click through tracker** (Settings, Tracker, and the minimap button's menu; off by default): the mouse ignores the tracker, its
+  title and its buttons, preparing too: no click, no tooltip, no drag. The rebuff button keeps its own.
 - **Highlight next consumable** (Settings, Tracker; off by default): the tracker's line, or its icon when compact, of what the
   next press of the button or its key uses, in green; pale while it has to wait (a meal, moving, a cast...). Its tooltip says
   why, then what follows and the total cost, as the button's. Nothing in combat.

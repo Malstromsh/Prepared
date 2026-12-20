@@ -209,6 +209,33 @@ function RUN()
 	check(not mover:IsShown(), "a list: none")
 	look.compact = true; T.ApplyLook()
 
+	-- click through: the mouse ignores all of it, until turned off
+	local took, parts = {}, { frame = f, cog = f.gear, title = f.titleHit, light = f.lightBtn, prepare = f.prepBtn, list = f.listBtn, line = T.rows[1] }
+	for what, part in pairs(parts) do function part:EnableMouse(on) took[what] = on end end
+	T.SetClickThrough(true)
+	for what in pairs(parts) do eq(took[what], false, "click through: " .. what) end
+	check(look.clickThrough and not mover:IsShown() and not ShConsumsRowClicks:IsShown(), "no overlay, no use button")
+	check(not T.ShownToMove() and T.LockGreyed() == "Click through tracker is on", "its lock greyed, and why")
+	local made = #T.rows
+	for _, id in ipairs({ MONGOOSE, STEW, TITANS, POTION, 9088, 8412, 12820, 21151, 12451, 13454 }) do P.AddItem(p, id) end
+	local Create, late = CreateFrame, 0
+	CreateFrame = function(...)
+		local new = Create(...)
+		function new:EnableMouse(on) self.mouse = on end
+		return new
+	end
+	WOW.Advance(1); T.Refresh()
+	CreateFrame = Create
+	for i = made + 1, #T.rows do if T.rows[i].mouse == false then late = late + 1 end end
+	check(#T.rows > made and late == #T.rows - made, "the lines made since too")
+	P.SetPreparing(p.id); WOW.Advance(1)
+	for what in pairs(parts) do eq(took[what], false, "preparing: " .. what) end
+	P.SetPreparing(nil); WOW.Advance(1)
+	T.SetClickThrough(false)
+	for what in pairs(parts) do eq(took[what], what ~= "frame", "back: " .. what) end
+	check(mover:IsShown() and T.LockGreyed() == nil, "the overlay back")
+	for _, part in pairs(parts) do part.EnableMouse = nil end
+
 	-- dragged by it, saved by the point it is held by
 	f.GetLeft, f.GetRight, f.GetTop, f.GetBottom = function() return 100 end, function() return 300 end, function() return 500 end, function() return 400 end
 	local function Pos() return table.concat(s.trackerPos, " ") end

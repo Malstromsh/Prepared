@@ -70,6 +70,7 @@ ns.LOOK_DEFAULTS = {
 	bg = { 0, 0, 0, 0.75 }, border = { 0.4, 0.4, 0.4, 0.9 }, borderShown = true,
 	scale = 1, width = 214, side = "right", -- side of the character sheet when docked
 	showTitle = true, showRaid = true, onlyDue = true,
+	clickThrough = false,   -- the mouse ignores the tracker: no click, tooltip nor drag (TrackerUI.SyncMouse)
 	highlightNext = false,  -- the line of what the rebuff button uses next, lit (Rebuff.marked)
 	hideInCombat = true,    -- docked or floating, not while preparing (auras unreadable in combat)
 	compact = false,        -- bare icons in a grid (not while preparing), by the settings below

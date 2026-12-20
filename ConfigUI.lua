@@ -3014,7 +3014,7 @@ local RESETS = {
 		look = { "bg", "prepBg", "border", "borderShown", "scale", "width", "side", "grow", "showTitle", "compact", "prepLines",
 			"compactSize", "compactGapX", "compactGapY", "compactPerLine", "compactDir",
 			"compactTime", "compactSweep", "compactStock" },
-		options = { look = { "onlyDue", "highlightNext", "hideInCombat", "shopCapitalOnly" },
+		options = { look = { "onlyDue", "highlightNext", "clickThrough", "hideInCombat", "shopCapitalOnly" },
 			settings = { "placement", "refreshShare", "refreshMin", "trackerLocked", "hideNoPreset" } },
 		pos = "trackerPos",
 	},
@@ -3408,6 +3408,8 @@ function ConfigUI.CreateSettingsPage(f)
 	end)
 	s:Row(L["Growth direction"], o.grow)
 	o.lock = s:Check(W.LockBox(s.panel, L["Lock tracker"], function(checked) ns.TrackerUI.SetLocked(checked) end, ns.TrackerUI.LockGreyed))
+	o.clickThrough = s:Check(W.ExplainBox(W.Check(s.panel, L["Click through tracker"], function(checked) ns.TrackerUI.SetClickThrough(checked) end),
+		L["Click through tracker"], ns.TrackerUI.CLICK_THROUGH_TEXT))
 	-- what it lists
 	s:Sep(L["Content"])
 	o.onlyDue = s:Check(W.ExplainBox(Look(s.panel, L["Only show missing buffs"], "onlyDue"),
@@ -3483,7 +3485,7 @@ function ConfigUI.CreateSettingsPage(f)
 	o.compactBox, o.trackerPanel = sub.panel, s.panel
 	o.trackerReset = s:Reset(ResetMenu("tracker", L["tracker"],
 		L["Colors, border, scale, width, docked side, growth, title, compact layout, floating position."],
-		L["Its appearance and position, and placement, lock, rebuff threshold, only missing buffs, next consumable highlighted, hiding in combat or without a preset, shopping line. The raid buffs keep their tab's choices."]))
+		L["Its appearance and position, and placement, lock, click through, rebuff threshold, only missing buffs, next consumable highlighted, hiding in combat or without a preset, shopping line. The raid buffs keep their tab's choices."]))
 	o.trackerHelp = s:Help(L["The active preset's consumables with their time left, and the raid buffs in a group."],
 		L["Docked to the character sheet (shown with it) or floating anywhere. A missing consumable stays greyed with the count in your bags; click a line to use it out of combat."],
 		L["A buff turns orange when it is about to fade (Rebuff threshold)."])
@@ -3656,8 +3658,9 @@ function ConfigUI.RefreshSettings()
 	o.side:SetEnabled(s.placement == "sheet")
 	for _, lock in ipairs({ o.lock, o.compactLock }) do
 		lock:SetChecked(s.trackerLocked)
-		lock:SetEnabled(s.placement == "float")
+		lock:SetEnabled(not ns.TrackerUI.LockGreyed())
 	end
+	o.clickThrough:SetChecked(look.clickThrough)
 	o.compactLock:SetShown(look.compact and true or false)
 	o.hideInCombat:SetChecked(look.hideInCombat)
 	o.grow:SetText(look.grow == "up" and L["Up"] or L["Down"])

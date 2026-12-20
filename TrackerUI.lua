@@ -434,7 +434,7 @@ end
 
 function TrackerUI.SyncMover()
 	local f, s = TrackerUI.frame, ns.settings
-	local show = ns.Look().compact and s.placement == "float" and not s.trackerLocked and not ns.Presets.Preparing()
+	local show = ns.Look().compact and not ns.Look().clickThrough and s.placement == "float" and not s.trackerLocked and not ns.Presets.Preparing()
 		and not TrackerUI.fighting and not ns.InCombat() or false
 	-- over the icons' texts and their use buttons (RowClicks: 10 levels up)
 	if show then f.mover:SetFrameLevel((tonumber(f:GetFrameLevel()) or 1) + 20) end
@@ -446,13 +446,38 @@ end
 -- moment it is unlocked (TrackerUI.unlocked) to the next lock or reload.
 function TrackerUI.ShownToMove()
 	local s = ns.settings
-	return s.placement == "float" and not s.trackerLocked and (ns.Look().compact or TrackerUI.unlocked)
+	return s.placement == "float" and not s.trackerLocked and not ns.Look().clickThrough and (ns.Look().compact or TrackerUI.unlocked)
 		and not TrackerUI.fighting and not ns.InCombat() and true or false
 end
 
 -- Why its lock is greyed, or nil.
 function TrackerUI.LockGreyed()
-	return ns.settings.placement ~= "float" and L["Only when floating"] or nil
+	return ns.settings.placement ~= "float" and L["Only when floating"]
+		or ns.Look().clickThrough and L["Click through tracker is on"] or nil
+end
+
+-- Click through (option): the mouse ignores the tracker and all there is on it,
+-- preparing too. Only the settings and the minimap button's menu bring it back.
+-- Compact, the gaps between the icons let the clicks through anyway.
+-- Nothing to do until one of these changes: called at each redraw.
+function TrackerUI.SyncMouse()
+	local f = TrackerUI.frame
+	local on = not ns.Look().clickThrough
+	local key = (on and "on" or "off") .. (f.lookCompact and " compact " or " list ") .. #f.rows .. (f.scrollBar and " bar" or "")
+	if f.mouseKey == key then return end
+	f.mouseKey = key
+	f:EnableMouse(on and not f.lookCompact)
+	for _, part in pairs({ f.gear, f.lightBtn, f.titleHit, f.prepBtn, f.listBtn, f.scrollBar }) do part:EnableMouse(on) end
+	for _, row in ipairs(f.rows) do row:EnableMouse(on) end
+end
+
+TrackerUI.CLICK_THROUGH_TEXT = L["The mouse ignores the tracker: no click, no tooltip, no drag, while preparing too. To turn it off: here, or in the minimap button's menu."]
+-- The settings and the minimap button's menu.
+function TrackerUI.SetClickThrough(on)
+	ns.Look().clickThrough = on
+	GameTooltip:Hide()
+	ns.ConfigUI.LookChanged()
+	TrackerUI.SyncMouse() -- hidden, it was not drawn
 end
 
 -- Locked or not: the settings, its cog and the minimap button's menu.
@@ -829,8 +854,6 @@ local function ApplyFrameLook(f, look, prep)
 	prep = prep and true or false
 	local compact = Compact(look, prep)
 	f.lookPrep, f.lookLight, f.lookCompact = prep, f.light == "on", compact
-	-- compact: the gaps between the icons let the clicks through
-	if f == TrackerUI.frame then f:EnableMouse(not compact) end
 	if f.skinBg then f.skinBg:SetShown(not compact) end
 	if f.SetBackdrop and (f.skinBg or compact) then
 		-- EllesmereUI look: its panel behind, this backdrop transparent
@@ -845,6 +868,7 @@ local function ApplyFrameLook(f, look, prep)
 	f.content:SetWidth(Inner())
 	f.footer:SetWidth(Inner())
 	for _, row in ipairs(f.rows) do row.layoutKey = nil end -- laid out again
+	f.mouseKey = nil
 	local title = ShowTitle(f, look, prep)
 	f.title:SetShown(title)
 	f.titleIcon:SetShown(title)
@@ -1436,7 +1460,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		local footerH = action and ((action == "stop" and shopText) and SUMMARY_H or 0) + 22 or 0
 		slots, scrollInfo = FitLines(f, slots, maxH, PAD + titleH + PAD - 2 + footerH, maxLines)
 	end
-	if f.EnableMouseWheel and not ns.InCombat() then f:EnableMouseWheel(scrollInfo ~= nil) end
+	if f.EnableMouseWheel and not ns.InCombat() then f:EnableMouseWheel(scrollInfo ~= nil and not (f == TrackerUI.frame and look.clickThrough)) end
 	if scrollInfo and not f.wheel then
 		f.wheel = true
 		f:SetScript("OnMouseWheel", function(_, delta)
@@ -1542,6 +1566,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		row:Show()
 	end
 	for i = #slots + 1, #f.rows do f.rows[i]:Hide(); f.rows[i].data = nil end
+	if f == TrackerUI.frame then TrackerUI.SyncMouse() end
 	local contentH, gridW = Layout(f, slots, look)
 	if gridW then
 		f.prepBtn:Hide()

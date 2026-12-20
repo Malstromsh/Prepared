@@ -55,7 +55,7 @@ end
 local function NotInCombat(entry, label) W.GreyEntry(entry, label, ns.InCombat() and L["Not during a fight"] or nil) end
 
 -- The right-click's menu: the tracker and the rebuff button each on its own
--- (the Settings tab's boxes), the tracker's lock, the active preset's light mode, Prepare, the Bank or Mail window.
+-- (the Settings tab's boxes), the tracker's lock and click through, the active preset's light mode, Prepare, the Bank or Mail window.
 function Minimap.Menu(_, root)
 	local P = ns.Presets
 	local p = P.Active()
@@ -72,6 +72,11 @@ function Minimap.Menu(_, root)
 		if not ns.InCombat() then ns.TrackerUI.SetLocked(not s.trackerLocked) end
 	end, ns.InCombat() and L["Not during a fight"] or ns.TrackerUI.LockGreyed()
 		or ns.TrackerHidden() and L["Tracker hidden"] or nil)
+	-- in a fight too: nothing protected changes then
+	local through = root:CreateCheckbox(L["Click through tracker"], function() return ns.Look().clickThrough and true or false end,
+		function() ns.TrackerUI.SetClickThrough(not ns.Look().clickThrough) end)
+	if ns.TrackerHidden() then W.GreyEntry(through, L["Click through tracker"], L["Tracker hidden"])
+	else W.ExplainEntry(through, L["Click through tracker"], ns.TrackerUI.CLICK_THROUGH_TEXT) end
 	if P.HasLight(p) then
 		NotInCombat(root:CreateCheckbox(L["Light mode"], function() return P.LightMode(p) end, function()
 			if not ns.InCombat() and P.HasLight(p) then P.ToggleLight(p) end
@@ -99,7 +104,7 @@ function Minimap.Menu(_, root)
 end
 
 -- Its lock depends on the tracker's box, and its padlock on itself.
-local menu = W.StaysOpen(Minimap.Menu, function() return tostring(ns.TrackerHidden()) .. tostring(ns.settings.trackerLocked) end, nil, true)
+local menu = W.StaysOpen(Minimap.Menu, function() return tostring(ns.TrackerHidden()) .. tostring(ns.settings.trackerLocked) .. tostring(ns.Look().clickThrough) end, nil, true)
 function Minimap.OpenMenu(owner) return W.OpenMenu(owner, menu, nil, true) end
 
 -- The broker's text, and the icon greyed while the tracker or the rebuff

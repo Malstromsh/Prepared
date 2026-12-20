@@ -119,6 +119,7 @@ reference addons' locales and the game's GlobalStrings).
 | bags, bank, mail | bags, bank, mail | sacs, banque, courrier |
 | docked / floating (Placement, the same two words everywhere; to what it is docked: the entry's tooltip) | Docked / Floating | Ancré / Flottant (a window: Ancrée / Flottante) |
 | lock (with its padlock: `W.LockEntry` in a menu, `W.LockBox` in the Settings tab) | lock ("Lock tracker", "Lock rebuff button") | verrouiller |
+| the mouse ignores the tracker | click through ("Click through tracker") | cliquer à travers ("Cliquer à travers le tracker") |
 | slider in percent | scale | échelle |
 | slider in pixels | size | taille |
 | look | appearance | apparence |

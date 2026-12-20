@@ -29,7 +29,7 @@ function RUN()
 	eq(o.compact.label.text, "Disposition compacte", "this one's too")
 
 	-- every box: its text inside its section
-	local boxes = { "minimap", "showAll", "lower", "trackerShown", "hideNoPreset", "lock", "hideInCombat", "onlyDue",
+	local boxes = { "minimap", "showAll", "lower", "trackerShown", "hideNoPreset", "lock", "clickThrough", "hideInCombat", "onlyDue",
 		"showTitle", "shopCapital", "compact", "compactSweep", "compactStock", "rebuff", "rebuffConfirm", "flaskAfter", "rebuffLock", "header", "preview" }
 	for _, k in ipairs(boxes) do
 		local cb = o[k]
