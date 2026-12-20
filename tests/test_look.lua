@@ -123,6 +123,36 @@ function RUN()
 	ns.Rebuff.Place()
 	check(frame.point[1] == "BOTTOMLEFT" and frame.point[5] == 404, "above the tracker")
 
+	-- where along that side, then moved from there
+	local w, h = frame.width, frame.height
+	local function At(side, align, point, x, y)
+		look.rebuffAnchor, look.rebuffAlign = side, align
+		ns.Rebuff.Place()
+		local p = frame.point
+		eq(table.concat({ p[1], p[4], p[5] }, " "), table.concat({ point, x, y }, " "), side .. ", " .. align)
+	end
+	At("below", "auto", "TOPLEFT", 500, 296); At("below", "start", "TOPLEFT", 500, 296)
+	At("below", "center", "TOP", 625, 296); At("below", "end", "TOPRIGHT", 750, 296)
+	At("above", "center", "BOTTOM", 625, 404); At("above", "end", "BOTTOMRIGHT", 750, 404)
+	At("left", "auto", "TOPRIGHT", 496, 400); At("left", "start", "TOPRIGHT", 496, 400)
+	At("left", "center", "RIGHT", 496, 350); At("left", "end", "BOTTOMRIGHT", 496, 300)
+	At("right", "center", "LEFT", 754, 350); At("right", "end", "BOTTOMLEFT", 754, 300)
+	look.rebuffOffsetX, look.rebuffOffsetY = 10, -20
+	At("right", "end", "BOTTOMLEFT", 764, 280); At("below", "center", "TOP", 635, 276)
+	-- the preview: both inside it, as far from each other
+	local pv = ns.Rebuff.CreatePreview(UIParent)
+	local function Drawn(side, align, dx, dy)
+		look.rebuffAnchor, look.rebuffAlign = side, align
+		ns.Rebuff.DrawPreview(pv, 1000)
+		local t, b = pv.tracker.point, pv.box.point
+		check(b[4] - t[4] == dx and b[5] - t[5] == dy, "preview: " .. side .. ", " .. align)
+		check(math.min(t[4], b[4]) == 0 and math.max(t[5], b[5]) == 0, "from its corner")
+		check(math.max(t[4] + 96, b[4] + w) == pv.width and math.max(64 - t[5], h - b[5]) == pv.height, "as large as both")
+	end
+	Drawn("below", "start", 10, -88); Drawn("above", "end", 96 - w + 10, h + 4 - 20)
+	Drawn("left", "start", -w - 4 + 10, -20); Drawn("right", "end", 110, h - 64 - 20)
+	look.rebuffAnchor, look.rebuffAlign, look.rebuffOffsetX, look.rebuffOffsetY = "above", "auto", 0, 0
+
 	-- the Appearance tab
 	ns.ConfigUI.Show()
 	local f = ShConsumsConfig
@@ -159,10 +189,23 @@ function RUN()
 	check(look.onlyDue == true and ns.settings.refreshShare == 12 and look.showRaid == true, "tracker reset all: options too (only what needs a refresh, the default), raid buffs kept")
 	look.onlyDue = false -- the rest of this test: every line
 	look.rebuffHeader = false
+	-- the docked button's place along the tracker
+	o.align:Click(); WOW.MenuClick("Right")
+	check(look.rebuffAlign == "end" and o.align.text == "Right", "aligned from its list")
+	o.offsetX.slider:SetValue(12); o.offsetY.minus:Click()
+	check(look.rebuffOffsetX == 12 and look.rebuffOffsetY == -1 and o.offsetY.value.text == "-1 px", "offsets from the sliders")
+	check(frame.point[1] == "BOTTOMRIGHT" and frame.point[4] == 762 and frame.point[5] == 403, "applied")
+	look.rebuffAnchor = "left"; ns.ConfigUI.RefreshSettings()
+	eq(o.align.text, "Bottom", "in the words of the side")
+	ns.settings.rebuffPlacement = "free"; ns.ConfigUI.RefreshSettings()
+	check(not o.align.enabled and o.offsetX.rowLabel.color[1] == 0.5 and o.offsetY.rowLabel.color[1] == 0.5, "floating: greyed")
+	ns.settings.rebuffPlacement = "tracker"; ns.ConfigUI.RefreshSettings()
+	check(o.align.enabled and o.offsetX.rowLabel.color[1] == 1, "docked: back")
 	o.rebuffReset:Click()
 	WOW.MenuClick("Appearance and position")
 	asked()
 	check(look.rebuffHeader == true, "rebuff look reset")
+	check(look.rebuffAlign == "auto" and look.rebuffOffsetX == 0 and look.rebuffOffsetY == 0, "its place along the tracker too")
 	-- Craft or buy: its size and place, nothing more to reset
 	ns.settings.craftScale, ns.settings.craftPos = 1.2, { 100, 600 }
 	o.craftReset:Click()
@@ -295,7 +338,7 @@ function RUN()
 	look.rebuffAnchor = "left"
 	ns.ConfigUI.RefreshSettings()
 	local rp = o.rebuffPreview
-	check(rp.tracker:IsShown() and rp.tracker.point[1] == "TOPLEFT" and rp.tracker.point[3] == "TOPRIGHT", "stand-in tracker right of the button")
+	check(rp.tracker:IsShown() and rp.tracker.point[4] == rp.box.width + 4 and rp.box.point[4] == 0, "stand-in tracker right of the button")
 	ns.settings.rebuffPlacement = "free"
 	ns.ConfigUI.RefreshSettings()
 	check(not rp.tracker:IsShown(), "free: no stand-in tracker")

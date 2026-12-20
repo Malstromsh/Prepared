@@ -81,6 +81,8 @@ ns.LOOK_DEFAULTS = {
 	shopCapitalOnly = true, -- the shopping line only in capital cities
 	prepLines = 15,         -- preparing: lines shown at most, the rest scrolled (0: all)
 	rebuffSize = 40, rebuffAnchor = "below", rebuffHeader = true, rebuffPreview = true,
+	rebuffAlign = "auto",   -- along that side of the tracker: "start" (left or top), "center", "end" (Rebuff.Align)
+	rebuffOffsetX = 0, rebuffOffsetY = 0, -- moved from there: to the right, upwards
 }
 -- Preparing, no background chosen: darker than the usual default, to read it
 -- beside the auction house.

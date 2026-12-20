@@ -1127,6 +1127,8 @@ function Rebuff.Menu(_, root)
 	if s.rebuffPlacement == "tracker" then
 		root:CreateTitle(L["Side of the tracker"])
 		C.ChoiceMenu("rebuffAnchor", C.LOOK_CHOICES.rebuffAnchor)(_, root)
+		root:CreateTitle(L["Alignment"])
+		C.AlignMenu(_, root)
 	end
 	root:CreateTitle(L["Appearance"])
 	-- unticked, this menu goes with its cog: how to get it back
@@ -1150,7 +1152,7 @@ function Rebuff.Menu(_, root)
 	C.ShowNextMenu(root, L["This menu goes with the button: both are back with /prep button, or in Settings."])
 end
 
-local cogMenu = W.StaysOpen(Rebuff.Menu, function() return ns.settings.rebuffPlacement .. tostring(ns.settings.rebuffLocked) end)
+local cogMenu = W.StaysOpen(Rebuff.Menu, function() return ns.settings.rebuffPlacement .. tostring(ns.settings.rebuffLocked) .. ns.Look().rebuffAnchor end)
 function Rebuff.OpenMenu(cog) W.OpenMenu(cog, cogMenu) end
 
 -------------------------------------------------------------------------------
@@ -1221,33 +1223,29 @@ function Rebuff.DrawPreview(pv, room)
 	f:SetAlpha(ns.ButtonHidden() and 0.35 or 1)
 	f:ClearAllPoints()
 	t:ClearAllPoints()
-	local fw, fh = f:GetWidth(), f:GetHeight()
-	local tw, th = t:GetWidth(), t:GetHeight()
-	local w, h
+	local w, h = f:GetWidth(), f:GetHeight()
 	if ns.settings.rebuffPlacement ~= "tracker" then
 		t:Hide()
 		f:SetPoint("TOPLEFT", pv, "TOPLEFT", 0, 0)
-		w, h = fw, fh
 	else
 		t:Show()
-		local side = look.rebuffAnchor
-		if side == "above" then
-			f:SetPoint("TOPLEFT", pv, "TOPLEFT", 0, 0)
-			t:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -4)
-			w, h = math.max(fw, tw), fh + 4 + th
-		elseif side == "left" then
-			f:SetPoint("TOPLEFT", pv, "TOPLEFT", 0, 0)
-			t:SetPoint("TOPLEFT", f, "TOPRIGHT", 4, 0)
-			w, h = fw + 4 + tw, math.max(fh, th)
-		elseif side == "right" then
-			t:SetPoint("TOPLEFT", pv, "TOPLEFT", 0, 0)
-			f:SetPoint("TOPLEFT", t, "TOPRIGHT", 4, 0)
-			w, h = fw + 4 + tw, math.max(fh, th)
+		local fw, fh, tw, th = w, h, t:GetWidth(), t:GetHeight()
+		-- the button's top left corner from the stand-in's, y downwards
+		local side, edge = look.rebuffAnchor, Rebuff.Align()
+		local x, y
+		if side == "left" or side == "right" then
+			x = side == "left" and -fw - 4 or tw + 4
+			y = edge == "TOP" and 0 or edge == "BOTTOM" and th - fh or (th - fh) / 2
 		else
-			t:SetPoint("TOPLEFT", pv, "TOPLEFT", 0, 0)
-			f:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -4)
-			w, h = math.max(fw, tw), fh + 4 + th
+			x = edge == "LEFT" and 0 or edge == "RIGHT" and tw - fw or (tw - fw) / 2
+			y = side == "above" and -fh - 4 or th + 4
 		end
+		x, y = x + (tonumber(look.rebuffOffsetX) or 0), y - (tonumber(look.rebuffOffsetY) or 0)
+		-- both inside the preview, whichever is the further left or up
+		local left, top = math.min(0, x), math.min(0, y)
+		t:SetPoint("TOPLEFT", pv, "TOPLEFT", -left, top)
+		f:SetPoint("TOPLEFT", pv, "TOPLEFT", x - left, top - y)
+		w, h = math.max(tw, x + fw) - left, math.max(th, y + fh) - top
 	end
 	local scale = math.min(1, room / math.max(w, h))
 	pv:SetScale(scale)
@@ -1260,6 +1258,21 @@ end
 -- tracker is back.
 local function HeldForFight()
 	return ns.settings.rebuffPlacement == "tracker" and ns.TrackerUI and ns.TrackerUI.HiddenForFight() or false
+end
+
+-- With the tracker, the edge it shares with it: "LEFT", "" (the middle) or
+-- "RIGHT" above or below it, "TOP", "" or "BOTTOM" beside it.
+function Rebuff.Align()
+	local look = ns.Look()
+	local align = look.rebuffAlign
+	if look.rebuffAnchor == "left" or look.rebuffAnchor == "right" then
+		return align == "center" and "" or align == "end" and "BOTTOM" or "TOP"
+	end
+	if align == "start" then return "LEFT" elseif align == "center" then return "" elseif align == "end" then return "RIGHT" end
+	-- automatic: the side the tracker is held by, so it does not move as the
+	-- icons come and go
+	if ns.settings.placement == "float" then return (select(2, ns.TrackerUI.Held())) end
+	return "LEFT"
 end
 
 -- Free: where the player dragged it. Tracker: under the tracker, docked to
@@ -1284,27 +1297,34 @@ function Rebuff.Place()
 		end
 		if left then
 			Rebuff.SyncLayer()
-			-- the side of the tracker it sits on (Appearance tab)
-			local side = ns.Look().rebuffAnchor
-			-- above or below, on the side the tracker is held by: it does not
-			-- move as the icons come and go
-			local held, x = "LEFT", left
-			if ns.settings.placement == "float" then held = select(2, ns.TrackerUI.Held()) end
-			if held == "RIGHT" then x = left + width elseif held == "" then x = left + width / 2 end
+			-- the side of the tracker it sits on, and where along it
+			local side, edge = ns.Look().rebuffAnchor, Rebuff.Align()
+			local beside = side == "left" or side == "right"
+			local x, y
+			if beside then
+				x = side == "left" and left - 4 or left + width + 4
+				y = edge == "TOP" and top or edge == "BOTTOM" and top - height or top - height / 2
+			else
+				x = edge == "LEFT" and left or edge == "RIGHT" and left + width or left + width / 2
+				y = side == "above" and top + 4 or top - height - 4
+			end
 			-- compact, the tracker is as large as its icons: the button itself in
 			-- line with them, its frame's margin past them (and past the screen's
 			-- edge, where they can be)
 			if tracker.lookCompact then
 				local over = ns.Look().rebuffHeader and 0 or MARGIN -- a header: its top in line
-				f:SetClampRectInsets(MARGIN, -MARGIN, -over, 0)
-				if side == "left" or side == "right" then top = top + over
-				elseif held == "LEFT" then x = x - MARGIN
-				elseif held == "RIGHT" then x = x + MARGIN end
+				f:SetClampRectInsets(MARGIN, -MARGIN, -over, edge == "BOTTOM" and MARGIN or 0)
+				if edge == "TOP" then y = y + over
+				elseif edge == "BOTTOM" then y = y - MARGIN
+				elseif edge == "LEFT" then x = x - MARGIN
+				elseif edge == "RIGHT" then x = x + MARGIN end
 			end
-			if side == "above" then f:SetPoint("BOTTOM" .. held, UIParent, "BOTTOMLEFT", x, top + 4)
-			elseif side == "left" then f:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", left - 4, top)
-			elseif side == "right" then f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left + width + 4, top)
-			else f:SetPoint("TOP" .. held, UIParent, "BOTTOMLEFT", x, top - height - 4) end
+			-- moved from there by the player
+			x, y = x + (tonumber(ns.Look().rebuffOffsetX) or 0), y + (tonumber(ns.Look().rebuffOffsetY) or 0)
+			local point
+			if beside then point = edge .. (side == "left" and "RIGHT" or "LEFT")
+			else point = (side == "above" and "BOTTOM" or "TOP") .. edge end
+			f:SetPoint(point, UIParent, "BOTTOMLEFT", x, y)
 			return
 		end
 	end

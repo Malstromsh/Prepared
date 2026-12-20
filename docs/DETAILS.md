@@ -195,7 +195,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
 - **Settings** (third tab, one scrolling page with a section per element: general (style, item picker), tracker,
   rebuff button; live previews of the tracker and the button in a drawer beside the window): tracker placement, refresh threshold, background and border colors, scale, width, side of the
   character sheet when docked, title, "Only show missing buffs", hidden in combat,
-  compact layout (below), shopping line in capital cities only (and while the bank is open); rebuff button size, side of the tracker it sits on, header, and a small icon of the
+  compact layout (below), shopping line in capital cities only (and while the bank is open); rebuff button size, side of the tracker it sits on, alignment along it and offsets, header, and a small icon of the
   consumable after the next one.
 - **The cogs' menus** stay open while settings are changed in them. Their first entry, Settings, opens the Settings tab
   at the section of the window it comes from, its heading lit for a moment.
