@@ -233,7 +233,7 @@ function RUN()
 	f.reagents[1].hit.scripts.OnEnter(f.reagents[1].hit)
 	GameTooltip.AddDoubleLine, GameTooltip.AddLine = double, line
 	Syndicator.API.GetInventoryInfoByItemID = api
-	check(#names == 10 and names[1] == "Warband bank" and names[2] == "Alt15" and names[10] == "and 7 more", "the most first, then how many more: " .. table.concat(names, ", "))
+	check(#names == 10 and names[1] == "Warband bank" and names[2] == "Alt15" and names[10] == "and 7 more (Shift: all)", "the most first, then how many more: " .. table.concat(names, ", "))
 	check(not f.reagents[4].hit:IsShown(), "no hover on an empty line")
 	f:Hide()
 

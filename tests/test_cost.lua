@@ -158,13 +158,13 @@ function RUN()
 	check(#lines == 2 + 7 and not lines[#lines]:find("more"), "7: all of them")
 	many[8] = { id = MONGOOSE, n = 1, price = 800 }
 	ns.ConfigUI.CostTooltip(f.cost)
-	check(#lines == 2 + 7 and lines[#lines] == "and 2 more = " .. m(300), "8: the cheapest two as one, with their total")
+	check(#lines == 2 + 7 and lines[#lines] == "and 2 more (Shift: all) = " .. m(300), "8: the cheapest two as one, with their total")
 	-- many without a price: some names, then how many
 	local unknown = {}
 	for i = 1, 6 do unknown[i] = MONGOOSE end
 	ns.Auction.PresetCost = function() return { buff = 0, death = 0, hour = 0, lines = {}, unknown = unknown, untradable = {} } end
 	ns.ConfigUI.CostTooltip(f.cost)
-	check(lines[2]:find("and 2 more", 1, true), "six without a price: four named")
+	check(lines[2]:find("and 2 more (Shift: all)", 1, true), "six without a price: four named")
 	ns.Auction.PresetCost = real
 	GameTooltip.AddLine, GameTooltip.AddDoubleLine, GameTooltip.SetText = line, double, set
 	GameTooltip.SetOwner, GameTooltip.IsOwned = setOwner, nil

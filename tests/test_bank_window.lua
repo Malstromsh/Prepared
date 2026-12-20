@@ -222,7 +222,7 @@ function RUN()
 	GameTooltip.AddDoubleLine = function(_, l) double[#double + 1] = l end
 	rest = Tip(f.elsewhere)
 	GameTooltip.AddDoubleLine = add
-	check(#double == 9 and rest == "Elsewhere / and 12 more", "nine, then how many more: " .. #double .. ", " .. rest)
+	check(#double == 9 and rest == "Elsewhere / and 12 more (Shift: all)", "nine, then how many more: " .. #double .. ", " .. rest)
 	f.elsewhere.items = items
 	-- Prepare: the preset chosen, the tracker then lists it
 	f.prepare.scripts.OnEnter(f.prepare); f.prepare:Click(); WOW.Advance(0.1)

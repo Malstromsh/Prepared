@@ -67,7 +67,7 @@ function RUN()
 	GameTooltip.AddLine = function(_, text) said = text end
 	ns.TrackerUI.OutTooltip(row, { ids = many })
 	GameTooltip.AddDoubleLine, GameTooltip.AddLine = AddDoubleLine, line
-	check(#double == 9 and said == "and 5 more", "many: ten lines")
+	check(#double == 9 and said == "and 5 more (Shift: all)", "many: ten lines")
 
 	-- the rebuff button skips them
 	for _, step in ipairs(ns.Rebuff.Plan(p)) do check(step.row.id ~= RUM and step.row.id ~= DENSE, "not offered") end

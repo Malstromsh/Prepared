@@ -81,4 +81,28 @@ function RUN()
 	eq(Lines(10), "10", "ten: all")
 	eq(Lines(21), "9 and 12 more", "ten lines, the last one for the rest")
 	eq(Lines(5, 4), "3 and 2 more", "a shorter one")
+	-- Shift: the whole list, as long as it is held
+	local long, drawn, fills = 21, 0, 0
+	b:SetScript("OnEnter", function(self)
+		W.TipOpen(self)
+		drawn, fills = 0, fills + 1
+		local rows = {}
+		for i = 1, long do rows[i] = i end
+		W.TipList(GameTooltip, rows, function() drawn = drawn + 1 end)
+		W.TipShow()
+	end)
+	local function Shift(down) WOW.shift = down; WOW.Fire("MODIFIER_STATE_CHANGED", "LSHIFT", down and 1 or 0) end
+	local said, add = nil, GameTooltip.AddLine
+	GameTooltip.AddLine = function(_, l) said = l end
+	b.scripts.OnEnter(b)
+	GameTooltip.AddLine = add
+	check(drawn == 9 and said == "and 12 more (Shift: all)", "cut short, Shift told: " .. tostring(said))
+	Shift(true); eq(drawn, 21, "held: all")
+	Shift(false); eq(drawn, 9, "released: cut short again")
+	WOW.Fire("MODIFIER_STATE_CHANGED", "LCTRL", 1); eq(fills, 3, "another key: nothing")
+	GameTooltip:Hide(); Shift(true); Shift(false)
+	eq(fills, 3, "the mouse gone: not opened again")
+	long = 5
+	b.scripts.OnEnter(b); Shift(true); Shift(false)
+	eq(fills, 4, "a short list: nothing to do")
 end

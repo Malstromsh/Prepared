@@ -2678,11 +2678,12 @@ function ConfigUI.BagsTooltip(owner)
 end
 
 -- Some names of a list, then how many more.
-local NAMES = 4
+local NAMES = 5 -- at most, the last one for the rest
 local function Names(ids)
 	local names = {}
-	for i = 1, math.min(#ids, NAMES) do names[i] = ns.Catalog.Name(ids[i]) end
-	if #ids > NAMES then names[#names + 1] = L["and %d more"]:format(#ids - NAMES) end
+	local shown = W.TipCount(#ids, NAMES)
+	for i = 1, shown do names[i] = ns.Catalog.Name(ids[i]) end
+	if shown < #ids then names[#names + 1] = W.TipMore(#ids - shown) end
 	return table.concat(names, ", ")
 end
 
@@ -2705,7 +2706,7 @@ function ConfigUI.CostTooltip(owner)
 			if a.price ~= b.price then return a.price > b.price end
 			return a.id < b.id
 		end)
-		local shown = #lines > COST_LINES and COST_LINES - 1 or #lines
+		local shown = W.TipCount(#lines, COST_LINES)
 		for i = 1, shown do
 			local line = lines[i]
 			GameTooltip:AddDoubleLine(W.IconName(line.id) .. (line.n > 1 and " x" .. line.n or ""), m(line.price), 1, 1, 1, 1, 1, 1)
@@ -2713,7 +2714,7 @@ function ConfigUI.CostTooltip(owner)
 		if shown < #lines then
 			local rest = 0
 			for i = shown + 1, #lines do rest = rest + lines[i].price end
-			GameTooltip:AddDoubleLine(L["and %d more"]:format(#lines - shown), m(rest), 0.6, 0.6, 0.6, 1, 1, 1)
+			GameTooltip:AddDoubleLine(W.TipMore(#lines - shown), m(rest), 0.6, 0.6, 0.6, 1, 1, 1)
 		end
 	end
 	if #cost.unknown > 0 then

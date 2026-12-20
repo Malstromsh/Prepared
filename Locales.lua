@@ -738,6 +738,7 @@ ns.AddLocale("frFR", {
 	["What this preset costs"] = "Ce que coûte ce preset",
 	["At buying price"] = "Au prix d'achat",
 	["and %d more"] = "et %d autres",
+	["and %d more (Shift: all)"] = "et %d autres (Maj : tout)",
 	["No price yet (not counted): %s"] = "Pas encore de prix (non compté) : %s",
 	["Prices come from Auctionator's last scan, or from the vendor once you open its window."] = "Les prix viennent du dernier scan d'Auctionator, ou du marchand une fois sa fenêtre ouverte.",
 	["Not bought (farmed or conjured): %s"] = "Pas acheté (farmé ou invoqué) : %s",

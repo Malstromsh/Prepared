@@ -66,6 +66,7 @@ end
 local TIP_GAP, TIP_LINES = 4, 10 -- from the window; the lines of a list
 local TIP_ROOM = 300 -- the width a side is chosen for: the same whatever the tooltip
 local tipWindows, tipOwner = {}, nil
+local tipFilling, tipLong = false, false -- between W.TipOpen and W.TipShow; a list cut short in it
 
 -- f is one of these windows; left: its tooltips on its left.
 function W.TipWindow(f, left)
@@ -135,24 +136,49 @@ local function PlaceTip()
 end
 
 function W.TipOpen(owner)
-	tipOwner = owner
+	tipOwner, tipFilling, tipLong = owner, true, false
 	GameTooltip:SetOwner(owner, "ANCHOR_NONE")
 	GameTooltip:ClearAllPoints()
 	GameTooltip:SetPoint("TOPLEFT", WindowOf(owner), "TOPRIGHT", TIP_GAP, 0)
 end
+-- Shift pressed or released over a list cut short: the tooltip filled again, by
+-- its element's own OnEnter. Listened to only while such a one shows.
+local shiftWatch = CreateFrame("Frame")
+shiftWatch:SetScript("OnEvent", function(self, _, key)
+	if not (tipLong and GameTooltip:IsShown() and GameTooltip:IsOwned(tipOwner)) then
+		return self:UnregisterEvent("MODIFIER_STATE_CHANGED")
+	end
+	if key ~= "LSHIFT" and key ~= "RSHIFT" then return end
+	local fill = tipOwner:GetScript("OnEnter")
+	if fill then fill(tipOwner) end
+end)
+
 -- Placed once shown: its size is known then.
 function W.TipShow()
+	tipFilling = false
 	GameTooltip:Show()
 	PlaceTip()
+	if tipLong then shiftWatch:RegisterEvent("MODIFIER_STATE_CHANGED") end
 end
 
--- A list in a tooltip: draw(row) for each, TIP_LINES lines at most (or most), the
--- last one then says how many more. Returns how many were drawn.
+-- How many of a list of n a tooltip shows: most lines at most, the last one for the
+-- rest (W.TipMore); all of them with Shift.
+function W.TipCount(n, most)
+	if n <= most then return n end
+	if tipFilling then tipLong = true end
+	return IsShiftKeyDown() and n or most - 1
+end
+-- That line. In a menu's tooltip, filled by the game once: nothing about Shift.
+function W.TipMore(n)
+	return (tipFilling and L["and %d more (Shift: all)"] or L["and %d more"]):format(n)
+end
+
+-- A list in a tooltip: draw(row) for each, TIP_LINES lines at most (or most).
+-- Returns how many were drawn.
 function W.TipList(tooltip, rows, draw, most)
-	most = most or TIP_LINES
-	local shown = #rows > most and most - 1 or #rows
+	local shown = W.TipCount(#rows, most or TIP_LINES)
 	for i = 1, shown do draw(rows[i]) end
-	if shown < #rows then tooltip:AddLine(L["and %d more"]:format(#rows - shown), 0.6, 0.6, 0.6) end
+	if shown < #rows then tooltip:AddLine(W.TipMore(#rows - shown), 0.6, 0.6, 0.6) end
 	return shown
 end
 
