@@ -131,11 +131,11 @@ end
 -- (any food or drink, the preset's or not), and when the meal began
 -- (eatingSince: Well Fed comes after a few seconds; nil for a plain water,
 -- nothing to wait for; with a meal and a drink, the meal's). mealId: the
--- preset's item being eaten or drunk. Also called right before a press: the
+-- preset's item being eaten or drunk, mealSince: when it began. Also called right before a press: the
 -- snapshot comes a moment after the auras.
 function Tracker.ReadMeal()
 	if ns.InCombat() then return end
-	local eating, drinking, ateSince, drankSince, mealId, mealEnds = false, false, nil, nil, nil, nil
+	local eating, drinking, ateSince, drankSince, mealId, mealSince = false, false, nil, nil, nil, nil
 	local api = C_UnitAuras or {}
 	if api.GetPlayerAuraBySpellID then
 		for _, e in ipairs(ns.Presets.Enabled(ns.Presets.Active())) do
@@ -147,10 +147,7 @@ function Tracker.ReadMeal()
 					local known = not ns.IsSecret(aura)
 					local name = known and ns.Public(aura.name)
 					local since = known and Since(aura.expirationTime, aura.duration) or nil
-					if not mealId then
-						mealId = e.id
-						mealEnds = since and tonumber(ns.Public(aura.expirationTime)) or nil
-					end
+					if not mealId then mealId, mealSince = e.id, since end
 					local food, drink = name and EATING_NAMES[name], name and DRINKING_NAMES[name]
 					-- another name, or hidden: what the item is
 					if not (food or drink) then
@@ -179,7 +176,7 @@ function Tracker.ReadMeal()
 		end
 	end
 	local snap = Tracker.snapshot
-	snap.eating, snap.drinking, snap.eatingSince, snap.mealId, snap.mealEnds = eating, drinking, ateSince or drankSince, mealId, mealEnds
+	snap.eating, snap.drinking, snap.eatingSince, snap.mealId, snap.mealSince = eating, drinking, ateSince or drankSince, mealId, mealSince
 end
 
 local function ReadWellFed()

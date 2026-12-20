@@ -156,7 +156,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   Tracker highlight (the button hidden, its key still works; `/prep button` switches) or Both. Tracker highlight outlines the
   tracker's line, or its icon when compact, of what the
   next press of the button or its key uses, in green (teal in light mode); pale while it has to wait (a meal, moving, a cast...). Its icon shows
-  the item's cooldown while it runs. The preset's meal in progress is outlined too, pale, with the meal's time left; what can be
+  the item's cooldown while it runs. The preset's meal in progress is outlined too, pale, with the time until its buff comes (Well Fed, 10 s
+  after the meal's start), counted down and swept; what can be
   used meanwhile keeps its color. Its tooltip says
   why, then what follows. Nothing in combat.
 - **The tooltip of a tracker's line** (its icon when compact), not preparing: a few lines, its name and hand, why it waits, the
