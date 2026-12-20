@@ -235,8 +235,8 @@ function RUN()
 	for _, text in ipairs({ "110%", "90%", "20" }) do eq(Pick(text), "refresh", text .. ": stays open") end
 	eq(ns.Look().scale, 0.9, "each applied")
 	-- the padlock, closed or open
-	local function Padlock(text) return Entry(text).text:match("LockButton%-(%a+)%-Up") end
-	for _, want in ipairs({ "Locked", "Unlocked" }) do
+	local function Padlock(text) return Entry(text).text:match("Media\\(%a+):") end
+	for _, want in ipairs({ "lock", "unlock" }) do
 		local response, again = Pick("Lock tracker")
 		check(response == "close" and again == t.gear and Padlock("Lock tracker") == want, "the tracker's padlock: " .. want)
 	end
@@ -260,8 +260,8 @@ function RUN()
 	s.placement = "float"; ns.TrackerUI.Place()
 	ShConsumsRebuff.header.gear:Click()
 	eq(Pick("48 px"), "refresh", "the rebuff button's size")
-	eq(Padlock("Lock rebuff button"), "Unlocked", "its padlock open")
-	Pick("Lock rebuff button"); eq(Padlock("Lock rebuff button"), "Locked", "closed")
+	eq(Padlock("Lock rebuff button"), "unlock", "its padlock open")
+	Pick("Lock rebuff button"); eq(Padlock("Lock rebuff button"), "lock", "closed")
 	Pick("Lock rebuff button")
 	local HEADER = "Show header (drag, close)"
 	check(Entry(HEADER).isSelected() and Tip(Entry(HEADER)):find("Settings", 1, true), "its header's box, and how to get it back")
@@ -280,8 +280,8 @@ function RUN()
 	ns.Minimap.OnClick(nil, "RightButton")
 	check(Pick("Tracker") == "close" and Entry("Lock tracker").disabled, "the minimap button's: the lock greyed")
 	Pick("Tracker")
-	Pick("Lock tracker"); eq(Padlock("Lock tracker"), "Locked", "its padlock closed")
-	Pick("Lock tracker"); eq(Padlock("Lock tracker"), "Unlocked", "open")
+	Pick("Lock tracker"); eq(Padlock("Lock tracker"), "lock", "its padlock closed")
+	Pick("Lock tracker"); eq(Padlock("Lock tracker"), "unlock", "open")
 	-- the Settings tab's lists close, as the game's
 	o.placement:Click()
 	eq(Pick("Floating"), nil, "a list of the Settings tab: the game's way")

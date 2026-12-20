@@ -263,9 +263,9 @@ function W.DockRadios(root, docked, set, to, window)
 end
 -- A lock's box, with a padlock open or closed as it is (the menu is built again by
 -- a click: the lock is in its W.StaysOpen's shape). why: greyed, its reason.
-local PADLOCK = "|TInterface\\Buttons\\LockButton-%s-Up:16:16:0:0|t "
+local PADLOCK = "|TInterface\\AddOns\\Prepared\\Media\\%s:16:16:0:0|t " -- tools/gen_media.py
 function W.LockEntry(root, label, locked, toggle, why)
-	local icon = PADLOCK:format(locked() and "Locked" or "Unlocked")
+	local icon = PADLOCK:format(locked() and "lock" or "unlock")
 	W.GreyEntry(root:CreateCheckbox(icon .. label, locked, toggle), label, why)
 end
 function W.HideEntry(root, hide, back)

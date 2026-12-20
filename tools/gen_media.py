@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Draws Media/*.tga (32x32, transparent) from the official logos in tools/logos/.
+"""Draws Media/*.tga (32x32, transparent): the official logos in tools/logos/, and
+the padlocks of the menus (drawn here: lock.tga, unlock.tga).
 
 Usage: python tools/gen_media.py      (needs Pillow)
 
@@ -68,5 +69,47 @@ def draw(name):
     icon.save(ROOT / "Media" / (name + ".tga"))
 
 
+GOLD, GOLD_DARK, EDGE = (255, 209, 48), (222, 150, 10), (46, 30, 4)
+
+
+def padlock(name, closed):
+    """A yellow padlock with a dark edge, its shackle closed or swung open."""
+    side = SIZE * OVER
+    def box(*v):
+        return [c * OVER for c in v]
+
+    def shape(grow):
+        mask = Image.new("L", (side, side))
+        pen = ImageDraw.Draw(mask)
+        # the shackle: an arch and its legs, one of them in the air when open
+        x, top, width = (9, 2, 14) if closed else (1, 2, 14)
+        thick = 4
+        pen.rounded_rectangle(box(x - grow, top - grow, x + width + grow, 24), radius=(width / 2 + grow) * OVER, fill=255)
+        pen.rounded_rectangle(box(x + thick + grow, top + thick + grow, x + width - thick - grow, 30),
+                              radius=(width / 2 - thick - grow) * OVER, fill=0)
+        pen.rectangle(box(0, 17, 32, 32), fill=0)
+        if not closed:
+            pen.rectangle(box(0, 12 + grow, x + thick + grow + 1, 32), fill=0)
+        pen.rounded_rectangle(box(6 - grow, 14 - grow, 26 + grow, 29 + grow), radius=(2.5 + grow) * OVER, fill=255)
+        return mask
+
+    shade = Image.new("RGB", (side, side))
+    pen = ImageDraw.Draw(shade)
+    for y in range(side):
+        t = y / side
+        pen.line([(0, y), (side, y)], fill=tuple(round(a + (b - a) * t) for a, b in zip(GOLD, GOLD_DARK)))
+    icon = Image.new("RGB", (side, side), EDGE)
+    icon.paste(shade, mask=shape(0))
+    pen = ImageDraw.Draw(icon)
+    pen.ellipse(box(13.5, 17.5, 18.5, 22.5), fill=EDGE)
+    pen.rectangle(box(14.9, 21, 17.1, 26), fill=EDGE)
+    alpha = shape(1.4).resize((SIZE, SIZE), Image.Resampling.BOX)
+    icon = icon.resize((SIZE, SIZE), Image.Resampling.BOX).convert("RGBA")
+    icon.putalpha(alpha)
+    icon.save(ROOT / "Media" / (name + ".tga"))
+
+
 for logo in ("discord", "github"):
     draw(logo)
+padlock("lock", True)
+padlock("unlock", False)
