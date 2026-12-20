@@ -197,7 +197,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   at the section of the window it comes from, its heading lit for a moment.
 - **Compact layout** (Settings, Tracker; its box in the tracker's cog too): bare icons, without frame, title, headers or
   bottom line. Its settings show under its box: icon size, spacing, icons per row (or column), grid direction
-  (ten, as WeakAuras' grids: "Right, then Down", "Centered Horizontal, then Up", "Down, then Left"...), the time left on or under the icon, its sweep, the count in the bags in a corner. The raid buffs
+  (ten, as WeakAuras' grids: "Right, then Down", "Centered Horizontal, then Up", "Down, then Left"...), the time left on or under the icon, its sweep, the count in the bags in a corner;
+  two small buttons center it on the screen, horizontally or vertically (once, as a drag; floating, not preparing). The raid buffs
   have a line of their own. One out of stock keeps its icon, paler, with a red 0; its tooltip says where some is left.
   A list again while preparing, from the same place. Floating and unlocked, an overlay exactly over the icons
   moves it (right-click: its menu) and takes their clicks, shown out of

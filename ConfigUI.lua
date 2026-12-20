@@ -3481,6 +3481,19 @@ function ConfigUI.CreateSettingsPage(f)
 	sub:Row(L["Time left"], o.compactTime)
 	o.compactSweep = sub:Check(Look(sub.panel, L["Show time left sweep"], "compactSweep"))
 	o.compactStock = sub:Check(Look(sub.panel, L["Show count in bags"], "compactStock"))
+	-- discreet: as small as the sections' Reset
+	local function Center(text, vertical)
+		local b = W.Button(sub.panel, text, 96, 18)
+		b:SetScript("OnClick", function() ns.TrackerUI.Center(vertical) end)
+		return W.GreyBox(b, L["Center on screen"], ns.TrackerUI.CenterGreyed)
+	end
+	o.centerH, o.centerV = Center(L["Horizontal"], false), Center(L["Vertical"], true)
+	sub:Row(L["Center on screen"], o.centerH)
+	o.centerV:SetPoint("LEFT", o.centerH, "RIGHT", 8, 0)
+	-- greyed as a fight or preparing begins, back after it
+	ns.On("PLAYER_REGEN_DISABLED", function() ConfigUI.SyncCenter(true) end)
+	ns.On("PLAYER_REGEN_ENABLED", function() ConfigUI.SyncCenter() end)
+	ns.Presets.Listen(function() ConfigUI.SyncCenter() end)
 	sub.panel:SetHeight(sub.y)
 	o.compactBox, o.trackerPanel = sub.panel, s.panel
 	o.trackerReset = s:Reset(ResetMenu("tracker", L["tracker"],
@@ -3579,6 +3592,17 @@ function ConfigUI.CreateSettingsPage(f)
 	content:SetHeight(o.contentH)
 	ConfigUI.CreateDrawer(f, page, o)
 	return page
+end
+
+-- The two buttons that center the compact tracker. fight: one begins (the game
+-- tells it just before it counts as one).
+function ConfigUI.SyncCenter(fight)
+	local o = ConfigUI.options
+	local on = not fight and not ns.TrackerUI.CenterGreyed()
+	o.centerH:SetEnabled(on)
+	o.centerV:SetEnabled(on)
+	local shade = on and 1 or 0.5
+	o.centerH.rowLabel:SetTextColor(shade, shade, shade)
 end
 
 -- The compact layout's settings shown or hidden: the tracker's section as tall
@@ -3689,6 +3713,7 @@ function ConfigUI.RefreshSettings()
 	o.highlightNext:SetChecked(look.highlightNext)
 	o.compact:SetChecked(look.compact)
 	ConfigUI.FitCompact()
+	ConfigUI.SyncCenter()
 	for _, k in ipairs({ "compactSize", "compactGapX", "compactGapY", "compactPerLine" }) do o[k]:Refresh() end
 	o.compactPerLine.rowLabel:SetText(ns.TrackerUI.ByColumn(look) and L["Icons per column"] or L["Icons per row"])
 	for _, k in ipairs({ "compactDir", "compactTime" }) do o[k]:SetText(ChoiceText(k)) end

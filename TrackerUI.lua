@@ -687,6 +687,29 @@ function TrackerUI.SavePosition()
 	f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
 end
 
+-- Compact, in the middle of the screen, on one axis: the other does not move.
+-- Once, as a drag: its icons come and go around the point it is held by.
+function TrackerUI.Center(vertical)
+	local f = TrackerUI.frame
+	if not f or TrackerUI.CenterGreyed() then return end
+	local low = tonumber(vertical and f:GetBottom() or not vertical and f:GetLeft())
+	local high = tonumber(vertical and f:GetTop() or not vertical and f:GetRight())
+	local screen = tonumber(vertical and UIParent:GetHeight() or not vertical and UIParent:GetWidth())
+	if not (low and high and screen) then return end
+	TrackerUI.SavePosition()
+	local pos = ns.settings.trackerPos
+	if not pos then return end
+	local i = vertical and 4 or 3
+	pos[i] = pos[i] + screen / 2 / (tonumber(f:GetScale()) or 1) - (low + high) / 2
+	TrackerUI.Place()
+end
+-- Why its buttons are greyed, or nil. Preparing, it is a list, not its icons.
+function TrackerUI.CenterGreyed()
+	return ns.settings.placement ~= "float" and L["Only when floating"]
+		or ns.InCombat() and L["Not during a fight"]
+		or ns.Presets.Preparing() and L["Not while preparing"] or nil
+end
+
 -- Held by another point from now on (a setting changed, an older version's
 -- place): the same place on the screen. Before it is drawn again.
 function TrackerUI.KeepPlace()

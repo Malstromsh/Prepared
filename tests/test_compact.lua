@@ -254,6 +254,30 @@ function RUN()
 		check(f.point[1] == s.trackerPos[1], "anchored by it")
 	end
 
+	-- centered on the screen, one axis at a time, whatever point holds it
+	local uw, uh, scale = UIParent.width, UIParent.height, 1
+	UIParent.width, UIParent.height = 1600, 900
+	f.GetScale = function() return scale end
+	for _, c in ipairs({ { "rightdown", 1, "TOPLEFT BOTTOMLEFT 700 500", "TOPLEFT BOTTOMLEFT 100 500" },
+		{ "leftup", 1, "BOTTOMRIGHT BOTTOMLEFT 900 400", "BOTTOMRIGHT BOTTOMLEFT 300 400" },
+		{ "centerdown", 1, "TOP BOTTOMLEFT 800 500", "TOP BOTTOMLEFT 200 500" },
+		{ "rightdown", 2, "TOPLEFT BOTTOMLEFT 300 500", "TOPLEFT BOTTOMLEFT 100 275" } }) do
+		look.compactDir, scale = c[1], c[2]
+		T.Center(false); eq(Pos(), c[3], c[1] .. " x" .. c[2] .. ": horizontally")
+		check(f.point[1] == s.trackerPos[1] and f.point[4] == s.trackerPos[3], "placed there")
+		T.Center(true); eq(Pos(), c[4], c[1] .. " x" .. c[2] .. ": vertically")
+	end
+	f.GetBottom = function() return 300 end -- 300 to 500: its middle under the screen's
+	scale, look.compactDir = 1, "rightdown"
+	T.Center(true); eq(Pos(), "TOPLEFT BOTTOMLEFT 100 550", "moved up, as far as needed")
+	f.GetBottom = function() return 400 end
+	T.SetLocked(true); T.Center(false); eq(Pos(), "TOPLEFT BOTTOMLEFT 700 500", "locked: all the same"); T.SetLocked(false)
+	local function Stays(why) local was = Pos(); T.Center(false); T.Center(true); eq(Pos(), was, why); eq(T.CenterGreyed(), why, "why") end
+	s.placement = "sheet"; Stays("Only when floating"); s.placement = "float"
+	WOW.state.combat = true; Stays("Not during a fight"); WOW.state.combat = false
+	P.SetPreparing(p.id); WOW.Advance(1); Stays("Not while preparing"); P.SetPreparing(nil); WOW.Advance(1)
+	UIParent.width, UIParent.height, f.GetScale = uw, uh, nil
+
 	-- against the edges: nothing but the icons, the same place locked or not
 	look.compactDir = "rightdown"
 	local insets

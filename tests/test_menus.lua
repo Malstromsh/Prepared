@@ -224,6 +224,34 @@ function RUN()
 	check(s.trackerLocked and o.lock:GetChecked() and o.lock.padlock.texture:find("\\lock$") and not t.mover:IsShown(), "locked from there, the other follows")
 	o.lock:SetChecked(false); o.lock:Click()
 	check(not s.trackerLocked and not o.compactLock:GetChecked() and t.mover:IsShown(), "unlocked from the other")
+	-- the buttons that center it: greyed, and why
+	local called, Center = {}, ns.TrackerUI.Center
+	ns.TrackerUI.Center = function(vertical) called[#called + 1] = tostring(vertical) end
+	o.centerH:Click(); o.centerV:Click()
+	eq(table.concat(called, " "), "false true", "one axis each")
+	ns.TrackerUI.Center = Center
+	local function Greyed()
+		if o.centerH:IsEnabled() or o.centerV:IsEnabled() then return nil end
+		local said, add = nil, GameTooltip.AddLine
+		GameTooltip.AddLine = function(_, l) said = l end
+		o.centerV.scripts.OnEnter(o.centerV); o.centerV.scripts.OnLeave(o.centerV)
+		GameTooltip.AddLine = add
+		return said
+	end
+	eq(Greyed(), nil, "floating: not greyed")
+	WOW.Fire("PLAYER_REGEN_DISABLED"); WOW.state.combat = true
+	eq(Greyed(), "Not during a fight", "a fight begins")
+	WOW.state.combat = false; WOW.Fire("PLAYER_REGEN_ENABLED"); WOW.Advance(1)
+	eq(Greyed(), nil, "over")
+	local first = ns.Presets.Mine()[1] or ns.Presets.New("Any")
+	ns.Presets.SetPreparing(first.id); WOW.Advance(1)
+	eq(Greyed(), "Not while preparing", "preparing")
+	ns.Presets.SetPreparing(nil); WOW.Advance(1)
+	eq(Greyed(), nil, "stopped")
+	s.placement = "sheet"; C.RefreshSettings()
+	eq(Greyed(), "Only when floating", "docked")
+	s.placement = "float"; C.RefreshSettings()
+
 	-- click through: its box, and the minimap button's menu
 	o.clickThrough:SetChecked(true); o.clickThrough:Click()
 	check(ns.Look().clickThrough and not o.lock:IsEnabled() and not o.compactLock:IsEnabled(), "click through: the locks greyed")

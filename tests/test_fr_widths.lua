@@ -50,6 +50,9 @@ function RUN()
 			check(12 + Width(label) + 4 <= c.points.TOPLEFT[4], k .. ": " .. label.text .. " before its control")
 		end
 	end
+	-- the two that center it
+	check(12 + Width(o.centerH.rowLabel) + 4 <= o.centerH.points.TOPLEFT[4], "Centrer à l'écran before its buttons")
+	check(o.centerH.points.TOPLEFT[4] + o.centerH:GetWidth() + 8 + o.centerV:GetWidth() <= o.trackerPanel:GetWidth(), "both inside the panel")
 	-- the grid's direction: each choice whole in its list, the list in the panel
 	local dir = o.compactDir
 	eq(#ns.ConfigUI.LOOK_CHOICES.compactDir, 10, "ten directions")
