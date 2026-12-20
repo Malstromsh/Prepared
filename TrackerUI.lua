@@ -298,7 +298,7 @@ end
 
 function TrackerUI.Create()
 	if TrackerUI.frame then return TrackerUI.frame end
-	local f = CreateFrame("Frame", "ShConsumsTracker", UIParent, "BackdropTemplate")
+	local f = W.TipWindow(CreateFrame("Frame", "ShConsumsTracker", UIParent, "BackdropTemplate"))
 	TrackerUI.frame = f
 	BuildFrame(f)
 	TrackerUI.rows = f.rows

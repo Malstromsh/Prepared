@@ -54,6 +54,117 @@ function W.Check(parent, label, onClick)
 	return cb
 end
 
+-------------------------------------------------------------------------------
+-- Tooltips. One of an element of a window of the addon opens outside that
+-- window, level with the element: on the right, on the left when there is no
+-- room; the editor's on the side the element is nearest to. Neither over another
+-- window of the addon, while there is room. W.TipOpen(owner), its lines, then
+-- W.TipShow() (again after a line added later).
+-------------------------------------------------------------------------------
+local TIP_GAP, TIP_LINES = 4, 10 -- from the window; the lines of a list
+local tipWindows, tipOwner = {}, nil
+
+-- f is one of these windows; nearest: the side by the element's place in it.
+function W.TipWindow(f, nearest)
+	f.tipWindow, f.tipNearest = true, nearest
+	tipWindows[#tipWindows + 1] = f
+	return f
+end
+
+-- On the screen, in pixels; nil without a rect.
+local function Rect(f)
+	local scale = tonumber(f:GetEffectiveScale()) or 1
+	local left, right, top, bottom = tonumber(f:GetLeft()), tonumber(f:GetRight()), tonumber(f:GetTop()), tonumber(f:GetBottom())
+	if not (left and right and top and bottom) then return nil end
+	return { left = left * scale, right = right * scale, top = top * scale, bottom = bottom * scale }
+end
+
+local function WindowOf(owner)
+	local f = owner
+	while f and not f.tipWindow do f = f:GetParent() end
+	return f or owner
+end
+
+-- Where the tooltip (box: its width, top and bottom) starts on that side of the
+-- window, past the other windows it would cover (avoid); nil: off the screen.
+local function TipEdge(window, rect, box, screen, right, avoid)
+	local edge, moved = right and rect.right or rect.left, avoid
+	while moved do
+		moved = false
+		for _, f in ipairs(tipWindows) do
+			local o = f ~= window and f:IsVisible() and Rect(f)
+			if o and o.top > box.bottom and o.bottom < box.top then
+				if right and o.left < edge + box.width and o.right > edge then edge, moved = o.right, true
+				elseif not right and o.right > edge - box.width and o.left < edge then edge, moved = o.left, true end
+			end
+		end
+	end
+	if right and edge + box.width > screen.right or not right and edge - box.width < screen.left then return nil end
+	return edge
+end
+
+local function PlaceTip()
+	local tip, window = GameTooltip, WindowOf(tipOwner)
+	local scale = tonumber(tip:GetEffectiveScale()) or 1
+	local width, height = tonumber(tip:GetWidth()), tonumber(tip:GetHeight())
+	local o, rect, screen = Rect(tipOwner), Rect(window), Rect(UIParent)
+	tip:ClearAllPoints()
+	if not (o and rect and screen and width and height) then
+		return tip:SetPoint("TOPLEFT", window, "TOPRIGHT", TIP_GAP, 0)
+	end
+	height = height * scale
+	local top = math.min(math.max(o.top, screen.bottom + height), screen.top)
+	local box = { width = (width + TIP_GAP) * scale, top = top, bottom = top - height }
+	local right = not window.tipNearest or rect.right - o.right <= o.left - rect.left
+	local edge
+	for _, try in ipairs({ { right, true }, { not right, true }, { right, false }, { not right, false } }) do
+		edge = TipEdge(window, rect, box, screen, try[1], try[2])
+		if edge then right = try[1] break end
+	end
+	if not edge then -- no room on either side: the game keeps it on the screen
+		right = screen.right - rect.right >= rect.left - screen.left
+		edge = right and rect.right or rect.left
+	end
+	local x = edge / scale + (right and TIP_GAP or -TIP_GAP)
+	tip:SetPoint(right and "TOPLEFT" or "TOPRIGHT", UIParent, "BOTTOMLEFT", x, top / scale)
+end
+
+function W.TipOpen(owner)
+	tipOwner = owner
+	GameTooltip:SetOwner(owner, "ANCHOR_NONE")
+	GameTooltip:ClearAllPoints()
+	GameTooltip:SetPoint("TOPLEFT", WindowOf(owner), "TOPRIGHT", TIP_GAP, 0)
+end
+-- Placed once shown: its size is known then.
+function W.TipShow()
+	GameTooltip:Show()
+	PlaceTip()
+end
+
+-- A list in a tooltip: draw(row) for each, TIP_LINES lines at most (or most), the
+-- last one then says how many more. Returns how many were drawn.
+function W.TipList(tooltip, rows, draw, most)
+	most = most or TIP_LINES
+	local shown = #rows > most and most - 1 or #rows
+	for i = 1, shown do draw(rows[i]) end
+	if shown < #rows then tooltip:AddLine(L["and %d more"]:format(#rows - shown), 0.6, 0.6, 0.6) end
+	return shown
+end
+
+-- { { id, n } } with one entry for each item, its counts added up.
+function W.SumItems(items)
+	local out, byId = {}, {}
+	for _, item in ipairs(items) do
+		local sum = byId[item.id]
+		if not sum then
+			sum = { id = item.id, n = 0 }
+			byId[item.id], out[#out + 1] = sum, sum
+		end
+		sum.n = sum.n + item.n
+	end
+	return out
+end
+
 -- What a label does not say, in its tooltip: on a menu's entry, on a box.
 local function Explanation(tooltip, title, text)
 	tooltip:SetText(title)
@@ -67,9 +178,9 @@ function W.ExplainEntry(entry, title, text)
 end
 function W.ExplainBox(cb, title, text)
 	cb:HookScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		W.TipOpen(self)
 		Explanation(GameTooltip, title, text)
-		GameTooltip:Show()
+		W.TipShow()
 	end)
 	cb:HookScript("OnLeave", function() GameTooltip:Hide() end)
 	return cb
@@ -97,16 +208,15 @@ end
 -- The tooltip of an element at the bottom of a window: above it, from its left
 -- edge, a little apart (in the editor, on the footer's upper edge). The game
 -- keeps it on the screen.
-local TIP_GAP = 6
+local ABOVE_GAP = 6
 function W.TooltipAbove(owner)
 	GameTooltip:SetOwner(owner, "ANCHOR_NONE")
 	GameTooltip:ClearAllPoints()
-	GameTooltip:SetPoint("BOTTOMLEFT", owner, "TOPLEFT", 0, TIP_GAP)
+	GameTooltip:SetPoint("BOTTOMLEFT", owner, "TOPLEFT", 0, ABOVE_GAP)
 end
 
--- x: moved right from the owner (past a frame's edge)
-function W.ItemTooltip(owner, itemID, extra, x)
-	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT", x or 0, 0)
+function W.ItemTooltip(owner, itemID, extra)
+	W.TipOpen(owner)
 	if GameTooltip.SetItemByID then GameTooltip:SetItemByID(itemID) else GameTooltip:SetHyperlink("item:" .. itemID) end
 	for _, line in ipairs(extra or {}) do
 		-- a fifth value: shown on the right (a price)
@@ -116,7 +226,7 @@ function W.ItemTooltip(owner, itemID, extra, x)
 			GameTooltip:AddLine(line[1], line[2] or 1, line[3] or 1, line[4] or 1, true)
 		end
 	end
-	GameTooltip:Show()
+	W.TipShow()
 end
 
 -------------------------------------------------------------------------------
@@ -541,7 +651,7 @@ function W.LightSwitch(parent, height, preset)
 	b:SetScript("OnEnter", function(self)
 		local p = preset()
 		local on = P.LightMode(p)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		W.TipOpen(self)
 		GameTooltip:SetText(on and L["Light mode"] or L["Normal mode"])
 		GameTooltip:AddLine(on and L["The rebuff button uses only the consumables marked Light."] or L["The rebuff button uses every consumable of the preset."], 1, 1, 1, true)
 		if ns.InCombat() then GameTooltip:AddLine(L["Not during a fight"], 1, 0.6, 0.2, true)
@@ -550,7 +660,7 @@ function W.LightSwitch(parent, height, preset)
 		GameTooltip:AddLine(key and L["Key: %s"]:format((GetBindingText and GetBindingText(key, "KEY_")) or key)
 			or L["No key: set one in Settings"], 0.7, 0.7, 0.7, true)
 		if key and p ~= P.Active() then GameTooltip:AddLine(L["The key switches the active preset, not this one."], 0.7, 0.7, 0.7, true) end
-		GameTooltip:Show()
+		W.TipShow()
 	end)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	return b
@@ -574,10 +684,10 @@ function W.Segmented(parent, options, width, height, onSelect)
 		b:SetScript("OnClick", function() onSelect(o.key) end)
 		if o.tooltip then
 			b:SetScript("OnEnter", function(self)
-				GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+				W.TipOpen(self)
 				GameTooltip:SetText(o.tooltip[1])
 				GameTooltip:AddLine(o.tooltip[2], 1, 1, 1, true)
-				GameTooltip:Show()
+				W.TipShow()
 			end)
 			b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 		end
@@ -860,7 +970,7 @@ end
 -------------------------------------------------------------------------------
 -- menu: the cog's. dragged(f): once dropped. pad: its inner margin.
 function W.SideWindow(name, width, pad, menu, dragged)
-	local f = CreateFrame("Frame", name, UIParent, "BackdropTemplate")
+	local f = W.TipWindow(CreateFrame("Frame", name, UIParent, "BackdropTemplate"))
 	ns.Skin.Track("frame", f)
 	if f.SetBackdrop then
 		f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
@@ -910,9 +1020,9 @@ function W.SideWindow(name, width, pad, menu, dragged)
 	f.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
 	f.gear:SetScript("OnClick", function(self) W.OpenMenu(self, menu) end)
 	f.gear:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		W.TipOpen(self)
 		GameTooltip:SetText(ns.L["Settings"])
-		GameTooltip:Show()
+		W.TipShow()
 	end)
 	f.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	return f

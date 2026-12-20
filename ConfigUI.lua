@@ -2086,7 +2086,7 @@ ConfigUI.BODY_TOP = BODY_TOP
 
 function ConfigUI.Create()
 	if ConfigUI.frame then return ConfigUI.frame end
-	local f = CreateFrame("Frame", "ShConsumsConfig", UIParent, "ButtonFrameTemplate")
+	local f = W.TipWindow(CreateFrame("Frame", "ShConsumsConfig", UIParent, "ButtonFrameTemplate"), true)
 	ConfigUI.frame = f
 	if ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(f) end
 	if ButtonFrameTemplate_HideButtonBar then ButtonFrameTemplate_HideButtonBar(f) end
@@ -3549,7 +3549,7 @@ end
 -- Settings tab, it is a child of the page): the tracker with sample lines,
 -- then the rebuff button. They do not scroll with the settings.
 function ConfigUI.CreateDrawer(f, page, o)
-	local d = CreateFrame("Frame", nil, page, "BackdropTemplate")
+	local d = W.TipWindow(CreateFrame("Frame", nil, page, "BackdropTemplate"))
 	o.drawer = d
 	d:SetPoint("TOPLEFT", f, "TOPRIGHT", -2, -24)
 	d:SetHeight((tonumber(f:GetHeight()) or HEIGHT) - 30)

@@ -293,7 +293,7 @@ function ConfigUI.CreateRaidPage(f)
 	content:SetHeight(y - 6)
 
 	-- the tracker as it would look in a raid, beside the window
-	local d = CreateFrame("Frame", nil, page, "BackdropTemplate")
+	local d = W.TipWindow(CreateFrame("Frame", nil, page, "BackdropTemplate"))
 	o.drawer = d
 	d:SetPoint("TOPLEFT", f, "TOPRIGHT", -2, -24)
 	d:SetHeight((tonumber(f:GetHeight()) or 540) - 30)

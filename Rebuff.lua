@@ -825,7 +825,7 @@ function Rebuff.Create()
 	-- container: header + button. Hidden in combat by the game (its parent's
 	-- visibility driver: a state snippet hiding it did not on Forever),
 	-- shown or hidden by the addon out of combat only.
-	local f = CreateFrame("Frame", "ShConsumsRebuff", W.CombatHider("ShConsumsRebuffHolder"))
+	local f = W.TipWindow(CreateFrame("Frame", "ShConsumsRebuff", W.CombatHider("ShConsumsRebuffHolder")))
 	Rebuff.frame = f
 	f:SetSize(SIZE + 8, SIZE + HEADER + 6)
 	f:SetFrameStrata("HIGH")
