@@ -48,7 +48,7 @@ function RUN()
 	end
 	check(rc ~= nil, "the food's line")
 	if rc then
-		ns.RowClicks.PreClick(rc, "LeftButton", true)
+		ns.RowClicks.PreClick(rc, "LeftButton", false)
 		eq(rc:GetAttribute("type1"), nil, "its click eats nothing")
 	end
 	-- the chili gone: the food again
@@ -56,7 +56,7 @@ function RUN()
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
 	eq((ns.Rebuff.Next() or {}).id, STEW, "no chili: the food")
 	if rc then
-		ns.RowClicks.PreClick(rc, "LeftButton", true)
+		ns.RowClicks.PreClick(rc, "LeftButton", false)
 		eq(rc:GetAttribute("type1"), "macro", "and its line's click eats")
 	end
 end

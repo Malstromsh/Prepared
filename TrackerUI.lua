@@ -146,8 +146,8 @@ local function CreateRow(parent, i)
 		W.ItemTooltip(self, d.via or d.id, lines, mark and function() ns.Rebuff.MarkLines(mark) end)
 	end)
 	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	-- a drag on a line moves the tracker (the section headers, the lines
-	-- of the consumables having their use buttons over them)
+	-- a drag on a line moves the tracker (those with a use button over
+	-- them: RowClicks)
 	row:RegisterForDrag("LeftButton")
 	row:SetScript("OnDragStart", function()
 		local start = parent:GetScript("OnDragStart")
@@ -357,7 +357,8 @@ function TrackerUI.Create()
 			self:StartMoving()
 			self.dragging = true
 			-- the line buttons would stay behind: hidden until the drop
-			if ns.RowClicks and ns.RowClicks.frame and not ns.InCombat() then ns.RowClicks.frame:Hide() end
+			-- (dragged by one of them: they hide themselves)
+			if ns.RowClicks and ns.RowClicks.frame and not ns.RowClicks.dragging and not ns.InCombat() then ns.RowClicks.frame:Hide() end
 		end
 	end)
 	f:SetScript("OnDragStop", function(self)

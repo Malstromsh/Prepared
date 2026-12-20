@@ -174,7 +174,8 @@ function RUN()
 		if r:IsShown() and r.data then
 			local b = ns.RowClicks.buttons[i]
 			check(b:IsShown() and b.width == 30 and b.height == 30 and b.point[4] == 100 + r.point[4], "a use button over the icon")
-			ns.RowClicks.PreClick(b, "LeftButton", true)
+			ns.Rebuff.handLocks, ns.Rebuff.applying = {}, nil -- each on its own
+			ns.RowClicks.PreClick(b, "LeftButton", false)
 			hands[#hands + 1] = r.slot.text .. " " .. tostring(b:GetAttribute("macrotext1")):match("/use (%d+)$")
 		end
 	end

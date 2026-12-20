@@ -265,7 +265,7 @@ function RUN()
 	check(Row(TITANS).hand:IsShown() and not Row(MONGOOSE).hand:IsShown(), "compact: on its icon")
 	ns.Look().compact = false; T.ApplyLook()
 	for i, row in ipairs(T.rows) do if row == Row(TITANS) then click.index = i end end
-	ns.RowClicks.PreClick(click, "LeftButton", true)
+	ns.RowClicks.PreClick(click, "LeftButton", false)
 	eq(click:GetAttribute("type1"), "macro", "a click on its line uses it")
 	check(Shopping():find(tostring(TITANS)), "in the shopping")
 	ns.ConfigUI.Show(); ns.ConfigUI.selected = p.id; ns.ConfigUI.Refresh()

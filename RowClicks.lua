@@ -4,6 +4,9 @@
 -- tracker would make the character sheet it is docked to protected in
 -- combat. So the clickable buttons live in a separate frame laid over the
 -- tracker's lines (placed, not anchored), hidden in combat by the game.
+-- The item goes when the mouse is released on the line, never when it is
+-- pressed, whatever the game's "on key down" option: a drag, or a press
+-- released elsewhere, uses nothing.
 local _, ns = ...
 local L = ns.L -- the client's language (Locales.lua)
 local W = ns.Widgets
@@ -35,6 +38,13 @@ end
 local function PreClick(self, button, down)
 	self.used = nil
 	if ns.InCombat() then return end
+	-- pressed: nothing to use yet (the safety of a client that would not know
+	-- useOnKeyDown, see CreateButton). The end of a drag: nothing either.
+	if down then self.dragged = nil end
+	if down or self.dragged then
+		self:SetAttribute("type1", nil)
+		return
+	end
 	local row = Row(self)
 	local d = row and row:IsVisible() and row.data
 	if d and RowClicks.Plain(d, button, down) then
@@ -53,8 +63,7 @@ local function PreClick(self, button, down)
 	self:SetAttribute("macrotext1", usable and ns.Rebuff.Macro(d) or nil)
 	if usable then
 		ns.Rebuff.lastId, ns.Rebuff.lastAt = d.id, GetTime()
-		-- a press is two clicks, the game acts on one: only that one eats
-		if ns.Rebuff.ActingClick(down) and (button or "LeftButton") == "LeftButton" then
+		if (button or "LeftButton") == "LeftButton" then
 			self.used = d
 			ns.Rebuff.LockHand(d)
 		end
@@ -62,7 +71,7 @@ local function PreClick(self, button, down)
 end
 
 local function PostClick(self, _, down)
-	if not ns.Rebuff.ActingClick(down) then return end -- a press is two clicks: once
+	if down then return end -- a press is two clicks: once
 	if self.used then ns.Rebuff.LockMeal(self.used) end
 	self.used = nil
 	C_Timer.After(0.5, function() ns.Rebuff.Refresh() end)
@@ -70,10 +79,35 @@ end
 
 RowClicks.PreClick, RowClicks.PostClick = PreClick, PostClick
 
+-- A drag on a line moves the tracker, as one on its title. The buttons stay
+-- meanwhile, unseen: hidden, the game may not tell the end of the drag.
+local function DragStart(self)
+	self.dragged = true
+	local tracker = ns.TrackerUI.frame
+	if ns.InCombat() or not tracker then return end
+	GameTooltip:Hide()
+	RowClicks.dragging = true
+	tracker:GetScript("OnDragStart")(tracker)
+	if not tracker.dragging then RowClicks.dragging = nil return end -- locked, or docked
+	RowClicks.frame:SetAlpha(0)
+end
+-- Also when a fight hides them in the middle of it.
+local function DragStop()
+	if not RowClicks.dragging then return end
+	RowClicks.dragging = nil
+	RowClicks.frame:SetAlpha(1)
+	local tracker = ns.TrackerUI.frame
+	tracker:GetScript("OnDragStop")(tracker)
+end
+
 local function CreateButton(i)
 	local b = CreateFrame("Button", "ShConsumsRowClick" .. i, RowClicks.frame, "SecureActionButtonTemplate")
 	b.index = i
 	b:RegisterForClicks("AnyUp", "AnyDown")
+	b:SetAttribute("useOnKeyDown", false) -- on release, whatever the game's option
+	b:RegisterForDrag("LeftButton")
+	b:SetScript("OnDragStart", DragStart)
+	b:SetScript("OnDragStop", DragStop)
 	b:SetScript("PreClick", PreClick)
 	b:SetScript("PostClick", PostClick)
 	-- the line's tooltip, plus what a click does
@@ -113,6 +147,7 @@ function RowClicks.Create()
 	f:SetAllPoints(UIParent)
 	f:SetFrameStrata("MEDIUM") -- then the tracker's layer (Update)
 	f:EnableMouse(false) -- only its buttons take the mouse
+	f:SetScript("OnHide", DragStop)
 end
 
 -- The tracker's layer, just above it: a window over the tracker is over its
@@ -131,7 +166,7 @@ end
 local lastLayout
 function RowClicks.Update()
 	local f = RowClicks.frame
-	if not f or ns.InCombat() then return end
+	if not f or ns.InCombat() or RowClicks.dragging then return end
 	local tracker = ns.TrackerUI.frame
 	-- unlocked, compact: the overlay that moves it takes the clicks
 	if not (tracker and tracker:IsVisible()) or tracker.mover:IsShown() then

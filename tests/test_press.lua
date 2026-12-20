@@ -115,4 +115,59 @@ function RUN()
 	check(R.mealLock and R.mealLock.id == STEW, "a line: the food locked")
 	WOW.Advance(1)
 	eq(plans, 1, "a line: the button refreshed once")
+
+	-- used when released, never when pressed, whatever the game's option
+	p = P.New("Elixir"); P.AddItem(p, MONGOOSE); P.Force(p.id); WOW.Advance(1)
+	ns.settings.trackerLocked = false
+	T.Refresh()
+	local f, rect = T.frame, R.ScreenRect
+	R.ScreenRect = function(r) return 100, 500, r:GetWidth(), r:GetHeight() end
+	ns.RowClicks.Update()
+	local real
+	for i, row in ipairs(T.rows) do if row:IsShown() and row.data and row.data.id == MONGOOSE then real = ns.RowClicks.buttons[i] end end
+	check(real and real:IsShown(), "its use button")
+	eq(real:GetAttribute("useOnKeyDown"), false, "the game told so")
+	for _, keyDown in ipairs({ true, false }) do
+		GetCVarBool = function() return keyDown end
+		real:SetAttribute("type1", "macro") -- left by the press before
+		real.scripts.PreClick(real, "LeftButton", true)
+		eq(real:GetAttribute("type1"), nil, "pressed: nothing")
+		real.scripts.PostClick(real, "LeftButton", true)
+		real.scripts.PreClick(real, "LeftButton", false)
+		eq(real:GetAttribute("type1"), "macro", "released: used")
+		real.scripts.PostClick(real, "LeftButton", false)
+	end
+
+	-- dragged by a line: the tracker moves, nothing used
+	local clicks, moving, stopped = ns.RowClicks.frame, 0, 0
+	f.StartMoving = function() moving = moving + 1 end
+	f.StopMovingOrSizing = function() stopped = stopped + 1 end
+	real.scripts.PreClick(real, "LeftButton", true)
+	real.scripts.OnDragStart(real)
+	check(f.dragging and moving == 1, "the list dragged")
+	check(clicks:IsShown() and clicks.alpha == 0, "the buttons unseen, not hidden")
+	ns.RowClicks.Update()
+	check(clicks:IsShown() and clicks.alpha == 0, "a redraw meanwhile: the same")
+	real.scripts.OnDragStop(real)
+	check(not f.dragging and stopped == 1 and clicks.alpha == 1 and clicks:IsShown(), "dropped")
+	real.scripts.PreClick(real, "LeftButton", false)
+	eq(real:GetAttribute("type1"), nil, "its release uses nothing")
+	-- a fight in the middle of it: hidden by the game, the drag ends
+	real.scripts.OnDragStart(real)
+	WOW.state.combat = true
+	clicks.scripts.OnHide(clicks)
+	check(not f.dragging and stopped == 2 and not ns.RowClicks.dragging and clicks.alpha == 1, "a fight: dropped")
+	WOW.state.combat = false
+	T.Refresh()
+	-- locked: not moved, nothing used
+	ns.settings.trackerLocked = true
+	real.scripts.PreClick(real, "LeftButton", true)
+	real.scripts.OnDragStart(real); real.scripts.OnDragStop(real)
+	check(not f.dragging and moving == 2 and stopped == 2 and clicks.alpha == 1, "locked: stays")
+	real.scripts.PreClick(real, "LeftButton", false)
+	eq(real:GetAttribute("type1"), nil, "locked, dragged: nothing used")
+	real.scripts.PreClick(real, "LeftButton", true)
+	real.scripts.PreClick(real, "LeftButton", false)
+	eq(real:GetAttribute("type1"), "macro", "the next press: used")
+	R.ScreenRect = rect
 end
