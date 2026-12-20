@@ -250,7 +250,6 @@ ns.AddLocale("frFR", {
 	["open your bank once to count it"] = "ouvrir la banque une fois pour la compter",
 	["My talents (%s)"] = "D'après les talents (%s)",
 	["Or these roles"] = "Ou ces rôles",
-	["Drag it to move it."] = "Le glisser pour le déplacer.",
 	["1/20 of its duration (3 min of 1 h)"] = "1/20 de sa durée (3 min sur 1 h)",
 	["1/12 of its duration (5 min of 1 h)"] = "1/12 de sa durée (5 min sur 1 h)",
 	["1/6 of its duration (10 min of 1 h)"] = "1/6 de sa durée (10 min sur 1 h)",

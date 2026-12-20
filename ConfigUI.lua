@@ -2911,11 +2911,10 @@ end
 
 local function PlacementMenu(_, root)
 	local s = ns.settings
-	for _, e in ipairs({ { "sheet", L["Docked to the character sheet"] }, { "float", L["Floating"], L["Drag it to move it."] } }) do
-		local entry = root:CreateRadio(e[2], function() return s.placement == e[1] end, function()
+	for _, e in ipairs({ { "sheet", L["Docked to the character sheet"] }, { "float", L["Floating"] } }) do
+		root:CreateRadio(e[2], function() return s.placement == e[1] end, function()
 			s.placement = e[1]; ns.TrackerUI.Place(); ns.TrackerUI.Refresh(); ConfigUI.RefreshSettings()
 		end)
-		if e[3] then W.ExplainEntry(entry, e[2], e[3]) end
 	end
 end
 ConfigUI.PlacementMenu = PlacementMenu -- the tracker's cog too

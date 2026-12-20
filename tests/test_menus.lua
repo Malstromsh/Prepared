@@ -27,8 +27,8 @@ function RUN()
 	eq(n, 1, "once")
 	check(entries[#entries].kind ~= "divider", "no separator left at the end")
 	-- short labels, their explanation in a tooltip; the Settings tab's boxes
-	-- and its Placement menu say the same
-	local EXPLAINED = { ["Floating"] = "Drag it to move it.", ["Show only rebuffs due"] = "The tracker is hidden when all buffs are up.",
+	-- say the same
+	local EXPLAINED = { ["Show only rebuffs due"] = "The tracker is hidden when all buffs are up.",
 		["Compact layout"] = "Icons and timers only." }
 	local function Explained(where, text)
 		for _, e in ipairs(WOW.lastMenu.entries) do
@@ -55,7 +55,7 @@ function RUN()
 		check(not GameTooltip:IsShown(), "hidden on leave")
 	end
 	C.options.placement:Click()
-	Explained("the Settings tab", "Floating")
+	check(not WOW.MenuEntry("Floating").tooltip, "Floating: obvious, no tooltip")
 	C.frame:Hide()
 	t.gear:Click()
 	WOW.MenuClick("Compact layout")
