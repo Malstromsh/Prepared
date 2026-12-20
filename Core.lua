@@ -73,7 +73,7 @@ ns.LOOK_DEFAULTS = {
 	clickThrough = false,   -- the mouse ignores the tracker: no click, tooltip nor drag (TrackerUI.SyncMouse)
 	hideInCombat = true,    -- docked or floating, not while preparing (auras unreadable in combat)
 	compact = false,        -- bare icons in a grid (not while preparing), by the settings below
-	compactSize = 30, compactGapX = 5, compactGapY = 5, compactPerLine = 6, -- near the game's own buffs
+	compactSize = 34, compactGapX = 2, compactGapY = 2, compactPerLine = 6,
 	compactDir = "rightdown", -- the grid's direction, first then second (TrackerUI.DIRECTIONS)
 	compactTime = "in",     -- the time left on the icon, or "under" it
 	compactSweep = true, compactStock = true, -- the time swept over the icon; the count in the bags in its corner

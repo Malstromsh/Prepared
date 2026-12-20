@@ -24,7 +24,7 @@ function RUN()
 	eq(look.compactSize, 40, "once")
 	ShConsumsDB.settings.look = {}; ns.InitDB()
 	look = ns.Look()
-	check(look.compact == false and look.compactSize == 30 and look.compactPerLine == 6 and look.compactTime == "in", "the others: the defaults")
+	check(look.compact == false and look.compactSize == 34 and look.compactGapX == 2 and look.compactGapY == 2 and look.compactPerLine == 6 and look.compactTime == "in", "the others: the defaults")
 
 	-- the centering once apart: in the direction
 	local function Migrated(dir, x, y)
