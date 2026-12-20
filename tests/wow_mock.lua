@@ -238,6 +238,7 @@ local function NewObject(kind, name, parent)
 	function f:SetFrameLevel(v) self.level = v end
 	function f:GetFrameLevel() return self.level or 1 end
 	function f:SetPoint(...) self.point = { ... }; self.points = self.points or {}; self.points[(...)] = self.point end
+	function f:SetAllPoints(other) self.allPoints = other or self.parent end
 	function f:ClearAllPoints() self.point, self.points = nil, nil end
 	function f:SetScale(v) self.scale = v end
 	function f:GetScale() return self.scale or 1 end

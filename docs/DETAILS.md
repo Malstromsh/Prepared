@@ -189,7 +189,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   bottom line. Its settings show under its box: icon size, spacing, icons per row (or column), grid direction
   (ten, as WeakAuras' grids: "Right, then Down", "Centered Horizontal, then Up", "Down, then Left"...), the time left on or under the icon, its sweep, the count in the bags in a corner. The raid buffs
   have a line of their own. One out of stock keeps its icon, paler, with a red 0; its tooltip says where some is left.
-  A list again while preparing, from the same place. Floating and unlocked, a bar over the icons moves it, shown out of
+  A list again while preparing, from the same place. Floating and unlocked, an overlay exactly over the icons
+  moves it (right-click: its menu) and takes their clicks, shown out of
   combat even with nothing missing; **Lock tracker** (Settings, the cog, the minimap button's menu) hides it. Unlocking a
   floating list from there shows it too, until it is locked or the interface reloaded.
 - **Version panel** (a click on the name or the version in the window's title bar, or `/prep about`): the version, the author's

@@ -368,7 +368,7 @@ function TrackerUI.Create()
 		if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
 	end)
 
-	TrackerUI.CreateBar(f)
+	TrackerUI.CreateMover(f)
 
 	-- refresh the timers every second while shown
 	local elapsed = 0
@@ -397,107 +397,46 @@ function TrackerUI.Create()
 	return f
 end
 
--- Compact, the tracker has nothing to be held by: a bar over its icons, out of
--- its frame (they do not move with it), as the rebuff button's header. Floating
--- and unlocked only, not preparing, not in a fight.
-local BAR_H, BAR_GAP = 14, 2
-function TrackerUI.CreateBar(f)
-	local bar = CreateFrame("Frame", nil, f, "BackdropTemplate")
-	f.bar = bar
-	bar:SetHeight(BAR_H)
-	if bar.SetBackdrop then
-		bar:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
-		bar:SetBackdropColor(0, 0, 0, 0.6)
-	end
-	bar.text = W.Text(bar, "GameFontNormalSmall", L["Tracker"])
-	bar.text:SetPoint("LEFT", 3, 0)
-	bar.gear = CreateFrame("Button", nil, bar)
-	bar.gear:SetSize(BAR_H - 2, BAR_H - 2)
-	bar.gear:SetPoint("RIGHT", -1, 0)
-	bar.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
-	bar.gear:SetScript("OnClick", function(self) TrackerUI.OpenMenu(self) end)
-	bar.gear:SetScript("OnEnter", function(self)
-		W.TipOpen(self); GameTooltip:SetText(L["Settings"]); W.TipShow()
+-- Compact, the tracker has nothing to be held by: unlocked, a veil over its
+-- icons, exactly as large as them, is dragged instead (Bartender's and ElvUI's
+-- way). It takes no room: locked or not, the icons are at the same place. It
+-- takes their clicks. Floating only, not preparing, not in a fight.
+function TrackerUI.CreateMover(f)
+	local m = CreateFrame("Button", nil, f)
+	f.mover = m
+	m:SetAllPoints(f)
+	local veil = m:CreateTexture(nil, "BACKGROUND")
+	veil:SetAllPoints()
+	veil:SetColorTexture(0.1, 0.7, 0.25, 0.5)
+	m.text = W.Text(m, "GameFontHighlightSmall", L["Tracker"])
+	m.text:SetPoint("CENTER")
+	m:EnableMouse(true)
+	m:RegisterForClicks("RightButtonUp")
+	m:RegisterForDrag("LeftButton")
+	m:SetScript("OnClick", function(self) GameTooltip:Hide(); TrackerUI.OpenMenu(self) end)
+	m:SetScript("OnDragStart", function()
+		if not ns.InCombat() then GameTooltip:Hide(); f:GetScript("OnDragStart")(f) end
 	end)
-	bar.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	bar:EnableMouse(true)
-	bar:RegisterForDrag("LeftButton")
-	bar:SetScript("OnDragStart", function()
-		if not ns.InCombat() then f:GetScript("OnDragStart")(f) end
-	end)
-	bar:SetScript("OnDragStop", function() f:GetScript("OnDragStop")(f) end)
-	bar:SetScript("OnEnter", function(self)
+	m:SetScript("OnDragStop", function() f:GetScript("OnDragStop")(f) end)
+	m:SetScript("OnEnter", function(self)
 		W.TipOpen(self)
 		GameTooltip:SetText(L["Tracker"])
-		GameTooltip:AddLine(L["Drag this bar to move it."], 1, 1, 1, true)
-		GameTooltip:AddLine(L["Lock tracker, in its cog or the minimap button's menu, hides this bar."], 0.7, 0.7, 0.7, true)
+		GameTooltip:AddLine(L["Drag: move it"], 1, 1, 1)
+		GameTooltip:AddLine(L["Right-click: menu"], 1, 1, 1)
+		GameTooltip:AddLine(L["Lock tracker, in this menu or the minimap button's, to hide this overlay and click the icons."], 0.7, 0.7, 0.7, true)
 		W.TipShow()
 	end)
-	bar:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	bar:Hide()
-	ns.Skin.Track("frame", bar)
+	m:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	m:Hide()
 end
 
--- The room the bar takes over the tracker, in the tracker's own units.
-function TrackerUI.BarRoom()
-	local f = TrackerUI.frame
-	return f and f.bar:IsVisible() and BAR_H + BAR_GAP or 0
-end
-
--- The floating tracker where it was put, moved just enough for its bar to be on
--- the screen too (reach: how far it goes past the icons, left, right and up).
--- The game does not place a frame again when its clamp insets change. The place
--- saved stays: an edge reached without the bar is found again without it.
-local function Anchor(f, reach)
-	local pos = ns.settings.trackerPos
-	if not pos or ns.settings.placement ~= "float" or TrackerUI.docked or f.dragging then return false end
-	local x, y = pos[3], pos[4]
-	local scale = (tonumber(UIParent:GetEffectiveScale()) or 1) / (tonumber(f:GetEffectiveScale()) or 1)
-	local screenW, screenH = tonumber(UIParent:GetWidth()), tonumber(UIParent:GetHeight())
-	if reach and screenW and screenH and pos[2] == "BOTTOMLEFT" then
-		local w, h = f:GetWidth(), f:GetHeight()
-		local left = x - (pos[1]:find("LEFT") and 0 or pos[1]:find("RIGHT") and w or w / 2)
-		local top = y + (pos[1]:find("TOP") and 0 or pos[1]:find("BOTTOM") and h or h / 2)
-		y = y - math.max(0, top + reach[3] - screenH * scale)
-		x = x - math.max(0, left + w + reach[2] - screenW * scale)
-		x = x + math.max(0, reach[1] - left)
-	end
-	if f.atX == x and f.atY == y then return false end
-	f.atX, f.atY = x, y
-	f:ClearAllPoints()
-	f:SetPoint(pos[1], UIParent, pos[2], x, y)
-	return true
-end
-
-function TrackerUI.SyncBar()
+function TrackerUI.SyncMover()
 	local f, s = TrackerUI.frame, ns.settings
-	local bar = f.bar
 	local show = ns.Look().compact and s.placement == "float" and not s.trackerLocked and not ns.Presets.Preparing()
 		and not TrackerUI.fighting and not ns.InCombat() or false
-	local changed = show ~= bar:IsShown()
-	bar:SetShown(show)
-	if show then
-		-- on the side the tracker is held by, as wide as it or as its own text
-		local _, side = TrackerUI.Held()
-		local width = tonumber(f:GetWidth()) or 0
-		local wide = math.max(width, math.ceil(W.TextWidth(bar.text)) + BAR_H + 8)
-		bar:SetWidth(wide)
-		bar:ClearAllPoints()
-		bar:SetPoint("BOTTOM" .. side, f, "TOP" .. side, 0, BAR_GAP)
-		-- kept on the screen with the tracker
-		local more = wide - width
-		local reach = { side == "RIGHT" and more or side == "" and more / 2 or 0,
-			side == "LEFT" and more or side == "" and more / 2 or 0, BAR_H + BAR_GAP }
-		f:SetClampRectInsets(-reach[1], reach[2], reach[3], 0)
-		f.reach = reach
-		changed = Anchor(f, reach) or changed
-	elseif f.reach and not TrackerUI.fighting and not ns.InCombat() then
-		-- not in a fight: its icons stay where they are
-		f.reach = nil
-		f:SetClampRectInsets(0, 0, 0, 0)
-		changed = Anchor(f) or changed
-	end
-	if changed and ns.Rebuff and s.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
+	-- over the icons' texts and their use buttons (RowClicks: 10 levels up)
+	if show then f.mover:SetFrameLevel((tonumber(f:GetFrameLevel()) or 1) + 20) end
+	f.mover:SetShown(show)
 end
 
 -- Unlocked to be moved: shown out of combat even with nothing to show. The
@@ -630,10 +569,10 @@ local function DrawLight(f, title)
 	f.title:SetPoint("RIGHT", f, "RIGHT", -TITLE_RIGHT - (shown and b:GetWidth() + 4 or 0), 0)
 end
 
--- Opened from its cog, or from the bar's when compact: whichever shows.
+-- Opened from its cog, or from the overlay that moves it when compact.
 local function Cog()
 	local f = TrackerUI.frame
-	return f.gear:IsVisible() and f.gear or f.bar.gear
+	return f.gear:IsVisible() and f.gear or f.mover
 end
 local cogMenu
 function TrackerUI.OpenMenu(cog)
@@ -645,7 +584,7 @@ end
 -- tab's words and values (one setting, two places); the rest there.
 function TrackerUI.Menu(cog, root)
 	local C, s = ns.ConfigUI, ns.settings
-	W.AllSettings(root, cog == TrackerUI.frame.bar.gear and "compact" or "tracker")
+	W.AllSettings(root, cog == TrackerUI.frame.mover and "compact" or "tracker")
 	root:CreateTitle(L["Placement"])
 	C.PlacementMenu(cog, root)
 	W.GreyEntry(root:CreateCheckbox(L["Lock tracker"], function() return s.trackerLocked and true or false end,
@@ -719,7 +658,6 @@ function TrackerUI.SavePosition()
 	f:ClearAllPoints()
 	local pos = ns.settings.trackerPos
 	f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
-	f.atX, f.atY = pos[3], pos[4]
 end
 
 -- Held by another point from now on (a setting changed, an older version's
@@ -805,7 +743,6 @@ function TrackerUI.Place()
 	local f = TrackerUI.frame
 	if not f then return end
 	f:ClearAllPoints()
-	f.atX, f.atY = nil, nil
 	local dock = TrackerUI.Dock()
 	TrackerUI.docked = dock
 	if dock then
@@ -826,11 +763,11 @@ function TrackerUI.Place()
 	else
 		f:SetParent(UIParent)
 		local pos = ns.settings.trackerPos
-		if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]); f.atX, f.atY = pos[3], pos[4]
+		if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
 		else f:SetPoint(ns.Look().compact and TrackerUI.Held() or "CENTER", UIParent, "CENTER", 0, 0) end -- a new install: in sight, to move
 		TrackerUI.UpdateShown()
 	end
-	TrackerUI.SyncBar()
+	TrackerUI.SyncMover()
 	W.FitBorders() -- its parent, thus its scale, may have changed
 	TrackerUI.SyncStrata()
 	if ns.RowClicks and not ns.InCombat() then ns.RowClicks.Update() end
@@ -1266,9 +1203,9 @@ function TrackerUI.StartFight()
 	TrackerUI.fighting = true
 	TrackerUI.lastFight = { redraws = 0, total = 0, max = 0, start = GetTime() }
 	local f = TrackerUI.frame
-	if f.dragging then f:GetScript("OnDragStop")(f) end -- its bar goes: dropped here
-	if f.bar:IsShown() then
-		f.bar:Hide()
+	if f.dragging then f:GetScript("OnDragStop")(f) end -- its overlay goes: dropped here
+	if f.mover:IsShown() then
+		f.mover:Hide()
 		TrackerUI.UpdateShown() -- shown only to be moved: no longer
 	end
 	if not f:IsVisible() then TrackerUI.outKeys = nil end
@@ -1773,7 +1710,7 @@ function Redraw()
 	f.outOfStock = nil
 	if not look.compact then lines, f.outOfStock = GroupOut(lines, TrackerUI.outKeys) end -- compact: an icon each
 	local h = Draw(f, title, sub, lines, raid, nil, look, GetTime(), empty, icon, TrackerUI.footerAction)
-	TrackerUI.SyncBar()
+	TrackerUI.SyncMover()
 	if ns.RowClicks then ns.RowClicks.Update() end
 	-- the rebuff button docked to the tracker follows its size
 	if h ~= f.lastHeight or f:GetWidth() ~= f.lastWidth then
@@ -1901,7 +1838,7 @@ function TrackerUI.DrawPreparing(f, p, look)
 		c.total > 0 and shopText or nil, all, GetTime(), "prepnone",
 		ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON, "stop", TrackerUI.PrepMaxHeight(f),
 		(tonumber(look.prepLines) or 0) > 0 and look.prepLines or nil)
-	TrackerUI.SyncBar()
+	TrackerUI.SyncMover()
 	if ns.RowClicks then ns.RowClicks.Update() end
 	if h ~= f.lastHeight then
 		f.lastHeight = h

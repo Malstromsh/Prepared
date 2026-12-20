@@ -161,7 +161,8 @@ function RUN()
 	eq(GameTooltip:GetText(), "No active preset here", "named")
 	P.Active = Active
 
-	-- the clicks: the same use, each hand its own
+	-- the clicks, once locked: the same use, each hand its own
+	T.SetLocked(true)
 	p = P.New("Hands")
 	p.items = { { id = SHARP, slot = "mh", want = 5 }, { id = SHARP, slot = "oh", want = 5 } }
 	P.Force(p.id); WOW.Advance(1); T.Refresh()
@@ -180,80 +181,72 @@ function RUN()
 	eq(table.concat(hands, ", "), "MH 16, OH 17", "each hand")
 	ns.Rebuff.ScreenRect = rect
 
-	-- the bar to move it: floating, unlocked, not preparing, not in a fight
-	local s, bar = ns.settings, f.bar
-	check(bar:IsShown() and bar.point[1] == "BOTTOMLEFT" and bar.point[2] == f and bar.point[3] == "TOPLEFT", "unlocked: a bar over the icons")
-	check(bar:GetWidth() >= bar.text:GetStringWidth() + 14, "its name inside")
-	T.SetLocked(true)
-	check(s.trackerLocked and not bar:IsShown(), "locked: none")
+	-- the overlay to move it: floating, unlocked, not preparing, not in a fight
+	local s, mover = ns.settings, f.mover
 	T.SetLocked(false)
-	s.placement = "sheet"; T.SyncBar()
-	check(not bar:IsShown(), "beside the character sheet: none")
-	s.placement = "float"; T.SyncBar()
+	check(mover:IsShown() and mover.allPoints == f and mover.text.text == "Tracker", "unlocked: an overlay as large as the icons")
+	check(mover:GetFrameLevel() > ShConsumsRowClicks:GetFrameLevel() + 5 and not ShConsumsRowClicks:IsShown(), "over them: no click uses anything")
+	local tipped, add = {}, GameTooltip.AddLine
+	GameTooltip.AddLine = function(_, l) tipped[#tipped + 1] = l end
+	mover.scripts.OnEnter(mover); mover.scripts.OnLeave(mover)
+	GameTooltip.AddLine = add
+	check(tipped[1] == "Drag: move it" and tipped[2] == "Right-click: menu" and tipped[3]:find("^Lock tracker"), "its tooltip")
+	mover:Click("RightButton")
+	check(WOW.MenuEntry("Lock tracker"), "right-click: the tracker's menu")
+	T.SetLocked(true)
+	check(s.trackerLocked and not mover:IsShown() and ShConsumsRowClicks:IsShown(), "locked: none, the icons clicked")
+	T.SetLocked(false)
+	s.placement = "sheet"; T.SyncMover()
+	check(not mover:IsShown(), "beside the character sheet: none")
+	s.placement = "float"; T.SyncMover()
 	P.SetPreparing(p.id); WOW.Advance(1)
-	check(not bar:IsShown(), "preparing: none")
+	check(not mover:IsShown(), "preparing: none")
 	P.SetPreparing(nil); WOW.Advance(1)
-	check(bar:IsShown(), "back")
+	check(mover:IsShown(), "back")
 	look.compact = false; T.ApplyLook()
-	check(not bar:IsShown(), "a list: none")
+	check(not mover:IsShown(), "a list: none")
 	look.compact = true; T.ApplyLook()
 
 	-- dragged by it, saved by the point it is held by
 	f.GetLeft, f.GetRight, f.GetTop, f.GetBottom = function() return 100 end, function() return 300 end, function() return 500 end, function() return 400 end
 	local function Pos() return table.concat(s.trackerPos, " ") end
-	bar.scripts.OnDragStart(bar)
-	check(f.dragging, "dragged by the bar")
-	bar.scripts.OnDragStop(bar)
+	mover.scripts.OnDragStart(mover)
+	check(f.dragging, "dragged by it")
+	mover.scripts.OnDragStop(mover)
 	eq(Pos(), "TOPLEFT BOTTOMLEFT 100 500", "its first corner")
-	for _, c in ipairs({ { "leftdown", "TOPRIGHT BOTTOMLEFT 300 500", "BOTTOMRIGHT" },
-		{ "rightup", "BOTTOMLEFT BOTTOMLEFT 100 400", "BOTTOMLEFT" }, { "leftup", "BOTTOMRIGHT BOTTOMLEFT 300 400", "BOTTOMRIGHT" },
-		{ "centerdown", "TOP BOTTOMLEFT 200 500", "BOTTOM" }, { "centerup", "BOTTOM BOTTOMLEFT 200 400", "BOTTOM" },
-		{ "downright", "TOPLEFT BOTTOMLEFT 100 500", "BOTTOMLEFT" }, { "downleft", "TOPRIGHT BOTTOMLEFT 300 500", "BOTTOMRIGHT" },
-		{ "upright", "BOTTOMLEFT BOTTOMLEFT 100 400", "BOTTOMLEFT" }, { "upleft", "BOTTOMRIGHT BOTTOMLEFT 300 400", "BOTTOMRIGHT" } }) do
+	for _, c in ipairs({ { "leftdown", "TOPRIGHT BOTTOMLEFT 300 500" },
+		{ "rightup", "BOTTOMLEFT BOTTOMLEFT 100 400" }, { "leftup", "BOTTOMRIGHT BOTTOMLEFT 300 400" },
+		{ "centerdown", "TOP BOTTOMLEFT 200 500" }, { "centerup", "BOTTOM BOTTOMLEFT 200 400" },
+		{ "downright", "TOPLEFT BOTTOMLEFT 100 500" }, { "downleft", "TOPRIGHT BOTTOMLEFT 300 500" },
+		{ "upright", "BOTTOMLEFT BOTTOMLEFT 100 400" }, { "upleft", "BOTTOMRIGHT BOTTOMLEFT 300 400" } }) do
 		look.compactDir = c[1]
 		ns.ConfigUI.LookChanged()
 		eq(Pos(), c[2], c[1] .. ": the same place, held by its own point")
 		check(f.point[1] == s.trackerPos[1], "anchored by it")
-		eq(bar.point[1], c[3], "the bar on that side")
 	end
 
-	-- the list put against the top of the screen while preparing: stopped, the bar
-	-- over the icons is on the screen too
+	-- against the edges: nothing but the icons, the same place locked or not
 	look.compactDir = "rightdown"
-	UIParent.width, UIParent.height = 1000, 800
-	for _, scale in ipairs({ 1, 2 }) do
-		f.GetEffectiveScale = function() return scale end
-		local high, wide = 800 / scale, 1000 / scale
+	local insets
+	f.SetClampRectInsets = function(_, ...) insets = { ... } end
+	P.SetPreparing(p.id); WOW.Advance(1)
+	for _, pos in ipairs({ { "TOPLEFT", "BOTTOMLEFT", 0, 800 }, { "TOPLEFT", "BOTTOMLEFT", 900, 30 } }) do
 		P.SetPreparing(p.id); WOW.Advance(1)
-		s.trackerPos = { "TOPLEFT", "BOTTOMLEFT", 100, high }; T.Place()
-		eq(f.point[5], high, "preparing: against the top")
+		s.trackerPos = pos; T.Place()
+		local function There(what) check(f.point[1] == pos[1] and f.point[4] == pos[3] and f.point[5] == pos[4], what) end
+		There("preparing")
 		P.SetPreparing(nil); WOW.Advance(1)
-		check(bar:IsShown() and f.point[5] == high - 16, "stopped: lower by the bar, " .. f.point[5])
-		T.Place(); T.Refresh()
-		eq(f.point[5], high - 16, "placed and drawn again: the same")
-		eq(s.trackerPos[4], high, "the place chosen kept")
-		P.SetPreparing(p.id); WOW.Advance(1)
-		eq(f.point[5], high, "preparing again: against the top")
-		P.SetPreparing(nil); WOW.Advance(1)
+		check(mover:IsShown(), "stopped: the overlay"); There("stopped: the same place")
 		T.SetLocked(true)
-		eq(f.point[5], high, "locked, no bar: against it too")
+		local w, h = f.width, f.height
+		check(not mover:IsShown(), "locked: none"); There("locked: the same place")
 		T.SetLocked(false)
-		-- held by its bottom, and against the sides
-		look.compactDir = "rightup"; s.trackerPos = { "BOTTOMLEFT", "BOTTOMLEFT", 100, high - f.height }; T.Place()
-		eq(f.point[5], high - f.height - 16, "held by its bottom: lower too")
-		local fw, bw = f.width, bar.width + 40
-		bar.text.GetStringWidth = function() return bw end
-		s.trackerPos = { "BOTTOMLEFT", "BOTTOMLEFT", wide - fw, 100 }; T.Place()
-		check(f.point[4] + bar.width == wide, "a bar wider than the icons: not past the right")
-		look.compactDir = "leftup"; s.trackerPos = { "BOTTOMRIGHT", "BOTTOMLEFT", fw, 100 }; T.Place()
-		eq(f.point[4] - bar.width, 0, "nor past the left")
-		bar.text.GetStringWidth = nil
-		look.compactDir = "rightdown"
+		check(mover:IsShown() and f.width == w and f.height == h, "unlocked: the same size"); There("unlocked: the same place")
 	end
-	f.GetEffectiveScale, UIParent.width, UIParent.height = nil, nil, nil
+	eq(insets, nil, "no margin asked for around the icons")
 	look.compactDir = "centerdown"
 
-	-- the rebuff button on that side, over the bar
+	-- the rebuff button on that side
 	s.rebuffPlacement = "tracker"
 	f.width, f.height = 200, 100
 	local at = ShConsumsRebuff
@@ -263,18 +256,18 @@ function RUN()
 	ns.Rebuff.Place()
 	check(at.point[1] == "TOPRIGHT" and at.point[4] == 300, "towards the left: at its right")
 	look.rebuffAnchor = "above"; ns.Rebuff.Place()
-	check(at.point[1] == "BOTTOMRIGHT" and at.point[5] == 500 + 16 + 4, "above: over the bar")
+	check(at.point[1] == "BOTTOMRIGHT" and at.point[5] == 504, "above: right over it")
 	look.rebuffAnchor, look.compactDir = "below", "rightdown"
 
 	-- nothing missing: unlocked, still there to be moved; locked, hidden
 	look.onlyDue = true
 	for id in pairs(WOW.state.bags) do WOW.state.bags[id] = 0 end
 	WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
-	check(f:IsShown() and bar:IsShown(), "unlocked: still there")
+	check(f:IsShown() and mover:IsShown(), "unlocked: still there")
 	WOW.state.combat = true; WOW.Fire("PLAYER_REGEN_DISABLED")
-	check(not bar:IsShown() and not f:IsShown(), "a fight: gone")
+	check(not mover:IsShown() and not f:IsShown(), "a fight: gone")
 	WOW.state.combat = false; WOW.Fire("PLAYER_REGEN_ENABLED"); WOW.Advance(1)
-	check(f:IsShown() and bar:IsShown(), "after it: back")
+	check(f:IsShown() and mover:IsShown(), "after it: back")
 	T.SetLocked(true)
 	check(not f:IsShown(), "locked: hidden")
 	-- from the minimap button's menu, a list too: until locked again
@@ -282,7 +275,7 @@ function RUN()
 	look.compact = false; T.Refresh()
 	check(Menu().isSelected() and not f:IsShown(), "a list, locked")
 	WOW.MenuClick("Lock tracker")
-	check(not s.trackerLocked and f:IsShown() and not bar:IsShown(), "unlocked: shown to be moved")
+	check(not s.trackerLocked and f:IsShown() and not mover:IsShown(), "unlocked: shown to be moved")
 	Menu(); WOW.MenuClick("Lock tracker")
 	check(s.trackerLocked and not f:IsShown(), "locked: hidden")
 	s.trackerLocked = false; T.unlocked = nil; T.Refresh()

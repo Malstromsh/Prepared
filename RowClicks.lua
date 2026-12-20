@@ -128,7 +128,8 @@ function RowClicks.Update()
 	local f = RowClicks.frame
 	if not f or ns.InCombat() then return end
 	local tracker = ns.TrackerUI.frame
-	if not (tracker and tracker:IsVisible()) then
+	-- unlocked, compact: the overlay that moves it takes the clicks
+	if not (tracker and tracker:IsVisible()) or tracker.mover:IsShown() then
 		f:Hide()
 		lastLayout = nil
 		return
