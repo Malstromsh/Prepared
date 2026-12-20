@@ -59,6 +59,10 @@ local function PreClick(self, button, down)
 		and not ns.Rebuff.FoodBlocked(d) -- already eating or drinking: after it
 		and not (weapon and ns.Rebuff.HandBusy(d)) -- being applied, or that hand just done
 		and not ns.Stock.JujuBlocked(d.id) -- no Cache of Mau'ari: the game refuses it
+	-- outside an instance, the first one asks (the rebuff button's question)
+	if usable and (button or "LeftButton") == "LeftButton" then
+		usable = ns.Rebuff.Allowed({ kind = "use", id = d.id }, ns.TrackerUI.LineKey(d.entry))
+	end
 	self:SetAttribute("type1", usable and "macro" or nil)
 	self:SetAttribute("macrotext1", usable and ns.Rebuff.Macro(d) or nil)
 	if usable then

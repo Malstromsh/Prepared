@@ -590,6 +590,9 @@ end
 -- while it is open uses the consumable, and the presses of the next minute
 -- go through.
 -- A setting turns it off.
+-- A click on a line of the tracker asks the same way, with its item: the
+-- question is the line's (askLine, its TrackerUI.LineKey; nil: the button's),
+-- and only a press of what asked it answers. The minute is for both.
 -- Against a key spammed: the answer counts only after a pause. A press
 -- while the button waits (WAIT seconds after the question, or after the
 -- last press) starts the wait again; the question goes ASK_TIME seconds
@@ -602,13 +605,16 @@ function Rebuff.MustAsk(action)
 	return not (Rebuff.trustedUntil and GetTime() < Rebuff.trustedUntil)
 end
 
-function Rebuff.Asking() return Rebuff.askUntil ~= nil and GetTime() < Rebuff.askUntil end
+-- line: a line's key, nil for the button
+function Rebuff.Asking(line)
+	return Rebuff.askUntil ~= nil and GetTime() < Rebuff.askUntil and Rebuff.askLine == line
+end
 -- asking, and a press now would be too soon
-function Rebuff.Waiting() return Rebuff.Asking() and Rebuff.readyAt ~= nil and GetTime() < Rebuff.readyAt end
+function Rebuff.Waiting(line) return Rebuff.Asking(line) and Rebuff.readyAt ~= nil and GetTime() < Rebuff.readyAt end
 
 function Rebuff.StopAsking()
 	if not Rebuff.askUntil then return end
-	Rebuff.askUntil, Rebuff.readyAt = nil, nil
+	Rebuff.askUntil, Rebuff.readyAt, Rebuff.askLine = nil, nil, nil
 	Rebuff.Refresh()
 end
 
@@ -659,25 +665,27 @@ end
 
 -- Shown while asking, on the side of the button with room (the right one
 -- on the left half of the screen). The button hidden: beside the tracker, or
--- where the button would be.
+-- where the button would be. Asked by a line: beside the tracker, the button
+-- not lit.
 function Rebuff.UpdateCallout(action)
 	local b = Rebuff.button
 	if not b then return end
-	local asking = Rebuff.Asking() and action and action.kind == "use"
+	local line = Rebuff.askLine
+	local asking = Rebuff.Asking(line) and (line or action and action.kind == "use")
 	if not asking then
 		if Rebuff.callout then Rebuff.callout:Hide() end
 		if b.askGlow then b.askGlow:Hide() end
 		return
 	end
 	local c = Callout()
-	local name = W.Color("ffd100", ns.Catalog.Name(action.id))
-	c.text:SetText((Rebuff.Waiting() and L["Wait a moment, then press again to use %s."] or L["Press again to use %s."]):format(name))
+	local name = W.Color("ffd100", ns.Catalog.Name(line and Rebuff.askId or action.id))
+	c.text:SetText((Rebuff.Waiting(line) and L["Wait a moment, then press again to use %s."] or L["Press again to use %s."]):format(name))
 	local h = 9 + (tonumber(c.title:GetStringHeight()) or 12) + 5 + (tonumber(c.text:GetStringHeight()) or 12)
 		+ 6 + (tonumber(c.hint:GetStringHeight()) or 10) + 10
 	c:SetHeight(h)
 	c:ClearAllPoints()
 	local tracker = ns.TrackerUI and ns.TrackerUI.frame
-	local beside = not b:IsVisible() and tracker and tracker:IsVisible() and tracker or b
+	local beside = (line or not b:IsVisible()) and tracker and tracker:IsVisible() and tracker or b
 	local left, _, w = Rebuff.ScreenRect(beside)
 	local width = tonumber(UIParent:GetWidth())
 	if left and width and left + w / 2 > width / 2 then
@@ -686,7 +694,7 @@ function Rebuff.UpdateCallout(action)
 		c:SetPoint("LEFT", beside, "RIGHT", 10, 0)
 	end
 	c:Show()
-	b.askGlow:Show()
+	b.askGlow:SetShown(not line)
 end
 
 -- the question's end, checked when it should come (presses push it back)
@@ -706,9 +714,26 @@ local function Hold()
 	Rebuff.Refresh()
 end
 
-local function Ask(action)
-	Hold() -- refreshes the button, its note too
-	Expire()
+-- Whether a press may use its action now; else it asks, or waits.
+function Rebuff.Allowed(action, line)
+	if not Rebuff.MustAsk(action) then return true end
+	if not Rebuff.Asking(line) then
+		-- this press only asks
+		Rebuff.askLine, Rebuff.askId = line, action.id
+		Hold() -- refreshes the button, its note too
+		Expire()
+		return false
+	end
+	if Rebuff.Waiting(line) then
+		-- too soon (a key spammed): nothing, and the wait starts again
+		Hold()
+		return false
+	end
+	-- the second press: used, and the next minute without asking
+	Rebuff.trustedUntil = GetTime() + TRUST_TIME
+	Rebuff.askUntil, Rebuff.readyAt, Rebuff.askLine = nil, nil, nil
+	Rebuff.UpdateCallout(nil) -- the note and the light gone
+	return true
 end
 
 -- A press comes as two clicks (down, then up: the button takes both, for
@@ -742,22 +767,7 @@ DoPreClick = function(self, button, down)
 	ns.Tracker.ReadMeal() -- a drink just begun: not in the last reading yet
 	ns.Tracker.ReadGear() -- nor an enchant just applied
 	local action = Rebuff.Next()
-	if Rebuff.MustAsk(action) then
-		if not Rebuff.Asking() then
-			-- this press only asks
-			Ask(action)
-			action = nil
-		elseif Rebuff.Waiting() then
-			-- too soon (a key spammed): nothing, and the wait starts again
-			Hold()
-			action = nil
-		else
-			-- the second press: used, and the next minute without asking
-			Rebuff.trustedUntil = GetTime() + TRUST_TIME
-			Rebuff.askUntil, Rebuff.readyAt = nil, nil
-			Rebuff.UpdateCallout(nil) -- the note and the light gone
-		end
-	end
+	if not Rebuff.Allowed(action) then action = nil end
 	if action and action.kind == "use" then Rebuff.LockHand(action.row)
 	elseif action then
 		action.lock.asked = nil

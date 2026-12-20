@@ -3500,9 +3500,9 @@ function ConfigUI.CreateSettingsPage(f)
 	end))
 	o.bindKey = KeyBinder(s.panel, REBUFF_COMMAND, DROP_W, L["Rebuff key binding"])
 	s:Row(L["Key"], o.bindKey)
-	o.rebuffConfirm = s:Check(W.Check(s.panel, L["Confirm first use outside instances"], function(checked)
+	o.rebuffConfirm = s:Check(W.ExplainBox(W.Check(s.panel, L["Confirm first use outside instances"], function(checked)
 		ns.settings.rebuffConfirmWorld = checked
-	end))
+	end), L["Confirm first use outside instances"], L["The button, its key and a click on a line of the tracker: the first press only asks."]))
 	o.flaskAfter = s:Check(W.Check(s.panel, L["Flask after the meal (else while eating)"], function(checked)
 		ns.settings.flaskAfterMeal = checked
 		ns.Rebuff.Refresh()

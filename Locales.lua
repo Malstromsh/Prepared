@@ -705,6 +705,7 @@ ns.AddLocale("frFR", {
 	["Background color"] = "Couleur du fond",
 	["Border color"] = "Couleur de la bordure",
 	["Confirm first use outside instances"] = "Confirmer la première utilisation hors instance",
+	["The button, its key and a click on a line of the tracker: the first press only asks."] = "Le bouton, son raccourci et un clic sur une ligne du tracker : le premier appui ne fait que demander.",
 	["Docked to the character sheet (shown with it) or floating anywhere. A missing consumable stays greyed with the count in your bags; click a line to use it out of combat."] = "Ancré à la fiche du personnage (affiché avec elle) ou flottant n'importe où. Un consommable manquant reste grisé avec le nombre dans les sacs ; un clic sur une ligne l'utilise hors combat.",
 	["Show next consumable (small icon)"] = "Afficher le consommable suivant (petite icône)",
 	["Size, side of the tracker, header, next consumable icon, floating position."] = "Taille, côté du tracker, en-tête, icône du consommable suivant, position flottante.",

@@ -151,6 +151,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   button hidden: the note of the first use outside instances shows beside the tracker then.
 - **A click on a line of the tracker** (its icon when compact) uses its consumable, out of combat: as the mouse is released
   on it, whatever the game's "on key down" option. Released elsewhere, or dragged (the list moves by its lines too), it uses nothing.
+  Outside instances the first click only asks, as the rebuff button does: a note beside the tracker, a second click on
+  the same line uses it, then a minute without asking, the button's included ("Confirm first use outside instances").
 - **Highlight next consumable** (Settings, Tracker; off by default): the tracker's line, or its icon when compact, of what the
   next press of the button or its key uses, in green; pale while it has to wait (a meal, moving, a cast...). Its tooltip says
   why, then what follows and the total cost, as the button's. Nothing in combat.

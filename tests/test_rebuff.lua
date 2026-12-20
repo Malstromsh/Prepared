@@ -376,4 +376,61 @@ function RUN()
 	ns.SetHidden(true, true); WOW.Advance(1)
 	b.scripts.PreClick(b, "LeftButton", false)
 	check(note:IsVisible() and note.point[2] == b, "both hidden: where the button would be")
+
+	-- a click on a line of the tracker asks too, its own question
+	local R, T = ns.Rebuff, ns.TrackerUI
+	R.StopAsking()
+	ns.SetHidden(false, false)
+	local q = ns.Presets.New("Lines")
+	ns.Presets.AddItem(q, MONGOOSE); ns.Presets.AddItem(q, TITANS)
+	for _, e in ipairs(q.items) do e.manual = nil end
+	ns.Presets.Force(q.id); WOW.Advance(1); T.Refresh()
+	local function Line(id)
+		for i, r in ipairs(T.rows) do
+			if r:IsShown() and r.data and r.data.id == id then
+				return { index = i, SetAttribute = function(self, k, v) self[k] = v end }
+			end
+		end
+	end
+	local one, two = Line(MONGOOSE), Line(TITANS)
+	local function Click(l, button)
+		for _, down in ipairs({ true, false }) do
+			ns.RowClicks.PreClick(l, button or "LeftButton", down)
+			if not down then l.used = nil end
+			ns.RowClicks.PostClick(l, button or "LeftButton", down)
+		end
+		return l.type1
+	end
+	local LineKey = T.LineKey
+	local function AskedBy(id) return R.Asking(LineKey({ id = id })) end
+	Click(one, "RightButton")
+	check(not AskedBy(MONGOOSE), "right-click: nothing asked")
+	eq(Click(one), nil, "a line outside: uses nothing")
+	check(AskedBy(MONGOOSE) and not R.Asking(), "its own question")
+	check(note:IsShown() and note.text.text:find(ns.Catalog.Name(MONGOOSE), 1, true), "the note names it")
+	check(note.point[2] == ShConsumsTracker and not b.askGlow:IsShown(), "beside the tracker, the button not lit")
+	eq(Click(one), nil, "a double click: too soon")
+	WOW.Advance(2)
+	eq(Click(two), nil, "another line does not answer")
+	check(AskedBy(TITANS) and not AskedBy(MONGOOSE) and note.text.text:find(ns.Catalog.Name(TITANS), 1, true), "it asks for itself")
+	WOW.Advance(2)
+	b.scripts.PreClick(b, "LeftButton", false)
+	check(b:GetAttribute("type1") == nil and R.Asking() and b.askGlow:IsShown(), "nor the button: its own")
+	b.scripts.PostClick(b, "LeftButton", false)
+	eq(Click(one), nil, "back to the first: asked again")
+	WOW.Advance(2)
+	eq(Click(one), "macro", "after a pause: used")
+	check(not note:IsShown(), "the note gone")
+	eq(Click(two), "macro", "then a minute without asking, the other lines")
+	b.scripts.PreClick(b, "LeftButton", false)
+	eq(b:GetAttribute("type1"), "macro", "and the button")
+	b.scripts.PostClick(b, "LeftButton", false)
+	R.trustedUntil = nil
+	Click(one); WOW.Advance(11)
+	check(not AskedBy(MONGOOSE) and not note:IsShown(), "no answer: the question goes")
+	ns.Context.instance = "raid"
+	eq(Click(one), "macro", "in an instance: no question")
+	ns.Context.instance = "world"
+	ns.settings.rebuffConfirmWorld = false
+	eq(Click(one), "macro", "the setting off: no question")
 end

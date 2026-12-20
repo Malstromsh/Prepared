@@ -163,6 +163,7 @@ function RUN()
 
 	-- the clicks, once locked: the same use, each hand its own
 	T.SetLocked(true)
+	ns.settings.rebuffConfirmWorld = false
 	p = P.New("Hands")
 	p.items = { { id = SHARP, slot = "mh", want = 5 }, { id = SHARP, slot = "oh", want = 5 } }
 	P.Force(p.id); WOW.Advance(1); T.Refresh()
