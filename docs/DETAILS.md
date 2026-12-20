@@ -43,9 +43,9 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   button by the minimap, with the same clicks. Embedded libraries in `Libs/`: LibStub, CallbackHandler-1.0,
   LibDataBroker-1.1, LibDBIcon-1.0.
 - **Tracker**: the active preset's consumables with the time left, floating (by default) or beside
-  the character sheet. A missing consumable stays in the list, greyed, with the count in the bags. One with none
-  left in the bags keeps its place, paler, with a red x0; its tooltip says what is left of it in the
-  bank, the mail or on another character. The counts are
+  the character sheet. A missing consumable stays in the list, greyed, with the count in the bags. Those with none
+  left in the bags are one greyed line at the bottom, "N out of stock" (compact: one icon, their number on it), whose tooltip says what is left of each in the
+  bank, the mail or on another character; one used up in a fight keeps its line until the end of it. The counts are
   hidden during a fight. With "Only show missing buffs", what cannot be put back (none left in the bags, not marked Light
   in light mode) does not keep the tracker on screen by itself. While preparing, every line and every count shows. An elixir
   of the same exclusive group (they do not stack) counts as done. Two flasks, or two enchants for the same hand, are one or the
@@ -204,7 +204,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   bottom line. Its settings show under its box: icon size, spacing, icons per row (or column), grid direction
   (ten, as WeakAuras' grids: "Right, then Down", "Centered Horizontal, then Up", "Down, then Left"...), the time left on or under the icon, its sweep, the count in the bags in a corner;
   two small buttons center it on the screen, horizontally or vertically (once, as a drag; floating, not preparing). The raid buffs
-  have a line of their own. One out of stock keeps its icon, paler, with a red 0; its tooltip says where some is left.
+  have a line of their own. Those out of stock share one bag icon, their number on it, after the others; its tooltip says where some is left.
   A list again while preparing, at its own place: where it is dragged then, else where the tracker was as a list, else the
   middle of the screen's right edge; the icons come back to theirs. Floating and unlocked, an overlay exactly over the icons
   moves it (right-click: its menu) and takes their clicks, shown out of

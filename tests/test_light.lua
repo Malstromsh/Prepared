@@ -142,10 +142,18 @@ function RUN()
 	local useButton = ns.RowClicks.buttons[index]
 	check(not (useButton and useButton:IsShown()), "no use button over it")
 	R.ScreenRect = rect
-	-- out of stock: the one marked Light keeps its line, the others stay in theirs
+	-- with "N out of stock": both, each consumable in one only
 	WOW.state.bags[MONGOOSE], WOW.state.bags[RUM] = 0, 0
 	T.Refresh()
-	check(Row(MONGOOSE) and Row(MONGOOSE).right.text:find("x0") and not Row(RUM) and Others().name.text:find("3 not"), "out of stock in light mode")
+	check(T.rows[1].data and T.rows[1].data.out and #T.rows[1].data.ids == 1 and Others().name.text:find("3 not"), "the two lines together")
+	-- compact: the bag, then the feather, the last two icons
+	ns.Look().compact = true; T.ApplyLook(); WOW.Advance(1)
+	local bag, feather
+	for i, row in ipairs(T.rows) do
+		if row:IsShown() and row.data and row.data.out then bag = i elseif row:IsShown() and row.data and row.data.others then feather = i end
+	end
+	check(bag and feather == bag + 1, "compact: side by side")
+	ns.Look().compact = false; T.ApplyLook(); WOW.Advance(1)
 	WOW.state.bags[MONGOOSE], WOW.state.bags[RUM] = 5, 5
 	-- only the missing ones: the line too, with a Light one to put back; it
 	-- does not keep the tracker by itself

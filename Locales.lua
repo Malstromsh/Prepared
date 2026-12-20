@@ -521,6 +521,8 @@ ns.AddLocale("frFR", {
 	["Rebuff (next consumable)"] = "Rebuff (prochain consommable)",
 	["%s must be in the bags to use the Jujus."] = "%s : requis dans les sacs pour utiliser les Jujus.",
 	["bank?"] = "banque ?",
+	["%d out of stock"] = "%d épuisés",
+	["(other enchant)"] = "(autre enchantement)",
 	["none elsewhere"] = "aucun ailleurs",
 	["Not in the bags; the bank has not been read: open it once."] = "Pas dans les sacs ; banque pas encore lue : l'ouvrir une fois.",
 	["to get"] = "à obtenir",

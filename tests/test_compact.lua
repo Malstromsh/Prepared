@@ -108,7 +108,8 @@ function RUN()
 	check(row.cd:IsShown() and row.cd.cd[2] == 3600, "swept")
 	check(row.stock.text:find("ffffff5", 1, true), "the count in the corner: " .. row.stock.text)
 	check(Line(STEW).icon.desaturated and Line(STEW).time.text == "" and Line(STEW).icon.alpha == 0.6, "missing: greyed, no text")
-	check(Line(TITANS).icon.alpha == 0.35 and Line(TITANS).stock.text:find("ff40400", 1, true), "none left: paler, a red 0")
+	local last = T.rows[5] -- the header, then four
+	check(not Line(TITANS) and last.data and last.data.out and last.data.ids[1] == TITANS and last.time.text:find("1|r", 1, true), "none left: the icon of those out of stock")
 	check(Line(POTION).stock.text:find("ff40405", 1, true), "carried, under the count to keep: red")
 	Line(STEW).scripts.OnEnter(Line(STEW))
 	check(GameTooltip:IsShown(), "a tooltip")
@@ -149,7 +150,7 @@ function RUN()
 	check(row.name:IsShown() and row.right:IsShown() and row.sub:IsShown() and not row.over:IsShown(), "preparing: names, counts, where from")
 	check(f.title:IsShown() and f.prepBtn:IsShown() and f:GetWidth() >= 214 and mouse == true, "its title, Stop preparing, its frame")
 	P.SetPreparing(nil); WOW.Advance(1)
-	check(not Line(TITANS).name:IsShown() and not f.title:IsShown() and not f.prepBtn:IsShown() and f:GetWidth() == 135 and mouse == false, "stopped: the icons")
+	check(not Line(STEW).name:IsShown() and not f.title:IsShown() and not f.prepBtn:IsShown() and f:GetWidth() == 135 and mouse == false, "stopped: the icons")
 
 	-- nothing to show: an icon its tooltip names
 	P.Force(nil); p.auto = false
