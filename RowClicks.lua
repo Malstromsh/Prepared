@@ -107,7 +107,7 @@ end
 -- What a click on a line would do, for its tooltip; nil: it has nothing to use.
 -- { why: what keeps it from it, meal: by the meal or the chili, busy: its hand }
 local function Use(d)
-	if not d or d.raid or d.prep or d.out or d.others or d.bags <= 0 or d.state == "unfit" then return nil end
+	if not d or d.raid or d.prep or d.others or d.bags <= 0 or d.state == "unfit" then return nil end
 	local chili = ns.Rebuff.MealWouldRemove()
 	if chili and ns.Rebuff.IsMeal(d) then
 		return { why = L["Eating would remove %s: eat it yourself if you want the food buff."]:format(ns.Catalog.Name(chili)), meal = true }
@@ -162,7 +162,7 @@ function RowClicks.SyncLayer()
 end
 
 -- Lays one button over each shown line of the tracker (compact: its icon), out of combat (not
--- over "N out of stock" nor "N not in light mode": nothing to use).
+-- over "N not in light mode": nothing to use).
 local lastLayout
 function RowClicks.Update()
 	local f = RowClicks.frame
@@ -178,7 +178,7 @@ function RowClicks.Update()
 	local compact = tracker.lookCompact or false
 	local rects, parts = {}, { compact and "icons" or "lines" }
 	for i, row in ipairs(ns.TrackerUI.rows) do
-		if row:IsShown() and row.data and not (row.data.out or row.data.others) then
+		if row:IsShown() and row.data and not row.data.others then
 			local left, top, width, height = ns.Rebuff.ScreenRect(row)
 			if left then
 				rects[#rects + 1] = { i, left, top, width, height }

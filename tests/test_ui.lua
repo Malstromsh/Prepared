@@ -214,8 +214,8 @@ function RUN()
 	local r1 = ns.TrackerUI.rows[2]
 	check(r1:IsShown() and r1.desaturated ~= true, "row shown")
 	local out
-	for _, row in ipairs(ns.TrackerUI.rows) do if row:IsShown() and row.data and row.data.out then out = row end end
-	check(out and out.data.ids[1] == p.items[1].id and out.name.text:find("out of stock"), "missing, none in the bags: in the out of stock line")
+	for _, row in ipairs(ns.TrackerUI.rows) do if row:IsShown() and row.data and row.data.id == p.items[1].id then out = row end end
+	check(out and out.right.text:find("x0") and out.icon.alpha == 0.35, "missing, none in the bags: its line, paler, x0")
 	check(not tracker.footer:IsShown(), "no Prepare button outside a capital")
 	WOW.maps[1453] = { "Stormwind City", 3, 1415 }
 	WOW.GoTo(1453)

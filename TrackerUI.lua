@@ -1,7 +1,7 @@
 -- ShConsums - TrackerUI
 -- Compact list of the active preset's consumables: icon, name, time left.
--- A missing one stays in the list, greyed, with the count in the bags; those
--- with none left in the bags are one line at the bottom, "N out of stock".
+-- A missing one stays in the list, greyed, with the count in the bags; paler,
+-- a red x0, with none left in them.
 -- Placement: beside the character sheet (shown with it) or floating.
 local _, ns = ...
 local L = ns.L -- the client's language (Locales.lua)
@@ -98,6 +98,10 @@ local function CreateRow(parent, i)
 	return row
 end
 
+-- Out of stock: the buff is missing and none is left in the bags to put it back.
+local OUT_STATES = { missing = true, other = true }
+local function IsOut(d) return OUT_STATES[d.state] and not d.prep and d.bags <= 0 end
+
 -- What the icon alone does not explain: { text, color } or nil.
 local function StateReason(d)
 	if d.via then return { L["Covered by %s (they do not stack)"]:format(ns.Catalog.Name(d.via)), 0.4, 0.87, 0.4 } end
@@ -169,7 +173,7 @@ local function ShortTooltip(self, d, use)
 	end
 	if why then GameTooltip:AddLine(why, r, g, b, true) end
 	local want = d.entry.want or 0
-	if d.bags < want and not TrackerUI.fighting then
+	if (d.bags < want or IsOut(d)) and not TrackerUI.fighting then
 		local where = TrackerUI.Elsewhere(d.id)
 		GameTooltip:AddLine(L["In bags: %d (keep %d)"]:format(d.bags, want) .. (where and ", " .. where or ""), 0.7, 0.7, 0.7, true)
 	elseif d.short and d.bags > 0 then
@@ -198,7 +202,6 @@ function TrackerUI.RowTooltip(self, use)
 		return
 	end
 	if self.data.raid then return TrackerUI.RaidTooltip(self, self.data) end
-	if self.data.out then return TrackerUI.OutTooltip(self, self.data) end
 	if self.data.others then return TrackerUI.OthersTooltip(self, self.data) end
 	-- a line being prepared: the item, the counts (where from is on the line)
 	if self.data.cache then return TrackerUI.CacheTooltip(self, self.data) end
@@ -241,28 +244,14 @@ function TrackerUI.RaidTooltip(owner, d)
 end
 
 -- What is left of one out of the bags ("3 bank, 2 mail, 4 Mule"), or nil.
-function TrackerUI.Elsewhere(id, others)
+function TrackerUI.Elsewhere(id)
 	local parts = {}
 	local bank, mail = ns.Stock.Bank(id), ns.Stock.Mail(id)
 	if bank > 0 then parts[#parts + 1] = L["%d bank"]:format(bank)
 	elseif not ns.Stock.bankOpen and not ns.char.bankSeen then parts[#parts + 1] = L["bank?"] end
 	if mail > 0 then parts[#parts + 1] = L["%d mail"]:format(mail) end
-	for _, a in ipairs(ns.Stock.Alts(id, nil, others or ns.Stock.OtherChars())) do parts[#parts + 1] = ("%d %s"):format(a.n, a.name) end
+	for _, a in ipairs(ns.Stock.Alts(id, nil, ns.Stock.OtherChars())) do parts[#parts + 1] = ("%d %s"):format(a.n, a.name) end
 	return #parts > 0 and table.concat(parts, ", ") or nil
-end
-
--- "N out of stock": each one with what is left of it elsewhere.
-function TrackerUI.OutTooltip(owner, d)
-	W.TipOpen(owner)
-	GameTooltip:SetText(L["%d out of stock"]:format(#d.ids))
-	local others = ns.Stock.OtherChars()
-	W.TipList(GameTooltip, d.ids, function(id)
-		local found = TrackerUI.Elsewhere(id, others)
-		local shade = found and 1 or 0.5
-		GameTooltip:AddDoubleLine(W.IconName(id), found or L["none elsewhere"],
-			1, 1, 1, shade, found and 0.6 or shade, found and 0.2 or shade)
-	end)
-	W.TipShow()
 end
 
 local function SpellIcon(id)
@@ -1242,6 +1231,7 @@ local function RowRight(d, now, hideCounts)
 		local want = d.entry.want or 0
 		return W.Color(d.bags < want and RED or GREY, want > 0 and (d.bags .. "/" .. want) or ("x" .. d.bags))
 	end
+	if IsOut(d) and not hideCounts then return W.Color(RED, "x" .. d.bags) end
 	if d.state == "missing" then return W.Color(d.bags > 0 and not d.short and GREY or RED, "x" .. d.bags) end
 	if d.state == "other" then return W.Color(ORANGE, L["other"]) end
 	if d.state == "unfit" then return W.Color(GREY, d.unfit == "empty" and L["no weapon"] or L["not this weapon"]) end
@@ -1266,34 +1256,7 @@ local function IconStock(d)
 	return W.Color(few and RED or "ffffff", d.bags)
 end
 
--- The consumables whose buff is missing with none left in the bags: out of
--- the list, in one line at its bottom. Which ones is decided out of combat
--- only (TrackerUI.outKeys): one that runs out in a fight keeps its line until
--- the end of it. Returns the lines left, and that line's data or nil.
-local OUT_STATES = { missing = true, other = true }
-local OUT_ICON = "Interface\\Icons\\INV_Misc_Bag_08"
 function TrackerUI.LineKey(entry) return entry.id .. ":" .. (entry.slot or "") end
-local function OutKey(d) return d.id .. ":" .. ((d.entry and d.entry.slot) or "") end
-local function OutKeys(rows)
-	local keys = {}
-	for _, d in ipairs(rows) do
-		if OUT_STATES[d.state] and d.bags <= 0 then keys[OutKey(d)] = true end
-	end
-	return keys
-end
-local function GroupOut(rows, keys)
-	if not keys or not next(keys) then return rows, nil end
-	local kept, ids, seen = {}, {}, {}
-	for _, d in ipairs(rows) do
-		if not keys[OutKey(d)] then
-			kept[#kept + 1] = d
-		elseif not seen[d.id] then -- a stone for both hands: once
-			seen[d.id] = true
-			ids[#ids + 1] = d.id
-		end
-	end
-	return kept, #ids > 0 and { out = true, ids = ids } or nil
-end
 
 -- A weapon enchant on a hand: one line for it, its own. Those it covers (the
 -- preset's other stones for that hand) have none while it is on.
@@ -1314,9 +1277,8 @@ local function OnePerHand(rows)
 	return kept
 end
 
--- In light mode, the consumables not marked Light: out of the list too, in
--- one line under it (grey lines passed for those out of stock). Returns the
--- lines left, and that line's data or nil.
+-- In light mode, the consumables not marked Light: out of the list, in one
+-- line under it. Returns the lines left, and that line's data or nil.
 local function GroupOthers(rows, light)
 	if not light then return rows, nil end
 	local kept, others, seen, n = {}, {}, {}, 0
@@ -1479,8 +1441,7 @@ function TrackerUI.Highlight(redrawn)
 end
 
 -- A fight begins: the counts go, once; the redraw at its end writes them
--- back. A tracker not drawn now may hold an old grouping: none in this fight.
--- The raid buffs' section goes too: one redraw, only when it shows.
+-- back. The raid buffs' section goes too: one redraw, only when it shows.
 -- Hidden in combat (option): only that, nothing is redrawn.
 function TrackerUI.StartFight()
 	TrackerUI.fighting = true
@@ -1493,7 +1454,6 @@ function TrackerUI.StartFight()
 		f.mover:Hide()
 		TrackerUI.UpdateShown() -- shown only to be moved: no longer
 	end
-	if not f:IsVisible() then TrackerUI.outKeys = nil end
 	if TrackerUI.HiddenForFight() then TrackerUI.UpdateShown() return end
 	if not f:IsVisible() then return end
 	local raidShown = false
@@ -1502,9 +1462,9 @@ function TrackerUI.StartFight()
 		if d and d.raid and row:IsShown() then raidShown = true end
 		if f.lookCompact then
 			row.stock:SetText("")
-		elseif d and not d.raid and not d.prep and COUNT_STATES[d.state] and row:IsShown() then
-			row.rightText = ""
-			row.right:SetText("")
+		elseif d and not d.raid and not d.prep and (COUNT_STATES[d.state] or IsOut(d)) and row:IsShown() then
+			row.rightText = RowRight(d, GetTime(), true)
+			row.right:SetText(row.rightText)
 			if row.layoutKey == "list" then FitName(row) end
 		end
 	end
@@ -1528,15 +1488,14 @@ local function EndFight(retried)
 		return
 	end
 	TrackerUI.fighting = false
-	TrackerUI.Refresh() -- the counts back, those out of stock grouped
+	TrackerUI.Refresh() -- the counts back
 	-- after a wait: the rebuff button, left as it was until then
 	if retried ~= nil and ns.Rebuff then ns.Rebuff.Refresh(); ns.Rebuff.Place() end
 end
 
 -- Fills a tracker frame (the real one or the preview): title, the lines
--- (consumables, the raid buffs under a header, then f.outOfStock: the line of
--- those with none left, and f.notInMode: in light mode, the line of those not
--- marked Light), the shopping line;
+-- (consumables, the raid buffs under a header, then f.notInMode: in light
+-- mode, the line of those not marked Light), the shopping line;
 -- sets and returns its height.
 -- An empty tracker still says why: no preset, no consumable in it, or (only
 -- what needs a refresh) all buffs up.
@@ -1664,7 +1623,6 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		slots[#slots + 1] = "header"
 		for _, d in ipairs(raidShown) do slots[#slots + 1] = d end
 	end
-	if f.outOfStock then slots[#slots + 1] = f.outOfStock end
 	if f.notInMode and not look.compact then slots[#slots + 1] = f.notInMode end
 	if #slots == 0 then slots[1] = EMPTY[empty] and empty or "allup" end
 	-- preparing: so many lines at most (the setting), and at the auction
@@ -1707,14 +1665,13 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			row.rightText = ""
 			-- compact: no names, an icon tells it
 			if e and look.compact then row.icon:SetTexture(e[3]); row.emptyText = e[1]; row.time:SetText("") end
-		elseif d.out or d.others then
+		elseif d.others then
 			row.data, row.timed, row.empty = d, nil, nil
-			local n = d.others and d.n or #d.ids
-			row.icon:SetTexture(d.others and LIGHT_ICON or OUT_ICON)
+			row.icon:SetTexture(LIGHT_ICON)
 			if row.icon.SetDesaturated then row.icon:SetDesaturated(true) end
 			row.icon:SetAlpha(0.6)
-			row.name:SetText(W.Color(GREY, (d.others and L["%d not in light mode"] or L["%d out of stock"]):format(n)))
-			row.rightText = look.compact and W.Color("c0c0c0", n) or "" -- compact: no names
+			row.name:SetText(W.Color(GREY, L["%d not in light mode"]:format(d.n)))
+			row.rightText = look.compact and W.Color("c0c0c0", d.n) or "" -- compact: no names
 			;(look.compact and row.time or row.right):SetText(row.rightText)
 		elseif d.raid then
 			row.data = d
@@ -1738,8 +1695,8 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			local grey = d.state == "other" or d.state == "unfit" or (d.state == "missing" and not d.prep)
 			local dim = grey or done
 			if row.icon.SetDesaturated then row.icon:SetDesaturated(grey) end
-			-- compact: paler with none left to put it back
-			row.icon:SetAlpha(look.compact and OUT_STATES[d.state] and d.bags <= 0 and 0.35 or dim and 0.6 or 1)
+			-- paler with none left to put it back
+			row.icon:SetAlpha(IsOut(d) and 0.35 or dim and 0.6 or 1)
 			local name = ns.Catalog.Name(shownId)
 			if d.coveredBy then name = d.coveredBy end
 			-- enchants for both hands: which one, before the name (cut at its end)
@@ -1924,8 +1881,7 @@ function Redraw()
 	local look = ns.Look()
 	local prep = ns.Presets.Preparing()
 	if prep then
-		TrackerUI.outKeys, f.outOfStock = nil, nil -- the shopping list: every line
-		f.light, f.notInMode = nil, nil -- it counts every consumable, whatever the mode
+		f.light, f.notInMode = nil, nil -- the shopping list: every consumable, whatever the mode
 		return TrackerUI.DrawPreparing(f, prep, look)
 	end
 	-- hidden in combat: nothing worked out until its end
@@ -1943,12 +1899,6 @@ function Redraw()
 	local fight = TrackerUI.fighting or ns.InCombat()
 	local raid = look.showRaid and not fight and ns.RaidBuffs and ns.RaidBuffs.Rows(p) or {}
 	TrackerUI.NextChange(rows, raid)
-	if not TrackerUI.fighting and not ns.InCombat() then
-		-- a preset set to always, in a capital city: the place to restock,
-		-- each one keeps its line
-		local apart = how == "forced" and TrackerUI.InCapital()
-		TrackerUI.outKeys = not apart and OutKeys(rows) or nil
-	end
 	-- "Only show missing buffs" and nothing needs it: hidden (shown with
 	-- an "All buffs up" line while the Settings tab is open). What cannot be
 	-- put back does not keep it: none left in the bags (as they were before a
@@ -1984,8 +1934,6 @@ function Redraw()
 	local lines
 	lines, f.notInMode = GroupOthers(rows, f.light == "on")
 	lines = OnePerHand(lines)
-	f.outOfStock = nil
-	if not look.compact then lines, f.outOfStock = GroupOut(lines, TrackerUI.outKeys) end -- compact: an icon each
 	local h = Draw(f, title, sub, lines, raid, nil, look, GetTime(), empty, icon, TrackerUI.footerAction)
 	Switched(f)
 	TrackerUI.Highlight(true)
@@ -2180,8 +2128,6 @@ function TrackerUI.DrawPreview(f, room, opts)
 		rows[#rows + 1] = { id = 9088, state = "active", expires = now + 2900, duration = 3600, bags = 5, entry = { want = 5 } }
 		rows[#rows + 1] = { id = 8412, state = "active", expires = now + 1700, duration = 3600, bags = 2, entry = { want = 5 } }
 	end
-	f.outOfStock = nil
-	if not look.compact then rows, f.outOfStock = GroupOut(rows, OutKeys(rows)) end
 	-- the shopping line as outside a capital city: there it shows only with
 	-- its option, so the preview tells what the option changes
 	Draw(f, L["Raid night"], "", rows, raid, nil, look, now, "allup", ns.ICON,

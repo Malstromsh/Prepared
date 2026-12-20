@@ -142,10 +142,10 @@ function RUN()
 	local useButton = ns.RowClicks.buttons[index]
 	check(not (useButton and useButton:IsShown()), "no use button over it")
 	R.ScreenRect = rect
-	-- with "N out of stock": both, each consumable in one only
+	-- out of stock: the one marked Light keeps its line, the others stay in theirs
 	WOW.state.bags[MONGOOSE], WOW.state.bags[RUM] = 0, 0
 	T.Refresh()
-	check(T.rows[1].data and T.rows[1].data.out and #T.rows[1].data.ids == 1 and Others().name.text:find("3 not"), "the two lines together")
+	check(Row(MONGOOSE) and Row(MONGOOSE).right.text:find("x0") and not Row(RUM) and Others().name.text:find("3 not"), "out of stock in light mode")
 	WOW.state.bags[MONGOOSE], WOW.state.bags[RUM] = 5, 5
 	-- only the missing ones: the line too, with a Light one to put back; it
 	-- does not keep the tracker by itself
