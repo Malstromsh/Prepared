@@ -42,7 +42,7 @@ function Minimap.OnClick(owner, button)
 		GameTooltip:Hide()
 		local tip = Minimap.icon and Minimap.icon.tooltip -- LibDBIcon's own
 		if tip then tip:Hide() end
-		return W.OpenMenu(owner, Minimap.Menu, nil, true)
+		return Minimap.OpenMenu(owner)
 	end
 	local ConfigUI = ns.ConfigUI
 	local f = ConfigUI.frame
@@ -97,6 +97,10 @@ function Minimap.Menu(_, root)
 		end)
 	end
 end
+
+-- Its lock depends on the tracker's box.
+local menu = W.StaysOpen(Minimap.Menu, function() return ns.TrackerHidden() end, nil, true)
+function Minimap.OpenMenu(owner) return W.OpenMenu(owner, menu, nil, true) end
 
 -- The broker's text, and the icon greyed while the tracker or the rebuff
 -- button is hidden.

@@ -854,7 +854,7 @@ function Rebuff.Create()
 	h.gear:SetSize(HEADER - 2, HEADER - 2)
 	h.gear:SetPoint("RIGHT", -1, 0)
 	h.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
-	h.gear:SetScript("OnClick", function(self) W.OpenMenu(self, Rebuff.Menu) end)
+	h.gear:SetScript("OnClick", function(self) Rebuff.OpenMenu(self) end)
 	h.gear:SetScript("OnEnter", function(self)
 		W.TipOpen(self); GameTooltip:SetText(L["Settings"]); W.TipShow()
 	end)
@@ -1032,6 +1032,9 @@ function Rebuff.Menu(_, root)
 	W.HideEntry(root, function() ns.SetHidden(nil, true) end,
 		L["Back with /prep button, or in Settings (Show rebuff button on this character)."])
 end
+
+local cogMenu = W.StaysOpen(Rebuff.Menu, function() return ns.settings.rebuffPlacement end)
+function Rebuff.OpenMenu(cog) W.OpenMenu(cog, cogMenu) end
 
 -------------------------------------------------------------------------------
 -- Preview in the Settings tab: a look-alike (not the secure button), with a

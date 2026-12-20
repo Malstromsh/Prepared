@@ -532,9 +532,43 @@ end
 -- Rebuilds an open menu whose content depends on an option just changed
 -- in it (a filter): called from the entry's callback, whose return value
 -- (MenuResponse.CloseAll) closes the menu; it opens again on the next frame.
-function W.ReopenMenu(owner, generator)
-	C_Timer.After(0, function() W.OpenMenu(owner, generator, true) end)
+function W.ReopenMenu(owner, generator, inward)
+	C_Timer.After(0, function() W.OpenMenu(owner, generator, true, inward) end)
 	return MenuResponse and MenuResponse.CloseAll or nil
+end
+
+-- A menu of settings (the cogs', the minimap button's) that stays open when one
+-- of its own boxes or choices is clicked; its buttons and submenus close it.
+-- shape(): what its entries depend on (a lock greyed when docked): when a click
+-- changes it, the menu is built again. other(): another button to hold it, the
+-- menu's own hidden by the change (the tracker's cog, compact); none: it closes.
+function W.StaysOpen(generator, shape, other, inward)
+	local function Seen(f) return f == nil or not f.IsVisible or f:IsVisible() end
+	local function Build(owner, root)
+		-- the game's menu, its own methods left as they are
+		local menu = setmetatable({}, { __index = function(_, key)
+			local method = root[key]
+			if type(method) ~= "function" then return method end
+			return function(_, ...) return method(root, ...) end
+		end })
+		for _, name in ipairs({ "CreateRadio", "CreateCheckbox" }) do
+			menu[name] = function(_, text, selected, set, ...)
+				return root[name](root, text, selected, function(...)
+					local before = shape and shape()
+					set(...)
+					local at = owner
+					if not Seen(at) then
+						at = other and other()
+						if not (at and Seen(at)) then return MenuResponse and MenuResponse.CloseAll or nil end
+					end
+					if at ~= owner or (shape and shape() ~= before) then return W.ReopenMenu(at, Build, inward) end
+					return MenuResponse and MenuResponse.Refresh or nil
+				end, ...)
+			end
+		end
+		generator(owner, menu)
+	end
+	return Build
 end
 
 -- Toggles key in a set stored at holder[field]; an emptied set is removed.
@@ -1097,6 +1131,7 @@ function W.SideWindow(name, width, pad, menu, dragged)
 	f.gear:SetSize(14, 14)
 	f.gear:SetPoint("RIGHT", f.close, "LEFT", -2, 0)
 	f.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
+	menu = W.StaysOpen(menu)
 	f.gear:SetScript("OnClick", function(self) W.OpenMenu(self, menu) end)
 	f.gear:SetScript("OnEnter", function(self)
 		W.TipOpen(self)

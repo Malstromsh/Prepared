@@ -159,7 +159,7 @@ function RUN()
 	eq(o.craftScale.slider and o.craftScale.slider:GetValue() or 1.1, 1.1, "the slider follows")
 
 	-- the cogs' menus: one order, the placement in the same two words
-	local s, U = ns.settings, ns.TransferUI
+	local s, U, W = ns.settings, ns.TransferUI, ns.Widgets
 	local function Entry(text) for _, e in ipairs(WOW.lastMenu.entries) do if e.text == text then return e end end end
 	local function Tip(e)
 		if not e.tooltip then return nil end
@@ -210,6 +210,63 @@ function RUN()
 	check(ns.TrackerHidden() and not ns.ButtonHidden(), "the tracker hidden")
 	ns.Commands.Run("show")
 	check(not ns.TrackerHidden(), "back with /prep show")
+
+	-- a box or a choice keeps the menu open; built again when its entries change;
+	-- closed with the cog it hangs from
+	MenuResponse = { Refresh = "refresh", CloseAll = "close" }
+	local opened, Open = {}, W.OpenMenu
+	W.OpenMenu = function(owner, ...) opened[#opened + 1] = owner; return Open(owner, ...) end
+	local function Pick(text)
+		opened = {}
+		for _, e in ipairs(WOW.lastMenu.entries) do
+			if e.text == text and e.setSelected then
+				local response = e.setSelected(e.data)
+				WOW.Advance(0.1)
+				return response, opened[1]
+			end
+		end
+	end
+	s.placement, s.rebuffPlacement, s.trackerLocked = "float", "free", false
+	ns.Look().onlyDue, ns.Look().scale = false, 1
+	ns.TrackerUI.Place(); ns.TrackerUI.Refresh()
+	CharacterFrame:Show()
+	t.gear:Click()
+	for _, text in ipairs({ "110%", "90%", "20", "Lock tracker", "Lock tracker" }) do eq(Pick(text), "refresh", text .. ": stays open") end
+	eq(ns.Look().scale, 0.9, "each applied")
+	local response, again = Pick("Docked")
+	check(response == "close" and again == t.gear and Entry("Lock tracker").disabled, "docked: built again, its lock greyed")
+	eq(Pick("Docked"), "refresh", "docked already: nothing to build")
+	Pick("Floating")
+	check(not Entry("Lock tracker").disabled, "floating: its lock back")
+	response, again = Pick("Compact layout")
+	check(response == "close" and again == t.bar.gear, "compact: from the bar's cog")
+	response, again = Pick("Compact layout")
+	check(response == "close" and again == t.gear, "a list: from its own")
+	Pick("Compact layout")
+	response, again = Pick("Lock tracker")
+	check(response == "close" and again == nil, "the bar gone: closed")
+	ns.Look().compact = false; ns.TrackerUI.SetLocked(false); ns.TrackerUI.ApplyLook()
+	t.gear:Click()
+	CharacterFrame:Hide()
+	response, again = Pick("Docked")
+	check(response == "close" and again == nil, "docked to a closed sheet: closed with the tracker")
+	s.placement = "float"; ns.TrackerUI.Place()
+	ShConsumsRebuff.header.gear:Click()
+	eq(Pick("48 px"), "refresh", "the rebuff button's size")
+	check(Pick("Docked") == "close" and Entry("Side of the tracker"), "docked: its side offered")
+	PreparedTransfer.gear:Click()
+	eq(Pick("110%"), "refresh", "the Bank window's")
+	f.gear:Click()
+	eq(Pick("120%"), "refresh", "Craft or buy's")
+	ns.Minimap.OnClick(nil, "RightButton")
+	check(Pick("Tracker") == "close" and Entry("Lock tracker").disabled, "the minimap button's: the lock greyed")
+	Pick("Tracker")
+	eq(Pick("Lock tracker"), "refresh", "its lock")
+	Pick("Lock tracker")
+	-- the Settings tab's lists close, as the game's
+	o.placement:Click()
+	eq(Pick("Floating"), nil, "a list of the Settings tab: the game's way")
+	W.OpenMenu, MenuResponse = Open, nil
 
 	-- the Bank and the Mail windows' places in the Settings tab, each its own
 	eq(o.bankPlace.text .. ", " .. o.mailPlace.text, "Docked, Docked", "docked")

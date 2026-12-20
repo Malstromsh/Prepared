@@ -306,7 +306,7 @@ function TrackerUI.Create()
 	f:SetClampedToScreen(true)
 	-- the cog: its own settings (as the Craft or buy window's); the name of
 	-- the preset: the editor
-	f.gear:SetScript("OnClick", function(self) W.OpenMenu(self, TrackerUI.Menu) end)
+	f.gear:SetScript("OnClick", function(self) TrackerUI.OpenMenu(self) end)
 	TrackerUI.TitleButton(f)
 	TrackerUI.LightButton(f)
 	-- the bottom line: a Prepare button (where the shopping shows) that
@@ -415,7 +415,7 @@ function TrackerUI.CreateBar(f)
 	bar.gear:SetSize(BAR_H - 2, BAR_H - 2)
 	bar.gear:SetPoint("RIGHT", -1, 0)
 	bar.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
-	bar.gear:SetScript("OnClick", function(self) W.OpenMenu(self, TrackerUI.Menu) end)
+	bar.gear:SetScript("OnClick", function(self) TrackerUI.OpenMenu(self) end)
 	bar.gear:SetScript("OnEnter", function(self)
 		W.TipOpen(self); GameTooltip:SetText(L["Settings"]); W.TipShow()
 	end)
@@ -628,6 +628,17 @@ local function DrawLight(f, title)
 	b:SetShown(shown)
 	b:Draw()
 	f.title:SetPoint("RIGHT", f, "RIGHT", -TITLE_RIGHT - (shown and b:GetWidth() + 4 or 0), 0)
+end
+
+-- Opened from its cog, or from the bar's when compact: whichever shows.
+local function Cog()
+	local f = TrackerUI.frame
+	return f.gear:IsVisible() and f.gear or f.bar.gear
+end
+local cogMenu
+function TrackerUI.OpenMenu(cog)
+	cogMenu = cogMenu or W.StaysOpen(TrackerUI.Menu, function() return ns.settings.placement end, Cog)
+	W.OpenMenu(cog, cogMenu)
 end
 
 -- Its menu (the cog): what one changes while playing, with the Settings
