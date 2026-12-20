@@ -263,10 +263,34 @@ function W.DockRadios(root, docked, set, to, window)
 end
 -- A lock's box, with a padlock open or closed as it is (the menu is built again by
 -- a click: the lock is in its W.StaysOpen's shape). why: greyed, its reason.
-local PADLOCK = "|TInterface\\AddOns\\Prepared\\Media\\%s:16:16:0:0|t " -- tools/gen_media.py
+local function Padlock(locked) -- tools/gen_media.py
+	return "Interface\\AddOns\\Prepared\\Media\\" .. (locked and "lock" or "unlock")
+end
 function W.LockEntry(root, label, locked, toggle, why)
-	local icon = PADLOCK:format(locked() and "lock" or "unlock")
+	local icon = "|T" .. Padlock(locked()) .. ":16:16:0:0|t "
 	W.GreyEntry(root:CreateCheckbox(icon .. label, locked, toggle), label, why)
+end
+-- The same in the Settings tab: the padlock before the label, as the box is.
+-- why(): greyed, its reason.
+local LOCK_W = 16
+function W.LockBox(parent, label, onClick, why)
+	local cb = W.Check(parent, label, onClick)
+	cb.padlock = cb:CreateTexture(nil, "ARTWORK")
+	cb.padlock:SetSize(LOCK_W, LOCK_W)
+	cb.padlock:SetPoint("LEFT", cb, "RIGHT", 2, 0)
+	cb.label:SetPoint("LEFT", cb.padlock, "RIGHT", 4, 0)
+	cb:SetHitRectInsets(0, -((cb.label:GetStringWidth() or 60) + LOCK_W + 8), 0, 0)
+	local check, enable = cb.SetChecked, cb.SetEnabled
+	function cb:SetChecked(on)
+		check(self, on)
+		self.padlock:SetTexture(Padlock(on))
+	end
+	function cb:SetEnabled(on)
+		enable(self, on)
+		self.padlock:SetDesaturated(not on)
+		self.padlock:SetAlpha(on and 1 or 0.5)
+	end
+	return W.GreyBox(cb, label, why)
 end
 function W.HideEntry(root, hide, back)
 	root:CreateDivider()

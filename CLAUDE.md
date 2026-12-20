@@ -117,7 +117,7 @@ reference addons' locales and the game's GlobalStrings).
 | auction house | auction house (AH) | hôtel des ventes (HV) |
 | bags, bank, mail | bags, bank, mail | sacs, banque, courrier |
 | docked / floating (Placement, the same two words everywhere; to what it is docked: the entry's tooltip) | Docked / Floating | Ancré / Flottant (a window: Ancrée / Flottante) |
-| lock | lock ("Lock tracker", "Lock rebuff button") | verrouiller |
+| lock (with its padlock: `W.LockEntry` in a menu, `W.LockBox` in the Settings tab) | lock ("Lock tracker", "Lock rebuff button") | verrouiller |
 | slider in percent | scale | échelle |
 | slider in pixels | size | taille |
 | look | appearance | apparence |

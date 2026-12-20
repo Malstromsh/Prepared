@@ -3407,8 +3407,7 @@ function ConfigUI.CreateSettingsPage(f)
 		end
 	end)
 	s:Row(L["Growth direction"], o.grow)
-	o.lock = s:Check(W.GreyBox(W.Check(s.panel, L["Lock tracker"], function(checked) ns.TrackerUI.SetLocked(checked) end),
-		L["Lock tracker"], ns.TrackerUI.LockGreyed))
+	o.lock = s:Check(W.LockBox(s.panel, L["Lock tracker"], function(checked) ns.TrackerUI.SetLocked(checked) end, ns.TrackerUI.LockGreyed))
 	-- what it lists
 	s:Sep(L["Content"])
 	o.onlyDue = s:Check(W.ExplainBox(Look(s.panel, L["Only show missing buffs"], "onlyDue"),
@@ -3508,8 +3507,10 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Row(L["Placement"], o.rebuffPlace)
 	o.anchor = W.DropButton(s.panel, DROP_W, ChoiceMenu("rebuffAnchor", LOOK_CHOICES.rebuffAnchor))
 	s:Row(L["Side of the tracker"], o.anchor)
-	o.rebuffLock = s:Check(W.GreyBox(W.Check(s.panel, L["Lock rebuff button"], function(checked) ns.settings.rebuffLocked = checked end),
-		L["Lock rebuff button"], function() return ns.Rebuff.LockGreyed() or ns.ButtonHidden() and L["Rebuff button hidden"] or nil end))
+	o.rebuffLock = s:Check(W.LockBox(s.panel, L["Lock rebuff button"], function(checked)
+		ns.settings.rebuffLocked = checked
+		ConfigUI.RefreshSettings()
+	end, function() return ns.Rebuff.LockGreyed() or ns.ButtonHidden() and L["Rebuff button hidden"] or nil end))
 	o.rebuffResetPos = W.Button(s.panel, L["Reset position"], 120, 22)
 	o.rebuffResetPos:SetPoint("LEFT", o.rebuffLock, "LEFT", CONTROL_X + DROP_W - 120 - 8, 0)
 	o.rebuffResetPos:SetScript("OnClick", function() ns.Rebuff.ResetPosition() end)

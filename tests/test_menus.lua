@@ -206,6 +206,20 @@ function RUN()
 	s.placement = "float"; C.RefreshSettings()
 	o.lock.scripts.OnEnter(o.lock)
 	check(not GameTooltip:IsShown(), "not greyed: no tooltip")
+	-- their padlock in the Settings tab: as the box is, pale when greyed
+	s.placement, s.rebuffPlacement, s.trackerLocked, s.rebuffLocked = "float", "free", false, false; C.RefreshSettings()
+	for _, box in ipairs({ o.lock, o.rebuffLock }) do
+		check(box.padlock.texture:find("unlock$") and box.padlock.alpha == 1 and box.label.point[2] == box.padlock, box.label.text .. ": open, before its label")
+		box:SetChecked(true); box:Click()
+		check(box:GetChecked() and box.padlock.texture:find("\\lock$"), "locked: closed")
+		box:SetChecked(false); box:Click()
+		check(box.padlock.texture:find("unlock$"), "unlocked: open")
+	end
+	check(not s.trackerLocked and not s.rebuffLocked, "both unlocked")
+	s.placement, s.rebuffPlacement = "sheet", "tracker"; C.RefreshSettings()
+	check(o.lock.padlock.alpha == 0.5 and o.rebuffLock.padlock.desaturated, "docked: greyed")
+	s.placement = "float"; C.RefreshSettings()
+
 	-- hidden from the tracker's cog, as the rebuff button from its own
 	t.gear:Click(); WOW.MenuClick("Hide on this character")
 	check(ns.TrackerHidden() and not ns.ButtonHidden(), "the tracker hidden")
