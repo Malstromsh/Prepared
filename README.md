@@ -66,8 +66,8 @@ in your Forever installation, or open [its page](https://www.curseforge.com/wow/
 2. Unzip it into `World of Warcraft\_forever_\Interface\AddOns` (it makes a `Prepared` folder).
 3. Restart the game completely (a `/reload` is not enough for a new addon).
 
-Then type `/prep`, or click the minimap button. Its right-click opens a menu: tracker, rebuff button,
-light mode, Prepare, the Bank or Mail window while one is open, Settings.
+Then type `/prep`, or click the minimap button. Its right-click opens a menu: Settings, tracker, Show next
+consumable, Lock tracker, Click through tracker, light mode, Prepare, the Bank or Mail window while one is open.
 
 Optional: [Auctionator](https://www.curseforge.com/wow/addons/auctionator) (shopping lists),
 EllesmereUI (its look for the windows), BugSack + BugGrabber (to report errors).
@@ -82,7 +82,7 @@ EllesmereUI (its look for the windows), BugSack + BugGrabber (to report errors).
 | `/prep force <name>` / `/prep auto` | Forces a preset everywhere / back to automatic |
 | `/prep light` | Turns the active preset's light mode on or off |
 | `/prep hide` / `/prep show` | Hides or shows the tracker and the rebuff button |
-| `/prep button` | Hides or shows the rebuff button on this character |
+| `/prep button` | Switches between the rebuff button and the tracker highlight on this character |
 | `/prep minimap` (or `/prep mmb`) | Hides or shows the minimap button |
 | `/prep rename <old name>` | After a character rename: its presets and data follow |
 | `/prep forget <name>` | Forgets a deleted character |

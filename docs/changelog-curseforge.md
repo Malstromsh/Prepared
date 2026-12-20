@@ -1,24 +1,33 @@
-## 0.6.0-beta.12: send in one click, cleaner tooltips
+## 0.6.0-beta.13: compact tracker, rebuff by key alone
 
-Restart the game after updating: a new file was added, /reload is not enough.
+**Compact layout, rebuilt**
+- Bare icons, no frame or title, like a WeakAura. Icon size, spacing, icons per row, grid direction (in WeakAuras' words: "Right, then Down"...), time on or under the icon, time-left sweep, count in bags.
+- Default: left to right, then down, 6 per row. If you already used the compact layout, its grid is kept.
+- Floating, unlock it to move it: an overlay covers the icons and takes their clicks, nothing shifts when you lock it again. Two buttons center it on the screen.
+- While preparing, the tracker becomes a list again, at its own place.
+- The consumables out of stock and those not in light mode share one icon with their number. Its tooltip lists them.
 
-**Mail**
-- Send extra, Send all and Send to <name> (they were Attach extra, Attach all and Attach for <name>) now open a summary: to whom, what, how many mails, the postage. Click Send, and Prepared sends them all, checking each against the summary before it goes. Nothing is sent without that click.
-- A bar shows the mails go. Stop, or closing the window, ends after the mail under way.
-- Recipient names are suggested as you type: your characters, your favorites, your guild.
-- Favorites: characters of another account, friends. One can be your bank alt.
-- A recipient who is neither one of your characters nor a favorite, guild members included: a confirmation is asked before sending.
-- Attach only: fills one mail and you send it yourself, as before.
-- Several mails are numbered at the end of their subject: [1/3], [2/3]...
-- Take from mail waits for the mailbox to confirm each attachment before the next one.
+**Show next consumable**
+- One setting, per character: Button, Tracker highlight, or Both. In Tracker highlight, the rebuff button is hidden and the tracker outlines what your rebuff key uses next.
+- It replaces "Show rebuff button on this character": where the button was hidden, you are now on Tracker highlight. /prep button switches between the two.
+- The outline tells what the button tells: cooldown, a meal or drink counting down to its buff, a word when it waits ("stop", "chili"), a pale outline while waiting. Teal in light mode.
+- The small icon beside the button is now called "Show upcoming (small icon)".
 
-**Bank and mail window**
-- Minimize it to a small Prepared icon on the side of the bank or mailbox window; click to expand. Remembered separately for the bank and the mailbox.
-- Store all takes the Cache of Mau'ari along with the Jujus, when none of them stays in your bags.
-- Bank alt moved from General to Bank and mail in the Settings. It is still in the window's cog too.
+**Tracker**
+- A line is used on release, never from a drag. The first use outside instances asks first, as the rebuff button does.
+- Click through tracker: the mouse passes through it (Settings or the minimap button's menu, to turn it off too).
+- Short tooltips on its lines; hold Shift for the full one.
+- Only show missing buffs (was "Show only rebuffs due"): a consumable with none in your bags, or not marked Light in light mode, no longer keeps the tracker shown.
+- In a capital city, a preset set to Always groups what is out of stock on one line, as everywhere else.
 
-**Tooltips**
-- Tooltips open beside their window, on the side with room, instead of covering it.
-- Tooltips that repeated what the window already shows are gone, the others are shorter.
-- Long lists stop at 10 lines at most, with one line per consumable. Hold Shift to see the whole list.
-- While preparing, a consumable's tooltip no longer lists its reagents: they are in the Craft or buy window.
+**Rebuff button**
+- Hidden, its key still asks before the first use outside instances, now in sight, beside the tracker.
+- A key pressed in a fight no longer reuses the last consumable.
+- Docked to the tracker: choose its alignment along it, with horizontal and vertical offsets.
+- The light mode key tells the new mode in the chat when the tracker's header does not show it.
+
+**Menus and settings**
+- Cog menus share one order and the Settings tab's words, and stay open when you change something. Locks show a padlock.
+- Settings, in a cog's menu, opens the tab at that window's section.
+- The Bank and Mail windows' placement is in the Settings tab too.
+- Sliders: the mouse wheel scrolls the page instead of changing them.
