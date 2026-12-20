@@ -11,6 +11,7 @@ local SendUI = { name = "SendUI" }
 ns.SendUI = SendUI
 
 local PAD, WIDTH, BUTTON_H, MOST = 10, 250, 20, 12 -- MOST: items listed, the end of a longer list on one line
+local BAR_H, BAR_GAP = 10, 2
 local GREEN, ORANGE, RED, GREY = "66dd66", "ff9933", "ff4040", "999999"
 
 local view = nil -- { choice, all, id }: what is asked for, while it is open
@@ -170,6 +171,38 @@ end
 -------------------------------------------------------------------------------
 -- The window.
 -------------------------------------------------------------------------------
+-- The mails under way: one block for each, green once gone, the one being filled
+-- in gold as its stacks go in.
+local function CreateBar(f)
+	local bar = CreateFrame("Frame", nil, f)
+	bar:SetHeight(BAR_H)
+	bar.blocks = {}
+	bar:Hide()
+	return bar
+end
+local function DrawBar(job)
+	local bar = SendUI.frame.bar
+	local gap = job.total <= 30 and BAR_GAP or 0
+	local width = (SendUI.frame.room - (job.total - 1) * gap) / job.total
+	for i = 1, math.max(job.total, #bar.blocks) do
+		local b = bar.blocks[i]
+		if not b then
+			b = { back = bar:CreateTexture(nil, "BACKGROUND"), fill = bar:CreateTexture(nil, "ARTWORK") }
+			b.back:SetColorTexture(1, 1, 1, 0.15)
+			bar.blocks[i] = b
+		end
+		local part = i > job.total and 0 or i <= job.sent and 1 or i == job.sent + 1 and job.part or 0
+		b.back:SetShown(i <= job.total)
+		b.fill:SetShown(part > 0)
+		for _, t in pairs(b) do
+			t:ClearAllPoints()
+			t:SetPoint("TOPLEFT", bar, "TOPLEFT", (i - 1) * (width + gap), 0)
+			t:SetSize(math.max(1, t == b.fill and width * part or width), BAR_H)
+		end
+		if part == 1 then b.fill:SetColorTexture(0.4, 0.87, 0.4, 1) else b.fill:SetColorTexture(1, 0.82, 0, 1) end
+	end
+end
+
 local function Create()
 	local f = W.SideWindow("PreparedSend", WIDTH, PAD, function() end, function() end)
 	SendUI.frame = f
@@ -217,6 +250,7 @@ local function Create()
 		return t
 	end
 	f.status = Text("GameFontHighlightSmall")
+	f.bar = CreateBar(f)
 	f.favorite = W.Check(f, L["Add to favorites"])
 	f.items = Text("GameFontHighlightSmall")
 	f.cost = Text("GameFontHighlightSmall")
@@ -292,7 +326,12 @@ function SendUI.Draw()
 	if job then
 		f.favorite:Hide()
 		PutText(f.status, L["Sending %d/%d to %s"]:format(math.min(job.sent + 1, job.total), job.total, job.to))
+		f.bar:SetWidth(room)
+		DrawBar(job)
+		Put(f.bar, BAR_H)
+		y = y - 8
 	else
+		f.bar:Hide()
 		if not forKey then
 			f.to:SetWidth(room - 6)
 			Put(f.to, 24, 6) -- its border sticks out on the left
@@ -389,9 +428,14 @@ function SendUI.Send(agreed)
 	SendUI.Draw()
 end
 
--- Each mail gone, then the end.
-function SendUI.Progress()
-	if ns.MailPrep.Sending() then return SendUI.Draw() end
+-- Each mail gone, then the end; stack: one more in the mail, the bar alone.
+function SendUI.Progress(stack)
+	local job = ns.MailPrep.Sending()
+	if stack then
+		if job and view and SendUI.frame.bar:IsShown() then DrawBar(job) end
+		return
+	end
+	if job then return SendUI.Draw() end
 	SendUI.Close()
 end
 

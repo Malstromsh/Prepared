@@ -785,7 +785,7 @@ end
 -- Only that plan: what is in the mail is compared with it before each one goes.
 -------------------------------------------------------------------------------
 local ATTACH_WAIT, RESULT_WAIT = 4, 10
-local job -- { to, sent, total, stop (asked), flying (one sent, not answered), result }
+local job -- { to, sent, total, part (of the mail under way, 0 to 1), stop (asked), flying (one sent, not answered), result }
 function MailPrep.Sending() return job end
 function MailPrep.Stop()
 	if not job then return end
@@ -805,11 +805,12 @@ local function Holds(steps)
 		and not (GetSendMailCOD and (tonumber(GetSendMailCOD()) or 0) > 0)
 end
 
--- plan { { id, n } } to a name; progress(): after each mail and at the end.
+-- plan { { id, n } } to a name; progress(): after each mail and at the end;
+-- progress(true): a stack more in the mail under way (job.part).
 function MailPrep.SendAll(choice, plan, to, progress)
 	if job or not Stock.mailOpen or Attached() or not Ready() or #plan == 0 or (to or "") == "" then return end
 	batch = nil
-	local me = { to = to, sent = 0, total = (MailPrep.Mails(plan)) }
+	local me = { to = to, sent = 0, part = 0, total = (MailPrep.Mails(plan)) }
 	local left = {}
 	for i, item in ipairs(plan) do left[i] = { id = item.id, n = item.n } end
 	job = me
@@ -836,7 +837,7 @@ function MailPrep.SendAll(choice, plan, to, progress)
 		Wait(function() return me.result == "failed" or (me.result == "sent" and not Attached()) end, function()
 			me.flying = false
 			if me.result == "failed" then return Finish(L["The game refused this mail."]) end
-			me.sent = me.sent + 1
+			me.sent, me.part = me.sent + 1, 0
 			me.total = math.max(me.total, me.sent)
 			for _, step in ipairs(steps) do step.item.n = step.item.n - step.n end
 			for i = #left, 1, -1 do if left[i].n <= 0 then table.remove(left, i) end end
@@ -856,6 +857,9 @@ function MailPrep.SendAll(choice, plan, to, progress)
 			if me.stop or ns.InCombat() or not Stock.mailOpen then return Finish() end
 			i = i + 1
 			local step = steps[i]
+			-- the last part: the game's answer
+			me.part = (i - 1) / (#steps + 1)
+			progress(true)
 			if not step then return Send(steps) end
 			local function There()
 				if running ~= mine then return end

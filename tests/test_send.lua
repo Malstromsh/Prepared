@@ -151,6 +151,25 @@ function RUN()
 	local base, n = WOW.sent[3].subject:match("^(.-) (%[3/3%])$")
 	check(n and #WOW.sent[3].subject <= 64 and (#base - #"Prepared: ") % 2 == 0 and WOW.sent[1].subject == base .. " [1/3]", "a long name: " .. #WOW.sent[3].subject)
 	p.name = "Raid"
+	-- the bar: a block for each mail, the one under way filled as its stacks go in
+	local widths, progress = {}, ns.SendUI.Progress
+	ns.SendUI.Progress = function(stack)
+		progress(stack)
+		local fill = f.bar.blocks[2].fill
+		if stack and M.Sending().sent == 1 then widths[#widths + 1] = fill:IsShown() and fill:GetWidth() or 0 end
+	end
+	Set(30); all:Click(); check(f:IsShown() and not f.bar:IsShown(), "before Send: no bar"); f.send:Click()
+	ns.SendUI.Progress = progress
+	local b = f.bar.blocks
+	check(f.bar:IsShown() and #b == 3 and not b[2].fill:IsShown() and not b[3].fill:IsShown(), "three blocks")
+	check(b[1].fill:IsShown() and b[1].fill:GetWidth() < b[1].back:GetWidth(), "the first not full before it is gone")
+	for _ = 1, 400 do if #WOW.sent == 2 then break end WOW.Advance(0.05) end
+	local rises = #widths == 13
+	for k = 2, #widths do rises = rises and widths[k] > widths[k - 1] end
+	check(rises and widths[#widths] < b[2].back:GetWidth(), "the second grows with its 12 stacks: " .. table.concat(widths, " "))
+	check(b[1].fill:GetWidth() == b[1].back:GetWidth() and not b[3].fill:IsShown(), "the first gone: its block full")
+	check(math.abs(b[3].back.point[4] + b[3].back:GetWidth() - f.room) < 0.01, "as wide as the window's inside")
+	WOW.Advance(60); check(not f:IsVisible(), "all gone: closed")
 	-- stopped: the mail under way ends, no other
 	Set(30); all:Click(); f.send:Click()
 	for _ = 1, 400 do if #WOW.sent == 1 then break end WOW.Advance(0.05) end
