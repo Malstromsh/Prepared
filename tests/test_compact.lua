@@ -199,6 +199,42 @@ function RUN()
 		eq(bar.point[1], c[5], "the bar on that side")
 	end
 
+	-- the list put against the top of the screen while preparing: stopped, the bar
+	-- over the icons is on the screen too
+	look.compactDir, look.compactCenterX, look.compactCenterY = "rightdown", false, false
+	UIParent.width, UIParent.height = 1000, 800
+	for _, scale in ipairs({ 1, 2 }) do
+		f.GetEffectiveScale = function() return scale end
+		local high, wide = 800 / scale, 1000 / scale
+		P.SetPreparing(p.id); WOW.Advance(1)
+		s.trackerPos = { "TOPLEFT", "BOTTOMLEFT", 100, high }; T.Place()
+		eq(f.point[5], high, "preparing: against the top")
+		P.SetPreparing(nil); WOW.Advance(1)
+		check(bar:IsShown() and f.point[5] == high - 16, "stopped: lower by the bar, " .. f.point[5])
+		T.Place(); T.Refresh()
+		eq(f.point[5], high - 16, "placed and drawn again: the same")
+		eq(s.trackerPos[4], high, "the place chosen kept")
+		P.SetPreparing(p.id); WOW.Advance(1)
+		eq(f.point[5], high, "preparing again: against the top")
+		P.SetPreparing(nil); WOW.Advance(1)
+		T.SetLocked(true)
+		eq(f.point[5], high, "locked, no bar: against it too")
+		T.SetLocked(false)
+		-- held by its bottom, and against the sides
+		look.compactDir = "rightup"; s.trackerPos = { "BOTTOMLEFT", "BOTTOMLEFT", 100, high - f.height }; T.Place()
+		eq(f.point[5], high - f.height - 16, "held by its bottom: lower too")
+		local fw, bw = f.width, bar.width + 40
+		bar.text.GetStringWidth = function() return bw end
+		s.trackerPos = { "BOTTOMLEFT", "BOTTOMLEFT", wide - fw, 100 }; T.Place()
+		check(f.point[4] + bar.width == wide, "a bar wider than the icons: not past the right")
+		look.compactDir = "leftup"; s.trackerPos = { "BOTTOMRIGHT", "BOTTOMLEFT", fw, 100 }; T.Place()
+		eq(f.point[4] - bar.width, 0, "nor past the left")
+		bar.text.GetStringWidth = nil
+		look.compactDir = "rightdown"
+	end
+	f.GetEffectiveScale, UIParent.width, UIParent.height = nil, nil, nil
+	look.compactDir, look.compactCenterX, look.compactCenterY = "rightdown", true, true
+
 	-- the rebuff button on that side, over the bar
 	s.rebuffPlacement = "tracker"
 	f.width, f.height = 200, 100

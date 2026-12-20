@@ -444,6 +444,31 @@ function TrackerUI.BarRoom()
 	return f and f.bar:IsVisible() and BAR_H + BAR_GAP or 0
 end
 
+-- The floating tracker where it was put, moved just enough for its bar to be on
+-- the screen too (reach: how far it goes past the icons, left, right and up).
+-- The game does not place a frame again when its clamp insets change. The place
+-- saved stays: an edge reached without the bar is found again without it.
+local function Anchor(f, reach)
+	local pos = ns.settings.trackerPos
+	if not pos or ns.settings.placement ~= "float" or TrackerUI.docked or f.dragging then return false end
+	local x, y = pos[3], pos[4]
+	local scale = (tonumber(UIParent:GetEffectiveScale()) or 1) / (tonumber(f:GetEffectiveScale()) or 1)
+	local screenW, screenH = tonumber(UIParent:GetWidth()), tonumber(UIParent:GetHeight())
+	if reach and screenW and screenH and pos[2] == "BOTTOMLEFT" then
+		local w, h = f:GetWidth(), f:GetHeight()
+		local left = x - (pos[1]:find("LEFT") and 0 or pos[1]:find("RIGHT") and w or w / 2)
+		local top = y + (pos[1]:find("TOP") and 0 or pos[1]:find("BOTTOM") and h or h / 2)
+		y = y - math.max(0, top + reach[3] - screenH * scale)
+		x = x - math.max(0, left + w + reach[2] - screenW * scale)
+		x = x + math.max(0, reach[1] - left)
+	end
+	if f.atX == x and f.atY == y then return false end
+	f.atX, f.atY = x, y
+	f:ClearAllPoints()
+	f:SetPoint(pos[1], UIParent, pos[2], x, y)
+	return true
+end
+
 function TrackerUI.SyncBar()
 	local f, s = TrackerUI.frame, ns.settings
 	local bar = f.bar
@@ -461,10 +486,16 @@ function TrackerUI.SyncBar()
 		bar:SetPoint("BOTTOM" .. side, f, "TOP" .. side, 0, BAR_GAP)
 		-- kept on the screen with the tracker
 		local more = wide - width
-		f:SetClampRectInsets(side == "RIGHT" and -more or side == "" and -more / 2 or 0,
-			side == "LEFT" and more or side == "" and more / 2 or 0, BAR_H + BAR_GAP, 0)
-	elseif changed then
+		local reach = { side == "RIGHT" and more or side == "" and more / 2 or 0,
+			side == "LEFT" and more or side == "" and more / 2 or 0, BAR_H + BAR_GAP }
+		f:SetClampRectInsets(-reach[1], reach[2], reach[3], 0)
+		f.reach = reach
+		changed = Anchor(f, reach) or changed
+	elseif f.reach and not TrackerUI.fighting and not ns.InCombat() then
+		-- not in a fight: its icons stay where they are
+		f.reach = nil
 		f:SetClampRectInsets(0, 0, 0, 0)
+		changed = Anchor(f) or changed
 	end
 	if changed and ns.Rebuff and s.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
 end
@@ -657,6 +688,7 @@ function TrackerUI.SavePosition()
 	f:ClearAllPoints()
 	local pos = ns.settings.trackerPos
 	f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+	f.atX, f.atY = pos[3], pos[4]
 end
 
 -- Held by another point from now on (a setting changed, an older version's
@@ -742,6 +774,7 @@ function TrackerUI.Place()
 	local f = TrackerUI.frame
 	if not f then return end
 	f:ClearAllPoints()
+	f.atX, f.atY = nil, nil
 	local dock = TrackerUI.Dock()
 	TrackerUI.docked = dock
 	if dock then
@@ -762,7 +795,7 @@ function TrackerUI.Place()
 	else
 		f:SetParent(UIParent)
 		local pos = ns.settings.trackerPos
-		if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+		if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]); f.atX, f.atY = pos[3], pos[4]
 		else f:SetPoint(ns.Look().compact and TrackerUI.Held() or "CENTER", UIParent, "CENTER", 0, 0) end -- a new install: in sight, to move
 		TrackerUI.UpdateShown()
 	end
