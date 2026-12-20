@@ -881,7 +881,7 @@ ns.AddLocale("frFR", {
 	["Reset all"] = "Tout réinitialiser",
 	["Reset all settings"] = "Réinitialiser tous les réglages",
 	["Everything"] = "Tout",
-	["Kept: the General section (appearance, minimap button, bank alt, consumables offered), the rebuff key and the raid buffs."] = "Conservés : la section Général (apparence, bouton de la minicarte, reroll banque, consommables proposés), le raccourci de rebuff et les buffs de raid.",
+	["Kept: the General section (appearance, minimap button, consumables offered), the bank alt, the rebuff key and the raid buffs."] = "Conservés : la section Général (apparence, bouton de la minicarte, consommables proposés), le reroll banque, le raccourci de rebuff et les buffs de raid.",
 	["Back to the default appearance and position of the tracker, the rebuff button, the Craft or buy and the Bank / Mail windows?"] = "Revenir à l'apparence et à la position par défaut du tracker, du bouton de rebuff et des fenêtres Fabriquer ou acheter et Banque / Courrier ?",
 	["Back to the defaults for everything about the tracker, the rebuff button, the Craft or buy and the Bank / Mail windows?"] = "Revenir aux valeurs par défaut pour tout le tracker, le bouton de rebuff et les fenêtres Fabriquer ou acheter et Banque / Courrier ?",
 	["Size and placement (under the tracker)."] = "Taille et emplacement (sous le tracker).",

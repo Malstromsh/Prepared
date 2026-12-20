@@ -3073,15 +3073,15 @@ function ConfigUI.ResetSection(which, all)
 	ns.Rebuff.Place()
 	ns.Rebuff.Refresh()
 end
--- All the sections at once (the General section, the rebuff key and the
--- raid buffs kept). Everything: the beta note too, at the next opening.
+-- All the sections at once (the General section, the bank alt, the rebuff key
+-- and the raid buffs kept). Everything: the beta note too, at the next opening.
 function ConfigUI.ResetAll(all)
 	for _, which in ipairs(RESET_ORDER) do ConfigUI.ResetSection(which, all) end
 	if all then ns.settings.betaSeen = nil end
 end
 local function ResetAllMenu(_, root)
 	root:CreateTitle(L["Reset all settings"])
-	local kept = "\n" .. L["Kept: the General section (appearance, minimap button, bank alt, consumables offered), the rebuff key and the raid buffs."]
+	local kept = "\n" .. L["Kept: the General section (appearance, minimap button, consumables offered), the bank alt, the rebuff key and the raid buffs."]
 	root:CreateButton(L["Appearance and position"], function()
 		W.Confirm(L["Back to the default appearance and position of the tracker, the rebuff button, the Craft or buy and the Bank / Mail windows?"] .. kept,
 			function() ConfigUI.ResetAll(false) end)
@@ -3364,8 +3364,6 @@ function ConfigUI.CreateSettingsPage(f)
 	o.minimap = s:Check(W.Check(s.panel, L["Show minimap button"], function(checked)
 		ns.Minimap.SetShown(checked)
 	end))
-	o.bankAlt = W.DropButton(s.panel, DROP_W, function(_, root) ConfigUI.BankAltMenu(root) end)
-	s:Row(L["Bank alt"], o.bankAlt)
 	s:Sep(L["Consumables offered"])
 	o.roles = W.DropButton(s.panel, DROP_W, RolesMenu)
 	s:Row(L["Roles"], o.roles)
@@ -3379,7 +3377,6 @@ function ConfigUI.CreateSettingsPage(f)
 	end))
 	o.generalHelp = s:Help(L["Appearance: the classic one, or EllesmereUI's for its users."],
 		L["Consumables offered: the list behind Add consumable in the Presets tab. It offers what suits your roles (from your talents, or chosen here) and the best ranks for your level; Show all consumables lifts every filter."],
-		L["Bank alt: the default recipient of the mails sent from the Mail window, for this character: one of yours, or a favorite (a character of another account). Without one, you type it yourself."],
 		L["Minimap button: also in button bags and broker bars (Titan Panel, ChocolateBar...)."])
 	y = s:Done()
 
@@ -3528,6 +3525,8 @@ function ConfigUI.CreateSettingsPage(f)
 
 	-- the window beside the bank and the mailbox
 	s = Section(content, L["Bank and mail"], y, sw)
+	o.bankAlt = W.DropButton(s.panel, DROP_W, function(_, root) ConfigUI.BankAltMenu(root) end)
+	s:Row(L["Bank alt"], o.bankAlt)
 	o.transferLines = W.DropButton(s.panel, DROP_W, function(_, root) ns.TransferUI.LinesMenu(_, root) end)
 	s:Row(L["Lines"], o.transferLines)
 	o.transferScale = W.Slider(s.panel, DROP_W, 0.5, 2, 0.05, function() return ns.TransferUI.GetScale() end,
@@ -3536,6 +3535,7 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Row(L["Scale"], o.transferScale)
 	o.transferReset = s:Reset(ResetMenu("transfer", L["Bank and mail"], L["Size, lines and placement (beside its window)."]))
 	o.transferHelp = s:Help(L["Beside the bank or the mailbox: what a preset lacks to take, what is past its counts to put away."],
+		L["Bank alt: the default recipient of the mails sent from the Mail window, for this character: one of yours, or a favorite (a character of another account). Without one, you type it yourself."],
 		L["Lines: shown at most, the rest scrolled with the mouse wheel."],
 		L["It opens by itself when there is something to take or too much, or with /prep bank."])
 	y = s:Done()

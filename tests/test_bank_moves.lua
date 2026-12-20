@@ -152,10 +152,12 @@ function RUN()
 	ns.ConfigUI.OpenSettings()
 	local o = ns.ConfigUI.options
 	eq(o.bankAlt.text, "None", "none chosen")
+	check(o.bankAlt:GetParent() == o.transferLines:GetParent() and o.bankAlt:GetParent() ~= o.style:GetParent(), "in the Bank and mail section")
 	U.frame.gear:Click()
 	eq(WOW.MenuEntry("Mule").parent, "Bank alt: None", "the cog: a menu of its own, the choice in its name")
 	WOW.MenuClick("Mule"); WOW.Advance(0.1)
 	check(ns.Stock.BankAlt() == "Mule-Bite" and ns.char.bankAlt == "Mule-Bite" and o.bankAlt.text == "Mule", "chosen, for this character")
+	ns.ConfigUI.ResetAll(true); eq(ns.char.bankAlt, "Mule-Bite", "kept by Reset all")
 	ShConsumsConfig:Hide()
 	ns.db.chars["Mule-Bite"].fullName = "Mule Hurlenfer"
 	Set({ { MONGOOSE, 23 - 3 }, { TITANS, 3 } })
