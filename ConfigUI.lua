@@ -2163,7 +2163,7 @@ function ConfigUI.Create()
 	end
 	-- dragged: the window resized on release only (resized under the cursor,
 	-- it would move the slider, which would move the window...); the
-	-- buttons and the wheel at once
+	-- buttons at once
 	local dragging, pending
 	f.sizeSlider = W.Slider(f, 180, 0.8, 1.3, 0.05, function() return ns.settings.configScale or 1 end, function(v)
 		if dragging then pending = v else ApplyScale(v) end

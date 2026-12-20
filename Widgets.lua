@@ -932,8 +932,8 @@ end
 
 -- A horizontal slider with its value written beside it and - / + steppers:
 -- a finer control than a list of choices. get() reads the value, set(v)
--- applies it (on every step while dragging), fmt(v) writes it. The mouse
--- wheel steps it too.
+-- applies it (on every step while dragging), fmt(v) writes it. Not
+-- the mouse wheel: it scrolls the page, over a slider too.
 function W.Slider(parent, width, min, max, step, get, set, fmt)
 	local holder = CreateFrame("Frame", nil, parent)
 	holder:SetSize(width, 20)
@@ -960,7 +960,6 @@ function W.Slider(parent, width, min, max, step, get, set, fmt)
 	slider:SetMinMaxValues(min, max)
 	slider:SetValueStep(step)
 	if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
-	slider:EnableMouseWheel(true)
 	holder.slider, holder.value, holder.minus, holder.plus = slider, value, minus, plus
 	local function Snap(v)
 		v = math.floor((v - min) / step + 0.5) * step + min
@@ -975,7 +974,6 @@ function W.Slider(parent, width, min, max, step, get, set, fmt)
 	local function Step(dir) slider:SetValue(Snap((get() or min) + dir * step)) end
 	minus:SetScript("OnClick", function() Step(-1) end)
 	plus:SetScript("OnClick", function() Step(1) end)
-	slider:SetScript("OnMouseWheel", function(_, delta) Step(delta > 0 and 1 or -1) end)
 	-- reads the value back (after a reset, another change)
 	function holder:Refresh()
 		local v = Snap(get() or min)
