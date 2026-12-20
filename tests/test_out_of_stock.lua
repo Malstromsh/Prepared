@@ -139,4 +139,33 @@ function RUN()
 	for _, id in ipairs({ MONGOOSE, RUM, DENSE }) do WOW.state.bags[id] = 5 end
 	T.Refresh()
 	check(not Out() and Line(DENSE), "nothing out of stock: no line")
+
+	-- Only show missing buffs: one with none left does not keep the tracker
+	look.onlyDue = true
+	local function Buff(id, on)
+		WOW.state.auras[ns.Catalog.Get(id).b] = on and { expirationTime = WOW.now + 3000, duration = 3600 } or nil
+		WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	end
+	local function Bags(id, n) WOW.state.bags[id] = n; WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1) end
+	P.RemoveItem(p, #p.items); P.RemoveItem(p, #p.items) -- the potion, the weightstone
+	P.Changed(); WOW.Advance(1)
+	WOW.state.auras = {}
+	Bags(RUM, 0)
+	Buff(MONGOOSE, true); Buff(STEW, true)
+	check(not T.frame:IsShown(), "the rum out of stock, the rest up: hidden")
+	Buff(STEW, false)
+	check(T.frame:IsShown() and Line(STEW) and Out().name.text:find("1 out of stock"), "the stew missing: shown, the rum still told")
+	Buff(STEW, true)
+	check(not T.frame:IsShown(), "the stew eaten: hidden again")
+	Bags(RUM, 2)
+	check(T.frame:IsShown() and Line(RUM) and not Out(), "rum in the bags: shown")
+	-- the last one used up in a fight: not hidden before its end
+	Combat(true)
+	WOW.state.bags[RUM] = 0
+	T.Refresh()
+	check(T.frame:IsShown() and Line(RUM), "used up in the fight: still there")
+	Combat(false); WOW.Advance(1)
+	check(not T.frame:IsShown(), "after it: hidden")
+	look.onlyDue = false; T.Refresh()
+	check(T.frame:IsShown() and Out(), "every line asked for: shown")
 end

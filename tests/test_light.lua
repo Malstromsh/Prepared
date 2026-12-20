@@ -147,9 +147,18 @@ function RUN()
 	T.Refresh()
 	check(T.rows[1].data and T.rows[1].data.out and #T.rows[1].data.ids == 1 and Others().name.text:find("3 not"), "the two lines together")
 	WOW.state.bags[MONGOOSE], WOW.state.bags[RUM] = 5, 5
-	-- only what needs a refresh: the line too, hidden once all is up
+	-- only the missing ones: the line too, with a Light one to put back; it
+	-- does not keep the tracker by itself
 	ns.Look().onlyDue = true; T.Refresh()
-	check(Others(), "only what needs a refresh: the line shows")
+	check(Others(), "only the missing ones: the line shows")
+	WOW.state.auras[ns.Catalog.Get(MONGOOSE).b] = { expirationTime = WOW.now + 3000, duration = 3600 }; Read()
+	check(not f:IsShown(), "what is marked Light is up, the rest missing: hidden")
+	P.ToggleLight(); WOW.Advance(1)
+	check(f:IsShown() and Row(TITANS), "normal mode: shown for them")
+	P.ToggleLight(); WOW.Advance(1)
+	check(not f:IsShown(), "light mode again: hidden")
+	WOW.state.auras = {}; Read()
+	check(f:IsShown() and Row(MONGOOSE), "the Light one off: shown")
 	ns.Look().onlyDue = false; T.Refresh()
 	local click = CreateFrame("Button")
 	check(Tooltip(button):find("Light mode"), "the button's tooltip names the mode")

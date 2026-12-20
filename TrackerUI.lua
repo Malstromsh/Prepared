@@ -7,7 +7,7 @@ local _, ns = ...
 local L = ns.L -- the client's language (Locales.lua)
 local W = ns.Widgets
 
-local TrackerUI = { name = "TrackerUI", rows = {} }
+local TrackerUI = { name = "TrackerUI", rows = {}, noneLeft = {} }
 ns.TrackerUI = TrackerUI
 
 local ROW_HEIGHT, ICON = 20, 16
@@ -1451,9 +1451,18 @@ function Redraw()
 		TrackerUI.outKeys = not apart and OutKeys(rows) or nil
 	end
 	-- "Only show missing buffs" and nothing needs it: hidden (shown with
-	-- an "All buffs up" line while the Settings tab is open)
+	-- an "All buffs up" line while the Settings tab is open). What cannot be
+	-- put back does not keep it: none left in the bags (as they were before a
+	-- fight: one used up in it does not hide the tracker), not marked Light in
+	-- light mode.
+	if not fight then
+		TrackerUI.noneLeft = {}
+		for _, d in ipairs(rows) do if d.bags <= 0 then TrackerUI.noneLeft[d.id] = true end end
+	end
 	local due = false
-	for _, d in ipairs(rows) do if DUE_STATES[d.state] then due = true break end end
+	for _, d in ipairs(rows) do
+		if DUE_STATES[d.state] and not d.notLight and not TrackerUI.noneLeft[d.id] then due = true break end
+	end
 	for _, d in ipairs(raid) do if DUE_STATES[d.state] then due = true break end end
 	-- raid buffs without a preset (setting): the tracker shows for them
 	TrackerUI.raidOnly = not p and #raid > 0

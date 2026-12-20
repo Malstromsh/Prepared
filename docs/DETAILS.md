@@ -46,7 +46,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   the character sheet. A missing consumable stays in the list, greyed, with the count in the bags. Those with none
   left in the bags are one greyed line at the bottom, "N out of stock", whose tooltip says what is left of each in the
   bank, the mail or on another character; one used up in a fight keeps its line until the end of it. The counts are
-  hidden during a fight. While preparing, every line and every count shows; every line too in a capital city when the
+  hidden during a fight. With "Only show missing buffs", what cannot be put back (none left in the bags, not marked Light
+  in light mode) does not keep the tracker on screen by itself. While preparing, every line and every count shows; every line too in a capital city when the
   preset is set to always. An elixir
   of the same exclusive group (they do not stack) counts as done. Two flasks, or two enchants for the same hand, are one or the
   other too: the rebuff button uses the first of the preset that is in the bags, the others are then

@@ -1,4 +1,6 @@
 -- The minimap button and broker (LibDataBroker / LibDBIcon stand-ins).
+function SETUP() WOW.state.bags[13452] = 5 end -- something to put back: the tracker shows
+
 function RUN()
 	login()
 	local ns = ShConsums
