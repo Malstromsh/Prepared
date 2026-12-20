@@ -579,7 +579,8 @@ function W.ReopenMenu(owner, generator, inward)
 end
 
 -- A menu of settings (the cogs', the minimap button's) that stays open when one
--- of its own boxes or choices is clicked; its buttons and submenus close it.
+-- of its own boxes or choices is clicked; its buttons and submenus close it (but a
+-- submenu's entry that answers MenuResponse.Refresh itself).
 -- shape(): what its entries depend on (a lock greyed when docked): when a click
 -- changes it, the menu is built again. other(): another button to hold it, the
 -- menu's own hidden by the change (the tracker's cog, compact); none: it closes.

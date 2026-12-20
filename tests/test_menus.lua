@@ -343,7 +343,13 @@ function RUN()
 	Pick("Tracker")
 	Pick("Lock tracker"); eq(Padlock("Lock tracker"), "lock", "its padlock closed")
 	Pick("Lock tracker"); eq(Padlock("Lock tracker"), "unlock", "open")
+	for _, mode in ipairs({ "Tracker highlight", "Both", "Button" }) do
+		eq(Pick(mode), "refresh", "its submenu too: " .. mode)
+		check(Entry(mode).isSelected() and #opened == 0, "chosen, the same menu: " .. mode)
+	end
 	-- the Settings tab's lists close, as the game's
+	o.showNext:Click()
+	eq(Pick("Button"), nil, "the same choice there")
 	o.placement:Click()
 	eq(Pick("Floating"), nil, "a list of the Settings tab: the game's way")
 	W.OpenMenu, MenuResponse = Open, nil

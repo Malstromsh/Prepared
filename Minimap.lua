@@ -61,7 +61,7 @@ function Minimap.Menu(_, root)
 	root:CreateCheckbox(L["Tracker"], function() return not ns.TrackerHidden() end,
 		function() ns.SetHidden(not ns.TrackerHidden()) end)
 	local next = root:CreateButton(L["Show next consumable"])
-	ns.ConfigUI.ShowNextMenu(next)
+	ns.ConfigUI.ShowNextMenu(next, nil, true)
 	NotInCombat(next, L["Show next consumable"])
 	-- to move it without the settings
 	local s = ns.settings

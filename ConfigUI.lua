@@ -2980,13 +2980,17 @@ end
 -- What shows the consumable the rebuff key uses next, on this character
 -- (ns.ShowNext): the Settings tab, the rebuff button's cog, the minimap
 -- button's menu. back: where the button is gone with its menu, how to get it back.
+-- stay: in a submenu, which W.StaysOpen does not reach: the menu stays open.
 local SHOW_NEXT = { { "button", L["Button"] }, { "tracker", L["Tracker highlight"] }, { "both", L["Both"] } }
 local OUTLINE_TEXT = L["Outlines what the rebuff key uses next. A pale outline means it has to wait (eating, moving...): hover it to see why."]
 ConfigUI.UPCOMING_TEXT = L["The one that follows the next consumable."]
-function ConfigUI.ShowNextMenu(root, back)
+function ConfigUI.ShowNextMenu(root, back, stay)
 	for _, c in ipairs(SHOW_NEXT) do
 		local entry = root:CreateRadio(c[2], function() return ns.ShowNext() == c[1] end,
-			function() if not ns.InCombat() then ns.SetShowNext(c[1]) end end)
+			function()
+				if not ns.InCombat() then ns.SetShowNext(c[1]) end
+				return stay and MenuResponse and MenuResponse.Refresh or nil
+			end)
 		if c[1] ~= "button" then
 			W.ExplainEntry(entry, c[2], OUTLINE_TEXT .. (back and c[1] == "tracker" and "\n" .. back or ""))
 		end
