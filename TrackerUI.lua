@@ -253,8 +253,11 @@ function TrackerUI.Elsewhere(id, others)
 end
 
 -- "N out of stock": each one with what is left of it elsewhere, and whether
--- another enchant is on its weapon.
+-- another enchant is on its weapon. d.light (compact, both in one icon): then
+-- those not in light mode, the list's lines shared between the two.
+local BOTH_LINES, BOTH_LEAST = 8, 4
 function TrackerUI.OutTooltip(owner, d)
+	local light = d.light
 	W.TipOpen(owner)
 	GameTooltip:SetText(L["%d out of stock"]:format(#d.ids))
 	local others = ns.Stock.OtherChars()
@@ -263,7 +266,11 @@ function TrackerUI.OutTooltip(owner, d)
 		local shade = found and 1 or 0.5
 		GameTooltip:AddDoubleLine(W.IconName(id) .. (d.other[id] and " " .. W.Color(ORANGE, L["(other enchant)"]) or ""), found or L["none elsewhere"],
 			1, 1, 1, shade, found and 0.6 or shade, found and 0.2 or shade)
-	end)
+	end, light and math.max(BOTH_LEAST, BOTH_LINES - #light.others) or nil)
+	if light then
+		GameTooltip:AddLine(L["%d not in light mode"]:format(light.n), 1, 0.82, 0)
+		TrackerUI.OthersLines(light, math.max(BOTH_LEAST, BOTH_LINES - #d.ids))
+	end
 	W.TipShow()
 end
 
@@ -1337,13 +1344,16 @@ end
 
 -- "N not in light mode": each one with its time left or its count, a stone for
 -- both hands a line each.
+function TrackerUI.OthersLines(d, most)
+	W.TipList(GameTooltip, d.others, function(o)
+		GameTooltip:AddDoubleLine(W.IconName(o.id) .. (o.mark and W.Color(GREY, " " .. HandText(o)) or ""), RowRight(o, GetTime(), TrackerUI.fighting), 1, 1, 1, 1, 1, 1)
+	end, most)
+	GameTooltip:AddLine(L["The rebuff button leaves them until you are back in normal mode."], 0.7, 0.7, 0.7, true)
+end
 function TrackerUI.OthersTooltip(owner, d)
 	W.TipOpen(owner)
 	GameTooltip:SetText(L["%d not in light mode"]:format(d.n))
-	W.TipList(GameTooltip, d.others, function(o)
-		GameTooltip:AddDoubleLine(W.IconName(o.id) .. (o.mark and W.Color(GREY, " " .. HandText(o)) or ""), RowRight(o, GetTime(), TrackerUI.fighting), 1, 1, 1, 1, 1, 1)
-	end)
-	GameTooltip:AddLine(L["The rebuff button leaves them until you are back in normal mode."], 0.7, 0.7, 0.7, true)
+	TrackerUI.OthersLines(d)
 	W.TipShow()
 end
 
@@ -1663,8 +1673,11 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		if not look.onlyDue or DUE_STATES[d.state] then raidShown[#raidShown + 1] = d end
 	end
 	-- compact: with the consumables, the raid buffs have their own line
-	if look.compact and f.outOfStock then slots[#slots + 1] = f.outOfStock end
-	if look.compact and f.notInMode then slots[#slots + 1] = f.notInMode end
+	-- (those out of stock and those not in light mode: one icon, the bag, for both)
+	if look.compact and (f.outOfStock or f.notInMode) then
+		if f.outOfStock then f.outOfStock.light = f.notInMode end
+		slots[#slots + 1] = f.outOfStock or f.notInMode
+	end
 	if #raidShown > 0 then
 		slots[#slots + 1] = "header"
 		for _, d in ipairs(raidShown) do slots[#slots + 1] = d end
@@ -1714,7 +1727,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			if e and look.compact then row.icon:SetTexture(e[3]); row.emptyText = e[1]; row.time:SetText("") end
 		elseif d.out or d.others then
 			row.data, row.timed, row.empty = d, nil, nil
-			local n = d.others and d.n or #d.ids
+			local n = d.others and d.n or #d.ids + (d.light and d.light.n or 0)
 			row.icon:SetTexture(d.others and LIGHT_ICON or OUT_ICON)
 			if row.icon.SetDesaturated then row.icon:SetDesaturated(true) end
 			row.icon:SetAlpha(0.6)

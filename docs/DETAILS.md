@@ -204,7 +204,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   bottom line. Its settings show under its box: icon size, spacing, icons per row (or column), grid direction
   (ten, as WeakAuras' grids: "Right, then Down", "Centered Horizontal, then Up", "Down, then Left"...), the time left on or under the icon, its sweep, the count in the bags in a corner;
   two small buttons center it on the screen, horizontally or vertically (once, as a drag; floating, not preparing). The raid buffs
-  have a line of their own. Those out of stock share one bag icon, their number on it, after the others; its tooltip says where some is left.
+  have a line of their own. Those out of stock share one bag icon, their number on it, after the others; its tooltip says where some is left. In light mode, those not marked Light are counted in it too, listed apart in its tooltip (a feather of their own when nothing is out of stock).
   A list again while preparing, at its own place: where it is dragged then, else where the tracker was as a list, else the
   middle of the screen's right edge; the icons come back to theirs. Floating and unlocked, an overlay exactly over the icons
   moves it (right-click: its menu) and takes their clicks, shown out of

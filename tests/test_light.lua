@@ -146,13 +146,16 @@ function RUN()
 	WOW.state.bags[MONGOOSE], WOW.state.bags[RUM] = 0, 0
 	T.Refresh()
 	check(T.rows[1].data and T.rows[1].data.out and #T.rows[1].data.ids == 1 and Others().name.text:find("3 not"), "the two lines together")
-	-- compact: the bag, then the feather, the last two icons
+	-- compact: one icon for both, the bag, the two lists in its tooltip
 	ns.Look().compact = true; T.ApplyLook(); WOW.Advance(1)
-	local bag, feather
-	for i, row in ipairs(T.rows) do
-		if row:IsShown() and row.data and row.data.out then bag = i elseif row:IsShown() and row.data and row.data.others then feather = i end
-	end
-	check(bag and feather == bag + 1, "compact: side by side")
+	local bag
+	for _, row in ipairs(T.rows) do if row:IsShown() and row.data and row.data.out then bag = row end end
+	check(bag and not Others() and bag.time.text:find("4", 1, true) and bag.icon.texture:find("Bag"), "compact: one bag for the two, 1 + 3")
+	text = Tooltip(bag)
+	local out, light = text:find(ns.Catalog.Name(MONGOOSE), 1, true), text:find("3 not in light mode", 1, true)
+	check(out and light and out < light and (text:find(ns.Catalog.Name(TITANS), 1, true) or 0) > light, "its tooltip: the two lists: " .. text)
+	WOW.state.bags[MONGOOSE] = 5; T.Refresh()
+	check(Others() and Others().time.text:find("3", 1, true), "nothing out of stock: the feather")
 	ns.Look().compact = false; T.ApplyLook(); WOW.Advance(1)
 	WOW.state.bags[MONGOOSE], WOW.state.bags[RUM] = 5, 5
 	-- only the missing ones: the line too, with a Light one to put back; it
