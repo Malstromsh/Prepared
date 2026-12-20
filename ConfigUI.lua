@@ -3453,6 +3453,9 @@ function ConfigUI.CreateSettingsPage(f)
 	o.sections.compact = { top = s.top + PANEL_TOP + s.y, heading = s:Sep(L["Compact layout"]) }
 	o.compact = s:Check(W.ExplainBox(Look(s.panel, L["Compact layout"], "compact"),
 		L["Compact layout"], L["Icons only, without frame or names. A list while preparing."]))
+	-- the tracker's lock here too, beside it: compact, its overlay takes the clicks
+	o.compactLock = W.LockBox(s.panel, L["Lock tracker"], function(checked) ns.TrackerUI.SetLocked(checked) end, ns.TrackerUI.LockGreyed)
+	o.compactLock:SetPoint("LEFT", o.compact, "LEFT", CONTROL_X - 8, 0)
 	local sub = s:Sub()
 	local function Pixels(v) return string.format("%d px", v) end
 	local function Number(v) return string.format("%d", v) end
@@ -3649,8 +3652,11 @@ function ConfigUI.RefreshSettings()
 	o.placement:SetText(W.DockedText(s.placement ~= "float"))
 	o.side:SetText(ChoiceText("side"))
 	o.side:SetEnabled(s.placement == "sheet")
-	o.lock:SetChecked(s.trackerLocked)
-	o.lock:SetEnabled(s.placement == "float")
+	for _, lock in ipairs({ o.lock, o.compactLock }) do
+		lock:SetChecked(s.trackerLocked)
+		lock:SetEnabled(s.placement == "float")
+	end
+	o.compactLock:SetShown(look.compact and true or false)
 	o.hideInCombat:SetChecked(look.hideInCombat)
 	o.grow:SetText(look.grow == "up" and L["Up"] or L["Down"])
 	-- compact: its own direction, no title, no bottom line

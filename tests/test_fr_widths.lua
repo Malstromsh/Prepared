@@ -40,6 +40,8 @@ function RUN()
 	-- the box beside the Reset position button stops before it
 	local gap = o.rebuffResetPos.points.LEFT[4] - 26 - 4
 	check(Width(o.rebuffLock.label) + 20 <= gap, "Verrouiller la position before its button (" .. Width(o.rebuffLock.label) .. " of " .. gap .. ")")
+	check(26 + Width(o.compact.label) + 4 <= o.compactLock.points.LEFT[4], "Disposition compacte before the lock beside it")
+	check(190 + 46 + Width(o.compactLock.label) <= o.trackerPanel:GetWidth(), "the lock inside the panel")
 	-- a row's name before its control
 	for _, k in ipairs({ "bankAlt", "bankPlace", "mailPlace", "roles", "placement", "side", "grow", "warn", "prepLines", "lightKey", "scale", "width",
 		"bg", "prepBg", "border", "bindKey", "rebuffPlace", "anchor", "size", "craftPlace", "craftScale", "transferLines", "transferScale" }) do

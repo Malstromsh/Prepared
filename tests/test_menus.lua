@@ -217,7 +217,15 @@ function RUN()
 	end
 	check(not s.trackerLocked and not s.rebuffLocked, "both unlocked")
 	s.placement, s.rebuffPlacement = "sheet", "tracker"; C.RefreshSettings()
-	check(o.lock.padlock.alpha == 0.5 and o.rebuffLock.padlock.desaturated, "docked: greyed")
+	check(not o.compactLock:IsShown(), "a list: no second lock")
+	ns.Look().compact = true; s.placement = "float"; C.LookChanged()
+	check(o.compactLock:IsShown() and o.compactLock.point[2] == o.compact and o.compactLock.label.text == "Lock tracker", "compact: the lock beside its box")
+	o.compactLock:SetChecked(true); o.compactLock:Click()
+	check(s.trackerLocked and o.lock:GetChecked() and o.lock.padlock.texture:find("\\lock$") and not t.mover:IsShown(), "locked from there, the other follows")
+	o.lock:SetChecked(false); o.lock:Click()
+	check(not s.trackerLocked and not o.compactLock:GetChecked() and t.mover:IsShown(), "unlocked from the other")
+	ns.Look().compact, s.placement = false, "sheet"; C.LookChanged()
+	check(not o.compactLock:IsEnabled() and o.lock.padlock.alpha == 0.5 and o.rebuffLock.padlock.desaturated, "docked: greyed")
 	s.placement = "float"; C.RefreshSettings()
 
 	-- hidden from the tracker's cog, as the rebuff button from its own
