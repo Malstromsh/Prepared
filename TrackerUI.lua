@@ -82,69 +82,7 @@ local function CreateRow(parent, i)
 	row:SetScript("OnClick", function(self)
 		if self.empty == "setup" or self.empty == "nopreset" then ns.ConfigUI.Show() end
 	end)
-	row:SetScript("OnEnter", function(self)
-		if not self.data then
-			local click = self.empty == "setup" or self.empty == "nopreset"
-			-- compact: an icon without text, its tooltip names it
-			local name = self.emptyText
-			if click or name then
-				W.TipOpen(self)
-				GameTooltip:SetText(name or ns.DISPLAY_NAME)
-				if click then GameTooltip:AddLine(L["Click: choose the consumables to keep up (/prep)."], 1, 1, 1, true) end
-				W.TipShow()
-			end
-			return
-		end
-		if self.data.raid then return TrackerUI.RaidTooltip(self, self.data) end
-		if self.data.out then return TrackerUI.OutTooltip(self, self.data) end
-		if self.data.others then return TrackerUI.OthersTooltip(self, self.data) end
-		-- a line being prepared: the item, the counts (where from is on the line)
-		if self.data.cache then return TrackerUI.CacheTooltip(self, self.data) end
-		if self.data.prep then
-			local d = self.data
-			local lines = { { string.format(L["In bags: %d (keep %d)"], d.bags, d.want), 0.7, 0.7, 0.7 } }
-			for _, h in ipairs(d.how) do lines[#lines + 1] = { h[1], 1, 0.6, 0.2 } end
-			if ns.Auction.IsOpen() then
-				lines[#lines + 1] = { ns.CraftUI.Has(d.id) and not ns.Auction.Buying(d.id) and L["Click: Craft or buy, and search at the auction house"]
-					or L["Click: search it at the auction house"], 0.4, 0.87, 0.4 }
-			end
-			for _, l in ipairs(ns.TransferUI.ExpiryLines(d)) do lines[#lines + 1] = l end
-			for _, l in ipairs(ns.Auction.CraftLines(d.id)) do lines[#lines + 1] = l end
-			return W.ItemTooltip(self, d.id, lines)
-		end
-		local d, lines = self.data, {}
-		if d.entry.manual then
-			local rgb = ns.Presets.MANUAL_RGB
-			lines[#lines + 1] = { L["Manual"], rgb[1], rgb[2], rgb[3] }
-			lines[#lines + 1] = { ns.Presets.MANUAL_TEXT, 1, 1, 1 }
-		end
-		if d.via then lines[#lines + 1] = { L["Covered by %s (they do not stack)"]:format(ns.Catalog.Name(d.via)), 0.4, 0.87, 0.4 } end
-		if d.coveredBy then lines[#lines + 1] = { L["Covered by %s, stronger: the scroll cannot go on"]:format(d.coveredBy), 0.4, 0.87, 0.4 } end
-		if d.state == "other" then lines[#lines + 1] = { L["Another enchant is on this weapon"], 1, 0.6, 0.2 } end
-		if d.state == "unfit" then
-			local why
-			if d.entry.slot == "auto" then
-				why = d.unfit == "empty" and L["No melee weapon in hand"] or L["Does not go on the weapons in hand"]
-			elseif d.unfit ~= "empty" then why = L["Does not go on this weapon"]
-			else why = d.entry.slot == "oh" and L["No weapon in the off hand"] or L["No weapon in the main hand"] end
-			lines[#lines + 1] = { why, 1, 0.6, 0.2 }
-		end
-		if d.entry.slot then
-			local hand = d.entry.slot == "auto" and L["Auto"] or d.entry.slot == "oh" and L["Off hand"] or L["Main hand"]
-			lines[#lines + 1] = { d.entry.auto and L["%s (auto)"]:format(hand) or hand, 0.7, 0.7, 0.7 }
-		end
-		if d.bags > 0 then
-			lines[#lines + 1] = { string.format(L["In bags: %d (keep %d), in bank: %d"], d.bags, d.entry.want or 0, ns.Stock.Bank(d.id)), 0.7, 0.7, 0.7 }
-		else
-			lines[#lines + 1] = { string.format(L["In bags: %d (keep %d)"], d.bags, d.entry.want or 0), 0.7, 0.7, 0.7 }
-			local where = TrackerUI.Elsewhere(d.id)
-			local shade = where and 1 or 0.5
-			lines[#lines + 1] = { where or L["none elsewhere"], shade, where and 0.6 or shade, where and 0.2 or shade }
-		end
-		if d.short and d.bags > 0 then lines[#lines + 1] = { L["Not enough for both hands"], 1, 0.25, 0.25 } end
-		local mark = ns.Rebuff.MarkOf(d)
-		W.ItemTooltip(self, d.via or d.id, lines, mark and function() ns.Rebuff.MarkLines(mark) end)
-	end)
+	row:SetScript("OnEnter", function(self) TrackerUI.RowTooltip(self) end)
 	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	-- a drag on a line moves the tracker (those with a use button over
 	-- them: RowClicks)
@@ -158,6 +96,126 @@ local function CreateRow(parent, i)
 		if stop then stop(parent) end
 	end)
 	return row
+end
+
+-- What the icon alone does not explain: { text, color } or nil.
+local function StateReason(d)
+	if d.via then return { L["Covered by %s (they do not stack)"]:format(ns.Catalog.Name(d.via)), 0.4, 0.87, 0.4 } end
+	if d.coveredBy then return { L["Covered by %s, stronger: the scroll cannot go on"]:format(d.coveredBy), 0.4, 0.87, 0.4 } end
+	if d.state == "other" then return { L["Another enchant is on this weapon"], 1, 0.6, 0.2 } end
+	if d.state ~= "unfit" then return nil end
+	local why
+	if d.entry.slot == "auto" then
+		why = d.unfit == "empty" and L["No melee weapon in hand"] or L["Does not go on the weapons in hand"]
+	elseif d.unfit ~= "empty" then why = L["Does not go on this weapon"]
+	else why = d.entry.slot == "oh" and L["No weapon in the off hand"] or L["No weapon in the main hand"] end
+	return { why, 1, 0.6, 0.2 }
+end
+
+-- Shift held: the game's tooltip of the item (with the other addons' lines),
+-- then all there is to say. use: what a click does (RowClicks), nil: nothing.
+local function FullTooltip(self, d, use)
+	local lines = {}
+	if d.entry.manual then
+		local rgb = ns.Presets.MANUAL_RGB
+		lines[#lines + 1] = { L["Manual"], rgb[1], rgb[2], rgb[3] }
+		lines[#lines + 1] = { ns.Presets.MANUAL_TEXT, 1, 1, 1 }
+	end
+	local state = StateReason(d)
+	if state then lines[#lines + 1] = state end
+	if d.entry.slot then
+		local hand = d.entry.slot == "auto" and L["Auto"] or d.entry.slot == "oh" and L["Off hand"] or L["Main hand"]
+		lines[#lines + 1] = { d.entry.auto and L["%s (auto)"]:format(hand) or hand, 0.7, 0.7, 0.7 }
+	end
+	if d.bags > 0 then
+		lines[#lines + 1] = { string.format(L["In bags: %d (keep %d), in bank: %d"], d.bags, d.entry.want or 0, ns.Stock.Bank(d.id)), 0.7, 0.7, 0.7 }
+	else
+		lines[#lines + 1] = { string.format(L["In bags: %d (keep %d)"], d.bags, d.entry.want or 0), 0.7, 0.7, 0.7 }
+		local where = TrackerUI.Elsewhere(d.id)
+		local shade = where and 1 or 0.5
+		lines[#lines + 1] = { where or L["none elsewhere"], shade, where and 0.6 or shade, where and 0.2 or shade }
+	end
+	if d.short and d.bags > 0 then lines[#lines + 1] = { L["Not enough for both hands"], 1, 0.25, 0.25 } end
+	local mark = ns.Rebuff.MarkOf(d)
+	W.ItemTooltip(self, d.via or d.id, lines, function()
+		if mark then ns.Rebuff.MarkLines(mark) end
+		-- a click: what it does, or what keeps it from it unless just told
+		if use and use.why then
+			if not (use.meal and mark and (mark.why == "chili" or mark.why == "eating")) then GameTooltip:AddLine(use.why, 1, 0.6, 0.2, true) end
+		elseif use then GameTooltip:AddLine(L["Click: use it"], 0.4, 0.87, 0.4) end
+		W.TipLong() -- Shift released: the short one again
+	end)
+end
+
+-- Else a few lines: its name and hand, why it waits, what the bags lack, what
+-- follows what is next, what a click does.
+local function ShortTooltip(self, d, use)
+	W.TipOpen(self)
+	local slot, hand = d.entry.slot, ""
+	if slot then
+		hand = slot == "auto" and L["Auto"] or slot == "oh" and L["OH"] or L["MH"]
+		if d.entry.auto and slot ~= "auto" then hand = L["%s (auto)"]:format(hand) end
+		hand = " " .. W.Color(GREY, hand)
+	end
+	GameTooltip:SetText(ns.Catalog.Name(d.id) .. hand)
+	local mark = ns.Rebuff.MarkOf(d)
+	local why, r, g, b
+	if mark then why, r, g, b = ns.Rebuff.MarkReason(mark) end
+	if not why and use and use.why then why, r, g, b = use.why, 1, 0.6, 0.2 end
+	if not why then
+		local state = StateReason(d)
+		if state then why, r, g, b = unpack(state)
+		elseif d.entry.manual then why, r, g, b = L["Manual"], unpack(ns.Presets.MANUAL_RGB) end
+	end
+	if why then GameTooltip:AddLine(why, r, g, b, true) end
+	local want = d.entry.want or 0
+	if d.bags < want and not TrackerUI.fighting then
+		local where = TrackerUI.Elsewhere(d.id)
+		GameTooltip:AddLine(L["In bags: %d (keep %d)"]:format(d.bags, want) .. (where and ", " .. where or ""), 0.7, 0.7, 0.7, true)
+	elseif d.short and d.bags > 0 then
+		GameTooltip:AddLine(L["Not enough for both hands"], 1, 0.25, 0.25)
+	end
+	local following = mark and ns.Rebuff.FollowingText(mark)
+	if following then GameTooltip:AddLine(following, 1, 1, 1, true) end
+	if use and not use.why and not use.busy then GameTooltip:AddLine(L["Click: use it"], 0.4, 0.87, 0.4) end
+	GameTooltip:AddLine(L["Shift: full tooltip"], 0.5, 0.5, 0.5)
+	W.TipLong()
+	W.TipShow()
+end
+
+-- A line's tooltip. use: from the button over it (RowClicks).
+function TrackerUI.RowTooltip(self, use)
+	if not self.data then
+		local click = self.empty == "setup" or self.empty == "nopreset"
+		-- compact: an icon without text, its tooltip names it
+		local name = self.emptyText
+		if click or name then
+			W.TipOpen(self)
+			GameTooltip:SetText(name or ns.DISPLAY_NAME)
+			if click then GameTooltip:AddLine(L["Click: choose the consumables to keep up (/prep)."], 1, 1, 1, true) end
+			W.TipShow()
+		end
+		return
+	end
+	if self.data.raid then return TrackerUI.RaidTooltip(self, self.data) end
+	if self.data.out then return TrackerUI.OutTooltip(self, self.data) end
+	if self.data.others then return TrackerUI.OthersTooltip(self, self.data) end
+	-- a line being prepared: the item, the counts (where from is on the line)
+	if self.data.cache then return TrackerUI.CacheTooltip(self, self.data) end
+	if self.data.prep then
+		local d = self.data
+		local lines = { { string.format(L["In bags: %d (keep %d)"], d.bags, d.want), 0.7, 0.7, 0.7 } }
+		for _, h in ipairs(d.how) do lines[#lines + 1] = { h[1], 1, 0.6, 0.2 } end
+		if ns.Auction.IsOpen() then
+			lines[#lines + 1] = { ns.CraftUI.Has(d.id) and not ns.Auction.Buying(d.id) and L["Click: Craft or buy, and search at the auction house"]
+				or L["Click: search it at the auction house"], 0.4, 0.87, 0.4 }
+		end
+		for _, l in ipairs(ns.TransferUI.ExpiryLines(d)) do lines[#lines + 1] = l end
+		for _, l in ipairs(ns.Auction.CraftLines(d.id)) do lines[#lines + 1] = l end
+		return W.ItemTooltip(self, d.id, lines)
+	end
+	if IsShiftKeyDown() then return FullTooltip(self, self.data, use) end
+	ShortTooltip(self, self.data, use)
 end
 
 -- Section headers in the list (compact: hidden, the next ones on a new line).

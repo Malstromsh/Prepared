@@ -104,6 +104,20 @@ local function DragStop()
 	tracker:GetScript("OnDragStop")(tracker)
 end
 
+-- What a click on a line would do, for its tooltip; nil: it has nothing to use.
+-- { why: what keeps it from it, meal: by the meal or the chili, busy: its hand }
+local function Use(d)
+	if not d or d.raid or d.prep or d.out or d.others or d.bags <= 0 or d.state == "unfit" then return nil end
+	local chili = ns.Rebuff.MealWouldRemove()
+	if chili and ns.Rebuff.IsMeal(d) then
+		return { why = L["Eating would remove %s: eat it yourself if you want the food buff."]:format(ns.Catalog.Name(chili)), meal = true }
+	elseif ns.Rebuff.FoodBlocked(d) then return { why = ns.Rebuff.WaitText(), meal = true }
+	elseif ns.Stock.JujuBlocked(d.id) then
+		return { why = L["%s must be in the bags to use the Jujus."]:format(ns.Catalog.Name(ns.Catalog.MAUARI_CACHE)) }
+	end
+	return { busy = ns.Rebuff.HandBusy(d) }
+end
+
 local function CreateButton(i)
 	local b = CreateFrame("Button", "ShConsumsRowClick" .. i, RowClicks.frame, "SecureActionButtonTemplate")
 	b.index = i
@@ -117,27 +131,9 @@ local function CreateButton(i)
 	-- the line's tooltip, plus what a click does
 	b:SetScript("OnEnter", function(self)
 		local row = Row(self)
-		local onEnter = row and row:GetScript("OnEnter")
-		if onEnter then onEnter(row) end
+		if not row then return end
+		ns.TrackerUI.RowTooltip(row, Use(row.data))
 		W.TipRefill(self)
-		local d = row and row.data
-		if d and not d.raid and not d.prep and d.bags > 0 and d.state ~= "unfit" then
-			local chili = ns.Rebuff.MealWouldRemove()
-			local mark = ns.Rebuff.MarkOf(d)
-			local told = mark and (mark.why == "chili" or mark.why == "eating") -- by the line's own tooltip
-			if chili and ns.Rebuff.IsMeal(d) then
-				if told then return end
-				GameTooltip:AddLine(L["Eating would remove %s: eat it yourself if you want the food buff."]:format(ns.Catalog.Name(chili)), 1, 0.6, 0.2, true)
-			elseif ns.Rebuff.FoodBlocked(d) then
-				if told then return end
-				GameTooltip:AddLine(ns.Rebuff.WaitText(), 1, 0.6, 0.2, true)
-			elseif ns.Stock.JujuBlocked(d.id) then
-				GameTooltip:AddLine(L["%s must be in the bags to use the Jujus."]:format(ns.Catalog.Name(ns.Catalog.MAUARI_CACHE)), 1, 0.6, 0.2, true)
-			else
-				GameTooltip:AddLine(L["Click: use it"], 0.4, 0.87, 0.4)
-			end
-			W.TipShow()
-		end
 	end)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	RowClicks.buttons[i] = b

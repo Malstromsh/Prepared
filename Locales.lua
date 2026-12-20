@@ -489,6 +489,8 @@ ns.AddLocale("frFR", {
 	["Confirm the weapon enchant"] = "Confirmer l'enchantement d'arme",
 	["Click to accept the replacement."] = "Un clic pour accepter le remplacement.",
 	["Next: %s"] = "Suivant : %s",
+	["%s and %d more"] = "%s et %d autres",
+	["Shift: full tooltip"] = "Maj : infobulle complète",
 	["Cooldown: %ds"] = "Recharge : %d s",
 	["Eating"] = "Repas",
 	["Drinking"] = "Boisson",

@@ -163,6 +163,8 @@ shiftWatch:SetScript("OnEvent", function(self, _, key)
 	local fill = by:GetScript("OnEnter")
 	if fill then fill(by) end
 end)
+-- Asked by a tooltip with more to show with Shift (between W.TipOpen and W.TipShow).
+function W.TipLong() tipLong = true end
 -- An element over the owner that adds its lines to the tooltip: filled again by
 -- its OnEnter, which calls the owner's.
 function W.TipRefill(by) tipFill = by end

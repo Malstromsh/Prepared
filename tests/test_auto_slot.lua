@@ -226,7 +226,9 @@ function RUN()
 		return table.concat(out, " "), text:find("Not enough for both hands") ~= nil
 	end
 	Preset({ SHARP, "auto" })
+	WOW.shift = true -- the full tooltip
 	local colors, said = Counts(1)
+	WOW.shift = false
 	check(colors == "red red" and said, "one for two hands: " .. colors)
 	colors, said = Counts(2)
 	check(colors == "grey grey" and not said, "two: " .. colors)

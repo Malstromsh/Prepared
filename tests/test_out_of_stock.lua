@@ -119,7 +119,7 @@ function RUN()
 	ns.char.bank[MONGOOSE] = 3
 	rum.scripts.OnEnter(rum)
 	GameTooltip.AddLine = line
-	check(table.concat(lines, "/"):find("In bags: 0 (keep 10)/3 bank", 1, true), "its tooltip: where it is: " .. table.concat(lines, "/"))
+	check(table.concat(lines, "/"):find("In bags: 0 (keep 10), 3 bank", 1, true), "its tooltip: where it is: " .. table.concat(lines, "/"))
 	ns.char.bank[MONGOOSE] = nil
 	look.compact = false; T.ApplyLook()
 

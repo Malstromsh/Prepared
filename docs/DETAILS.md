@@ -158,7 +158,10 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   next press of the button or its key uses, in green; pale while it has to wait (a meal, moving, a cast...). Its icon shows
   the item's cooldown while it runs. The preset's meal in progress is outlined too, pale, with the meal's time left; what can be
   used meanwhile keeps the green. Its tooltip says
-  why, then what follows and the total cost, as the button's. Nothing in combat.
+  why, then what follows. Nothing in combat.
+- **The tooltip of a tracker's line** (its icon when compact), not preparing: a few lines, its name and hand, why it waits, the
+  stock only when it is under the count to keep, what follows what is next, what a click does. With Shift, the full one: the
+  game's of the item with the other addons' lines, then all the counts, the steps and the total cost. Preparing: always the full one.
 - **Order** (a small arrow button above the editor's footer, on the drawer's edge once open): a drawer over the bottom of the list shows the preset's consumables
   as the rebuff button would use them, from no buff at all, step by step (instant, standing still, seated, after
   the meal, flask); a thin line parts the steps, and each icon's tooltip names its step and gives its place. What does not stack (two flasks) is pale behind

@@ -75,7 +75,7 @@ function RUN()
 	eq(Lit(), "", "off: nothing lit")
 	check(R.marked == nil, "nothing kept")
 	local plain = Tip(RUM)
-	check(not plain:find("before eating", 1, true), "off: the line's tooltip as before")
+	eq(plain, "Click: use it\nShift: full tooltip", "off: nothing about what follows")
 
 	-- on, by its list
 	ns.ConfigUI.Show(); ShConsumsConfig.tabs[3]:Click()
@@ -101,18 +101,35 @@ function RUN()
 	eq(plans, 1, "nothing worked out again")
 	R.Plan = Plan
 
-	-- its tooltip: the button's, shorter
+	-- its tooltip: a few lines of its own, not the game's of the item
 	WOW.shift = false
-	local text, n = Tip(RUM)
-	check(text:find("instant buff, before eating", 1, true), "its step")
-	check(text:find("(Shift: all)", 1, true) and text:find("consumables", 1, true), "what follows, and the total")
-	check(n <= 10, "short: " .. n)
-	eq(Count(text, "Click: use it"), 1, "what a click does")
+	local items, SetItem = 0, GameTooltip.SetItemByID
+	GameTooltip.SetItemByID = function() items = items + 1 end
+	local Name = ns.Catalog.Name
+	local text = Tip(RUM)
+	eq(text, "Next: " .. Name(DENSE) .. " MH, " .. Name(DENSE) .. " OH, " .. Name(STEW) .. " and 3 more\nClick: use it\nShift: full tooltip", "short")
+	check(GameTooltip:GetText() == Name(RUM) and items == 0, "under its name")
+	-- Shift: the full one, as long as it is held
 	said = {}; WOW.shift = true; WOW.Fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
 	text = table.concat(said, "\n")
-	check(#said > n and not text:find("Shift: all", 1, true), "Shift: the whole list")
+	check(items == 1 and text:find("In bags: 5 (keep 5), in bank", 1, true), "Shift: the item's, the counts")
+	check(text:find("instant buff, before eating", 1, true) and text:find("consumables", 1, true), "its step, what follows and the total")
+	check(not text:find("Shift:", 1, true), "nothing more to show")
 	eq(Count(text, "Click: use it"), 1, "Shift: the click still told")
-	WOW.shift = false; WOW.Fire("MODIFIER_STATE_CHANGED", "LSHIFT", 0); GameTooltip:Hide()
+	said = {}; WOW.shift = false; WOW.Fire("MODIFIER_STATE_CHANGED", "LSHIFT", 0)
+	check(items == 1 and table.concat(said, "\n"):find("Shift: full tooltip", 1, true), "released: short again")
+	GameTooltip:Hide()
+	-- another line; the stock only when it lacks some
+	eq(Tip(TITANS), "Click: use it\nShift: full tooltip", "another line: what a click does")
+	WOW.state.bags[TITANS] = 2; ns.char.bank[TITANS] = 3
+	WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
+	eq(Tip(TITANS), "In bags: 2 (keep 5), 3 bank\nClick: use it\nShift: full tooltip", "under the count to keep: the stock, in one line")
+	WOW.state.bags[TITANS] = 5; ns.char.bank[TITANS] = nil
+	WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
+	-- an enchant: its hand
+	Tip(DENSE)
+	check(GameTooltip:GetText():find("MH", 1, true), "its hand: " .. GameTooltip:GetText())
+	GameTooltip.SetItemByID = SetItem
 	check(not Tip(TITANS):find("consumables", 1, true), "another line: its own only")
 
 	-- the button hidden: its key's all the same

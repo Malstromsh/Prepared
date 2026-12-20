@@ -258,7 +258,10 @@ function RUN()
 	eq(Plan(), tostring(MONGOOSE), "the flask never offered")
 	check(not f.lightBtn:IsShown(), "no light mode for that")
 	check(Row(TITANS) and Row(TITANS).data.state == "missing" and not Row(TITANS).data.notLight, "still tracked")
-	check(Tooltip(Row(TITANS)):find(P.MANUAL_TEXT, 1, true), "its tooltip says what follows")
+	check(Tooltip(Row(TITANS)):find("Manual", 1, true), "its tooltip says it")
+	WOW.shift = true
+	check(Tooltip(Row(TITANS)):find(P.MANUAL_TEXT, 1, true), "Shift: what follows")
+	WOW.shift = false
 	check(Row(TITANS).name.text:find("CURSOR") and not Row(MONGOOSE).name.text:find("CURSOR"), "a hand on its line only")
 	check(not Row(TITANS).hand:IsShown(), "before the name, not on the icon")
 	ns.Look().compact = true; T.ApplyLook()

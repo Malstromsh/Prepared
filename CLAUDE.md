@@ -58,6 +58,8 @@ with `check`, `eq`, `login()`, `WOW.*` from `tests/wow_mock.lua`).
   Length: about 10 lines added by Prepared at most (the game's own lines of an item
   are not counted), one per consumable with its counts added up (`W.SumItems`), then
   "and N more (Shift: all)" (`W.TipList`): Shift held shows the whole list.
+  A consumable's line of the tracker, not preparing: short, without the game's lines of the
+  item; Shift held shows the full one (`TrackerUI.RowTooltip`).
 - When the user asks a question, answer it; do not implement until asked.
 - Never push, tag or publish without an explicit go. `.github/workflows` is
   edited by the user only.
