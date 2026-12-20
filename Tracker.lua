@@ -505,6 +505,15 @@ function Tracker.FormatLeft(expires, now)
 	return string.format("%d:%02d", m, s)
 end
 
+-- The same on an icon: "1h", "52m", "45s".
+function Tracker.FormatShort(expires, now)
+	if expires == nil or expires == 0 then return "" end
+	local left = math.max(0, expires - (now or Now()))
+	if left < 60 then return string.format("%ds", left) end
+	if left < 3600 then return string.format("%dm", math.floor(left / 60)) end
+	return string.format("%dh", math.floor(left / 3600))
+end
+
 function Tracker.OnLogin()
 	AddClientNames()
 	local snapshot = ns.Debounce(0.2, Tracker.Snapshot, "buffs read")

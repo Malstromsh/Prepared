@@ -74,7 +74,6 @@ local function CreateButton(i)
 	local b = CreateFrame("Button", "ShConsumsRowClick" .. i, RowClicks.frame, "SecureActionButtonTemplate")
 	b.index = i
 	b:RegisterForClicks("AnyUp", "AnyDown")
-	b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
 	b:SetScript("PreClick", PreClick)
 	b:SetScript("PostClick", PostClick)
 	-- the line's tooltip, plus what a click does
@@ -122,7 +121,7 @@ function RowClicks.SyncLayer()
 	if f:GetFrameLevel() ~= level then f:SetFrameLevel(level) end
 end
 
--- Lays one button over each shown line of the tracker, out of combat (not
+-- Lays one button over each shown line of the tracker (compact: its icon), out of combat (not
 -- over "N out of stock" nor "N not in light mode": nothing to use).
 local lastLayout
 function RowClicks.Update()
@@ -134,7 +133,8 @@ function RowClicks.Update()
 		lastLayout = nil
 		return
 	end
-	local rects, parts = {}, {}
+	local compact = tracker.lookCompact or false
+	local rects, parts = {}, { compact and "icons" or "lines" }
 	for i, row in ipairs(ns.TrackerUI.rows) do
 		if row:IsShown() and row.data and not (row.data.out or row.data.others) then
 			local left, top, width, height = ns.Rebuff.ScreenRect(row)
@@ -154,6 +154,10 @@ function RowClicks.Update()
 		b:ClearAllPoints()
 		b:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", r[2], r[3])
 		b:SetSize(r[4], r[5])
+		if b.compact ~= compact then
+			b.compact = compact
+			b:SetHighlightTexture(compact and "Interface\\Buttons\\ButtonHilight-Square" or "Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+		end
 		b:Show()
 		used[r[1]] = true
 	end

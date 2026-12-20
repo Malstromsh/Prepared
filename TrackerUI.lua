@@ -12,7 +12,6 @@ ns.TrackerUI = TrackerUI
 
 local ROW_HEIGHT, ICON = 20, 16
 local PAD = 10 -- inner margin of the frame
-local CELL_W, CELL_H, CELL_ICON = 34, 38, 24 -- compact mode: icons in a grid
 local function Width()
 	return math.max((ns.Look() and ns.Look().width) or 214, TrackerUI.minWidth or 0)
 end
@@ -25,13 +24,12 @@ local PREP_ACCENT, PREP_RGB = "6fa8ff", { 0.44, 0.66, 1 }
 -- the top; the feather is its switch in normal mode.
 local LIGHT_RGB, LIGHT_ICON = ns.Presets.LIGHT_RGB, ns.Presets.LIGHT_ICON
 local TITLE_RIGHT = 40 -- room right of the title for its arrow and the cog
--- a consumable to use manually: a hand before its name, on the icon's corner
--- in the compact layout
+-- a consumable to use manually: a hand before its name, in the icon's corner
+-- when compact
 local HAND = "Interface\\CURSOR\\Point"
 local HAND_ICON = "|T" .. HAND .. ":12:12:0:0|t "
 -- the green tick of a complete line while preparing
-local TICK = "Interface\\RaidFrame\\ReadyCheck-Ready"
-local TICK_TEXT = "|T" .. TICK .. ":10:10:0:0|t "
+local TICK_TEXT = "|TInterface\\RaidFrame\\ReadyCheck-Ready:10:10:0:0|t "
 -- the purse of the Prepare button (the editor), at the start of the bottom line
 local PREPARE_ICON = "|TInterface\\GossipFrame\\VendorGossipIcon:12:12:0:0|t "
 
@@ -47,24 +45,22 @@ local function CreateRow(parent, i)
 	row.open:Hide()
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-	row.hand = row:CreateTexture(nil, "OVERLAY")
-	row.hand:SetSize(12, 12)
-	row.hand:SetPoint("TOPLEFT", row.icon, "TOPLEFT", -3, 3)
-	row.hand:SetTexture(HAND)
-	row.hand:Hide()
-	-- compact: the hand of a weapon enchant, on the icon's corner, over its sweep
+	-- compact, over the icon and its sweep: the time left, and in the corners
+	-- the hand of a weapon enchant, the mark of a manual one, the count
 	row.over = CreateFrame("Frame", nil, row)
 	row.over:SetAllPoints(row.icon)
+	row.time = W.Text(row.over, "NumberFontNormalSmall")
 	row.slot = W.Text(row.over, "NumberFontNormalSmall")
-	row.slot:SetPoint("BOTTOMRIGHT", row.icon, "BOTTOMRIGHT", 2, -1)
+	row.slot:SetPoint("TOPLEFT", row.icon, "TOPLEFT", -1, 1)
 	row.slot:Hide()
-	row.tick = row:CreateTexture(nil, "OVERLAY")
-	row.tick:SetSize(12, 12)
-	row.tick:SetPoint("TOPRIGHT", row.icon, "TOPRIGHT", 3, 3)
-	row.tick:SetTexture(TICK)
-	row.tick:Hide()
-	-- compact mode: the time left swept over the icon (the time is written
-	-- under it: no numbers, OmniCC told so too)
+	row.stock = W.Text(row.over, "NumberFontNormalSmall")
+	row.stock:SetPoint("BOTTOMRIGHT", row.icon, "BOTTOMRIGHT", 1, 0)
+	row.hand = row.over:CreateTexture(nil, "OVERLAY")
+	row.hand:SetPoint("TOPRIGHT", row.icon, "TOPRIGHT", 3, 3)
+	row.hand:SetTexture(HAND)
+	row.hand:Hide()
+	-- the time left swept over it (the game's own: no numbers, OmniCC told so
+	-- too, the time is written)
 	row.cd = CreateFrame("Cooldown", nil, row, "CooldownFrameTemplate")
 	row.cd:SetAllPoints(row.icon)
 	row.over:SetFrameLevel((tonumber(row.cd:GetFrameLevel()) or 1) + 1)
@@ -88,10 +84,13 @@ local function CreateRow(parent, i)
 	end)
 	row:SetScript("OnEnter", function(self)
 		if not self.data then
-			if self.empty == "setup" or self.empty == "nopreset" then
+			local click = self.empty == "setup" or self.empty == "nopreset"
+			-- compact: an icon without text, its tooltip names it
+			local name = self.emptyText
+			if click or name then
 				W.TipOpen(self)
-				GameTooltip:SetText(ns.DISPLAY_NAME)
-				GameTooltip:AddLine(L["Click: choose the consumables to keep up (/prep)."], 1, 1, 1, true)
+				GameTooltip:SetText(name or ns.DISPLAY_NAME)
+				if click then GameTooltip:AddLine(L["Click: choose the consumables to keep up (/prep)."], 1, 1, 1, true) end
 				W.TipShow()
 			end
 			return
@@ -134,7 +133,14 @@ local function CreateRow(parent, i)
 			local hand = d.entry.slot == "auto" and L["Auto"] or d.entry.slot == "oh" and L["Off hand"] or L["Main hand"]
 			lines[#lines + 1] = { d.entry.auto and L["%s (auto)"]:format(hand) or hand, 0.7, 0.7, 0.7 }
 		end
-		lines[#lines + 1] = { string.format(L["In bags: %d (keep %d), in bank: %d"], d.bags, d.entry.want or 0, ns.Stock.Bank(d.id)), 0.7, 0.7, 0.7 }
+		if d.bags > 0 then
+			lines[#lines + 1] = { string.format(L["In bags: %d (keep %d), in bank: %d"], d.bags, d.entry.want or 0, ns.Stock.Bank(d.id)), 0.7, 0.7, 0.7 }
+		else
+			lines[#lines + 1] = { string.format(L["In bags: %d (keep %d)"], d.bags, d.entry.want or 0), 0.7, 0.7, 0.7 }
+			local where = TrackerUI.Elsewhere(d.id)
+			local shade = where and 1 or 0.5
+			lines[#lines + 1] = { where or L["none elsewhere"], shade, where and 0.6 or shade, where and 0.2 or shade }
+		end
 		if d.short and d.bags > 0 then lines[#lines + 1] = { L["Not enough for both hands"], 1, 0.25, 0.25 } end
 		W.ItemTooltip(self, d.via or d.id, lines)
 	end)
@@ -153,7 +159,7 @@ local function CreateRow(parent, i)
 	return row
 end
 
--- Section headers in the list (hidden in compact mode, a gap instead).
+-- Section headers in the list (compact: hidden, the next ones on a new line).
 local HEADERS = { consheader = L["Consumables"], header = L["Raid buffs"] }
 
 local RAID_TEXT = {
@@ -175,21 +181,26 @@ function TrackerUI.RaidTooltip(owner, d)
 	W.TipShow()
 end
 
+-- What is left of one out of the bags ("3 bank, 2 mail, 4 Mule"), or nil.
+function TrackerUI.Elsewhere(id, others)
+	local parts = {}
+	local bank, mail = ns.Stock.Bank(id), ns.Stock.Mail(id)
+	if bank > 0 then parts[#parts + 1] = L["%d bank"]:format(bank)
+	elseif not ns.Stock.bankOpen and not ns.char.bankSeen then parts[#parts + 1] = L["bank?"] end
+	if mail > 0 then parts[#parts + 1] = L["%d mail"]:format(mail) end
+	for _, a in ipairs(ns.Stock.Alts(id, nil, others or ns.Stock.OtherChars())) do parts[#parts + 1] = ("%d %s"):format(a.n, a.name) end
+	return #parts > 0 and table.concat(parts, ", ") or nil
+end
+
 -- "N out of stock": each one with what is left of it elsewhere.
 function TrackerUI.OutTooltip(owner, d)
 	W.TipOpen(owner)
 	GameTooltip:SetText(L["%d out of stock"]:format(#d.ids))
 	local others = ns.Stock.OtherChars()
 	W.TipList(GameTooltip, d.ids, function(id)
-		local parts = {}
-		local bank, mail = ns.Stock.Bank(id), ns.Stock.Mail(id)
-		if bank > 0 then parts[#parts + 1] = L["%d bank"]:format(bank)
-		elseif not ns.Stock.bankOpen and not ns.char.bankSeen then parts[#parts + 1] = L["bank?"] end
-		if mail > 0 then parts[#parts + 1] = L["%d mail"]:format(mail) end
-		for _, a in ipairs(ns.Stock.Alts(id, nil, others)) do parts[#parts + 1] = ("%d %s"):format(a.n, a.name) end
-		local found = #parts > 0
+		local found = TrackerUI.Elsewhere(id, others)
 		local shade = found and 1 or 0.5
-		GameTooltip:AddDoubleLine(W.IconName(id), found and table.concat(parts, ", ") or L["none elsewhere"],
+		GameTooltip:AddDoubleLine(W.IconName(id), found or L["none elsewhere"],
 			1, 1, 1, shade, found and 0.6 or shade, found and 0.2 or shade)
 	end)
 	W.TipShow()
@@ -685,8 +696,12 @@ end
 local ConfigPreview = function() if ns.ConfigUI and ns.ConfigUI.RefreshPreviews then ns.ConfigUI.RefreshPreviews() end end
 -- prep: the tracker while preparing (its own background color, see
 -- Background; its title always shown, the Stop preparing way out). In light
--- mode the title always shows too, with its label.
-local function ShowTitle(f, look, prep) return look.showTitle or prep or f.light == "on" end
+-- mode the title always shows too, with its label. Compact: the icons alone.
+local function Compact(look, prep) return look.compact and not prep and true or false end
+local function ShowTitle(f, look, prep)
+	if Compact(look, prep) then return false end
+	return look.showTitle or prep or f.light == "on"
+end
 -- Preparing: the color chosen for it, else the usual one when the player
 -- changed it, else a darker default (ns.PREP_BG).
 local function Background(look, prep)
@@ -700,8 +715,12 @@ end
 TrackerUI.Background = Background
 local function ApplyFrameLook(f, look, prep)
 	prep = prep and true or false
-	f.lookPrep, f.lookLight = prep, f.light == "on"
-	if f.SetBackdrop and f.skinBg then
+	local compact = Compact(look, prep)
+	f.lookPrep, f.lookLight, f.lookCompact = prep, f.light == "on", compact
+	-- compact: the gaps between the icons let the clicks through
+	if f == TrackerUI.frame then f:EnableMouse(not compact) end
+	if f.skinBg then f.skinBg:SetShown(not compact) end
+	if f.SetBackdrop and (f.skinBg or compact) then
 		-- EllesmereUI look: its panel behind, this backdrop transparent
 		f:SetBackdropColor(0, 0, 0, 0)
 		f:SetBackdropBorderColor(0, 0, 0, 0)
@@ -713,7 +732,7 @@ local function ApplyFrameLook(f, look, prep)
 	f:SetWidth(Width())
 	f.content:SetWidth(Inner())
 	f.footer:SetWidth(Inner())
-	for _, row in ipairs(f.rows) do row.compact = nil end -- laid out again
+	for _, row in ipairs(f.rows) do row.layoutKey = nil end -- laid out again
 	local title = ShowTitle(f, look, prep)
 	f.title:SetShown(title)
 	f.titleIcon:SetShown(title)
@@ -731,6 +750,10 @@ local function PlaceContent(f, look, sub, prep)
 	local hasSub = title and sub ~= nil and sub ~= ""
 	f.sub:SetShown(hasSub)
 	f.content:ClearAllPoints()
+	if Compact(look, prep) then
+		f.content:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+		return 0
+	end
 	if not title then
 		f.content:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -PAD)
 		return 0
@@ -768,8 +791,8 @@ end
 -- Lines worth showing with "Only show missing buffs".
 local DUE_STATES = { missing = true, low = true, other = true, notwanted = true, healthstone = true }
 
--- A line: icon, name, time on the right. A compact cell: bigger icon, the
--- time under it, no name.
+-- A line: icon, name, time on the right. Compact: the icon alone, its texts
+-- as large as it allows.
 -- Preparing: one line per consumable in three columns: name, "12/20",
 -- where the rest comes from; the tracker widened by that last column only,
 -- as wide as its longest text (TrackerUI.howWidth, TrackerUI.minWidth).
@@ -787,9 +810,17 @@ local function FitName(row, grow)
 	row.name:SetPoint("RIGHT", row, "RIGHT", -w, 0)
 end
 
-local function LayoutRow(row, compact)
-	local howW, countW = TrackerUI.howWidth or 0, TrackerUI.countWidth or COUNT_W
-	local key = compact and "compact" or (row.prepCols and ("prep" .. howW .. "/" .. countW) or "list")
+-- The time's letters, for an icon of that size; under it, it takes 2 px more.
+local function TimeFont(size) return math.max(8, math.floor(size * 0.4 + 0.5)) end
+local function FitFont(fs, size)
+	if not (fs.GetFont and fs.SetFont) then return end
+	local font = fs:GetFont()
+	if font then fs:SetFont(font, size, "OUTLINE") end
+end
+
+local function LayoutRow(row, look)
+	local howW, countW, compact = TrackerUI.howWidth or 0, TrackerUI.countWidth or COUNT_W, look.compact
+	local key = compact and ("compact" .. look.compactSize .. look.compactTime) or (row.prepCols and ("prep" .. howW .. "/" .. countW) or "list")
 	row.sub:SetShown(row.prepCols and not compact and true or false)
 	if row.layoutKey == key then return end
 	row.layoutKey, row.rightRoom = key, nil
@@ -797,13 +828,20 @@ local function LayoutRow(row, compact)
 	row.right:ClearAllPoints()
 	row.name:ClearAllPoints()
 	row.sub:ClearAllPoints()
+	row.right:SetShown(not compact)
+	row.name:SetShown(not compact)
+	row.over:SetShown(compact and true or false)
 	if compact then
-		row:SetSize(CELL_W, CELL_H)
-		row.icon:SetSize(CELL_ICON, CELL_ICON)
-		row.icon:SetPoint("TOP", row, "TOP", 0, -1)
-		row.right:SetPoint("TOP", row.icon, "BOTTOM", 0, -1)
-		row.right:SetJustifyH("CENTER")
-		row.name:Hide()
+		local size = look.compactSize
+		row:SetSize(size, size)
+		row.icon:SetSize(size, size)
+		row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+		row.time:ClearAllPoints()
+		if look.compactTime == "under" then row.time:SetPoint("TOP", row.icon, "BOTTOM", 0, -1)
+		else row.time:SetPoint("CENTER", row.icon, "CENTER", 0, 0) end
+		row.hand:SetSize(math.floor(size * 0.4), math.floor(size * 0.4))
+		local small = math.max(8, math.floor(size * 0.34 + 0.5))
+		FitFont(row.time, TimeFont(size)); FitFont(row.slot, small); FitFont(row.stock, small)
 	else
 		row:SetSize(Inner(), ROW_HEIGHT)
 		row.icon:SetSize(ICON, ICON)
@@ -819,34 +857,70 @@ local function LayoutRow(row, compact)
 		else
 			row.right:SetPoint("RIGHT", row, "RIGHT", 0, 0) -- the name: FitName
 		end
-		row.name:Show()
 	end
 end
 
--- Places the slots in a list or, compact, in a grid (the raid buffs start a
--- new line); returns the content height.
-local function Layout(f, slots, compact)
-	local y, col, cols = 0, 0, math.max(1, math.floor((Inner()) / CELL_W))
-	for i, d in ipairs(slots) do
-		local row = f.rows[i]
-		LayoutRow(row, compact)
-		if not compact and not row.prepCols then FitName(row) end
-		row:ClearAllPoints()
-		if not compact then
-			row:SetWidth(Inner())
-			row:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, -y)
-			y = y + ROW_HEIGHT
-		elseif HEADERS[d] then
-			if col > 0 then y, col = y + CELL_H, 0 end
-			row:Hide()
-			if y > 0 then y = y + 4 end
-		else
-			row:SetPoint("TOPLEFT", f.content, "TOPLEFT", col * CELL_W, -y)
-			col = col + 1
-			if col >= cols then y, col = y + CELL_H, 0 end
+-- Compact: the place of each icon, from the grid's top left corner (x, y
+-- downwards), then the grid's width and height. groups: how many icons in each,
+-- a group starts a new line. The lines fill along the direction chosen, the next
+-- ones under or above; centered, each line is, a short one too.
+function TrackerUI.Grid(groups, look)
+	local size, per = look.compactSize, math.max(1, look.compactPerLine)
+	local stepX = size + look.compactGapX
+	local lineH = size + (look.compactTime == "under" and TimeFont(size) + 2 or 0)
+	local stepY = lineH + look.compactGapY
+	local left, up = look.compactDir:find("^left") ~= nil, look.compactDir:find("up$") ~= nil
+	local lines, longest = {}, 0
+	for _, n in ipairs(groups) do
+		while n > 0 do
+			local k = math.min(n, per)
+			lines[#lines + 1], longest, n = k, math.max(longest, k), n - k
 		end
 	end
-	if compact and col > 0 then y = y + CELL_H end
+	if #lines == 0 then return {}, 0, 0 end
+	local width, spots = longest * stepX - look.compactGapX, {}
+	for l, k in ipairs(lines) do
+		local lineW = k * stepX - look.compactGapX
+		local x = look.compactCenterX and math.floor((width - lineW) / 2) or (left and width - lineW or 0)
+		local y = (up and #lines - l or l - 1) * stepY
+		for i = 1, k do spots[#spots + 1] = { x + (left and k - i or i - 1) * stepX, y } end
+	end
+	return spots, width, #lines * stepY - look.compactGapY
+end
+
+-- Places the slots in a list or, compact, in a grid; returns the content's
+-- height, and its width when compact.
+local function Layout(f, slots, look)
+	if look.compact then
+		local groups, shown = { 0 }, {}
+		for i, d in ipairs(slots) do
+			local row = f.rows[i]
+			LayoutRow(row, look)
+			if HEADERS[d] then
+				row:Hide()
+				groups[#groups + 1] = 0
+			else
+				shown[#shown + 1] = row
+				groups[#groups] = groups[#groups] + 1
+			end
+		end
+		local spots, width, height = TrackerUI.Grid(groups, look)
+		for i, row in ipairs(shown) do
+			row:ClearAllPoints()
+			row:SetPoint("TOPLEFT", f.content, "TOPLEFT", spots[i][1], -spots[i][2])
+		end
+		return height, width
+	end
+	local y = 0
+	for i in ipairs(slots) do
+		local row = f.rows[i]
+		LayoutRow(row, look)
+		if not row.prepCols then FitName(row) end
+		row:ClearAllPoints()
+		row:SetWidth(Inner())
+		row:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, -y)
+		y = y + ROW_HEIGHT
+	end
 	return y
 end
 
@@ -893,7 +967,7 @@ local function HandText(d) return d.entry.slot == "oh" and L["OH"] or L["MH"] en
 local COUNT_STATES = { stock = true, unknown = true, missing = true }
 
 -- A line being prepared with its whole count in the bags: discreet, a green
--- tick before the count (on the icon's corner when compact).
+-- tick before the count.
 local function PrepDone(d) return d.prep and d.need <= 0 end
 
 -- hideCounts: in a fight, no counts (not preparing's, the shopping list).
@@ -911,6 +985,22 @@ local function RowRight(d, now, hideCounts)
 	local left = ns.Tracker.FormatLeft(d.expires, now)
 	if left == "" then left = d.expires == 0 and "on" or "?" end
 	return W.Color(d.state == "low" and ORANGE or "ffffff", left)
+end
+
+-- Compact: the text on the icon, its time left or what is wrong ("" when its
+-- grey says it).
+local function IconText(d, now)
+	if d.state == "other" or d.state == "notwanted" then return W.Color(ORANGE, "!") end
+	if d.state == "unfit" then return W.Color(GREY, "-") end
+	if d.state ~= "active" and d.state ~= "low" then return "" end
+	if d.expires == nil then return "?" end
+	return W.Color(d.state == "low" and ORANGE or "ffffff", ns.Tracker.FormatShort(d.expires, now))
+end
+-- The count in its corner: red with none left, too few for both hands, or, of
+-- what leaves no buff, under the count to keep.
+local function IconStock(d)
+	local few = d.bags <= 0 or d.short or ((d.state == "stock" or d.state == "unknown") and d.bags < (d.entry.want or 0))
+	return W.Color(few and RED or "ffffff", d.bags)
 end
 
 -- The consumables whose buff is missing with none left in the bags: out of
@@ -1004,7 +1094,9 @@ function TrackerUI.StartFight()
 	for _, row in ipairs(f.rows) do
 		local d = row.data
 		if d and d.raid and row:IsShown() then raidShown = true end
-		if d and not d.raid and not d.prep and COUNT_STATES[d.state] and row:IsShown() then
+		if f.lookCompact then
+			row.stock:SetText("")
+		elseif d and not d.raid and not d.prep and COUNT_STATES[d.state] and row:IsShown() then
 			row.rightText = ""
 			row.right:SetText("")
 			if row.layoutKey == "list" then FitName(row) end
@@ -1135,14 +1227,14 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 	-- behind its tag
 	local preparing = action == "stop"
 	local light = f.light == "on"
-	if f == TrackerUI.frame and (f.lookPrep ~= preparing or f.lookLight ~= light) then ApplyFrameLook(f, look, preparing) end
+	if f == TrackerUI.frame and (f.lookPrep ~= preparing or f.lookLight ~= light or f.lookCompact ~= Compact(look, preparing)) then ApplyFrameLook(f, look, preparing) end
 	local titleH = PlaceContent(f, look, sub, preparing)
 	TrackerUI.PlaceTitleArrow(f) -- once the title has its width
 	f.titleIcon:SetTexture(icon or ns.ICON)
 	f.sub:SetText(sub)
 	local accent = light and LIGHT_RGB or PREP_RGB
 	f.accent:SetColorTexture(accent[1], accent[2], accent[3], 0.9)
-	f.accent:SetShown(preparing or light)
+	f.accent:SetShown(preparing or (light and not look.compact))
 	f.tag:SetShown(preparing and f.sub:IsShown())
 	if preparing then
 		f.tag:ClearAllPoints()
@@ -1160,18 +1252,20 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 	for _, d in ipairs(raid) do
 		if not look.onlyDue or DUE_STATES[d.state] then raidShown[#raidShown + 1] = d end
 	end
+	-- compact: with the consumables, the raid buffs have their own line
+	if look.compact and f.notInMode then slots[#slots + 1] = f.notInMode end
 	if #raidShown > 0 then
 		slots[#slots + 1] = "header"
 		for _, d in ipairs(raidShown) do slots[#slots + 1] = d end
 	end
 	if f.outOfStock then slots[#slots + 1] = f.outOfStock end
-	if f.notInMode then slots[#slots + 1] = f.notInMode end
+	if f.notInMode and not look.compact then slots[#slots + 1] = f.notInMode end
 	if #slots == 0 then slots[1] = EMPTY[empty] and empty or "allup" end
 	-- preparing: so many lines at most (the setting), and at the auction
 	-- house with the Craft or buy window under it, the lines that fit; the
 	-- rest a mouse wheel away
 	local scrollInfo
-	if (maxH or maxLines) and not look.compact then
+	if maxH or maxLines then
 		local footerH = action and ((action == "stop" and shopText) and SUMMARY_H or 0) + 22 or 0
 		slots, scrollInfo = FitLines(f, slots, maxH, PAD + titleH + PAD - 2 + footerH, maxLines)
 	end
@@ -1191,7 +1285,9 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		f.rows[i] = row
 		row.open:SetShown(openId ~= nil and type(d) == "table" and d.prep and d.id == openId or false)
 		row.prepCols = type(d) == "table" and d.prep or false
-		row.slot:Hide(); row.hand:Hide(); row.tick:Hide() -- shown again on a line that has it
+		row.slot:Hide(); row.hand:Hide() -- shown again on a line that has it
+		row.stock:SetText("")
+		row.emptyText = nil
 		if row.prepCols then row.sub:SetText(PrepHow(d)) end
 		if type(d) == "string" then
 			row.data, row.timed = nil, nil
@@ -1204,7 +1300,7 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			row.right:SetText("")
 			row.rightText = ""
 			-- compact: no names, an icon tells it
-			if e and look.compact then row.icon:SetTexture(e[3]) end
+			if e and look.compact then row.icon:SetTexture(e[3]); row.emptyText = e[1]; row.time:SetText("") end
 		elseif d.out or d.others then
 			row.data, row.timed, row.empty = d, nil, nil
 			local n = d.others and d.n or #d.ids
@@ -1212,8 +1308,8 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			if row.icon.SetDesaturated then row.icon:SetDesaturated(true) end
 			row.icon:SetAlpha(0.6)
 			row.name:SetText(W.Color(GREY, (d.others and L["%d not in light mode"] or L["%d out of stock"]):format(n)))
-			row.rightText = look.compact and W.Color(GREY, n) or "" -- compact: no names
-			row.right:SetText(row.rightText)
+			row.rightText = look.compact and W.Color("c0c0c0", n) or "" -- compact: no names
+			;(look.compact and row.time or row.right):SetText(row.rightText)
 		elseif d.raid then
 			row.data = d
 			local fam = ns.RaidBuffs.FAMILIES[d.key]
@@ -1224,13 +1320,8 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			local color = (d.state == "notwanted" and ORANGE) or (dim and GREY) or nil
 			row.name:SetText(color and W.Color(color, d.label) or d.label)
 			row.timed = (d.state == "active" or d.state == "low") and d.expires and d.expires > 0 and "raid" or nil
-			local right = RaidRight(d, now)
-			if look.compact then
-				right = (d.state == "notwanted" and W.Color(ORANGE, "!")) or ((d.state == "missing" or d.state == "surplus") and "")
-					or (d.state == "healthstone" and W.Color(GREY, L["ask"])) or right
-			end
-			row.right:SetText(right)
-			row.rightText = right
+			row.rightText = look.compact and IconText(d, now) or RaidRight(d, now)
+			;(look.compact and row.time or row.right):SetText(row.rightText)
 		else
 			row.data = d
 			local shownId = d.via or d.id
@@ -1241,8 +1332,8 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			local grey = d.state == "other" or d.state == "unfit" or (d.state == "missing" and not d.prep)
 			local dim = grey or done
 			if row.icon.SetDesaturated then row.icon:SetDesaturated(grey) end
-			row.icon:SetAlpha(dim and 0.6 or 1)
-			row.tick:SetShown(done and look.compact and true or false)
+			-- compact: paler with none left to put it back
+			row.icon:SetAlpha(look.compact and OUT_STATES[d.state] and d.bags <= 0 and 0.35 or dim and 0.6 or 1)
 			local name = ns.Catalog.Name(shownId)
 			if d.coveredBy then name = d.coveredBy end
 			-- enchants for both hands: which one, before the name (cut at its end)
@@ -1257,16 +1348,19 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			row.name:SetText((manual and HAND_ICON or "")
 				.. (d.cache and W.Color(ORANGE, name) or dim and W.Color(GREY, name) or ((d.via or d.coveredBy) and W.Color(GREEN, name) or name)))
 			row.timed = not d.prep and d.expires and d.expires > 0 and d.state ~= "other" and "item" or nil
-			local right = RowRight(d, now, TrackerUI.fighting and f == TrackerUI.frame)
-			if look.compact and d.state == "other" then right = W.Color(ORANGE, "!") end
-			if look.compact and d.state == "unfit" then right = W.Color(GREY, "-") end
-			if look.compact and done then right = W.Color(GREY, d.bags .. "/" .. d.want) end
-			row.right:SetText(right)
-			row.rightText = right
+			local noCounts = TrackerUI.fighting and f == TrackerUI.frame
+			if look.compact then
+				row.rightText = IconText(d, now)
+				row.time:SetText(row.rightText)
+				if look.compactStock and not noCounts then row.stock:SetText(IconStock(d)) end
+			else
+				row.rightText = RowRight(d, now, noCounts)
+				row.right:SetText(row.rightText)
+			end
 		end
 		-- compact: the swipe of a buff with a known end and duration
 		local d2 = type(d) == "table" and d or nil
-		local start = look.compact and d2 and d2.expires and d2.expires > 0 and d2.duration and (d2.expires - d2.duration)
+		local start = look.compact and look.compactSweep and d2 and d2.expires and d2.expires > 0 and d2.duration and (d2.expires - d2.duration)
 		if start then
 			if row.cdStart ~= start or row.cdDuration ~= d2.duration then
 				row.cdStart, row.cdDuration = start, d2.duration
@@ -1281,7 +1375,13 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		row:Show()
 	end
 	for i = #slots + 1, #f.rows do f.rows[i]:Hide(); f.rows[i].data = nil end
-	local contentH = Layout(f, slots, look.compact)
+	local contentH, gridW = Layout(f, slots, look)
+	if gridW then
+		f.prepBtn:Hide()
+		f.footer:Hide()
+		f:SetSize(gridW, contentH)
+		return contentH
+	end
 
 	local h = PAD + titleH + contentH + PAD - 2
 	if action then
@@ -1358,10 +1458,11 @@ function TrackerUI.Tick()
 	if not f:IsVisible() then return end
 	for _, row in ipairs(f.rows) do
 		if row.timed and row.data and row:IsShown() then
-			local text = row.timed == "raid" and RaidRight(row.data, now) or RowRight(row.data, now)
+			local text = f.lookCompact and IconText(row.data, now)
+				or row.timed == "raid" and RaidRight(row.data, now) or RowRight(row.data, now)
 			if text ~= row.rightText then
 				row.rightText = text
-				row.right:SetText(text)
+				;(f.lookCompact and row.time or row.right):SetText(text)
 				if row.layoutKey == "list" then FitName(row, true) end
 			end
 		end
@@ -1476,7 +1577,7 @@ function Redraw()
 	else
 		title, sub = ns.DISPLAY_NAME, "" -- the line below says there is no preset
 	end
-	local shopText = ShopText(p, look)
+	local shopText = not look.compact and ShopText(p, look) or nil -- compact: no Prepare button
 	-- "all buffs up" only with a preset
 	local icon = ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON
 	local empty = (not p and #raid == 0 and (#ns.Presets.Mine() == 0 and "setup" or "nopreset")) or ((#rows == 0 and #raid == 0) and "noitems") or "allup"
@@ -1485,12 +1586,13 @@ function Redraw()
 	local lines
 	lines, f.notInMode = GroupOthers(rows, f.light == "on")
 	lines = OnePerHand(lines)
-	lines, f.outOfStock = GroupOut(lines, TrackerUI.outKeys)
+	f.outOfStock = nil
+	if not look.compact then lines, f.outOfStock = GroupOut(lines, TrackerUI.outKeys) end -- compact: an icon each
 	local h = Draw(f, title, sub, lines, raid, nil, look, GetTime(), empty, icon, TrackerUI.footerAction)
 	if ns.RowClicks then ns.RowClicks.Update() end
-	-- the rebuff button docked under the tracker follows its height
-	if h ~= f.lastHeight then
-		f.lastHeight = h
+	-- the rebuff button docked to the tracker follows its size
+	if h ~= f.lastHeight or f:GetWidth() ~= f.lastWidth then
+		f.lastHeight, f.lastWidth = h, f:GetWidth()
 		if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
 	end
 end
@@ -1574,9 +1676,7 @@ function TrackerUI.DrawPreparing(f, p, look)
 		f.measureCount:SetText(RowRight(d))
 		countW = math.max(countW, W.TextWidth(f.measureCount) + NAME_GAP)
 	end
-	if not look.compact then
-		for _, d in ipairs(rows) do Measure(d) end
-	end
+	for _, d in ipairs(rows) do Measure(d) end
 	local forKey = ns.Presets.PreparingFor()
 	local c = ns.Presets.ShoppingCounts(p, forKey)
 	-- always a bottom line: it is where the preparation stops
@@ -1609,7 +1709,8 @@ function TrackerUI.DrawPreparing(f, p, look)
 		f:SetWidth(Width())
 		f.content:SetWidth(Inner())
 	end
-	local all = setmetatable({ onlyDue = false }, { __index = look })
+	-- every line, as a list: the names and where to find them are needed
+	local all = setmetatable({ onlyDue = false, compact = false }, { __index = look })
 	local forName = forKey and (ns.db.chars[forKey].name or forKey)
 	local h = Draw(f, p.name, W.Color(PREP_ACCENT, forName and L["preparing for %s"]:format(forName) or L["preparing"]), rows, {},
 		c.total > 0 and shopText or nil, all, GetTime(), "prepnone",
@@ -1657,8 +1758,6 @@ end
 function TrackerUI.DrawPreview(f, room, opts)
 	local look, now = ns.Look(), GetTime()
 	ApplyFrameLook(f, look)
-	local scale = math.min(look.scale or 1, room / Width())
-	f:SetScale(scale)
 	local rows = {
 		{ id = 13510, state = "active", expires = now + 6120, duration = 7200, bags = 3, entry = { want = 5 } },
 		{ id = 13452, state = "low", expires = now + 150, duration = 3600, bags = 4, entry = { want = 10 } },
@@ -1671,11 +1770,14 @@ function TrackerUI.DrawPreview(f, room, opts)
 		{ raid = true, key = "kings", label = L["Blessing of Kings"], state = "missing" },
 	}) or {}
 	if opts and opts.rows then rows = opts.rows end
-	rows, f.outOfStock = GroupOut(rows, OutKeys(rows))
+	f.outOfStock = nil
+	if not look.compact then rows, f.outOfStock = GroupOut(rows, OutKeys(rows)) end
 	-- the shopping line as outside a capital city: there it shows only with
 	-- its option, so the preview tells what the option changes
 	Draw(f, L["Raid night"], "", rows, raid, nil, look, now, "allup", ns.ICON,
-		not look.shopCapitalOnly and "prepare" or nil)
+		not look.compact and not look.shopCapitalOnly and "prepare" or nil)
+	local scale = math.min(look.scale or 1, room / math.max(1, f:GetWidth()))
+	f:SetScale(scale)
 	return scale
 end
 

@@ -71,7 +71,12 @@ ns.LOOK_DEFAULTS = {
 	scale = 1, width = 214, side = "right", -- side of the character sheet when docked
 	showTitle = true, showRaid = true, onlyDue = true,
 	hideInCombat = true,    -- docked or floating, not while preparing (auras unreadable in combat)
-	compact = false,        -- icons and times in a grid, no names
+	compact = false,        -- bare icons in a grid (not while preparing), by the settings below
+	compactSize = 30, compactGapX = 5, compactGapY = 5, compactPerLine = 6, -- near the game's own buffs
+	compactDir = "rightdown", -- "rightdown", "leftdown", "rightup", "leftup": along a line, then the next ones
+	compactCenterX = false, compactCenterY = false,
+	compactTime = "in",     -- the time left on the icon, or "under" it
+	compactSweep = true, compactStock = true, -- the time swept over the icon; the count in the bags in its corner
 	grow = "down",          -- floating tracker: the edge that stays when its height changes
 	shopCapitalOnly = true, -- the shopping line only in capital cities
 	prepLines = 15,         -- preparing: lines shown at most, the rest scrolled (0: all)
@@ -270,6 +275,13 @@ function ns.InitDB()
 	db.settings = db.settings or {}
 	Defaults(db.settings, ns.DEFAULT_SETTINGS)
 	db.settings.look = db.settings.look or {}
+	-- the compact layout before its own settings (0.6.0-beta.12): the same grid
+	local look = db.settings.look
+	if look.compact and look.compactSize == nil then
+		look.compactSize, look.compactGapX, look.compactGapY, look.compactTime = 24, 10, 2, "under"
+		look.compactPerLine = math.max(1, math.min(20, math.floor(((tonumber(look.width) or 214) - 20) / 34)))
+		look.compactDir = look.grow == "up" and "rightup" or "rightdown"
+	end
 	Defaults(db.settings.look, ns.LOOK_DEFAULTS)
 	-- once per account: hiding in combat, off by default before, is now on.
 	-- The old default was saved as a choice is: on for everyone.

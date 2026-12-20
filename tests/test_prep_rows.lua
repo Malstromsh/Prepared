@@ -26,7 +26,7 @@ function RUN()
 		local row = Line(id)
 		check(row.icon.desaturated == false and row.icon.alpha == 1, msg .. ": its icon")
 		check(not row.name.text:find("808080"), msg .. ": its name " .. row.name.text)
-		check(not row.right.text:find("ReadyCheck") and not row.tick:IsShown(), msg .. ": no tick")
+		check(not row.right.text:find("ReadyCheck"), msg .. ": no tick")
 	end
 
 	-- not preparing: a missing one greyed, as ever
@@ -40,12 +40,11 @@ function RUN()
 	check(row.icon.desaturated == false and row.icon.alpha == 0.6, "complete: its icon faded, not greyed")
 	check(row.name.text:find("808080"), "complete: its name faded")
 	check(row.right.text:find("^|TInterface\\RaidFrame\\ReadyCheck%-Ready:[%d:]+|t |cff8080802/2"), "the tick before the count: " .. row.right.text)
-	check(not row.tick:IsShown(), "in a list, the tick is in the text")
 
-	-- compact: the tick on the icon, the count alone fits under it
+	-- compact: the same list
 	ns.Look().compact = true; T.ApplyLook()
 	row = Line(TITANS)
-	check(row.tick:IsShown() and not row.right.text:find("|T"), "compact: the tick on the icon")
+	check(row.name:IsShown() and row.right.text:find("ReadyCheck"), "compact: a list too")
 	Full(STEW, "compact, none in the bags")
 	ns.Look().compact = false; T.ApplyLook()
 
@@ -58,6 +57,6 @@ function RUN()
 	P.SetPreparing(nil)
 	for _, id in ipairs({ MONGOOSE, TITANS, STEW }) do
 		row = Line(id)
-		check(not row.right.text:find("ReadyCheck") and not row.tick:IsShown(), "stopped: no tick")
+		check(not row.right.text:find("ReadyCheck"), "stopped: no tick")
 	end
 end

@@ -99,11 +99,10 @@ function RUN()
 	check(not notice(), "the Cache looted: the warning gone")
 	eq(tall - T.frame:GetHeight(), 20, "the tracker a line taller with it")
 	cache(0)
-	-- compact
+	-- compact: a list while preparing
 	ns.Look().compact = true; T.ApplyLook()
 	row = notice()
-	check(row and row.right.text:find("0/1", 1, true), "compact: its icon and the count")
-	check(not row.tick:IsShown() and row.icon.desaturated == false, "compact: to get, in full color")
+	check(row and row.right:IsShown() and row.right.text:find("0/1", 1, true), "compact: its line and the count")
 	ns.Look().compact = false; T.ApplyLook()
 	-- a list that scrolls: the line with it, or always there to be clicked
 	for _, id in ipairs({ 13510, 13454, 12404, 21151, 20452, 9088, 8412, 12217 }) do P.AddItem(p, id).want = 5 end

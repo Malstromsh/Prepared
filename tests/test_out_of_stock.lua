@@ -108,9 +108,19 @@ function RUN()
 	check(Line(RUM).right.text:find("x1") and Out().name.text:find("2 out of stock"), "the sheet open at its end: redrawn")
 	ns.settings.placement = "float"; T.Place()
 
-	-- compact: the number under an icon
+	-- compact: each its icon, paler, a red 0 in its corner
 	look.compact = true; T.ApplyLook()
-	check(Out() and Out().right.text:find("2"), "compact: the number")
+	row = Line(DENSE)
+	check(not Out() and row and Line(MONGOOSE), "compact: an icon each")
+	check(row.icon.desaturated and row.icon.alpha == 0.35 and row.stock.text == "|cffff40400|r", "paler, a red 0: " .. row.stock.text)
+	local lines = {}
+	GameTooltip.AddLine = function(_, text) lines[#lines + 1] = text end
+	local rum = Line(MONGOOSE) -- used up, some elsewhere
+	ns.char.bank[MONGOOSE] = 3
+	rum.scripts.OnEnter(rum)
+	GameTooltip.AddLine = line
+	check(table.concat(lines, "/"):find("In bags: 0 (keep 10)/3 bank", 1, true), "its tooltip: where it is: " .. table.concat(lines, "/"))
+	ns.char.bank[MONGOOSE] = nil
 	look.compact = false; T.ApplyLook()
 
 	-- preparing: every line, with its count, in a fight too

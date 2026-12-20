@@ -183,7 +183,7 @@ function RUN()
 	ns.Look().showTitle = true; T.ApplyLook()
 	-- compact
 	ns.Look().compact = true; P.ToggleLight(); T.ApplyLook(); WOW.Advance(1)
-	check(Others() and Others().right.text:find("3"), "compact: their number")
+	check(Others() and Others().time.text:find("3") and not f.accent:IsShown(), "compact: their number, no line along the top")
 	ns.Look().compact = false; T.ApplyLook()
 
 	-- 4. each preset its own mode, kept
