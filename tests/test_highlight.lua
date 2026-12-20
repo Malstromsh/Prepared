@@ -108,6 +108,24 @@ function RUN()
 	T.Refresh(); T.Refresh()
 	eq(Lit(), RUM .. " next", "drawn again: the same")
 
+	-- light mode: its teal, in a list and compact; green again once off
+	local glow
+	for _, row in ipairs(f.rows) do if row.nextLine and row.nextLine:IsShown() then glow = row.nextGlow end end
+	local red = {}
+	glow.SetVertexColor = function(_, r, g, b) red.glow = r .. " " .. g .. " " .. b end
+	local teal = table.concat(P.LIGHT_RGB, " ")
+	p.items[1].light = true
+	for _, compact in ipairs({ true, false }) do
+		look.compact = compact; ns.ConfigUI.LookChanged()
+		P.ToggleLight(p); WOW.Advance(1)
+		check(f.light == "on" and Lit() == RUM .. " next", "light mode on: the rum still")
+		eq(red.glow, teal, "light mode: teal")
+		P.ToggleLight(p); WOW.Advance(1)
+		eq(red.glow, "0.3 1 0.3", "off: green")
+	end
+	p.items[1].light = nil; T.Refresh()
+	glow.SetVertexColor = nil
+
 	-- one plan for each refresh, as without it
 	local plans, Plan = 0, R.Plan
 	R.Plan = function(...) plans = plans + 1 return Plan(...) end

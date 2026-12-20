@@ -1336,9 +1336,10 @@ end
 -- The line of what the rebuff button uses next (option): lit, or pale while it
 -- waits. Compact: a glow around its icon, under its texts. Not gold (the mouse
 -- over), blue (preparing) nor orange (about to fade).
--- A list: the line outlined, a light band in it.
-local MARKS = { next = { 0.3, 1, 0.3, 0.16, 0.9 }, wait = { 0.75, 0.75, 0.75, 0.08, 0.5 } } -- color, band, outline
-local function MarkRow(row, tone, look)
+-- A list: the line outlined, a light band in it. Light mode on: its teal.
+local MARKS = { next = { 0.3, 1, 0.3, 0.16, 0.9 }, wait = { 0.75, 0.75, 0.75, 0.08, 0.5 }, -- color, band, outline
+	light = { LIGHT_RGB[1], LIGHT_RGB[2], LIGHT_RGB[3], 0.16, 0.9 } }
+local function MarkRow(row, tone, look, light)
 	if not tone then
 		if row.nextLine then row.nextLine:Hide(); row.nextGlow:Hide(); row.nextBorder:Hide() end
 		return
@@ -1354,7 +1355,7 @@ local function MarkRow(row, tone, look)
 		row.nextGlow:SetBlendMode("ADD")
 		row.nextGlow:SetPoint("CENTER", row.icon, "CENTER", 0, 0)
 	end
-	local c, compact = MARKS[tone], look.compact and true or false
+	local c, compact = MARKS[light and tone == "next" and "light" or tone], look.compact and true or false
 	row.nextLine:SetColorTexture(c[1], c[2], c[3], c[4])
 	row.nextBorder:SetBackdropBorderColor(c[1], c[2], c[3], c[5])
 	row.nextGlow:SetVertexColor(c[1], c[2], c[3])
@@ -1435,7 +1436,7 @@ function TrackerUI.Highlight(redrawn)
 	f.markShown = shown
 	for _, row in ipairs(f.rows) do
 		local of = shown and row.data and ns.Rebuff.MarkOf(row.data)
-		MarkRow(row, of and of.tone, ns.Look())
+		MarkRow(row, of and of.tone, ns.Look(), f.light == "on")
 		if row.data and row:IsShown() then
 			local ends = of and meal and of.key == meal.key and meal.ends or nil
 			if ends or row.mealEnds then
