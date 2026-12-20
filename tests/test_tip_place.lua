@@ -1,42 +1,87 @@
--- The tooltips of what is at the bottom of a window (the editor's footer, the
--- tracker's, Craft or buy's searches): above the element, from its left edge.
+-- The tooltips of each window of the addon: beside it, not over it (W.TipOpen). No
+-- frame has a rect here: the window's right edge is the place asked for; the
+-- sides, the scales and the neighbours are in test_tooltip.lua.
 local MONGOOSE = 13452
 
 function SETUP()
-	WOW.state.bags[MONGOOSE] = 5
+	WOW.UseBags({ [0] = 8, [1] = 8, [-1] = 8 })
+	WOW.items[MONGOOSE] = { name = "Elixir of the Mongoose", stack = 20 }
 end
 
 function RUN()
+	BankFrame, MailFrame = CreateFrame("Frame", "BankFrame"), CreateFrame("Frame", "MailFrame")
 	login()
 	local ns = ShConsums
+	ns.settings.placement = "float"; ns.TrackerUI.Place()
+	WOW.slots[0][1] = { MONGOOSE, 20 }
+	WOW.Fire("BAG_UPDATE_DELAYED")
 	local p = ns.Presets.New("Raid")
-	ns.Presets.AddItem(p, MONGOOSE)
+	ns.Presets.AddItem(p, MONGOOSE).want = 5
+	p.items[1].light = true
 	p.auto = true
 	ns.Presets.Changed(); WOW.Advance(1)
 	ns.Commands.Run("")
-	local f, t = ShConsumsConfig, ns.TrackerUI.frame
-	ns.ConfigUI.selected = p.id
-	ns.ConfigUI.Refresh()
+	local f, t, C = ShConsumsConfig, ns.TrackerUI.frame, ns.ConfigUI
+	C.selected = p.id
+	C.Refresh()
 
 	local owner, anchor
 	GameTooltip.SetOwner = function(_, o, a) owner, anchor = o, a; GameTooltip:SetPoint("TOP", o, "BOTTOM") end
-	local function Above(b, what)
+	local function Beside(window, b, what)
 		owner, anchor = nil, nil
 		GameTooltip:Hide()
 		b.scripts.OnEnter(b)
 		check(GameTooltip:IsShown() and owner == b and anchor == "ANCHOR_NONE", what .. ": placed by hand, shown")
-		local at = GameTooltip.points.BOTTOMLEFT
-		check(at and at[2] == b and at[3] == "TOPLEFT" and at[4] == 0 and at[5] > 0, what .. ": above, from its left edge")
-		check(not GameTooltip.points.TOP, what .. ": no other anchor left")
+		local n = 0
+		for _ in pairs(GameTooltip.points or {}) do n = n + 1 end
+		local at = (GameTooltip.points or {}).TOPLEFT
+		check(n == 1 and at and at[2] == window and at[3] == "TOPRIGHT" and at[4] > 0, what .. ": beside its window")
 	end
-	Above(f.cost, "the costs")
-	Above(f.bags, "the bags")
-	Above(f.shopOpen, "Prepare")
-	Above(f.grip, "the resize grip")
-	Above(f.order, "the order's tab")
+	local function None(b, what)
+		GameTooltip:Hide()
+		if b.scripts.OnEnter then b.scripts.OnEnter(b) end
+		check(not GameTooltip:IsShown(), what .. ": no tooltip")
+	end
 
+	-- the editor
+	local row = C.itemRows[1]
+	for what, b in pairs({ ["the costs"] = f.cost, ["the bags"] = f.bags, ["Prepare"] = f.shopOpen, ["the resize grip"] = f.grip,
+		["the order's tab"] = f.order, ["the icon"] = f.presetIcon, ["Auto"] = f.mode.auto, ["the activation"] = f.activation,
+		["the link"] = f.linkBtn, ["the stats"] = f.statsInfo, ["the search"] = f.itemBox, ["the scale"] = f.sizeSlider.slider,
+		["a line"] = row.hover, ["Light"] = row.lightPill, ["the count"] = row.want, ["+"] = row.plus }) do Beside(f, b, what) end
+	None(f.presetBtn, "the presets' menu"); None(f.versionBtn, "the title")
+	ns.Presets.SetPreparing(p.id); WOW.Advance(1)
+	None(f.shopOpen, "Stop preparing")
+	ns.Presets.SetPreparing(nil); WOW.Advance(1)
+	ns.OrderUI.Toggle()
+	Beside(f, ns.OrderUI.drawer.icons[1], "an icon of the order")
+	Beside(f, ns.OrderUI.drawer.lightBtn, "its light mode")
+
+	-- the tracker
+	local function Above(b, what)
+		GameTooltip:Hide()
+		b.scripts.OnEnter(b)
+		check(GameTooltip.points.BOTTOMLEFT, what)
+	end
 	ns.TrackerUI.footerAction = "prepare"
 	Above(t.prepBtn, "the tracker's Prepare")
 	Above(t.listBtn, "its Auctionator list")
+	Beside(t, t.lightBtn, "its light mode")
 
+	-- Craft or buy
+	ns.CraftUI.Open(MONGOOSE)
+	local craft = ns.CraftUI.frame
+	for what, b in pairs({ ["the quantity"] = craft.count, ["a reagent"] = craft.reagents[1].hit, ["the craft price"] = craft.craftPrice,
+		["its cog"] = craft.gear }) do Beside(craft, b, what) end
+	None(craft.searchItem, "Search"); None(craft.searchReagents, "Search reagents"); None(craft.max, "Make all")
+
+	-- the Bank / Mail window, the mails' summary
+	WOW.Bank(true); WOW.Advance(1); ns.TransferUI.Open(); WOW.Advance(1)
+	local bank = ns.TransferUI.frame
+	for what, b in pairs({ ["Store all"] = bank.all, ["a line"] = bank.rows[1], ["Minimize"] = bank.min }) do Beside(bank, b, "Bank: " .. what) end
+	None(bank.extra, "Store extra, with room")
+	WOW.Bank(false); WOW.Mail(true); WOW.Advance(1); ns.TransferUI.Open(); WOW.Advance(1)
+	Beside(bank, bank.extra, "Mail: Send extra")
+	bank.extra:Click(); WOW.Advance(1)
+	Beside(PreparedSend, PreparedSend.attach, "Attach only")
 end

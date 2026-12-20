@@ -125,7 +125,7 @@ function RUN()
 	P.ToggleLight(other); P.ToggleLight(p); WOW.Advance(1)
 	check(f.cost.text.text:find(TEAL, 1, true), "its mode on, the active one's off: teal")
 
-	-- the tooltip whole: the title, the three totals, then the list
+	-- the tooltip whole: the title, then the list (the totals are in the footer)
 	local m, Icon = ns.Auction.Money, ns.Widgets.IconName
 	P.ToggleLight(other); P.Force(other.id); WOW.Advance(1)
 	local lines, owner = {}, nil
@@ -136,15 +136,13 @@ function RUN()
 	GameTooltip.SetText = GameTooltip.AddLine
 	GameTooltip.AddDoubleLine = function(_, l, r) lines[#lines + 1] = l .. " = " .. r end
 	local function Expect(want, what) eq(table.concat(lines, "\n"), table.concat(want, "\n"), what) end
-	local whole = { "What this preset costs", "At buying price", " ",
-		"Full buff = " .. m(115000), "A death = " .. m(15000), "An hour = " .. m(80000), " ",
+	local whole = { "What this preset costs", "At buying price",
 		Icon(TITANS) .. " = " .. m(100000), Icon(MONGOOSE) .. " = " .. m(10000), Icon(STEW) .. " = " .. m(5000) }
 	f.cost.scripts.OnEnter(f.cost)
 	Expect(whole, "one tooltip for the three")
 	-- the mouse already on it, the mode switched by the key
 	P.ToggleLight(); WOW.Advance(1)
-	Expect({ TEAL .. "What this preset costs|r", "At buying price", " ",
-		"Full buff = " .. m(80000), "A death = " .. m(10000), "An hour = " .. m(45000), " ",
+	Expect({ TEAL .. "What this preset costs|r", "At buying price",
 		Icon(SUPREME) .. " = " .. m(70000), Icon(MONGOOSE) .. " = " .. m(10000) }, "the key: the open tooltip in light mode")
 	P.ToggleLight(); WOW.Advance(1)
 	Expect(whole, "and back")
@@ -152,15 +150,21 @@ function RUN()
 	lines = {}
 	P.ToggleLight(); WOW.Advance(1); P.ToggleLight(); WOW.Advance(1)
 	eq(#lines, 0, "the mouse gone: not opened again")
-	-- a long list: 12 lines, the last one for the rest
+	-- a long list: 7 lines, the last one for the rest
 	local real, many = ns.Auction.PresetCost, {}
 	ns.Auction.PresetCost = function() return { buff = 1, death = 1, hour = 1, lines = many, unknown = {}, untradable = {} } end
-	for i = 1, 12 do many[i] = { id = MONGOOSE, n = 1, price = i * 100 } end
+	for i = 1, 7 do many[i] = { id = MONGOOSE, n = 1, price = i * 100 } end
 	ns.ConfigUI.CostTooltip(f.cost)
-	check(#lines == 7 + 12 and not lines[#lines]:find("more"), "12: all of them")
-	many[13] = { id = MONGOOSE, n = 1, price = 1300 }
+	check(#lines == 2 + 7 and not lines[#lines]:find("more"), "7: all of them")
+	many[8] = { id = MONGOOSE, n = 1, price = 800 }
 	ns.ConfigUI.CostTooltip(f.cost)
-	check(#lines == 7 + 12 and lines[#lines] == "and 2 more = " .. m(300), "13: the cheapest two as one, with their total")
+	check(#lines == 2 + 7 and lines[#lines] == "and 2 more = " .. m(300), "8: the cheapest two as one, with their total")
+	-- many without a price: some names, then how many
+	local unknown = {}
+	for i = 1, 6 do unknown[i] = MONGOOSE end
+	ns.Auction.PresetCost = function() return { buff = 0, death = 0, hour = 0, lines = {}, unknown = unknown, untradable = {} } end
+	ns.ConfigUI.CostTooltip(f.cost)
+	check(lines[2]:find("and 2 more", 1, true), "six without a price: four named")
 	ns.Auction.PresetCost = real
 	GameTooltip.AddLine, GameTooltip.AddDoubleLine, GameTooltip.SetText = line, double, set
 	GameTooltip.SetOwner, GameTooltip.IsOwned = setOwner, nil

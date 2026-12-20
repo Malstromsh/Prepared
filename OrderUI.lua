@@ -42,7 +42,7 @@ end
 local function IconTooltip(b)
 	local row = b.row
 	if not row then return end
-	GameTooltip:SetOwner(b, "ANCHOR_TOP")
+	W.TipOpen(b)
 	GameTooltip:SetText(ns.Catalog.Name(row.id))
 	if b.phase then GameTooltip:AddLine(StageText(b.phase, OrderUI.drawer.sits), 0.7, 0.7, 0.7, true) end
 	if row.c and ns.Catalog.WEAPON_KINDS[row.c.k] and row.entry.slot ~= "auto" then
@@ -59,7 +59,7 @@ local function IconTooltip(b)
 		GameTooltip:AddLine(L["%d of %d"]:format(b.place, b.total), 1, 0.82, 0)
 	end
 	if b.held then GameTooltip:AddLine(L["Skipped while you move."], 1, 0.6, 0.2, true) end
-	GameTooltip:Show()
+	W.TipShow()
 end
 
 local function CreateIcon(parent)
@@ -458,10 +458,10 @@ function OrderUI.CreateTab(f)
 	b.arrow:SetPoint("CENTER")
 	b:SetScript("OnClick", function() GameTooltip:Hide(); OrderUI.Toggle() end)
 	b:SetScript("OnEnter", function(self)
-		W.TooltipAbove(self)
+		W.TipOpen(self)
 		GameTooltip:SetText(L["Rebuff order"])
 		GameTooltip:AddLine(L["What each press uses, from the first to the last, for a full rebuff with no buff on."], 1, 1, 1, true)
-		GameTooltip:Show()
+		W.TipShow()
 	end)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	OrderUI.DrawTab()

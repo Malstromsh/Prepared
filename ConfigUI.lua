@@ -363,9 +363,9 @@ end
 -- what a WoWSims setup holds, in a tooltip
 function ConfigUI.SimTooltip(tooltip, sim, note)
 	tooltip:SetText(ConfigUI.SimLabel(sim))
-	for _, pick in ipairs(sim.items) do
+	W.TipList(tooltip, sim.items, function(pick)
 		tooltip:AddLine(W.IconName(pick[1]) .. (pick[2] and (" (" .. pick[2]:upper() .. ")") or ""), 1, 1, 1)
-	end
+	end)
 	if sim.stones and (#sim.stones.mh > 0 or #sim.stones.oh > 0) then
 		tooltip:AddLine(L["Weapon stones: chosen for the weapons in your hands."], 0.4, 0.87, 0.4, true)
 	end
@@ -1078,9 +1078,9 @@ function ConfigUI.FillWelcome()
 			-- its consumables in a tooltip, over the whole line (lit) as over
 			-- its button
 			local function Tip(owner)
-				GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+				W.TipOpen(owner)
 				ConfigUI.SimTooltip(GameTooltip, row.sim, L["A preset with these consumables, to adjust as you like."])
-				GameTooltip:Show()
+				W.TipShow()
 			end
 			row.over = row:CreateTexture(nil, "BACKGROUND", nil, 1)
 			row.over:SetAllPoints()
@@ -1470,7 +1470,7 @@ function ConfigUI.StatsTooltip(owner)
 	if not p then return end
 	local raid = ns.Stacking.GroupRaid()
 	local _, totals = ns.Stacking.Evaluate(ns.Stacking.PresetIds(p), raid)
-	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+	W.TipOpen(owner)
 	GameTooltip:SetText(L["What the preset gives"])
 	local labels = {}
 	for label in pairs(totals) do labels[#labels + 1] = label end
@@ -1481,18 +1481,11 @@ function ConfigUI.StatsTooltip(owner)
 	end)
 	local pctLabels = { Crit = true, Hit = true, ["Spell hit"] = true, ["Spell crit"] = true, Dodge = true, Parry = true,
 		Block = true, Haste = true, ["Spell haste"] = true, ["Attack speed"] = true, ["Cast speed"] = true }
-	for _, label in ipairs(labels) do
+	W.TipList(GameTooltip, labels, function(label)
 		GameTooltip:AddDoubleLine(L[label], string.format("%+g%s", totals[label], pctLabels[label] and "%" or ""), 1, 1, 1, 0.6, 1, 0.6)
-	end
+	end)
 	if #labels == 0 then GameTooltip:AddLine(L["No stats from its consumables."], 0.7, 0.7, 0.7) end
-	-- what its lines offer
-	GameTooltip:AddLine(" ")
-	GameTooltip:AddLine(L["On each line, under the mouse:"], 1, 0.82, 0)
-	local P = ns.Presets
-	GameTooltip:AddLine(W.Color(P.LIGHT_COLOR, L["Light"]) .. "  " .. L["in light mode, the rebuff button uses only these"], 0.7, 0.7, 0.7, true)
-	GameTooltip:AddLine(W.Color(P.MANUAL_COLOR, L["Manual"]) .. "  " .. L["the rebuff button skips it: use it yourself"], 0.7, 0.7, 0.7, true)
-	GameTooltip:AddLine(W.Color("ffffff", L["Enabled"]) .. "  " .. L["right-click, Enabled: kept in the list, ignored everywhere"], 0.7, 0.7, 0.7, true)
-	GameTooltip:Show()
+	W.TipShow()
 end
 
 -- Next or previous multiple of the stack (by one with Shift).
@@ -1508,19 +1501,17 @@ end
 
 local function WantTooltip(self)
 	local row = self.row or self:GetParent()
-	local stack = row.id and ns.Presets.StackSize(row.id)
-	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	W.TipOpen(self)
 	GameTooltip:SetText(L["Keep in bags"])
 	local unique = row.id and ns.Catalog.UniqueCount(row.id)
 	if unique then
 		GameTooltip:AddLine(L["Unique: you can carry %d at a time."]:format(unique), 1, 1, 1, true)
-		GameTooltip:Show()
+		W.TipShow()
 		return
 	end
 	GameTooltip:AddLine(L["How many to have on you. The checklist and the shopping line count what is missing (from the bank, to buy or craft)."], 1, 1, 1, true)
-	if stack then GameTooltip:AddLine(L["Stack: %s"]:format(stack), 0.7, 0.7, 0.7) end
 	GameTooltip:AddLine(L["- / +: a stack less or more. Shift: one by one."], 0.6, 0.6, 0.6, true)
-	GameTooltip:Show()
+	W.TipShow()
 end
 
 local function StepButton(row, text, dir)
@@ -1756,11 +1747,11 @@ local function CreatePill(row, field, label, rgb, title, about, mark)
 	end)
 	pill:SetScript("OnReceiveDrag", function() ConfigUI.DropCursorItem() end)
 	pill:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		W.TipOpen(self)
 		GameTooltip:SetText(title)
 		GameTooltip:AddLine(about, 1, 1, 1, true)
 		GameTooltip:AddLine(row[field] and L["Click: unmark it"] or mark, 0.4, 0.87, 0.4)
-		GameTooltip:Show()
+		W.TipShow()
 	end)
 	pill:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	return pill
@@ -1981,9 +1972,9 @@ local function SearchFrame(f)
 		row:SetScript("OnClick", function(self) if self.id and not self.inPreset then SearchPick(self.id) end end)
 		row:SetScript("OnEnter", function(self)
 			if not self.id then return end
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			W.TipOpen(self)
 			if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.id) end
-			GameTooltip:Show()
+			W.TipShow()
 		end)
 		row:SetScript("OnLeave", function() GameTooltip:Hide() end)
 		s.rows[i] = row
@@ -2153,16 +2144,12 @@ function ConfigUI.Create()
 	vb:SetScript("OnEnter", function(self)
 		self.over = true
 		self:Light()
-		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
-		GameTooltip:SetText(L["Version, Discord, GitHub"])
-		GameTooltip:Show()
 	end)
 	vb:SetScript("OnLeave", function(self)
 		self.over = nil
 		self:Light()
-		GameTooltip:Hide()
 	end)
-	vb:SetScript("OnClick", function() GameTooltip:Hide(); ConfigUI.ToggleAbout() end)
+	vb:SetScript("OnClick", function() ConfigUI.ToggleAbout() end)
 	-- the window's size, for tired eyes: in the title bar, left of the close
 	-- button, within narrow bounds (the window must still fit the screen)
 	f:SetScale(ns.settings.configScale or 1)
@@ -2190,10 +2177,10 @@ function ConfigUI.Create()
 	else f.sizeSlider:SetPoint("TOPRIGHT", f, "TOPRIGHT", -28, -2) end
 	f.sizeSlider:Refresh()
 	f.sizeSlider.slider:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		W.TipOpen(self)
 		GameTooltip:SetText(L["Window scale"])
 		GameTooltip:AddLine(L["This window only; the tracker has its own scale (Settings)."], 1, 1, 1, true)
-		GameTooltip:Show()
+		W.TipShow()
 	end)
 	f.sizeSlider.slider:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	table.insert(UISpecialFrames, "ShConsumsConfig")
@@ -2259,10 +2246,9 @@ function ConfigUI.Create()
 	f.presetIcon:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
 	f.presetIcon:SetScript("OnClick", function(self) W.OpenMenu(self, IconMenu) end)
 	f.presetIcon:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
-		GameTooltip:SetText(L["Preset icon"])
-		GameTooltip:AddLine(L["Click to choose it. Shown here, in the presets menu and on the tracker."], 1, 1, 1, true)
-		GameTooltip:Show()
+		W.TipOpen(self)
+		GameTooltip:SetText(L["Click: choose the icon"])
+		W.TipShow()
 	end)
 	f.presetIcon:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	-- no preset: the class's icon in its place
@@ -2302,10 +2288,10 @@ function ConfigUI.Create()
 	f.linkBtn:SetScript("OnClick", function() local p = Selected(); if p then ns.Link.Insert(p) end end)
 	f.linkBtn:SetScript("OnEnter", function(self)
 		ns.Link.RememberFocus() -- the chat box being typed in, before the click takes its focus
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		W.TipOpen(self)
 		GameTooltip:SetText(L["Link in chat"])
 		GameTooltip:AddLine(L["Those with the addon click it to import the preset, while you are online."], 1, 1, 1, true)
-		GameTooltip:Show()
+		W.TipShow()
 	end)
 	f.linkBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.presetBtn = W.DropButton(page, 200, PresetsMenu)
@@ -2313,14 +2299,6 @@ function ConfigUI.Create()
 	f.presetBtn:SetPoint("TOPLEFT", f.presetIcon, "TOPRIGHT", 8, 3)
 	if f.presetBtn.label.SetFontObject then f.presetBtn.label:SetFontObject("GameFontNormalLarge") end
 	f.hTitle = f.presetBtn.label
-	f.presetBtn:HookScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
-		GameTooltip:SetText(L["Presets"])
-		GameTooltip:AddLine(L["Switch preset, new, rename, duplicate, order, delete."], 1, 1, 1, true)
-		GameTooltip:Show()
-	end)
-	f.presetBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
-
 	-- its state on the right, its conditions (click: edit) under the name
 	f.statePill = CreateFrame("Frame", nil, page, "BackdropTemplate")
 	f.statePill:SetHeight(18)
@@ -2340,13 +2318,10 @@ function ConfigUI.Create()
 		self:SetBackdropBorderColor(1, 0.6, 0.2, a)
 	end)
 	f.activation:HookScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+		W.TipOpen(self)
 		GameTooltip:SetText(L["Activation"])
 		GameTooltip:AddLine(L["Where it activates by itself, with Auto: group, instance, raid size, places. The first preset in the list that matches wins."], 1, 1, 1, true)
-		local p = Selected()
-		local noDual = p and NoDualSpec(p)
-		if noDual then GameTooltip:AddLine(noDual, 1, 1, 1, true) end
-		GameTooltip:Show()
+		W.TipShow()
 	end)
 	f.activation:HookScript("OnLeave", function() GameTooltip:Hide() end)
 	-- no preset while other characters have some: their presets, from
@@ -2357,10 +2332,10 @@ function ConfigUI.Create()
 		W.OpenMenu(self, function(_, root) ConfigUI.PrepareForMenu(root, true) end)
 	end)
 	f.prepFor:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+		W.TipOpen(self)
 		GameTooltip:SetText(L["Prepare for another character"])
 		GameTooltip:AddLine(L["One of their presets: the tracker lists what they need and where to find it, this character's bags included."], 1, 1, 1, true)
-		GameTooltip:Show()
+		W.TipShow()
 	end)
 	f.prepFor:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.noneSub = W.Text(page, "GameFontDisableSmall")
@@ -2397,10 +2372,10 @@ function ConfigUI.Create()
 	f.itemBox:SetScript("OnEscapePressed", ClearSearch)
 	f.itemBox:SetScript("OnEnter", function(self)
 		if f.search and f.search:IsShown() then return end
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		W.TipOpen(self)
 		GameTooltip:SetText(L["Search"])
-		GameTooltip:AddLine(L["A few letters of its name: the list shows what matches, a click adds it (Enter: the first one). Or an item ID, or drag an item from your bags onto the window."], 1, 1, 1, true)
-		GameTooltip:Show()
+		GameTooltip:AddLine(L["Enter: add the first one found. An item dragged from your bags onto the window is added too."], 1, 1, 1, true)
+		W.TipShow()
 	end)
 	f.itemBox:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	-- "Item ID" inside while empty
@@ -2503,10 +2478,11 @@ function ConfigUI.Create()
 	f.bankSeen:SetPoint("RIGHT", f.shopOpen, "LEFT", -10, 0)
 	f.cost:SetPoint("RIGHT", f.bankSeen, "LEFT", -10, 0)
 	f.shopOpen:SetScript("OnEnter", function(self)
-		W.TooltipAbove(self)
+		if ns.char.preparing == ConfigUI.selected and not ns.Presets.PreparingFor() then return end -- Stop preparing
+		W.TipOpen(self)
 		GameTooltip:SetText(L["Prepare"])
 		GameTooltip:AddLine(L["The tracker lists this preset's consumables with what is missing and where to find it: bank, mail, your other characters, or to get. Until you stop or enter an instance."], 1, 1, 1, true)
-		GameTooltip:Show()
+		W.TipShow()
 	end)
 	f.shopOpen:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.shopOpen:SetScript("OnClick", function()
@@ -2598,10 +2574,9 @@ function ConfigUI.CreateResizeGrip(f)
 		ConfigUI.Refresh()
 	end)
 	grip:SetScript("OnEnter", function(self)
-		W.TooltipAbove(self)
-		GameTooltip:SetText(L["Drag to resize"])
-		GameTooltip:AddLine(L["Right-click: default height"], 1, 1, 1)
-		GameTooltip:Show()
+		W.TipOpen(self)
+		GameTooltip:SetText(L["Right-click: default height"])
+		W.TipShow()
 	end)
 	grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	-- the previews' drawers follow the window's height (or keep theirs)
@@ -2681,7 +2656,7 @@ function ConfigUI.BagsTooltip(owner)
 	local p = Selected()
 	if not p then return end
 	local room = ns.Stock.BagRoom(p)
-	W.TooltipAbove(owner)
+	W.TipOpen(owner)
 	GameTooltip:SetText(L["Bag room"])
 	if room.free then
 		local left = room.free - room.extra
@@ -2699,26 +2674,30 @@ function ConfigUI.BagsTooltip(owner)
 		for _, id in ipairs(room.unknown) do names[#names + 1] = ns.Catalog.Name(id) end
 		GameTooltip:AddLine(L["Not counted yet (stack size not loaded): %s"]:format(table.concat(names, ", ")), 0.6, 0.6, 0.6, true)
 	end
-	GameTooltip:Show()
+	W.TipShow()
 end
 
--- The three totals, then a full buff's consumables, the dearest first.
-local COST_LINES = 12 -- at most; the end of a longer list on the last one
+-- Some names of a list, then how many more.
+local NAMES = 4
+local function Names(ids)
+	local names = {}
+	for i = 1, math.min(#ids, NAMES) do names[i] = ns.Catalog.Name(ids[i]) end
+	if #ids > NAMES then names[#names + 1] = L["and %d more"]:format(#ids - NAMES) end
+	return table.concat(names, ", ")
+end
+
+-- A full buff's consumables, the dearest first (the totals are in the footer).
+local COST_LINES = 7 -- at most; the end of a longer list on the last one
 function ConfigUI.CostTooltip(owner)
 	local p = Selected()
 	if not p then return end
 	local cost = ns.Auction.PresetCost(p)
-	W.TooltipAbove(owner)
+	W.TipOpen(owner)
 	local title = L["What this preset costs"]
 	GameTooltip:SetText(ns.Presets.LightMode(p) and W.Color(ns.Presets.LIGHT_COLOR, title) or title)
 	local m = ns.Auction.Money
 	if #cost.lines > 0 then
 		GameTooltip:AddLine(L["At buying price"], 0.6, 0.6, 0.6)
-		GameTooltip:AddLine(" ")
-		GameTooltip:AddDoubleLine(L["Full buff"], m(cost.buff), 1, 0.82, 0, 1, 1, 1)
-		GameTooltip:AddDoubleLine(L["A death"], m(cost.death), 1, 0.82, 0, 1, 1, 1)
-		GameTooltip:AddDoubleLine(L["An hour"], m(cost.hour), 1, 0.82, 0, 1, 1, 1)
-		GameTooltip:AddLine(" ")
 		-- the dearest first
 		local lines = {}
 		for i, line in ipairs(cost.lines) do lines[i] = line end
@@ -2738,18 +2717,13 @@ function ConfigUI.CostTooltip(owner)
 		end
 	end
 	if #cost.unknown > 0 then
-		GameTooltip:AddLine(" ")
-		local names = {}
-		for _, id in ipairs(cost.unknown) do names[#names + 1] = ns.Catalog.Name(id) end
-		GameTooltip:AddLine(L["No price yet (not counted): %s"]:format(table.concat(names, ", ")), 1, 0.6, 0.2, true)
+		GameTooltip:AddLine(L["No price yet (not counted): %s"]:format(Names(cost.unknown)), 1, 0.6, 0.2, true)
 		GameTooltip:AddLine(L["Prices come from Auctionator's last scan, or from the vendor once you open its window."], 0.7, 0.7, 0.7, true)
 	end
 	if #cost.untradable > 0 then
-		local names = {}
-		for _, id in ipairs(cost.untradable) do names[#names + 1] = ns.Catalog.Name(id) end
-		GameTooltip:AddLine(L["Not bought (farmed or conjured): %s"]:format(table.concat(names, ", ")), 0.6, 0.6, 0.6, true)
+		GameTooltip:AddLine(L["Not bought (farmed or conjured): %s"]:format(Names(cost.untradable)), 0.6, 0.6, 0.6, true)
 	end
-	GameTooltip:Show()
+	W.TipShow()
 end
 
 -- "Raid group · Raid instance", "Anywhere", "Manual only"

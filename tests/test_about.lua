@@ -24,9 +24,10 @@ function RUN()
 	btn.scripts.OnDragStart(btn)
 	check(moved, "the window still drags from its title")
 
-	-- under the mouse: lit, and what it opens
+	-- under the mouse: lit, no tooltip
+	GameTooltip:Hide()
 	btn.scripts.OnEnter(btn)
-	eq(GameTooltip.text, "Version, Discord, GitHub", "its tooltip")
+	check(not GameTooltip:IsShown(), "its click shows it all: no tooltip")
 	eq(f.version.color[1], 1, "lit")
 	btn.scripts.OnLeave(btn)
 	eq(f.version.color[1], 0.5, "grey again")
