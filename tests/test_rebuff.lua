@@ -346,4 +346,34 @@ function RUN()
 	ns.settings.rebuffConfirmWorld = false
 	b.scripts.PreClick(b)
 	eq(b:GetAttribute("type1"), "macro", "setting off: no asking")
+
+	-- once the game has acted, no macro is left: the key pressed in a fight
+	-- would use the last one again
+	b.scripts.PostClick(b, "LeftButton", true)
+	eq(b:GetAttribute("type1"), "macro", "the click the game leaves clears nothing")
+	b.scripts.PostClick(b, "LeftButton", false)
+	check(b:GetAttribute("type1") == nil and b:GetAttribute("macrotext1") == nil, "used: the macro gone")
+	ns.Rebuff.mealLock = nil
+	WOW.state.combat = true
+	b:SetAttribute("macrotext1", "unchanged")
+	b.scripts.PreClick(b, "LeftButton", false); b.scripts.PostClick(b, "LeftButton", false)
+	eq(b:GetAttribute("macrotext1"), "unchanged", "in combat: nothing touched")
+	WOW.state.combat = false
+
+	-- the button hidden, its key pressed: the note all the same
+	ns.settings.rebuffConfirmWorld, ns.Rebuff.trustedUntil = true, nil
+	ns.SetHidden(false, true); WOW.Advance(1)
+	check(not b:IsVisible() and ShConsumsTracker:IsVisible(), "the button hidden, the tracker shown")
+	b.scripts.PreClick(b, "LeftButton", false); b.scripts.PostClick(b, "LeftButton", false)
+	check(ns.Rebuff.Asking() and note:IsVisible(), "button hidden: the note shows")
+	eq(note.point[2], ShConsumsTracker, "beside the tracker")
+	eq(note:GetParent(), ShConsumsRebuffHolder, "hidden in combat by its parent")
+	WOW.Advance(2)
+	b.scripts.PreClick(b, "LeftButton", false)
+	check(b:GetAttribute("type1") == "macro" and not note:IsShown(), "the second press uses it")
+	b.scripts.PostClick(b, "LeftButton", false)
+	ns.Rebuff.trustedUntil, ns.Rebuff.mealLock = nil, nil
+	ns.SetHidden(true, true); WOW.Advance(1)
+	b.scripts.PreClick(b, "LeftButton", false)
+	check(note:IsVisible() and note.point[2] == b, "both hidden: where the button would be")
 end

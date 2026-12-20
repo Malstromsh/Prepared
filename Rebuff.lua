@@ -613,12 +613,14 @@ function Rebuff.StopAsking()
 end
 
 -- The note beside the button while it asks: why it used nothing, and to
--- press again (or wait a moment, after a key spammed).
+-- press again (or wait a moment, after a key spammed). Not a child of the
+-- button's frame: with the button hidden, its key asks all the same. Its
+-- parent hides it in combat.
 local CALLOUT_W = 240
 local function Callout()
 	if Rebuff.callout then return Rebuff.callout end
 	local b = Rebuff.button
-	local c = CreateFrame("Frame", "ShConsumsRebuffNote", Rebuff.frame, "BackdropTemplate")
+	local c = CreateFrame("Frame", "ShConsumsRebuffNote", Rebuff.frame:GetParent(), "BackdropTemplate")
 	Rebuff.callout = c
 	c:SetFrameStrata("DIALOG")
 	c:SetWidth(CALLOUT_W)
@@ -656,7 +658,8 @@ local function Callout()
 end
 
 -- Shown while asking, on the side of the button with room (the right one
--- on the left half of the screen).
+-- on the left half of the screen). The button hidden: beside the tracker, or
+-- where the button would be.
 function Rebuff.UpdateCallout(action)
 	local b = Rebuff.button
 	if not b then return end
@@ -673,12 +676,14 @@ function Rebuff.UpdateCallout(action)
 		+ 6 + (tonumber(c.hint:GetStringHeight()) or 10) + 10
 	c:SetHeight(h)
 	c:ClearAllPoints()
-	local x = b.GetCenter and b:GetCenter()
-	local width = UIParent and UIParent.GetWidth and UIParent:GetWidth()
-	if x and width and x > width / 2 then
-		c:SetPoint("RIGHT", b, "LEFT", -10, 0)
+	local tracker = ns.TrackerUI and ns.TrackerUI.frame
+	local beside = not b:IsVisible() and tracker and tracker:IsVisible() and tracker or b
+	local left, _, w = Rebuff.ScreenRect(beside)
+	local width = tonumber(UIParent:GetWidth())
+	if left and width and left + w / 2 > width / 2 then
+		c:SetPoint("RIGHT", beside, "LEFT", -10, 0)
 	else
-		c:SetPoint("LEFT", b, "RIGHT", 10, 0)
+		c:SetPoint("LEFT", beside, "RIGHT", 10, 0)
 	end
 	c:Show()
 	b.askGlow:Show()
@@ -810,6 +815,12 @@ end
 
 local function PostClick(self, _, down)
 	if not Rebuff.ActingClick(down) then return end -- a press is two clicks: once
+	-- the game has acted: no macro left for a press of the key in combat,
+	-- where PreClick can no longer change it
+	if not ns.InCombat() then
+		self:SetAttribute("type1", nil)
+		self:SetAttribute("macrotext1", nil)
+	end
 	local action = self.action
 	if action and action.kind == "use" then
 		Rebuff.lastId, Rebuff.lastAt = action.id, GetTime()
