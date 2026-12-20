@@ -55,6 +55,10 @@ function RUN()
 		o.showNext:SetText(text)
 		check(Width(o.showNext.label) <= o.showNext:GetWidth() - 30, text .. " fits")
 	end
+	-- why the next one waits, on an icon of the usual size
+	for _, why in ipairs({ "moving", "chili" }) do
+		check(Width({ text = ns.Rebuff.StateWord(nil, why, true) }) + 1 <= ns.LOOK_DEFAULTS.compactSize, why .. ": fits the icon")
+	end
 	-- the two that center it
 	check(12 + Width(o.centerH.rowLabel) + 4 <= o.centerH.points.TOPLEFT[4], "Centrer à l'écran before its buttons")
 	check(o.centerH.points.TOPLEFT[4] + o.centerH:GetWidth() + 8 + o.centerV:GetWidth() <= o.trackerPanel:GetWidth(), "both inside the panel")

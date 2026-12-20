@@ -1425,10 +1425,12 @@ function TrackerUI.SetRecharge(start, length)
 	for _, row in ipairs(f.rows) do if row:IsShown() then Sweep(f, row) end end
 end
 
--- A line's time, as Draw writes it; the meal in progress: the time until its buff, pale.
+-- A line's time, as Draw writes it; the meal in progress: the time until its buff, pale;
+-- row.word: why it waits, in a word.
 local function TimeText(f, row, now)
 	local d, compact = row.data, f.lookCompact
 	if MealWait(row, now) then return W.Color("b0b0b0", ns.Tracker[compact and "FormatShort" or "FormatLeft"](row.mealEnds, now)) end
+	if row.word then return row.word end
 	if compact then return IconText(d, now) end
 	return d.raid and RaidRight(d, now) or RowRight(d, now, TrackerUI.fighting)
 end
@@ -1440,6 +1442,15 @@ local function WriteTime(f, row, now)
 	if row.layoutKey == "list" then FitName(row, true) end
 end
 
+-- Why the outlined line waits, in a word; on an icon only when it fits in it.
+local function MarkWord(f, row, mark)
+	local word = ns.Rebuff.StateWord(mark.action, mark.why, f.lookCompact)
+	if not (word and f.lookCompact) then return word end
+	row.time:SetText(word)
+	row.rightText = nil -- written again by Highlight
+	return W.TextWidth(row.time) <= (tonumber(row.icon:GetWidth()) or 0) and word or nil
+end
+
 -- From Rebuff.marked and mealMark, worked out by the button's refresh. redrawn: the lines
 -- may have changed places. Never in combat: its start takes the mark away.
 function TrackerUI.Highlight(redrawn)
@@ -1447,7 +1458,7 @@ function TrackerUI.Highlight(redrawn)
 	if not f then return end
 	local fight = ns.InCombat()
 	local mark, meal = not fight and ns.Rebuff.marked or nil, not fight and ns.Rebuff.mealMark or nil
-	local shown = (mark or meal) and (mark and mark.key .. mark.tone or "") .. (meal and " " .. meal.key .. tostring(meal.ends) or "") or nil
+	local shown = (mark or meal) and (mark and mark.key .. mark.tone .. (ns.Rebuff.StateWord(mark.action, mark.why) or "") or "") .. (meal and " " .. meal.key .. tostring(meal.ends) or "") or nil
 	if f.markShown == shown and not (redrawn and shown) then return end
 	f.markShown = shown
 	for _, row in ipairs(f.rows) do
@@ -1455,13 +1466,14 @@ function TrackerUI.Highlight(redrawn)
 		MarkRow(row, of and of.tone, ns.Look(), f.light == "on")
 		if row.data and row:IsShown() then
 			local ends = of and meal and of.key == meal.key and meal.ends or nil
-			if ends or row.mealEnds then
-				row.mealSince, row.mealEnds = ends and meal.since, ends
+			local word = of and of == mark and MarkWord(f, row, mark) or nil
+			if ends or word or row.mealEnds or row.word or not row.rightText then
+				row.mealSince, row.mealEnds, row.word = ends and meal.since, ends, word
 				WriteTime(f, row, GetTime())
 			end
 			Sweep(f, row)
 		else
-			row.mealEnds = nil
+			row.mealEnds, row.word = nil, nil
 		end
 	end
 end

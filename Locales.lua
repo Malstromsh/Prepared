@@ -4,6 +4,8 @@ local _, ns = ...
 -- its key is not the text shown.
 rawset(ns.L, "Floating (window)", "Floating")
 rawset(ns.L, "Docked (window)", "Docked")
+-- A shorter one where the room is short.
+rawset(ns.L, "stop (on an icon)", "stop")
 
 -- French. A key is the English text as written in the code (L["..."]);
 -- a missing key shows in English.
@@ -716,6 +718,8 @@ ns.AddLocale("frFR", {
 	["menus are not available on this client"] = "les menus ne sont pas disponibles sur ce client",
 	["Ctrl+C to copy (closes by itself)"] = "Ctrl+C pour copier (se ferme tout seul)",
 	["stop"] = "à l'arrêt",
+	["stop (on an icon)"] = "stop",
+	["Nothing shows while the tracker is hidden."] = "Rien ne s'affiche quand le tracker est masqué.",
 	["Stop to use it: the food and the weapon stones and oils wait while you move."] = "À l'arrêt seulement : la nourriture, les pierres et les huiles d'arme attendent pendant les déplacements.",
 	["Without an active preset, the tracker shows only the raid buffs (Show without active preset)."] = "Sans preset actif, le tracker n'affiche que les buffs de raid (Afficher sans preset actif).",
 	["Show without active preset"] = "Afficher sans preset actif",

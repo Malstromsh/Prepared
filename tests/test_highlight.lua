@@ -170,6 +170,19 @@ function RUN()
 	Buff(RUM); Read()
 	eq(Lit(), DENSE .. "mh next", "then the stone, on its hand")
 
+	-- why it waits, in a word on its line; on its icon, what the player has to act on, when it fits
+	local function Word(id, slot, word, onIcon, what)
+		for _, compact in ipairs({ true, false }) do
+			look.compact = compact; ns.ConfigUI.LookChanged(); WOW.Advance(1)
+			for _, row in ipairs(f.rows) do
+				if row:IsShown() and row.data and row.data.id == id and (not slot or row.data.entry.slot == slot) then
+					local text = ((compact and row.time or row.right).text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+					eq(text, compact and onIcon or not compact and word or "", what .. (compact and ", compact" or ", list"))
+				end
+			end
+		end
+	end
+
 	-- waiting: moving, a cast, a meal, the chili
 	local speed = WOW.state.speed
 	WOW.state.weapon.mh = { left = 1800000, id = ns.Catalog.Get(DENSE).e }
@@ -180,10 +193,16 @@ function RUN()
 	WOW.state.speed = 7; WOW.Fire("PLAYER_STARTED_MOVING"); WOW.Advance(1)
 	eq(Lit(), STEW .. " wait", "moving: pale")
 	check(Tip(STEW):find("Stop to use it", 1, true), "moving: why")
+	Word(STEW, nil, "stop", "stop", "moving")
+	look.compactSize = 20
+	Word(STEW, nil, "stop", "", "moving, too small an icon")
+	look.compactSize = 34; ns.ConfigUI.LookChanged()
 	WOW.state.speed = speed; WOW.Fire("PLAYER_STOPPED_MOVING"); WOW.Advance(1)
 	eq(Lit(), STEW .. " next", "stopped: lit again")
+	Word(STEW, nil, "x5", "", "stopped")
 	WOW.state.auras[433] = { expirationTime = WOW.now + 30, duration = 30, name = "Food" }; Read()
 	check(Lit():find(" wait", 1, true), "eating: pale")
+	Word(R.marked.held.id, nil, "eating", "", "another food")
 	local id = R.marked.held.id
 	text = Tip(id)
 	eq(Count(text, "Waits for the end of the current meal.") + Count(text, "In progress: its buff comes in a moment."), 1, "eating: why, once")
@@ -191,6 +210,7 @@ function RUN()
 	Buff(CHILI); Read()
 	eq(Lit(), STEW .. " wait", "the chili on: the meal is the player's")
 	eq(Count(Tip(STEW), "Eating would remove"), 1, "the chili: why, once")
+	Word(STEW, nil, "chili", "chili", "the chili on")
 	WOW.state.auras[ns.Catalog.Get(CHILI).b] = nil
 	WOW.state.weapon.mh = nil
 	WOW.Fire("UNIT_INVENTORY_CHANGED", "player"); Read()
@@ -198,6 +218,21 @@ function RUN()
 	for _, row in ipairs(f.rows) do if row.data and row.data.id == DENSE and row.data.entry.slot == "mh" then R.LockHand(row.data) end end
 	R.Refresh()
 	eq(Lit(), DENSE .. "mh wait", "being applied: pale")
+	-- its cast swept over it
+	local casting, castAt = UnitCastingInfo, WOW.now
+	UnitCastingInfo = function() return "Dense Sharpening Stone", nil, nil, castAt * 1000, (castAt + 3) * 1000 end
+	R.UpdateCooldown()
+	local function Stone() for _, row in ipairs(f.rows) do if row:IsShown() and row.data and row.data.id == DENSE and row.data.entry.slot == "mh" then return row end end end
+	check(Stone().cdStart == castAt and Stone().cdDuration == 3, "its cast")
+	UnitCastingInfo = casting
+	R.UpdateCooldown()
+	check(Stone().cdDuration ~= 3, "its cast over")
+	-- the game asks to replace the enchant
+	local Next = R.Next
+	R.Next = function() return { kind = "confirm", id = DENSE, lock = { entry = Stone().data.entry } } end
+	R.Refresh()
+	Word(DENSE, "mh", "confirm", "", "the game's question")
+	R.Next = Next
 	R.handLocks, R.applying = {}, nil
 	R.Refresh()
 

@@ -902,6 +902,16 @@ function Rebuff.MarkReason(mark)
 	return WaitReason(mark.action, mark.why, mark.held)
 end
 
+-- The same in a word, colored: under the button, on the tracker's line outlined;
+-- nil: nothing to say. icon: on an icon, the shortest, and only what the player
+-- has to act on.
+function Rebuff.StateWord(action, why, icon)
+	if action then return not icon and action.kind == "confirm" and W.Color("ff9933", L["confirm"]) or nil end
+	if why == "moving" then return W.Color("999999", icon and L["stop (on an icon)"] or L["stop"]) end
+	if why == "chili" then return W.Color("ff9933", L["chili"]) end
+	if why == "eating" and not icon then return W.Color("999999", Rebuff.OnlyDrinking() and L["drinking"] or L["eating"]) end
+end
+
 -- Under the name of what is next or waits, in a tooltip: its step, or why it
 -- waits, then the chili that waits for the meal.
 local function ReasonLines(action, why, held, late)
@@ -1429,7 +1439,7 @@ function Rebuff.Refresh()
 		b.icon:SetTexture(ns.Catalog.Icon(id or 0))
 		if b.icon.SetDesaturated then b.icon:SetDesaturated(false) end
 		b.count:SetText(action.row and action.row.bags or "")
-		local label = action.kind == "confirm" and W.Color("ff9933", L["confirm"])
+		local label = Rebuff.StateWord(action)
 			or (Rebuff.Waiting() and W.Color("999999", L["wait"])) or (Rebuff.Asking() and W.Color("ff9933", L["again?"])) or ""
 		b.label:SetText(label)
 	elseif why == "casting" then
@@ -1445,21 +1455,21 @@ function Rebuff.Refresh()
 		b.icon:SetTexture(held and ns.Catalog.Icon(held.id) or WAIT_ICON)
 		if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
 		b.count:SetText(held and held.bags or "")
-		b.label:SetText(W.Color("999999", Rebuff.OnlyDrinking() and L["drinking"] or L["eating"]))
+		b.label:SetText(Rebuff.StateWord(nil, why))
 	elseif why == "moving" then
 		-- the food or the stone, greyed until the character stops
 		id = held.id
 		b.icon:SetTexture(ns.Catalog.Icon(id))
 		if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
 		b.count:SetText(held.bags or "")
-		b.label:SetText(W.Color("999999", L["stop"]))
+		b.label:SetText(Rebuff.StateWord(nil, why))
 	elseif why == "chili" then
 		-- the food, greyed: eating would remove the chili
 		id = held.id
 		b.icon:SetTexture(ns.Catalog.Icon(id))
 		if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
 		b.count:SetText(held.bags or "")
-		b.label:SetText(W.Color("ff9933", L["chili"]))
+		b.label:SetText(Rebuff.StateWord(nil, why))
 	else
 		-- nothing to press, shown for the Settings tab: a placeholder
 		b.icon:SetTexture(PLACEHOLDER_ICON)
@@ -1500,8 +1510,9 @@ function Rebuff.UpdateCooldown()
 		if since and GetTime() < since + length then start, duration = since, length end
 	end
 	if not start then start, duration = ItemCooldown(b.shownId) else busy = true end
-	-- the tracker's outlined icon: the cooldown alone (a cast, a meal: pale)
-	ns.TrackerUI.SetRecharge(not busy and start or 0, duration)
+	-- the tracker's outlined icon: the cooldown, or the cast of the stone being
+	-- applied (a meal: its own line's, TrackerUI.Highlight)
+	ns.TrackerUI.SetRecharge((not busy or b.shownCasting) and start or 0, duration)
 	if start > 0 and duration > 0 then b.cooldown:SetCooldown(start, duration)
 	elseif b.cooldown.Clear then b.cooldown:Clear() end
 end
