@@ -103,10 +103,11 @@ function TransferUI.BankTabsWidth(window)
 end
 
 -- Where a square of that size fits on a window's side, clear of its tabs and of the
--- panels beside it: the first room down its right edge, under its title; else down
--- its left one (the right one full, or at the screen's); else past what is on the
+-- panels beside it: at the top of its right edge, above its tabs (the next one would
+-- come under them), a little over the window if it must; else the first room down
+-- that edge; else the same on its left one (the right one full, or at the screen's); else past what is on the
 -- right. Returns the side, x and y from that top corner, all on the screen.
-local SLOT_TOP, SLOT_GAP, STICKS_OUT = 36, 4, 4
+local SLOT_TOP, SLOT_GAP, STICKS_OUT = 4, 4, 4
 function TransferUI.EdgeSlot(window, size)
 	local scale = tonumber(window:GetEffectiveScale()) or 1
 	local l, r, t, b = tonumber(window:GetLeft()), tonumber(window:GetRight()), tonumber(window:GetTop()), tonumber(window:GetBottom())
@@ -126,6 +127,11 @@ function TransferUI.EdgeSlot(window, size)
 	local function Room(side)
 		local y = t - SLOT_TOP * scale
 		table.sort(taken[side], function(a, c) return a[1] > c[1] end)
+		local first = taken[side][1]
+		if first and first[1] > y - size then
+			local above = first[1] + SLOT_GAP * scale + size
+			if above <= t + size / 2 then return above - t end
+		end
 		for _, s in ipairs(taken[side]) do
 			if s[1] > y - size and s[2] < y then y = s[2] - SLOT_GAP * scale end
 		end

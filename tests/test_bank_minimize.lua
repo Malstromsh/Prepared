@@ -158,14 +158,18 @@ function RUN()
 	local function Inside(...) local c = At(CreateFrame("Frame", nil, w), ...); c.GetEffectiveScale = w.GetEffectiveScale; return c end
 	local function Slot() local side, x, y = U.EdgeSlot(w, 28); return side .. " " .. x .. " " .. y end
 	Inside(95, 506, 805, 295) -- its border
-	eq(Slot(), "RIGHT 0 -36", "a free side: under the title")
-	Inside(502, 534, 780, 748); Inside(502, 534, 736, 704)
-	eq(Slot(), "RIGHT 0 -100", "under its tabs")
+	eq(Slot(), "RIGHT 0 -4", "a free side: at its top")
+	local one, two = Inside(502, 534, 750, 718), Inside(502, 534, 706, 674)
+	eq(Slot(), "RIGHT 0 -4", "the game's bank: above its tabs, not where the next one comes")
+	At(one, 502, 534, 780, 748); At(two, 502, 534, 736, 704)
+	eq(Slot(), "RIGHT 0 12", "tabs near the top (Baganator): above them, a little over the window")
+	At(one, 502, 534, 800, 768); At(two, 502, 534, 764, 732)
+	eq(Slot(), "RIGHT 0 -72", "from the very top: under them")
 	local panel = Inside(500, 700, 800, 300)
-	eq(Slot(), "LEFT 0 -36", "a panel all along: the left side")
-	At(w, 10, 500, 800, 300); eq(Slot(), "RIGHT 200 -36", "none on the left: past the panel")
-	At(w, 100, 500, 800, 300); panel:Hide(); eq(Slot(), "RIGHT 0 -100", "the panel closed")
+	eq(Slot(), "LEFT 0 -4", "a panel all along: the left side")
+	At(w, 10, 500, 800, 300); eq(Slot(), "RIGHT 200 -4", "none on the left: past the panel")
+	At(w, 100, 500, 800, 300); panel:Hide(); eq(Slot(), "RIGHT 0 -72", "the panel closed")
 	UIParent.GetRight = function() return 510 end
-	eq(Slot(), "LEFT 0 -36", "against the screen's edge: the left side")
+	eq(Slot(), "LEFT 0 -4", "against the screen's edge: the left side")
 	UIParent.GetRight, UIParent.GetEffectiveScale = nil, nil
 end
