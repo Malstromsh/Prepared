@@ -70,6 +70,24 @@ function TransferUI.Window(kind)
 	return found and Follow(found)
 end
 
+-- Everything shown in a window but ours: fn(left, right, top, bottom), on
+-- the screen (top and bottom may be nil).
+local function EachInside(window, fn)
+	local function Visit(...)
+		for i = 1, select("#", ...) do
+			local child = select(i, ...)
+			if not child.overWindow and not (child.IsForbidden and child:IsForbidden() == true) and child:IsShown() then
+				local s = tonumber(child:GetEffectiveScale()) or 1
+				local left, right = tonumber(child:GetLeft()), tonumber(child:GetRight())
+				local top, bottom = tonumber(child:GetTop()), tonumber(child:GetBottom())
+				if left and right then fn(left * s, right * s, top and top * s, bottom and bottom * s) end
+				Visit(child:GetChildren())
+			end
+		end
+	end
+	Visit(window:GetChildren())
+end
+
 -- How far the bank's tabs stick out of its window's right edge, on the screen:
 -- what starts about there and goes a little past it. 0 without any.
 local TAB_START, TAB_MOST = 12, 120
@@ -78,21 +96,48 @@ function TransferUI.BankTabsWidth(window)
 	local edge, most = tonumber(window:GetRight()), 0
 	if not edge then return 0 end
 	edge = edge * scale
-	local function Visit(...)
-		for i = 1, select("#", ...) do
-			local child = select(i, ...)
-			if not child.overWindow and not (child.IsForbidden and child:IsForbidden() == true) and child:IsShown() then
-				local s = tonumber(child:GetEffectiveScale()) or 1
-				local left, right = tonumber(child:GetLeft()), tonumber(child:GetRight())
-				if left and right and left * s >= edge - TAB_START * scale and right * s <= edge + TAB_MOST * scale then
-					most = math.max(most, right * s - edge)
-				end
-				Visit(child:GetChildren())
-			end
-		end
-	end
-	Visit(window:GetChildren())
+	EachInside(window, function(left, right)
+		if left >= edge - TAB_START * scale and right <= edge + TAB_MOST * scale then most = math.max(most, right - edge) end
+	end)
 	return math.floor(most + 0.5)
+end
+
+-- Where a square of that size fits on a window's side, clear of its tabs and of the
+-- panels beside it: the first room down its right edge, under its title; else down
+-- its left one (the right one full, or at the screen's); else past what is on the
+-- right. Returns the side, x and y from that top corner, all on the screen.
+local SLOT_TOP, SLOT_GAP, STICKS_OUT = 36, 4, 4
+function TransferUI.EdgeSlot(window, size)
+	local scale = tonumber(window:GetEffectiveScale()) or 1
+	local l, r, t, b = tonumber(window:GetLeft()), tonumber(window:GetRight()), tonumber(window:GetTop()), tonumber(window:GetBottom())
+	if not (l and r and t and b) then return "RIGHT", 0, -SLOT_TOP * scale end
+	l, r, t, b = l * scale, r * scale, t * scale, b * scale
+	local out, start, past = STICKS_OUT * scale, TAB_START * scale, 0
+	local taken = { LEFT = {}, RIGHT = {} }
+	EachInside(window, function(left, right, top, bottom)
+		if not (top and bottom) then return end
+		-- (its border, as wide as itself, is no control)
+		if right > r + out and left < r + size and left > l + start then
+			table.insert(taken.RIGHT, { top, bottom })
+			past = math.max(past, right - r)
+		end
+		if left < l - out and right > l - size and right < r - start then table.insert(taken.LEFT, { top, bottom }) end
+	end)
+	local function Room(side)
+		local y = t - SLOT_TOP * scale
+		table.sort(taken[side], function(a, c) return a[1] > c[1] end)
+		for _, s in ipairs(taken[side]) do
+			if s[1] > y - size and s[2] < y then y = s[2] - SLOT_GAP * scale end
+		end
+		return y - size >= b and y - t or nil
+	end
+	local screen = tonumber(UIParent:GetRight())
+	screen = screen and screen * (tonumber(UIParent:GetEffectiveScale()) or 1) or math.huge
+	local y = r + size <= screen and Room("RIGHT")
+	if y then return "RIGHT", 0, y end
+	y = l - size >= 0 and Room("LEFT")
+	if y then return "LEFT", 0, y end
+	return "RIGHT", past, -SLOT_TOP * scale
 end
 
 -- The recipient and the subject of the mail being filled, in the window that
@@ -394,6 +439,33 @@ local function PrepareState(choice)
 	end }
 end
 
+-- What there is to do, for the icon's tooltip: in the buttons' own words.
+function TransferUI.Todo(kind, choice)
+	local out, take, extra = {}, 0, 0
+	for _, d in ipairs((TransferUI.Lines(kind, choice))) do
+		local action = LineAction(kind, d)
+		if action == "take" then take = take + (d.total or d.take)
+		elseif action == "extra" then extra = extra + d.extra end
+	end
+	local function Count(label, items)
+		local n = 0
+		for _, item in ipairs(items) do n = n + item.n end
+		if n > 0 then out[#out + 1] = L["%s: %d"]:format(label, n) end
+	end
+	local parts = {}
+	if take > 0 then parts[#parts + 1] = L["%d to take"]:format(take) end
+	if extra > 0 then parts[#parts + 1] = L["%d extra"]:format(extra) end
+	if #parts > 0 then out[1] = table.concat(parts, ", ") end
+	if choice.forKey then
+		if kind == "mail" then Count(L["Send to %s"]:format(CharName(choice.forKey)), (ns.MailPrep.Plan(choice))) end
+	elseif #parts == 0 and not (ns.Presets.Preparing() or ns.Presets.Active()) then
+		if kind == "bank" then Count(L["Store all"], ns.Transfer.Leaving(choice, true))
+		else Count(L["Send all"], (ns.MailPrep.Plan(choice, true))) end
+	end
+	if #out == 0 then out[1] = L["Nothing to do here"] end
+	return out
+end
+
 local function SetState(b, state)
 	b.state = state
 	b:SetShown(state ~= nil)
@@ -530,6 +602,34 @@ function TransferUI.KeepPlace()
 	TransferUI.Update()
 end
 
+-- Minimized: an icon in its place, kept for the bank and for the mail.
+local function Minimized(kind) return (ns.settings.transferMin or {})[kind] == true end
+function TransferUI.SetMinimized(kind, on)
+	local min = ns.settings.transferMin or {}
+	min[kind] = on or nil
+	ns.settings.transferMin = next(min) and min or nil
+	TransferUI.Update()
+end
+
+-- The mails being sent, their summary: not without the window.
+local function StopMails()
+	ns.MailPrep.Stop()
+	ns.SendUI.Close()
+end
+
+-- fn every so many seconds, only while the frame shows: its script goes with it.
+local function WhileShown(f, every, fn)
+	local since = 0
+	local function Tick(self, elapsed)
+		since = since + (elapsed or 0)
+		if since < every or ns.InCombat() then return end
+		since = 0
+		fn(self)
+	end
+	f:HookScript("OnShow", function(self) self:SetScript("OnUpdate", Tick) end)
+	f:HookScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
+end
+
 local function Create()
 	local f = W.SideWindow("PreparedTransfer", MIN_WIDTH, PAD, CogMenu, function() TransferUI.KeepPlace() end)
 	TransferUI.frame = f
@@ -538,10 +638,31 @@ local function Create()
 	-- closed by the player: not opened again before the next visit
 	f.close:SetScript("OnClick", function()
 		if visit then visit.open, visit.closed = false, true end
-		ns.MailPrep.Stop()
-		ns.SendUI.Close()
+		StopMails()
 		f:Hide()
 	end)
+	f.min = CreateFrame("Button", nil, f)
+	f.min:SetSize(14, 14)
+	f.min:SetPoint("RIGHT", f.gear, "LEFT", -4, 0)
+	f.min.dash = f.min:CreateTexture(nil, "ARTWORK")
+	f.min.dash:SetColorTexture(1, 0.82, 0, 1)
+	f.min.dash:SetSize(10, 2)
+	f.min.dash:SetPoint("BOTTOM", 0, 3)
+	f.min:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	f.min:SetScript("OnClick", function()
+		local kind = Kind()
+		if not kind or ns.InCombat() then return end
+		GameTooltip:Hide()
+		StopMails()
+		TransferUI.SetMinimized(kind, true)
+	end)
+	f.min:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(L["Minimize"])
+		GameTooltip:Show()
+	end)
+	f.min:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	f.name:SetPoint("RIGHT", f, "RIGHT", -64, 0) -- before the three buttons
 	f.preset = W.DropButton(f, 120, PresetMenu)
 	f.preset:SetPoint("TOPLEFT", PAD, -PAD - 20)
 	f.preset:SetPoint("RIGHT", f, "RIGHT", -PAD, 0)
@@ -598,31 +719,115 @@ local function Create()
 	end)
 	f.bar = W.LineBar(f, function(offset) TransferUI.Scroll(offset) end)
 	f.bar:Hide()
-	local since = 0
-	f:SetScript("OnUpdate", function(self, elapsed)
-		since = since + (elapsed or 0)
-		if since < 0.2 or ns.InCombat() then return end
-		since = 0
-		W.SyncOver(self, self.host)
-	end)
+	WhileShown(f, 0.2, function(self) W.SyncOver(self, self.host) end)
 	f:Hide()
 	return f
 end
 
--- Beside the window of the bank or the mailbox, in it (W.SyncOver); where the
--- player dragged it; an unknown window: the middle of the screen.
-local function Place(f, kind)
-	local host = TransferUI.Window(kind) or nil
+-- In the window of the bank or the mailbox (nil: an unknown one), at its own size.
+local function PutIn(f, host)
 	f.host = host
 	if f:GetParent() ~= (host or UIParent) then f:SetParent(host or UIParent) end
 	if f.SetIgnoreParentAlpha then f:SetIgnoreParentAlpha(host ~= nil) end
 	f:SetScale(W.ScaleIn(host, ns.settings.transferScale or 1))
 	f:SetFrameStrata(host and host:GetFrameStrata() or "HIGH")
 	f:ClearAllPoints()
+end
+-- Without one: where the player dragged the window, else the middle of the screen.
+local function PutAlone(f, pos)
+	if pos then f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos[1], pos[2])
+	else f:SetPoint("CENTER", UIParent, "CENTER", 0, 60) end
+end
+
+-------------------------------------------------------------------------------
+-- Minimized: the addon's icon, as a tab on the side of the bank's or the
+-- mailbox's window. Hidden and shown with it, as its child.
+-------------------------------------------------------------------------------
+local TAB_SIZE, EDGE_EVERY = 28, 3 -- seconds: a panel of that window opened since
+
+local function TabTooltip(tab)
+	local kind, choice = Kind(), visit and visit.choice
+	if not (kind and choice) then return end
+	GameTooltip:SetOwner(tab, "ANCHOR_RIGHT")
+	GameTooltip:SetText(L["%s: %s"]:format(ns.DISPLAY_NAME, kind == "bank" and L["Bank"] or L["Mail"]))
+	for _, text in ipairs(TransferUI.Todo(kind, choice)) do Line(text, WHITE) end
+	Line(L["Click: expand"], GREEN)
+	GameTooltip:Show()
+end
+
+-- On the side of its window, where there is room.
+local function PlaceTab(tab)
+	local host = tab.host
+	tab.back:SetShown(host ~= nil and not tab.skinned)
+	if not host then return end
+	local scale = tonumber(tab:GetEffectiveScale()) or 1
+	local ok, side, x, y = pcall(TransferUI.EdgeSlot, host, TAB_SIZE * scale)
+	if not ok then side, x, y = "RIGHT", 0, -SLOT_TOP * scale end
+	local left = side == "LEFT"
+	tab:ClearAllPoints()
+	tab:SetPoint(left and "TOPRIGHT" or "TOPLEFT", host, left and "TOPLEFT" or "TOPRIGHT", x / scale, y / scale)
+	-- the game's side tab (the spell book's), turned over on the left
+	tab.back:ClearAllPoints()
+	tab.back:SetPoint(left and "TOPRIGHT" or "TOPLEFT", left and 3 or -3, 10)
+	tab.back:SetTexCoord(left and 1 or 0, left and 0 or 1, 0, 1)
+end
+
+local function CreateTab()
+	local tab = CreateFrame("Button", "PreparedTransferTab", UIParent)
+	TransferUI.tab = tab
+	tab.overWindow = true -- W.SyncOver
+	tab:SetSize(TAB_SIZE, TAB_SIZE)
+	tab:SetClampedToScreen(true)
+	tab.back = tab:CreateTexture(nil, "BACKGROUND")
+	tab.back:SetTexture("Interface\\SpellBook\\SpellBook-SkillLineTab")
+	tab.back:SetSize(TAB_SIZE * 2, TAB_SIZE * 2)
+	tab.icon = tab:CreateTexture(nil, "ARTWORK")
+	tab.icon:SetAllPoints(tab)
+	tab.icon:SetTexture(ns.ICON)
+	tab:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	ns.Skin.Track("icon", tab)
+	tab:SetScript("OnClick", function()
+		local kind = Kind()
+		if not kind or ns.InCombat() then return end
+		TransferUI.SetMinimized(kind, false)
+	end)
+	tab:SetScript("OnEnter", function(self) self.hover = true; TabTooltip(self) end)
+	tab:SetScript("OnLeave", function(self) self.hover = nil; GameTooltip:Hide() end)
+	tab:SetScript("OnHide", function(self) if self.hover then self.hover = nil; GameTooltip:Hide() end end)
+	local placed = 0
+	WhileShown(tab, 0.2, function(self)
+		W.SyncOver(self, self.host)
+		if GetTime() - placed < EDGE_EVERY then return end
+		placed = GetTime()
+		PlaceTab(self)
+	end)
+	tab:Hide()
+	return tab
+end
+
+local function ShowTab(kind)
+	local tab = TransferUI.tab or CreateTab()
+	local host = TransferUI.Window(kind) or nil
+	PutIn(tab, host)
+	if not host then PutAlone(tab, (ns.settings.transferPos or {})[kind]) end
+	PlaceTab(tab)
+	W.SyncOver(tab, host)
+	tab:Show()
+	if tab.hover then TabTooltip(tab) end -- what is left, as it moves
+end
+
+local function HideAll()
+	if TransferUI.frame then TransferUI.frame:Hide() end
+	if TransferUI.tab then TransferUI.tab:Hide() end
+end
+
+-- Beside the window of the bank or the mailbox, in it (W.SyncOver); where the
+-- player dragged it; an unknown window: the middle of the screen.
+local function Place(f, kind)
+	local host = TransferUI.Window(kind) or nil
+	PutIn(f, host)
 	local pos = (ns.settings.transferPos or {})[kind]
-	if pos then
-		f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos[1], pos[2])
-	elseif host then
+	if host and not pos then
 		-- past the tabs of the game's bank
 		local tabs = 0
 		if host == rawget(_G, "BankFrame") then
@@ -635,7 +840,7 @@ local function Place(f, kind)
 		end
 		f:SetPoint("TOPLEFT", host, "TOPRIGHT", 4 + tabs, 0)
 	else
-		f:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
+		PutAlone(f, pos)
 	end
 	W.SyncOver(f, host)
 end
@@ -805,13 +1010,9 @@ function TransferUI.Update()
 	if not kind then
 		if visit then ns.MailPrep.Forget() end
 		visit = nil
-		if f then f:Hide() end
-		return
+		return HideAll()
 	end
-	if ns.InCombat() then
-		if f then f:Hide() end
-		return
-	end
+	if ns.InCombat() then return HideAll() end
 	if not visit or visit.kind ~= kind then visit = { kind = kind, since = GetTime() } end
 	local p = visit.choice and visit.choice.p
 	local known = p and ns.Presets.Get(p.id) == p
@@ -825,10 +1026,12 @@ function TransferUI.Update()
 		if work and not visit.closed then visit.open = true end
 		visit.prep = PrepKey()
 	end
-	if not (visit.open and visit.choice) then
+	if not (visit.open and visit.choice) then return HideAll() end
+	if Minimized(kind) then
 		if f then f:Hide() end
-		return
+		return ShowTab(kind)
 	end
+	if TransferUI.tab then TransferUI.tab:Hide() end
 	f = f or Create()
 	if f.dragging and f:IsShown() then return end -- drawn once dropped
 	f.dragging = nil
@@ -854,7 +1057,7 @@ function TransferUI.Open()
 	if #ns.Presets.Mine() == 0 and not ns.Presets.Preparing() then return ns.Print(L["no active preset"]) end
 	TransferUI.Update()
 	visit.open, visit.closed = true, false
-	TransferUI.Update()
+	TransferUI.SetMinimized(visit.kind, false) -- asked for: the window itself
 end
 
 function TransferUI.OnLogin()
@@ -870,7 +1073,7 @@ function TransferUI.OnLogin()
 	end)
 	-- the bank's tabs, shown a little after its window
 	ns.On("BANKFRAME_OPENED", function() C_Timer.After(0.5, TransferUI.RequestUpdate) end)
-	ns.On("PLAYER_REGEN_DISABLED", function() if TransferUI.frame then TransferUI.frame:Hide() end end)
+	ns.On("PLAYER_REGEN_DISABLED", HideAll)
 	ns.On("PLAYER_REGEN_ENABLED", TransferUI.RequestUpdate)
 end
 ns.RegisterModule(TransferUI)

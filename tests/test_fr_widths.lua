@@ -80,6 +80,7 @@ function RUN()
 		U.Update()
 		check(w.prepare:IsShown() and w.prepare:GetWidth() <= w:GetWidth() - 20, "Prepare inside it")
 		check(w:IsShown(), event)
+		check(28 + Width(w.name) <= w:GetWidth() + w.name.points.RIGHT[4], w.name.text .. " before the three buttons")
 		local room = w:GetWidth() - 20
 		local row = w.rows[1]
 		check(row:IsShown() and 18 + Width(row.name) + 8 + Width(row.count) + 8 + Width(row.move) <= room, "a line: " .. row.name.text)

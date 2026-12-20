@@ -83,6 +83,7 @@ reference addons' locales and the game's GlobalStrings).
 | one mail filled, sent by the player | Attach only | Joindre seulement |
 | a name mails go to without a warning | favorite | favori |
 | the default recipient of these mails, by character | bank alt (Bank alt: None) | reroll banque (Reroll banque : aucun) |
+| the Bank or Mail window as an icon | minimize, expand | réduire, déplier |
 | light mode | light mode, pill "Light" | mode light, pill "Light" |
 | skipped by the button | Manual | Manuel |
 | preset activation | Auto / Never / Always | Auto / Jamais / Toujours |

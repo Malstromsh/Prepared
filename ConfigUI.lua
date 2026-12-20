@@ -3044,7 +3044,7 @@ local RESETS = {
 	},
 	-- its size and place only: nothing else to reset
 	craft = { look = {}, settings = { "craftScale" }, options = {}, pos = "craftPos" },
-	transfer = { look = {}, settings = { "transferScale", "transferLines" }, options = {}, pos = "transferPos" },
+	transfer = { look = {}, settings = { "transferScale", "transferLines", "transferMin" }, options = {}, pos = "transferPos" },
 }
 local RESET_ORDER = { "tracker", "rebuff", "craft", "transfer" }
 local function DefaultOf(v)

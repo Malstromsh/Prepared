@@ -109,6 +109,10 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   something to take here or a surplus (without either, when a preset has anything in the bags or to take here); closed by
   its cross, it stays so until the next visit. `/prep bank` (or mail) and the minimap button's menu open it too. Hidden in
   combat, closed with the bank or the mailbox.
+  Its dash minimizes it (and stops the mails being sent, as its cross does): the addon's icon then stands in its place, as
+  a tab on the side of the bank's or the mailbox's window, clear of its own tabs and of the panels beside it; with an
+  unknown window, where the Prepared one was. Its tooltip tells what there is to do, a click expands it. Kept, for the
+  bank and for the mail apart; the commands and the menu above expand it.
   The stacks are regrouped in the bags after each take, and before storing or filling a mail (the game leaves 15 and 10
   apart): an attachment needs a free slot to land in, counted with it. A mail sent to, or returned to, another character
   of the account counts in its mailbox at once.
