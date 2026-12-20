@@ -185,7 +185,9 @@ end
 local ORANGE = { 1, 0.6, 0.2 }
 
 local function Items(items)
-	for _, item in ipairs(items) do GameTooltip:AddLine(item.n .. " " .. W.IconName(item.id), 0.8, 0.8, 0.8) end
+	W.TipList(GameTooltip, W.SumItems(items), function(item)
+		GameTooltip:AddLine(item.n .. " " .. W.IconName(item.id), 0.8, 0.8, 0.8)
+	end)
 end
 local function Line(text, color) GameTooltip:AddLine(text, color[1], color[2], color[3], true) end
 
@@ -354,7 +356,6 @@ local function LineTooltip(row)
 	if not (d and kind and choice) then return end
 	local T, lines = ns.Transfer, {}
 	local function Add(text, color) lines[#lines + 1] = { text, color[1], color[2], color[3] } end
-	Add(L["In bags: %d (keep %d)"]:format(d.bags, d.want), GREY)
 	Add((kind == "bank" and L["In the bank: %d"] or L["In the mail: %d"]):format(d.here), GREY)
 	if d.cache then Add(L["%s must be in the bags to use the Jujus."]:format(ns.Catalog.Name(d.id)), WHITE) end
 	local action = LineAction(kind, d)
@@ -377,31 +378,26 @@ local function LineTooltip(row)
 end
 
 -- The buttons with something to do. Each: { text, click(), tip() }; nil without.
--- One that cannot be done now (no room) says so in its tooltip, and its click.
+-- tip: what the lines do not say, none when they say it all. One that cannot be
+-- done now (no room) says so there, and at its click.
 local function ToWhom()
 	local alt = ns.Stock.BankAltName()
-	if alt then return Line(L["To %s, your bank alt. You check, then click Send."]:format(alt), WHITE) end
-	Line(L["You write who it goes to, then click Send."], WHITE)
-	Line(L["Always the same character: the cog, Bank alt."], GREY)
+	Line(alt and L["To %s, your bank alt. You check, then click Send."]:format(alt) or L["You write who it goes to, then click Send."], WHITE)
 end
 
 local function TakeState(kind, choice)
-	local T = ns.Transfer
-	local text, list, missing, extras, extra = L["Take what's missing"], nil, nil, {}, 0
+	local T, _ = ns.Transfer, nil
+	local text, list, missing, extra = L["Take what's missing"], nil, nil, 0
 	if kind == "bank" then
-		local _
 		_, missing, list = T.PlanBank(choice)
 	else
-		list, missing, extras, extra = T.PlanMail(choice)
+		list, missing, _, extra = T.PlanMail(choice)
 	end
 	if #list == 0 then return nil end
 	-- the surplus in its text; a short one when the lines are narrower
 	return { text = extra > 0 and L["Take what's missing (%d extra)"]:format(extra) or text,
-		short = extra > 0 and L["Take (%d extra)"]:format(extra) or nil, click = function() TakeHere(Kind(), choice) end, tip = function()
-		Items(list)
-		for _, item in ipairs(extras) do Line(L["+%d extra"]:format(item.n) .. ": " .. ns.Catalog.Name(item.id), ORANGE) end
-		if missing > 0 then Line(L["Not enough bag room: %d more free slot(s) needed."]:format(missing), RED) end
-	end }
+		short = extra > 0 and L["Take (%d extra)"]:format(extra) or nil, click = function() TakeHere(Kind(), choice) end,
+		tip = missing > 0 and function() Line(L["Not enough bag room: %d more free slot(s) needed."]:format(missing), RED) end or nil }
 end
 
 local function PutState(kind, choice, all)
@@ -410,20 +406,15 @@ local function PutState(kind, choice, all)
 	if kind == "bank" then
 		local moves, missing, items = T.PlanStore(choice, all)
 		if #items == 0 then return nil end
-		return { text = all and L["Store all"] or L["Store extra"], click = click, tip = function()
-			Items(items)
+		return { text = all and L["Store all"] or L["Store extra"], click = click, tip = (all or missing > 0) and function()
+			if all then Items(items) end -- those under the count to keep have no line
 			if #moves == 0 then Line(L["The bank is full: %d more free slot(s) needed."]:format(missing), RED)
 			elseif missing > 0 then Line(L["Not everything fits in the bank: %d more free slot(s) needed."]:format(missing), ORANGE) end
-		end }
+		end or nil }
 	end
 	local plan = ns.MailPrep.Plan(choice, all)
 	if #plan == 0 then return nil end
-	return { text = all and L["Send all"] or L["Send extra"], click = click, tip = function()
-		Items(plan)
-		ToWhom()
-		local mails = ns.MailPrep.Mails(plan)
-		if mails > 1 then Line(L["%d mails, sent one after the other."]:format(mails), GREY) end
-	end }
+	return { text = all and L["Send all"] or L["Send extra"], click = click, tip = ToWhom }
 end
 
 -- For another character at the mailbox: what it needs, in a mail to it.
@@ -432,7 +423,6 @@ local function ForState(choice)
 	if #plan == 0 then return nil end
 	return { text = L["Send to %s"]:format(CharName(choice.forKey)), click = function() PutHere(Kind(), choice, false) end, tip = function()
 		Line(L["What your bags hold of what it needs. You check, then click Send."], WHITE)
-		Items(plan)
 		if inMail > 0 then Line(L["%d in your mailbox: take them first."]:format(inMail), ORANGE) end
 	end }
 end
@@ -487,11 +477,11 @@ local function CreateAction(f)
 	if b.SetNormalFontObject then b:SetNormalFontObject("GameFontNormalSmall") end
 	if b.SetHighlightFontObject then b:SetHighlightFontObject("GameFontHighlightSmall") end
 	function b.Tip()
-		if not b.state then return end
-		W.TooltipAbove(b)
+		if not (b.state and b.state.tip) then return GameTooltip:Hide() end
+		W.TipOpen(b)
 		GameTooltip:SetText(b.state.text)
 		b.state.tip()
-		GameTooltip:Show()
+		W.TipShow()
 	end
 	b:SetScript("OnClick", function() if b.state then b.state.click() end end)
 	b:SetScript("OnEnter", function() b.hover = true; b.Tip() end)
@@ -663,9 +653,9 @@ local function Create()
 		TransferUI.SetMinimized(kind, true)
 	end)
 	f.min:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		W.TipOpen(self)
 		GameTooltip:SetText(L["Minimize"])
-		GameTooltip:Show()
+		W.TipShow()
 	end)
 	f.min:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.name:SetPoint("RIGHT", f, "RIGHT", -64, 0) -- before the three buttons
@@ -689,10 +679,11 @@ local function Create()
 		if left.complete > 0 then parts[#parts + 1] = L["%d complete"]:format(left.complete) end
 		if left.away > 0 then parts[#parts + 1] = L["%d not here"]:format(left.away) end
 		if left.cod > 0 then parts[#parts + 1] = L["%d cash on delivery"]:format(left.cod) end
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		if #parts == 0 then return end
+		W.TipOpen(self)
 		GameTooltip:SetText(f.name:GetText())
-		if #parts > 0 then GameTooltip:AddLine(L["Not listed: %s"]:format(table.concat(parts, ", ")), 1, 1, 1, true) end
-		GameTooltip:Show()
+		GameTooltip:AddLine(L["Not listed: %s"]:format(table.concat(parts, ", ")), 1, 1, 1, true)
+		W.TipShow()
 	end)
 	hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.empty = W.Text(f, "GameFontDisableSmall", L["Nothing to do here"])
@@ -710,12 +701,12 @@ local function Create()
 	if f.elsewhere.text.SetWordWrap then f.elsewhere.text:SetWordWrap(true) end
 	f.elsewhere:SetScript("OnEnter", function(self)
 		if not self.items then return end
-		W.TooltipAbove(self)
+		W.TipOpen(self)
 		GameTooltip:SetText(L["Elsewhere"])
-		for _, item in ipairs(self.items) do
+		W.TipList(GameTooltip, self.items, function(item)
 			GameTooltip:AddDoubleLine(W.IconName(item.id), PlacesText(item.places), 1, 1, 1, 1, 1, 1)
-		end
-		GameTooltip:Show()
+		end)
+		W.TipShow()
 	end)
 	f.elsewhere:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	if f.EnableMouseWheel then f:EnableMouseWheel(true) end
@@ -754,11 +745,11 @@ local TAB_SIZE, EDGE_EVERY = 28, 3 -- seconds: a panel of that window opened sin
 local function TabTooltip(tab)
 	local kind, choice = Kind(), visit and visit.choice
 	if not (kind and choice) then return end
-	GameTooltip:SetOwner(tab, "ANCHOR_RIGHT")
+	W.TipOpen(tab)
 	GameTooltip:SetText(L["%s: %s"]:format(ns.DISPLAY_NAME, kind == "bank" and L["Bank"] or L["Mail"]))
 	for _, text in ipairs(TransferUI.Todo(kind, choice)) do Line(text, WHITE) end
 	Line(L["Click: expand"], GREEN)
-	GameTooltip:Show()
+	W.TipShow()
 end
 
 -- On the side of its window, where there is room.

@@ -110,7 +110,7 @@ function RUN()
 	check(f.preset.text == "Week 1" and Line(TITANS).count.text == "1/2" and Line(TITANS).move.text:find("66dd66+1", 1, true), "the preset prepared, what to take in green")
 	check(Tip(Line(TITANS)):find("In the bank: 5", 1, true), "what the bank has, in the tooltip")
 	check(t.point[2] ~= BankFrame and not (t.docked or ns.TrackerUI.docked), "the tracker at its place")
-	check(Tip(f.take):find("1 .*Titans") and f.take.text == "Take what's missing", "what it takes")
+	check(Tip(f.take) == "" and not GameTooltip:IsShown() and f.take.text == "Take what's missing", "its line says what it takes: no tooltip")
 	f.take:Click(); WOW.Advance(5)
 	eq(WOW.Have(TITANS), 2, "taken")
 	check(Shown() and not f.take:IsShown() and not Line(TITANS) and Title():find("1 complete", 1, true), "still open, nothing more to take")
@@ -180,10 +180,10 @@ function RUN()
 	MailFrame.GetEffectiveScale, UIParent.GetEffectiveScale = nil, nil; U.Update()
 	eq(f.take.text, "Take (4 extra)", "a surplus: in the text, short beside these lines")
 	check(Line(TITANS).move.text:find("+5", 1, true) and Tip(Line(TITANS)):find("Attachments taken: 5", 1, true) and Tip(Line(TITANS)):find("In the mail: 5", 1, true), "the line: what comes, its detail")
-	check(Tip(f.take):find("5 .*Titans") and Tip(f.take):find("+4 extra", 1, true), "its attachments")
+	check(Tip(f.take) == "" and f.take.text:find("4 extra", 1, true), "the surplus in its text, no tooltip")
 	f.take:Click(); WOW.Advance(5); eq(WOW.Have(TITANS), 6, "taken")
 	check(f.extra.text == "Send extra" and not f.all:IsShown() and not f.prepare:IsShown(), "preparing: the surplus only, the bags are not emptied; no Prepare")
-	check(Tip(f.extra):find("4 .*Titans") and Tip(f.extra):find("You write who", 1, true) and Tip(f.extra):find("click Send", 1, true), "what and to whom")
+	check(not Tip(f.extra):find("Titans", 1, true) and Tip(f.extra):find("You write who", 1, true) and Tip(f.extra):find("click Send", 1, true), "to whom; what, in the summary")
 	f.extra:Click(); PreparedSend.attach:Click(); WOW.Advance(5)
 	local n4 = 0; for _, x in pairs(WOW.sendMail) do n4 = n4 + x[2] end
 	check(#WOW.sent == 0 and n4 == 4, "attached, not sent")
@@ -215,6 +215,15 @@ function RUN()
 	f.elsewhere.scripts.OnEnter(f.elsewhere)
 	GameTooltip.AddDoubleLine = add
 	eq(table.concat(double, " / "), "Flask of the Titans: Brioche 1, to buy 1 / Elixir of the Mongoose: bank 4, Brioche 6, to buy 3", "each one")
+	-- many: ten lines
+	local items, rest = f.elsewhere.items, nil
+	f.elsewhere.items, double = {}, {}
+	for i = 1, 21 do f.elsewhere.items[i] = items[1] end
+	GameTooltip.AddDoubleLine = function(_, l) double[#double + 1] = l end
+	rest = Tip(f.elsewhere)
+	GameTooltip.AddDoubleLine = add
+	check(#double == 9 and rest == "Elsewhere / and 12 more", "nine, then how many more: " .. #double .. ", " .. rest)
+	f.elsewhere.items = items
 	-- Prepare: the preset chosen, the tracker then lists it
 	f.prepare.scripts.OnEnter(f.prepare); f.prepare:Click(); WOW.Advance(0.1)
 	check(P.Preparing() == b and Shown() and f.preset.text == "Week 1", "Prepare: the preset chosen")

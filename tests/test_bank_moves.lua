@@ -58,7 +58,7 @@ function RUN()
 	-- all of the list, under the count to keep too; nothing else
 	Set({ { MONGOOSE, 4 }, { 99, 1 }, { TITANS, 3 } }, { { MONGOOSE, 2 } })
 	check(Tip(all):find("4 .*Mongoose") and Tip(all):find("3 .*Titans"), "Store all: what it stores")
-	check(Tip(extra):find("1 .*Titans") and not Tip(extra):find("Mongoose"), "Store extra: past the counts")
+	check(Tip(extra) == "" and not GameTooltip:IsShown(), "Store extra: its line says it, no tooltip")
 	all:Click(); WOW.Advance(8)
 	eq(Have(), "0/0", "all stored")
 	eq(S[-1][1][2], 5, "the stack there completed first")
@@ -118,7 +118,7 @@ function RUN()
 	local many = {}; for i = 1, 14 do many[i] = { MONGOOSE, 5 } end
 	local function Many() local out = {}; for i = 1, 14 do out[i] = { MONGOOSE, 5 } end return out end
 	Set(Many()); SendMailNameEditBox:SetText("")
-	check(Tip(all):find("2 mails", 1, true), "told")
+	check(not Tip(all):find("Titans", 1, true), "what goes: in the summary its click opens")
 	Attach(all); WOW.Advance(10)
 	eq(#WOW.sendMail .. SendMailNameEditBox:GetText(), "12", "a full mail, nobody yet")
 	WOW.Advance(20); eq(#WOW.sent, 0, "waits for the player")
@@ -144,7 +144,6 @@ function RUN()
 	-- regrouped first: 14 stacks of 4 are 12 of 5 at most, one mail
 	local fours = {}; for i = 1, 14 do fours[i] = { MONGOOSE, 4 } end
 	Set(fours)
-	check(not Tip(all):find("mails", 1, true), "counted regrouped")
 	Attach(all); WOW.Advance(30); eq(#WOW.sendMail .. " " .. Sent(), "12 56/0", "all in one mail")
 	WOW.Send("Mule"); WOW.Advance(3)
 

@@ -60,7 +60,7 @@ function RUN()
 	B.scripts.OnEnter(B); B.scripts.OnLeave(B)
 	GameTooltip.AddLine, GameTooltip.SetText = add, title
 	tip = table.concat(tip, " / ")
-	check(tip:find("^Take what\'s missing %(15 extra%)") and tip:find("20 .*Mongoose") and tip:find("+15 extra: Elixir", 1, true), "its tooltip: the attachments: " .. tip)
+	check(tip == "" and not GameTooltip:IsShown(), "the lines say it all, there is room: no tooltip: " .. tip)
 	check(Lines(MONGOOSE):find("Click: take 20 from mail", 1, true) and Lines(MONGOOSE):find("+15 extra: the attachments", 1, true), "the click told")
 	Mine(MONGOOSE):Click()
 	WOW.Advance(2)
