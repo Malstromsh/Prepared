@@ -44,6 +44,18 @@ with `check`, `eq`, `login()`, `WOW.*` from `tests/wow_mock.lua`).
   its own Prepared window beside it, as Craft or buy at the auction house and
   Bank / Mail at the bank and the mailbox: no bank or mail action in the tracker
   nor in the editor's footer, which takes nothing more.
+- Tooltips. Place: outside the window of their element, level with it, on the side
+  with room (right by default, in the editor the side nearest to the element),
+  never over that window nor over another Prepared one beside it: `W.TipOpen(owner)`,
+  the lines, `W.TipShow()`, never `GameTooltip:SetOwner`. (A menu's are placed by the
+  game, the minimap button's by LibDBIcon.)
+  Use: none that repeats what is shown or what a click makes obvious. Kept: why a
+  button is greyed, what cannot be undone (a mail, a deposit, a purchase), what is
+  hidden elsewhere, what a setting does, a gesture nothing shows (wheel, drag), and
+  one line to name an icon without text.
+  Length: about 10 lines added by Prepared at most (the game's own lines of an item
+  are not counted), one per consumable with its counts added up (`W.SumItems`), then
+  "and N more" (`W.TipList`).
 - When the user asks a question, answer it; do not implement until asked.
 - Never push, tag or publish without an explicit go. `.github/workflows` is
   edited by the user only.
