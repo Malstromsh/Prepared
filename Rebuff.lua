@@ -468,13 +468,15 @@ function Rebuff.UpcomingPrices(p)
 	return rows, total, unknown
 end
 
+local UPCOMING_LINES = 7 -- with what is next, why and the total: ten or so
+
 -- Each with its buying price, then how many and the total ("+": some without
 -- a known price).
 local function UpcomingLines(p)
 	local rows, total, unknown = Rebuff.UpcomingPrices(p)
 	if #rows == 0 then return end
 	GameTooltip:AddLine(" ")
-	for _, row in ipairs(rows) do GameTooltip:AddDoubleLine(row[1], row[2], 1, 1, 1, 1, 1, 1) end
+	W.TipList(GameTooltip, rows, function(row) GameTooltip:AddDoubleLine(row[1], row[2], 1, 1, 1, 1, 1, 1) end, UPCOMING_LINES)
 	local text = #rows == 1 and L["1 consumable"] or L["%d consumables"]:format(#rows)
 	if total > 0 then text = L["%s, about %s"]:format(text, ns.Auction.ShortMoney(total) .. (unknown and "+" or "")) end
 	GameTooltip:AddLine(text, 1, 0.82, 0)
@@ -854,7 +856,7 @@ function Rebuff.Create()
 	h.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
 	h.gear:SetScript("OnClick", function(self) W.OpenMenu(self, Rebuff.Menu) end)
 	h.gear:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(L["Settings"]); GameTooltip:Show()
+		W.TipOpen(self); GameTooltip:SetText(L["Settings"]); W.TipShow()
 	end)
 	h.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	h:EnableMouse(true)
@@ -869,17 +871,14 @@ function Rebuff.Create()
 		ns.settings.rebuffPos = { point, rel, x, y }
 	end)
 	h:SetScript("OnEnter", function(self)
-		-- beside the button, like the other tooltips: what it is, how to move it
-		GameTooltip:SetOwner(f, "ANCHOR_RIGHT")
+		-- what it is, how to move it
+		W.TipOpen(self)
 		GameTooltip:SetText(L["Rebuff button"])
 		GameTooltip:AddLine(L["Click it, or press its key, to use the next consumable due."], 1, 1, 1, true)
-		if ns.settings.rebuffPlacement == "tracker" then
-			GameTooltip:AddLine(L["Docked to the tracker (Settings tab)."], 0.7, 0.7, 0.7, true)
-		elseif not ns.settings.rebuffLocked then
+		if ns.settings.rebuffPlacement ~= "tracker" and not ns.settings.rebuffLocked then
 			GameTooltip:AddLine(L["Drag this bar to move it."], 0.7, 0.7, 0.7, true)
 		end
-		GameTooltip:AddLine(L["The cog: its settings."], 0.7, 0.7, 0.7, true)
-		GameTooltip:Show()
+		W.TipShow()
 	end)
 	h:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	ns.Skin.Track("frame", h)
@@ -925,7 +924,7 @@ function Rebuff.Create()
 	f.previewBorder:SetPoint("TOPLEFT", f.preview, "TOPLEFT", -1, 1)
 	f.previewBorder:SetPoint("BOTTOMRIGHT", f.preview, "BOTTOMRIGHT", 1, -1)
 	b:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		W.TipOpen(self)
 		local action, why, held, late = Rebuff.Next()
 		if action and action.kind == "confirm" then
 			GameTooltip:SetText(L["Confirm the weapon enchant"])
@@ -963,8 +962,8 @@ function Rebuff.Create()
 			if ns.Presets.LightMode(p) then GameTooltip:AddLine(W.Color(ns.Presets.LIGHT_COLOR, L["Light mode"])) end
 			UpcomingLines(p)
 		end
-		GameTooltip:AddLine(L["Click or key binding: use the next consumable."], 0.6, 0.6, 0.6, true)
-		GameTooltip:Show()
+		if GameTooltip:NumLines() == 0 then return GameTooltip:Hide() end -- nothing due: its label says it
+		W.TipShow()
 	end)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 

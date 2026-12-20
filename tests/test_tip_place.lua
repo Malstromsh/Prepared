@@ -78,6 +78,13 @@ function RUN()
 	None(t.prepBtn, "Stop preparing"); None(t.titleHit, "the tracker's title")
 	Beside(t, t.lightBtn, "its light mode")
 
+	-- the rebuff button
+	local R = ns.Rebuff.frame
+	Beside(R, ns.Rebuff.button, "the rebuff button"); Beside(R, R.header, "its bar"); Beside(R, R.header.gear, "its cog")
+	GameTooltip.NumLines = function() return 0 end
+	None(ns.Rebuff.button, "nothing to say")
+	GameTooltip.NumLines = nil
+
 	-- Craft or buy
 	ns.CraftUI.Open(MONGOOSE)
 	local craft = ns.CraftUI.frame

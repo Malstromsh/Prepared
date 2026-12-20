@@ -302,6 +302,16 @@ function RUN()
 	check(text:find("1 consumable, about", 1, true) and not text:find(ns.Catalog.Name(SUPREME), 1, true), "light: its own only")
 	ns.db.vendorPrices = {}
 	check(not Tooltip(button):find("about"), "no price: no total")
+	-- many: seven lines, the total of them all
+	local prices = R.UpcomingPrices
+	R.UpcomingPrices = function()
+		local rows = {}
+		for i = 1, 12 do rows[i] = { "Item " .. i, "" } end
+		return rows, 0, false
+	end
+	text = Tooltip(button)
+	R.UpcomingPrices = prices
+	check(text:find("Item 6", 1, true) and not text:find("Item 7", 1, true) and text:find("and 6 more", 1, true) and text:find("12 consumables", 1, true), "many: " .. text)
 
 	-- the key: the switch's tooltip, and bound from the Settings
 	check(Tooltip(f.lightBtn):find("No key: set one in Settings"), "no key: where to set one")
