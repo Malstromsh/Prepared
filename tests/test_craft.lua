@@ -189,11 +189,7 @@ function RUN()
 	f.count.scripts.OnTextChanged(f.count, true)
 	check(f.reagents[1].right.text:find("229 to buy"), "200: 229 Silversage to buy")
 	check(not f.searchReagents:IsEnabled(), "the searches wait for the auction house")
-	f.searchItem.scripts.OnEnter(f.searchItem)
-	f.searchReagents.scripts.OnEnter(f.searchReagents)
-	check(GameTooltip:IsShown(), "the searches' tooltips")
-	f.max.scripts.OnEnter(f.max)
-	check(GameTooltip.text:find("65"), "the button's tooltip says how many")
+	check(not (f.searchItem.scripts.OnEnter or f.searchReagents.scripts.OnEnter or f.max.scripts.OnEnter), "no tooltip for what a click shows")
 	f.max:Click()
 	eq(f.count:GetText(), "65", "Make all")
 	-- left open in a fight: frozen until it ends (a potion drunk changes the bags)
@@ -225,6 +221,19 @@ function RUN()
 	f.reagents[1].hit.scripts.OnEnter(f.reagents[1].hit)
 	check(GameTooltip:IsShown(), "the reagent's tooltip")
 	eq(f.reagents[1].hit.id, SILVERSAGE, "on the Silversage")
+	-- many characters: ten lines
+	local api, names, double, line = Syndicator.API.GetInventoryInfoByItemID, {}, GameTooltip.AddDoubleLine, GameTooltip.AddLine
+	Syndicator.API.GetInventoryInfoByItemID = function()
+		local chars = {}
+		for i = 1, 15 do chars[i] = { character = "Alt" .. i, bags = i, bank = 0, mail = 0 } end
+		return { characters = chars, warband = { 3 } }
+	end
+	GameTooltip.AddDoubleLine = function(_, l) names[#names + 1] = l end
+	GameTooltip.AddLine = function(_, l) names[#names + 1] = l end
+	f.reagents[1].hit.scripts.OnEnter(f.reagents[1].hit)
+	GameTooltip.AddDoubleLine, GameTooltip.AddLine = double, line
+	Syndicator.API.GetInventoryInfoByItemID = api
+	check(#names == 10 and names[1] == "Warband bank" and names[2] == "Alt15" and names[10] == "and 7 more", "the most first, then how many more: " .. table.concat(names, ", "))
 	check(not f.reagents[4].hit:IsShown(), "no hover on an empty line")
 	f:Hide()
 

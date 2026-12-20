@@ -39,7 +39,4 @@ function RUN()
 	Above(t.prepBtn, "the tracker's Prepare")
 	Above(t.listBtn, "its Auctionator list")
 
-	ns.CraftUI.Open(MONGOOSE)
-	Above(ns.CraftUI.frame.searchItem, "Craft or buy: Search")
-	Above(ns.CraftUI.frame.searchReagents, "Craft or buy: Search reagents")
 end

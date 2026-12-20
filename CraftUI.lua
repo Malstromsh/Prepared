@@ -93,16 +93,20 @@ function CraftUI.Where(id)
 	return out, warband
 end
 
--- The tooltip of a reagent's line: on which character it is, and where.
-local function AddWhere(id)
+-- The tooltip of a reagent's line: on which character it is, and where, the most
+-- first (most: lines at most). Returns false when only this one is known.
+local function AddWhere(id, most)
 	local chars, warband = CraftUI.Where(id)
 	if not chars then
 		local bags = ns.Stock.Count(id, false)
 		GameTooltip:AddDoubleLine(L["This character"], L["%d bags, %d bank"]:format(bags, ns.Stock.Count(id, true) - bags), 1, 1, 1, 1, 1, 1)
 		return false
 	end
-	if #chars == 0 and warband == 0 then GameTooltip:AddLine(L["None on your characters."], 0.6, 0.6, 0.6) end
-	for _, c in ipairs(chars) do
+	-- the warband bank above them: never among those left out
+	if warband > 0 then table.insert(chars, 1, { warband = warband }) end
+	if #chars == 0 then GameTooltip:AddLine(L["None on your characters."], 0.6, 0.6, 0.6) end
+	W.TipList(GameTooltip, chars, function(c)
+		if c.warband then return GameTooltip:AddDoubleLine(L["Warband bank"], tostring(c.warband), 1, 0.82, 0, 1, 1, 1) end
 		local parts = {}
 		if c.bags > 0 then parts[#parts + 1] = L["%d bags"]:format(c.bags) end
 		if c.bank > 0 then parts[#parts + 1] = L["%d bank"]:format(c.bank) end
@@ -111,31 +115,36 @@ local function AddWhere(id)
 		local r, g, b = 1, 1, 1
 		if color then r, g, b = color.r, color.g, color.b end
 		GameTooltip:AddDoubleLine(c.name, table.concat(parts, ", "), r, g, b, 1, 1, 1)
-	end
-	if warband > 0 then GameTooltip:AddDoubleLine(L["Warband bank"], tostring(warband), 1, 0.82, 0, 1, 1, 1) end
+	end, most)
 	return true
 end
 
 function CraftUI.WhereTooltip(owner, id)
-	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+	W.TipOpen(owner)
 	GameTooltip:SetText(ns.Catalog.Name(id))
-	local all = AddWhere(id)
-	-- made itself: where its raw ones are, and what making one costs
 	local made = CraftUI.Made(id)
+	local all = AddWhere(id, made and 3 or nil)
+	-- made itself: what making one costs, and where its raw one is (of several,
+	-- how many only)
 	if made then
 		local each, buy = ns.Auction.MadeCost(id), ns.Auction.UnitPrice(id)
 		GameTooltip:AddLine(" ")
 		GameTooltip:AddDoubleLine(L["Craft, each"], each and ns.Auction.Money(each) or "?", 1, 0.82, 0, 1, 1, 1)
 		GameTooltip:AddDoubleLine(L["Buy, each"], buy and ns.Auction.Money(buy) or "?", 1, 0.82, 0, 1, 1, 1)
 		for _, raw in ipairs(made.raw) do
-			GameTooltip:AddLine(L["%d %s for %d:"]:format(raw.count, ns.Catalog.Name(raw.id), made.made), 0.7, 0.7, 0.7)
-			AddWhere(raw.id)
+			local text = L["%d %s for %d:"]:format(raw.count, ns.Catalog.Name(raw.id), made.made)
+			if #made.raw > 1 then
+				GameTooltip:AddDoubleLine(text, L["have %d"]:format((CraftUI.CountOwned(raw.id))), 0.7, 0.7, 0.7, 1, 1, 1)
+			else
+				GameTooltip:AddLine(text, 0.7, 0.7, 0.7)
+				AddWhere(raw.id, 3)
+			end
 		end
 	end
 	if not all then
 		GameTooltip:AddLine(L["Syndicator (with Baganator) counts your other characters too."], 0.6, 0.6, 0.6, true)
 	end
-	GameTooltip:Show()
+	W.TipShow()
 end
 
 -- A reagent made itself: { raw = { { id, count } } (not the vendor's),
@@ -522,19 +531,20 @@ local function PriceButton(f, buying)
 		CraftUI.Refresh()
 	end)
 	b:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		-- the one chosen is lit: not said again
+		local never, chosen = buying and not ns.Auction.CanBuy(f.id), ns.Auction.Buying(f.id) == buying
+		if buying and chosen and not never then return end
+		W.TipOpen(self)
 		GameTooltip:SetText(buying and L["Buy"] or L["Craft"])
-		if buying and not ns.Auction.CanBuy(f.id) then
+		if never then
 			GameTooltip:AddLine(L["Never sold: it cannot be bought."], 1, 0.6, 0.2, true)
-		elseif ns.Auction.Buying(f.id) == buying then
-			GameTooltip:AddLine(L["Chosen for this consumable."], 1, 0.82, 0, true)
-		else
+		elseif not chosen then
 			GameTooltip:AddLine(L["Click: choose it. Kept for this consumable."], 0.4, 0.87, 0.4, true)
 		end
 		if not buying then
 			GameTooltip:AddLine(L["The crafts: its own and its reagents', for the quantity, with what you have."], 0.7, 0.7, 0.7, true)
 		end
-		GameTooltip:Show()
+		W.TipShow()
 	end)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	return b
@@ -554,7 +564,7 @@ local function WayTooltip(self)
 	local f, id = CraftUI.frame, self.id
 	local count = tonumber(f.count:GetText()) or 0
 	local made, bought = CraftUI.PlanWith(f.id, count, id, "make"), CraftUI.PlanWith(f.id, count, id, "buy")
-	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	W.TipOpen(self)
 	GameTooltip:SetText(ns.Catalog.Name(id))
 	local function Way(way, label, price)
 		local c = self.way == way and { 1, 0.82, 0 } or { 0.6, 0.6, 0.6 }
@@ -579,7 +589,7 @@ local function WayTooltip(self)
 	if chosen and chosen ~= CheapestWay(f.id, count, id) then
 		GameTooltip:AddLine(L["Right-click: cheapest"], 0.4, 0.87, 0.4)
 	end
-	GameTooltip:Show()
+	W.TipShow()
 end
 
 local function WayButton(f)
@@ -659,10 +669,10 @@ local function Create()
 		CraftUI.Refresh()
 	end)
 	f.count:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		W.TipOpen(self)
 		GameTooltip:SetText(L["Quantity"])
 		GameTooltip:AddLine(L["Mouse wheel: a craft more or less, 10 with Shift."], 1, 1, 1, true)
-		GameTooltip:Show()
+		W.TipShow()
 	end)
 	f.count:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.max = SmallButton(f, L["Make all"], 50)
@@ -674,12 +684,6 @@ local function Create()
 			CraftUI.Refresh()
 		end
 	end)
-	f.max:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(L["Make all (%d)"]:format(f.id and CraftUI.CanMake(f.id) or 0))
-		GameTooltip:Show()
-	end)
-	f.max:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	-- for that count: buying, crafting at market prices, what you spend
 	f.totHead, f.totals = {}, {}
 	for j, text in ipairs({ L["Buy"], L["Craft"], L["Total cost"] }) do
@@ -711,19 +715,6 @@ local function Create()
 	f.searchItem:SetScript("OnClick", function() CraftUI.SearchItem() end)
 	f.searchReagents = SmallButton(f, L["Search reagents"], 100)
 	f.searchReagents:SetScript("OnClick", function() CraftUI.SearchReagents() end)
-	for _, b in ipairs({ f.searchItem, f.searchReagents }) do
-		b:SetScript("OnEnter", function(self)
-			W.TooltipAbove(self)
-			if self == f.searchItem then
-				GameTooltip:SetText(#CraftUI.SameBuffList(f.id) > 0 and L["With the foods giving the same buff."]
-					or L["Search it at the auction house"], 1, 1, 1, 1, true)
-			else
-				GameTooltip:SetText(L["The ones you lack, with the counts (all of them when none is missing)."], 1, 1, 1, 1, true)
-			end
-			GameTooltip:Show()
-		end)
-		b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	end
 
 	-- your reagents change as you buy, take your mail, craft; left open in
 	-- a fight (a potion drunk changes the bags), it waits for the end of it
