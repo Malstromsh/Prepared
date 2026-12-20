@@ -30,7 +30,7 @@ function RUN()
 
 	-- every box: its text inside its section
 	local boxes = { "minimap", "showAll", "lower", "trackerShown", "hideNoPreset", "lock", "clickThrough", "hideInCombat", "onlyDue",
-		"showTitle", "shopCapital", "compact", "compactSweep", "compactStock", "rebuff", "rebuffConfirm", "flaskAfter", "rebuffLock", "header", "preview" }
+		"showTitle", "shopCapital", "compact", "compactSweep", "compactStock", "rebuffConfirm", "flaskAfter", "rebuffLock", "header", "preview" }
 	for _, k in ipairs(boxes) do
 		local cb = o[k]
 		local panel = cb.points.TOPLEFT[2]
@@ -44,11 +44,16 @@ function RUN()
 	check(190 + 46 + Width(o.compactLock.label) <= o.trackerPanel:GetWidth(), "the lock inside the panel")
 	-- a row's name before its control
 	for _, k in ipairs({ "bankAlt", "bankPlace", "mailPlace", "roles", "placement", "side", "grow", "warn", "prepLines", "lightKey", "scale", "width",
-		"bg", "prepBg", "border", "bindKey", "rebuffPlace", "anchor", "size", "craftPlace", "craftScale", "transferLines", "transferScale" }) do
+		"bg", "prepBg", "border", "showNext", "bindKey", "rebuffPlace", "anchor", "size", "craftPlace", "craftScale", "transferLines", "transferScale" }) do
 		local c, label = o[k], o[k] and o[k].rowLabel
 		if c and label then
 			check(12 + Width(label) + 4 <= c.points.TOPLEFT[4], k .. ": " .. label.text .. " before its control")
 		end
+	end
+	-- what shows the next consumable: each choice whole in its list
+	for _, text in ipairs({ "Bouton", "Surlignage du tracker", "Les deux" }) do
+		o.showNext:SetText(text)
+		check(Width(o.showNext.label) <= o.showNext:GetWidth() - 30, text .. " fits")
 	end
 	-- the two that center it
 	check(12 + Width(o.centerH.rowLabel) + 4 <= o.centerH.points.TOPLEFT[4], "Centrer à l'écran before its buttons")

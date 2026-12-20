@@ -40,7 +40,7 @@ local function Help()
 		L["/prep list: what the active preset is missing"],
 		L["/prep bank: opens the Bank or Mail window (alias: mail)"],
 		L["/prep show, /prep hide: shows or hides the tracker and the rebuff button"],
-		L["/prep button: shows or hides the rebuff button"],
+		L["/prep button: switches between the rebuff button and the tracker highlight"],
 		L["/prep minimap: shows or hides the minimap button (alias: mmb)"],
 		L["/prep reset: puts the rebuff button back in its place"],
 		L["/prep light: turns light mode on or off"],
@@ -325,9 +325,9 @@ function Commands.Run(msg)
 	elseif cmd == "bank" or cmd == "mail" then ns.TransferUI.Open()
 	elseif cmd == "list" then List()
 	elseif cmd == "button" then
-		ns.SetHidden(nil, not ns.ButtonHidden())
+		ns.ToggleButton()
 	elseif cmd == "hide" or cmd == "show" then
-		ns.SetHidden(cmd == "hide", cmd == "hide")
+		ns.SetAllHidden(cmd == "hide")
 	elseif cmd == "minimap" or cmd == "mmb" then
 		ns.Minimap.SetShown(ns.settings.minimap.hide == true)
 	elseif cmd == "reset" then ns.Rebuff.ResetPosition()

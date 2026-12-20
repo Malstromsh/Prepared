@@ -875,7 +875,7 @@ end
 -- late }, as Rebuff.Next gave them to the button's refresh; nil: none.
 local function Mark(action, why, held, late)
 	local entry
-	if ns.Look().highlightNext then
+	if ns.Highlighted() then
 		if action then entry = (action.row or action.lock).entry
 		elseif held then entry = held.entry end
 	end
@@ -1063,7 +1063,7 @@ function Rebuff.ApplyLook()
 end
 
 -- Its menu (the cog on its header), as the tracker's: the Settings tab's
--- words and values; turning it off is said plainly, with how to get it back.
+-- words and values; the tracker's highlight alone takes it away, with how to get it back.
 local SIZES = { 32, 40, 48, 56, 64 }
 -- Why its lock is greyed, or nil.
 function Rebuff.LockGreyed()
@@ -1090,18 +1090,18 @@ function Rebuff.Menu(_, root)
 			C.LookChanged()
 		end), L["Show header (drag, close)"],
 		L["Without it, a right-drag moves the button and this menu is gone: the header comes back in Settings."])
-	root:CreateCheckbox(L["Show next consumable (small icon)"], function() return ns.Look().rebuffPreview and true or false end,
+	W.ExplainEntry(root:CreateCheckbox(L["Show upcoming (small icon)"], function() return ns.Look().rebuffPreview and true or false end,
 		function()
 			ns.Look().rebuffPreview = not ns.Look().rebuffPreview
 			C.LookChanged()
-		end)
+		end), L["Show upcoming (small icon)"], C.UPCOMING_TEXT)
 	root:CreateTitle(L["Size"])
 	W.SizeRadios(root, function() return tonumber(ns.Look().rebuffSize) end, function(v)
 		ns.Look().rebuffSize = v
 		C.LookChanged()
 	end, SIZES, function(v) return ("%d px"):format(v) end, SIZE)
-	W.HideEntry(root, function() ns.SetHidden(nil, true) end,
-		L["Back with /prep button, or in Settings (Show rebuff button on this character)."])
+	root:CreateTitle(L["Show next consumable"])
+	C.ShowNextMenu(root, L["This menu goes with the button: both are back with /prep button, or in Settings."])
 end
 
 local cogMenu = W.StaysOpen(Rebuff.Menu, function() return ns.settings.rebuffPlacement .. tostring(ns.settings.rebuffLocked) end)

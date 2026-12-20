@@ -181,7 +181,7 @@ function RUN()
 	s.placement, s.rebuffPlacement, s.craftPos, s.transferPos = "float", "free", nil, nil
 	for _, m in ipairs({
 		{ t.gear, "Settings, -, Placement, Lock tracker, Content, Lines while preparing, Appearance, Scale, -, Hide on this character", "To the character sheet, shown with it." },
-		{ ShConsumsRebuff.header.gear, "Settings, -, Placement, Lock rebuff button, Appearance, Size, -, Hide on this character", "To the tracker, shown with it." },
+		{ ShConsumsRebuff.header.gear, "Settings, -, Placement, Lock rebuff button, Appearance, Size, Show next consumable", "To the tracker, shown with it." },
 		{ f.gear, "Settings, -, Placement, Scale", "Under the tracker, as wide as it." },
 		{ PreparedTransfer.gear, "Settings, -, Placement, Mail, Lines, Scale", "Beside the bank's window." },
 	}) do
@@ -260,9 +260,9 @@ function RUN()
 	WOW.MenuClick("Click through tracker")
 	WOW.Advance(0.1) -- built again
 	check(not ns.Look().clickThrough and not o.clickThrough:GetChecked() and o.lock:IsEnabled(), "turned off from there")
-	ns.SetHidden(true, nil); ns.Minimap.OnClick(nil, "RightButton")
+	ns.SetHidden(true); ns.Minimap.OnClick(nil, "RightButton")
 	check(WOW.MenuEntry("Click through tracker").disabled, "tracker hidden: greyed")
-	ns.SetHidden(false, nil)
+	ns.SetHidden(false)
 	ns.Look().compact, s.placement = false, "sheet"; C.LookChanged()
 	check(not o.compactLock:IsEnabled() and o.lock.padlock.alpha == 0.5 and o.rebuffLock.padlock.desaturated, "docked: greyed")
 	s.placement = "float"; C.RefreshSettings()

@@ -635,7 +635,7 @@ function TrackerUI.Menu(cog, root)
 		ns.Look().scale = v
 		C.LookChanged()
 	end)
-	W.HideEntry(root, function() ns.SetHidden(true, nil) end,
+	W.HideEntry(root, function() ns.SetHidden(true) end,
 		L["Back with /prep show, or in Settings (Show tracker on this character)."])
 end
 
@@ -2003,7 +2003,7 @@ function TrackerUI.DrawPreview(f, room, opts)
 		not look.compact and not look.shopCapitalOnly and "prepare" or nil)
 	-- the missing one with some left, as the next
 	for _, row in ipairs(f.rows) do
-		MarkRow(row, look.highlightNext and not opts and row.data and row.data.id == 20452 and "next", look)
+		MarkRow(row, ns.Highlighted() and not opts and row.data and row.data.id == 20452 and "next", look)
 	end
 	local scale = math.min(look.scale or 1, room / math.max(1, f:GetWidth()))
 	f:SetScale(scale)

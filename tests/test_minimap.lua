@@ -1,6 +1,11 @@
 -- The minimap button and broker (LibDataBroker / LibDBIcon stand-ins).
 function SETUP() WOW.state.bags[13452] = 5 end -- something to put back: the tracker shows
 
+-- a choice of the submenu
+local function Next(text)
+	for _, e in ipairs(WOW.lastMenu.entries) do if e.text == text and e.kind == "radio" then return e end end
+end
+
 function RUN()
 	login()
 	local ns = ShConsums
@@ -39,27 +44,29 @@ function RUN()
 	-- right-click: the menu, the tracker and the button each on its own
 	ns.settings.placement = "float"; ns.TrackerUI.Place(); ns.TrackerUI.Refresh()
 	WOW.chat = {}
-	eq(Menu(), "Prepared " .. ns.VERSION .. ", Settings, -, Tracker, Rebuff button, Lock tracker, Click through tracker, Prepare, -, Hide minimap button", "the menu")
+	eq(Menu(), "Prepared " .. ns.VERSION .. ", Settings, -, Tracker, Show next consumable, Lock tracker, Click through tracker, Prepare, -, Hide minimap button", "the menu")
 	eq(WOW.MenuEntry("Prepared").kind, "title", "its title")
 	check(not ns.TrackerHidden() and not ns.ButtonHidden() and ShConsumsTracker:IsShown(), "opening it hides nothing")
-	check(WOW.MenuEntry("Tracker").isSelected() and WOW.MenuEntry("Rebuff button").isSelected() and not Grey(), "both checked, the icon in color")
+	check(WOW.MenuEntry("Tracker").isSelected() and Next("Button").isSelected() and not Grey(), "the tracker checked, the button chosen, the icon in color")
 	WOW.MenuClick("Tracker")
 	check(ns.TrackerHidden() and not ns.ButtonHidden() and not ShConsumsTracker:IsShown(), "the tracker alone hidden")
-	check(not WOW.MenuEntry("Tracker").isSelected() and WOW.MenuEntry("Rebuff button").isSelected(), "its box alone unchecked")
+	check(not WOW.MenuEntry("Tracker").isSelected() and Next("Button").isSelected(), "its box alone unchecked")
 	check(Grey() and Tip():find("Prepared / Raid / Tracker hidden / Click", 1, true), "the icon greyed, the tooltip says it: " .. Tip())
-	WOW.MenuClick("Rebuff button")
+	Next("Tracker highlight").setSelected()
 	check(ns.TrackerHidden() and ns.ButtonHidden() and not ShConsumsRebuff:IsShown(), "the button too")
-	check(Grey() and Tip():find("/ Tracker and rebuff button hidden /", 1, true), "both named")
+	check(Grey() and Tip():find("/ Tracker hidden /", 1, true), "the tracker alone named")
 	WOW.MenuClick("Tracker")
 	check(not ns.TrackerHidden() and ns.ButtonHidden() and ShConsumsTracker:IsShown(), "the tracker back alone")
-	check(Grey() and Tip():find("/ Rebuff button hidden /", 1, true), "the button named")
+	check(not Grey() and not Tip():find("hidden", 1, true), "the highlight alone: nothing hidden")
+	ns.SetHidden(true)
 	-- at login, as left
 	icon.registered.ShConsums.icon:SetDesaturated(false)
 	ns.Minimap.OnLogin()
 	o = ldb.objects.ShConsums
 	check(Grey(), "greyed from the login")
 	ns.Commands.Run("show")
-	check(not ns.TrackerHidden() and not ns.ButtonHidden() and not Grey(), "/prep show: both, one hidden or two")
+	check(not ns.TrackerHidden() and ns.ShowNext() == "tracker" and not Grey(), "/prep show: the tracker, the highlight chosen kept")
+	ns.SetShowNext("button")
 	ns.Commands.Run("hide")
 	check(ns.TrackerHidden() and ns.ButtonHidden() and Grey(), "/prep hide")
 	ns.Commands.Run("show")
@@ -67,19 +74,19 @@ function RUN()
 	-- light mode: only with a consumable marked Light
 	local P = ns.Presets
 	p.items[1].light = true; P.Changed()
-	eq(Menu(), "Prepared " .. ns.VERSION .. ", Settings, -, Tracker, Rebuff button, Lock tracker, Click through tracker, Light mode, Prepare, -, Hide minimap button", "with a Light consumable")
+	eq(Menu(), "Prepared " .. ns.VERSION .. ", Settings, -, Tracker, Show next consumable, Lock tracker, Click through tracker, Light mode, Prepare, -, Hide minimap button", "with a Light consumable")
 	check(not WOW.MenuEntry("Light mode").isSelected(), "off")
 	WOW.MenuClick("Light mode")
 	check(P.LightMode(p) and WOW.MenuEntry("Light mode").isSelected(), "on: the preset's real mode")
 	-- a fight: the button and the mode greyed; started with the menu open too
 	WOW.state.combat = true
-	for _, name in ipairs({ "Rebuff button", "Light mode" }) do
+	for _, name in ipairs({ "Show next consumable", "Light mode" }) do
 		check(not WOW.MenuEntry(name).disabled, "opened before the fight: " .. name)
-		WOW.MenuClick(name)
 	end
+	Next("Tracker highlight").setSelected(); WOW.MenuClick("Light mode")
 	check(not ns.ButtonHidden() and P.LightMode(p), "a click does nothing")
 	Menu()
-	for _, name in ipairs({ "Rebuff button", "Light mode" }) do
+	for _, name in ipairs({ "Show next consumable", "Light mode" }) do
 		local e = WOW.MenuEntry(name)
 		local said
 		check(e.disabled and e.tooltip, "greyed in combat: " .. name)
@@ -92,7 +99,7 @@ function RUN()
 	end
 	WOW.state.combat = false
 	Menu()
-	check(not WOW.MenuEntry("Rebuff button").disabled, "after the fight")
+	check(not WOW.MenuEntry("Show next consumable").disabled, "after the fight")
 	WOW.MenuClick("Light mode")
 	check(not P.LightMode(p), "light mode off")
 	p.items[1].light = nil; P.Changed()
@@ -118,7 +125,7 @@ function RUN()
 	check(Menu():find("Stop preparing", 1, true), "preparing without an active preset: it can stop")
 	Click("Stop preparing")
 	eq(P.Preparing(), nil, "stopped")
-	eq(Menu(), "Prepared " .. ns.VERSION .. ", Settings, -, Tracker, Rebuff button, Lock tracker, Click through tracker, Prepare, -, Hide minimap button", "no active preset: no Light mode, the presets to choose")
+	eq(Menu(), "Prepared " .. ns.VERSION .. ", Settings, -, Tracker, Show next consumable, Lock tracker, Click through tracker, Prepare, -, Hide minimap button", "no active preset: no Light mode, the presets to choose")
 	P.Delete(other.id)
 	P.Active = active
 	eq(#WOW.chat, 0, "nothing in the chat")
@@ -134,10 +141,10 @@ function RUN()
 	check(not ShConsumsTracker:IsShown(), "hidden even with the Settings tab open")
 	Menu()
 	check(not WOW.MenuEntry("Tracker").isSelected() and Grey(), "the menu and the icon follow the settings")
-	WOW.MenuClick("Tracker"); WOW.MenuClick("Rebuff button")
-	check(opt.trackerShown:GetChecked() and not opt.rebuff:GetChecked(), "the settings follow the menu")
-	WOW.MenuClick("Rebuff button")
-	check(opt.rebuff:GetChecked() and not Grey(), "and both shown again")
+	WOW.MenuClick("Tracker"); Next("Tracker highlight").setSelected()
+	check(opt.trackerShown:GetChecked() and opt.showNext.text == "Tracker highlight", "the settings follow the menu")
+	Next("Button").setSelected()
+	check(opt.showNext.text == "Button" and not Grey(), "and both shown again")
 	opt.minimap:SetChecked(false); opt.minimap:Click()
 	check(ns.settings.minimap.hide and not icon.shown.ShConsums, "hidden from the settings")
 	opt.minimap:SetChecked(true); opt.minimap:Click()

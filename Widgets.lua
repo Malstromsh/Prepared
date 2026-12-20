@@ -249,7 +249,7 @@ end
 
 -- The cogs' menus (and the minimap button's), in one order: Settings, the
 -- placement and its lock, the content, the appearance, the scale or the size,
--- Hide on this character.
+-- Hide on this character (the rebuff button's: what shows the next consumable).
 -- section: the one of the Settings tab it opens at (ConfigUI.OpenSettings).
 function W.SettingsEntry(root, section)
 	root:CreateButton(L["Settings"], function() ns.ConfigUI.OpenSettings(section) end)

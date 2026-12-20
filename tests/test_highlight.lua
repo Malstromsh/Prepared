@@ -1,4 +1,4 @@
--- Highlight next consumable (off by default): the tracker's line of what the
+-- The tracker highlight (Show next consumable, the button alone by default): the tracker's line of what the
 -- rebuff button, or its key, uses next; pale while it waits, its tooltip saying why.
 local RUM, STEW, MONGOOSE, TITANS, DENSE, CHILI = 21151, 250068, 13452, 13510, 12643, 12217
 local ALL = { RUM, DENSE, STEW, MONGOOSE, TITANS, CHILI }
@@ -15,7 +15,7 @@ function RUN()
 	login()
 	local ns = ShConsums
 	local P, R, T, look = ns.Presets, ns.Rebuff, ns.TrackerUI, ns.Look()
-	check(look.highlightNext == false, "off by default")
+	check(ns.ShowNext() == "button", "the button alone by default")
 	look.onlyDue = false
 	ns.settings.rebuffConfirmWorld = false
 	local p = P.New("Raid")
@@ -76,12 +76,12 @@ function RUN()
 	local plain = Tip(RUM)
 	check(not plain:find("before eating", 1, true), "off: the line's tooltip as before")
 
-	-- on, by its box
+	-- on, by its list
 	ns.ConfigUI.Show(); ShConsumsConfig.tabs[3]:Click()
 	local o = ns.ConfigUI.options
-	check(not o.highlightNext:GetChecked(), "its box unticked")
-	o.highlightNext:SetChecked(true); o.highlightNext:Click()
-	check(look.highlightNext, "ticked")
+	eq(o.showNext.text, "Button", "the button")
+	o.showNext:Click(); WOW.MenuClick("Both")
+	check(ns.ShowNext() == "both" and o.showNext.text == "Both", "both chosen")
 	local sample = 0
 	for _, row in ipairs(o.trackerPreview.rows) do if row.nextLine and row.nextLine:IsShown() then sample = sample + 1 end end
 	eq(sample, 1, "shown in the preview")
@@ -115,7 +115,7 @@ function RUN()
 	check(not Tip(TITANS):find("consumables", 1, true), "another line: its own only")
 
 	-- the button hidden: its key's all the same
-	ns.SetHidden(nil, true); WOW.Advance(1)
+	ns.SetShowNext("tracker"); WOW.Advance(1)
 	check(not ShConsumsRebuff:IsShown() and Lit() == RUM .. " next", "button hidden: still lit")
 	Buff(RUM); Read()
 	eq(Lit(), DENSE .. "mh next", "then the stone, on its hand")
@@ -176,6 +176,10 @@ function RUN()
 	WOW.state.auras[ns.Catalog.Get(MONGOOSE).b] = nil; Read()
 	eq(Lit(), MONGOOSE .. " next", "the elixir")
 	ns.ConfigUI.ResetSection("tracker", true)
-	check(look.highlightNext == false and Lit() == "" and R.marked == nil, "reset: off")
+	eq(ns.ShowNext(), "tracker", "the tracker's reset leaves it")
+	ns.ConfigUI.ResetSection("rebuff", false)
+	eq(ns.ShowNext(), "tracker", "nor the button's look")
+	ns.ConfigUI.ResetSection("rebuff", true)
+	check(ns.ShowNext() == "button" and Lit() == "" and R.marked == nil, "reset: off")
 	GameTooltip.AddLine, GameTooltip.AddDoubleLine, R.ScreenRect = add, double, rect
 end

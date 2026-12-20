@@ -207,14 +207,14 @@ function RUN()
 	ns.Presets.Changed(); WOW.Advance(1)
 	-- the cog on its header: its settings; turning it off there, /cons button brings it back
 	frame.header.gear:Click()
-	for _, text in ipairs({ "Docked", "Floating", "Lock rebuff button", "Show next consumable", "40 px", "Settings" }) do
+	for _, text in ipairs({ "Docked", "Floating", "Lock rebuff button", "Show upcoming", "Show next consumable", "Tracker highlight", "40 px", "Settings" }) do
 		check(WOW.MenuEntry(text), "in its menu: " .. text)
 	end
 	WOW.MenuClick("56 px")
 	eq(ns.Look().rebuffSize, 56, "its size from the cog")
 	ns.Look().rebuffSize = 40; ns.Rebuff.ApplyLook()
 	frame.header.gear:Click()
-	WOW.MenuClick("Hide on this character")
+	WOW.MenuClick("Tracker highlight")
 	check(not frame:IsShown() and ns.ButtonHidden(), "turned off from its cog")
 	ns.Commands.Run("button")
 	check(not ns.ButtonHidden() and frame:IsShown(), "/cons button brings it back")
@@ -277,26 +277,60 @@ function RUN()
 	check(not clicks:IsShown(), "no tracker, no line buttons")
 
 	-- option: hide the button
-	ns.SetHidden(nil, true)
+	ns.SetShowNext("tracker")
 	check(not frame:IsShown(), "hidden by the option")
 	-- the tracker hidden, the button shown: where it was beside the tracker
 	ns.settings.placement = "float"; ns.TrackerUI.Place()
 	ns.settings.rebuffTrackerRect = { 300, 500, 214, 120 }
-	ns.SetHidden(true, false)
+	ns.SetHidden(true); ns.SetShowNext("button")
 	ns.settings.rebuffPlacement = "tracker"
 	ns.Rebuff.Place(); ns.Rebuff.Refresh()
 	check(frame:IsShown() and not ShConsumsTracker:IsShown(), "button without the tracker")
 	local pt = frame.point
 	check(pt and pt[1] == "TOPLEFT" and pt[4] == 300 and pt[5] == 500 - 120 - 4, "under the tracker's last place")
 	-- older versions: hidden for every character
-	ns.char.buttonHidden = nil
+	ns.char.showNext = nil
 	ns.settings.rebuffShown = false
 	ns.InitDB()
-	check(ns.ButtonHidden(), "the account-wide setting taken over")
+	check(ns.ButtonHidden() and ns.settings.rebuffShown == nil, "the account-wide setting taken over")
+	-- the button hidden and the tracker's highlight, once two settings: all the
+	-- characters at once
+	local function Migrated(old, lit)
+		ns.char.showNext = nil
+		for k, v in pairs(old) do ns.char[k] = v end
+		ns.db.chars["Other-Realm"] = { buttonHidden = true }
+		ns.settings.look.highlightNext = lit
+		ns.InitDB()
+		check(ns.char.buttonHidden == nil and ns.char.hidden == nil and ns.Look().highlightNext == nil, "the old settings gone")
+		eq(ns.db.chars["Other-Realm"].showNext, "tracker", "another character")
+		ns.db.chars["Other-Realm"] = nil
+		return ns.ShowNext()
+	end
+	eq(Migrated({ buttonHidden = true }, false), "tracker", "hidden")
+	eq(Migrated({ buttonHidden = true }, true), "tracker", "hidden, highlighted")
+	eq(Migrated({}, true), "both", "shown, highlighted")
+	eq(Migrated({}, false), "button", "shown")
+	eq(Migrated({ hidden = true }, true), "tracker", "both hidden, the oldest form")
+	check(ns.TrackerHidden(), "its tracker too")
+	ns.InitDB()
+	eq(ns.ShowNext(), "tracker", "once")
+
+	-- the commands: back to what there was
+	local Run = ns.Commands.Run
+	for _, mode in ipairs({ "button", "tracker", "both" }) do
+		ns.SetHidden(false); ns.SetShowNext(mode)
+		Run("hide"); check(ns.TrackerHidden() and ns.ButtonHidden(), "/prep hide from " .. mode)
+		Run("hide"); Run("show")
+		check(not ns.TrackerHidden() and ns.ShowNext() == mode, "/prep show: " .. mode .. " again")
+		Run("button"); Run("button")
+		eq(ns.ShowNext(), mode, "/prep button, twice: " .. mode)
+	end
+	ns.char.showNext, ns.char.showNextLast = "tracker", nil
+	Run("button"); eq(ns.ShowNext(), "both", "never had the button: both")
 
 	-- outside an instance: the first press asks, the second uses, then a
 	-- minute without asking; in an instance, or with the setting off: never
-	ns.char.buttonHidden = nil
+	ns.SetShowNext("button")
 	ns.settings.rebuffConfirmWorld = true
 	for _, id in ipairs({ MONGOOSE, RUM, STEW, TITANS, DENSE, SCROLL }) do WOW.state.bags[id] = 5 end
 	WOW.state.auras = {}
@@ -362,7 +396,7 @@ function RUN()
 
 	-- the button hidden, its key pressed: the note all the same
 	ns.settings.rebuffConfirmWorld, ns.Rebuff.trustedUntil = true, nil
-	ns.SetHidden(false, true); WOW.Advance(1)
+	ns.SetHidden(false); ns.SetShowNext("tracker"); WOW.Advance(1)
 	check(not b:IsVisible() and ShConsumsTracker:IsVisible(), "the button hidden, the tracker shown")
 	b.scripts.PreClick(b, "LeftButton", false); b.scripts.PostClick(b, "LeftButton", false)
 	check(ns.Rebuff.Asking() and note:IsVisible(), "button hidden: the note shows")
@@ -373,14 +407,14 @@ function RUN()
 	check(b:GetAttribute("type1") == "macro" and not note:IsShown(), "the second press uses it")
 	b.scripts.PostClick(b, "LeftButton", false)
 	ns.Rebuff.trustedUntil, ns.Rebuff.mealLock = nil, nil
-	ns.SetHidden(true, true); WOW.Advance(1)
+	ns.SetAllHidden(true); WOW.Advance(1)
 	b.scripts.PreClick(b, "LeftButton", false)
 	check(note:IsVisible() and note.point[2] == b, "both hidden: where the button would be")
 
 	-- a click on a line of the tracker asks too, its own question
 	local R, T = ns.Rebuff, ns.TrackerUI
 	R.StopAsking()
-	ns.SetHidden(false, false)
+	ns.SetHidden(false); ns.SetShowNext("button")
 	local q = ns.Presets.New("Lines")
 	ns.Presets.AddItem(q, MONGOOSE); ns.Presets.AddItem(q, TITANS)
 	for _, e in ipairs(q.items) do e.manual = nil end

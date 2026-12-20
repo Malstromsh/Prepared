@@ -2977,6 +2977,22 @@ local function ChoiceMenu(field, choices)
 	end
 end
 
+-- What shows the consumable the rebuff key uses next, on this character
+-- (ns.ShowNext): the Settings tab, the rebuff button's cog, the minimap
+-- button's menu. back: where the button is gone with its menu, how to get it back.
+local SHOW_NEXT = { { "button", L["Button"] }, { "tracker", L["Tracker highlight"] }, { "both", L["Both"] } }
+local OUTLINE_TEXT = L["Outlines what the rebuff key uses next. A pale outline means it has to wait (eating, moving...): hover it to see why."]
+ConfigUI.UPCOMING_TEXT = L["The one that follows the next consumable."]
+function ConfigUI.ShowNextMenu(root, back)
+	for _, c in ipairs(SHOW_NEXT) do
+		local entry = root:CreateRadio(c[2], function() return ns.ShowNext() == c[1] end,
+			function() if not ns.InCombat() then ns.SetShowNext(c[1]) end end)
+		if c[1] ~= "button" then
+			W.ExplainEntry(entry, c[2], OUTLINE_TEXT .. (back and c[1] == "tracker" and "\n" .. back or ""))
+		end
+	end
+end
+
 local LOOK_CHOICES = {
 	side = { { "right", L["Right of character sheet"] }, { "left", L["Left of character sheet"] } },
 	rebuffAnchor = { { "below", L["Below the tracker"] }, { "above", L["Above the tracker"] },
@@ -3014,7 +3030,7 @@ local RESETS = {
 		look = { "bg", "prepBg", "border", "borderShown", "scale", "width", "side", "grow", "showTitle", "compact", "prepLines",
 			"compactSize", "compactGapX", "compactGapY", "compactPerLine", "compactDir",
 			"compactTime", "compactSweep", "compactStock" },
-		options = { look = { "onlyDue", "highlightNext", "clickThrough", "hideInCombat", "shopCapitalOnly" },
+		options = { look = { "onlyDue", "clickThrough", "hideInCombat", "shopCapitalOnly" },
 			settings = { "placement", "refreshShare", "refreshMin", "trackerLocked", "hideNoPreset" } },
 		pos = "trackerPos",
 	},
@@ -3045,7 +3061,7 @@ function ConfigUI.ResetSection(which, all)
 		for _, k in ipairs(r.options.settings or {}) do settings[k] = DefaultOf(ns.DEFAULT_SETTINGS[k]) end
 		-- shown again on this character
 		if which == "tracker" then ns.char.trackerHidden = nil
-		elseif which == "rebuff" then ns.char.buttonHidden = nil end
+		elseif which == "rebuff" then ns.char.showNext, ns.char.showNextLast, ns.char.showNextBefore = nil, nil, nil end
 	end
 	if which == "craft" and ns.CraftUI then ns.CraftUI.Place() end
 	if which == "transfer" then ns.TransferUI.Update() end
@@ -3375,7 +3391,7 @@ function ConfigUI.CreateSettingsPage(f)
 	o.sections = { tracker = s } -- those OpenSettings goes to
 	-- shown or not (also in the minimap button's menu)
 	o.trackerShown = s:Check(W.Check(s.panel, L["Show tracker on this character"], function(checked)
-		ns.SetHidden(not checked, nil)
+		ns.SetHidden(not checked)
 	end))
 	o.hideNoPreset = s:Check(W.Check(s.panel, L["Hide tracker and rebuff button without an active preset"], function(checked)
 		ns.settings.hideNoPreset = checked or nil
@@ -3414,8 +3430,6 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Sep(L["Content"])
 	o.onlyDue = s:Check(W.ExplainBox(Look(s.panel, L["Only show missing buffs"], "onlyDue"),
 		L["Only show missing buffs"], L["Also those about to fade. Hidden when everything is up."]))
-	o.highlightNext = s:Check(W.ExplainBox(Look(s.panel, L["Highlight next consumable"], "highlightNext"),
-		L["Highlight next consumable"], L["The one the rebuff button or its key uses next. Pale: it has to wait, its tooltip says why."]))
 	o.warn = W.DropButton(s.panel, DROP_W, WarnMenu)
 	s:Row(L["Rebuff threshold"], o.warn)
 	o.showTitle = s:Check(Look(s.panel, L["Show title (preset name, settings button)"], "showTitle"))
@@ -3498,7 +3512,7 @@ function ConfigUI.CreateSettingsPage(f)
 	o.compactBox, o.trackerPanel = sub.panel, s.panel
 	o.trackerReset = s:Reset(ResetMenu("tracker", L["tracker"],
 		L["Colors, border, scale, width, docked side, growth, title, compact layout, floating position."],
-		L["Its appearance and position, and placement, lock, click through, rebuff threshold, only missing buffs, next consumable highlighted, hiding in combat or without a preset, shopping line. The raid buffs keep their tab's choices."]))
+		L["Its appearance and position, and placement, lock, click through, rebuff threshold, only missing buffs, hiding in combat or without a preset, shopping line. The raid buffs keep their tab's choices."]))
 	o.trackerHelp = s:Help(L["The active preset's consumables with their time left, and the raid buffs in a group."],
 		L["Docked to the character sheet (shown with it) or floating anywhere. A missing consumable stays greyed with the count in your bags; click a line to use it out of combat."],
 		L["A buff turns orange when it is about to fade (Rebuff threshold)."])
@@ -3510,9 +3524,13 @@ function ConfigUI.CreateSettingsPage(f)
 	s = Section(content, L["Rebuff button"], y, sw)
 	o.sections.rebuff = s
 	o.below[#o.below + 1] = s
-	o.rebuff = s:Check(W.Check(s.panel, L["Show rebuff button on this character"], function(checked)
-		ns.SetHidden(nil, not checked)
-	end))
+	-- a long name in some languages: the list then starts further, as far on the right
+	local nextLabel = W.Text(s.panel, "GameFontHighlightSmall", L["Show next consumable"])
+	nextLabel:Hide()
+	local nextX = math.max(CONTROL_X, 12 + W.TextWidth(nextLabel) + 8)
+	o.showNext = W.ExplainBox(W.DropButton(s.panel, CONTROL_X + DROP_W - nextX, function(_, root) ConfigUI.ShowNextMenu(root) end),
+		L["Show next consumable"], OUTLINE_TEXT)
+	s:Row(L["Show next consumable"], o.showNext, nextX)
 	o.bindKey = KeyBinder(s.panel, REBUFF_COMMAND, DROP_W, L["Rebuff key binding"])
 	s:Row(L["Key"], o.bindKey)
 	o.rebuffConfirm = s:Check(W.ExplainBox(W.Check(s.panel, L["Confirm first use outside instances"], function(checked)
@@ -3538,10 +3556,11 @@ function ConfigUI.CreateSettingsPage(f)
 	o.size = LookSlider(s.panel, "rebuffSize", 24, 80, 2, function(v) return string.format("%d px", math.floor(v + 0.5)) end)
 	s:Row(L["Size"], o.size)
 	o.header = s:Check(Look(s.panel, L["Show header (drag, close)"], "rebuffHeader"))
-	o.preview = s:Check(Look(s.panel, L["Show next consumable (small icon)"], "rebuffPreview"))
+	o.preview = s:Check(W.ExplainBox(Look(s.panel, L["Show upcoming (small icon)"], "rebuffPreview"),
+		L["Show upcoming (small icon)"], ConfigUI.UPCOMING_TEXT))
 	o.rebuffReset = s:Reset(ResetMenu("rebuff", L["rebuff button"],
-		L["Size, side of the tracker, header, next consumable icon, floating position."],
-		L["Its appearance and position, and enabled, asking outside instances, placement and lock. The key stays bound."]))
+		L["Size, side of the tracker, header, upcoming consumable icon, floating position."],
+		L["Its appearance and position, and what shows the next consumable, asking outside instances, placement and lock. The key stays bound."]))
 	o.rebuffHelp = s:Help(L["One button, or its key, for all the rebuffs: each press uses the next consumable to rebuff, out of combat."],
 		L["The order of a preset: the arrow at the bottom of the Presets tab."],
 		L["Without the header, a right-drag moves the button, and its settings are only here."])
@@ -3710,7 +3729,6 @@ function ConfigUI.RefreshSettings()
 	o.width:Refresh()
 	o.showTitle:SetChecked(look.showTitle)
 	o.onlyDue:SetChecked(look.onlyDue)
-	o.highlightNext:SetChecked(look.highlightNext)
 	o.compact:SetChecked(look.compact)
 	ConfigUI.FitCompact()
 	ConfigUI.SyncCenter()
@@ -3722,7 +3740,7 @@ function ConfigUI.RefreshSettings()
 	o.shopCapital:SetChecked(not look.shopCapitalOnly)
 	-- rebuff button
 	local tracker = s.rebuffPlacement == "tracker"
-	o.rebuff:SetChecked(not ns.ButtonHidden())
+	for _, c in ipairs(SHOW_NEXT) do if c[1] == ns.ShowNext() then o.showNext:SetText(c[2]) end end
 	o.rebuffPlace:SetText(W.DockedText(tracker))
 	o.anchor:SetText(ChoiceText("rebuffAnchor"))
 	o.anchor:SetEnabled(tracker)

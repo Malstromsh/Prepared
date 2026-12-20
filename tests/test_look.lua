@@ -198,13 +198,13 @@ function RUN()
 	check(o.side.enabled and o.side.arrow:IsShown() and o.side.rowLabel.color[1] == 1, "enabled again when docked")
 	check(o.lock.label.color[1] == 0.5, "floating-only checkbox greyed when docked")
 
-	-- turned off from the cog on the button's header: Enabled unticked at once in the settings
-	check(o.rebuff:GetChecked(), "enabled")
+	-- the tracker's highlight chosen from the cog on the button's header: at once in the settings
+	eq(o.showNext.text, "Button", "the button")
 	ShConsumsRebuff.header.gear:Click()
-	WOW.MenuClick("Hide on this character")
-	check(not o.rebuff:GetChecked() and not ShConsumsRebuff:IsShown(), "off: Enabled unticked, button hidden")
+	WOW.MenuClick("Tracker highlight")
+	check(o.showNext.text == "Tracker highlight" and not ShConsumsRebuff:IsShown(), "the tracker alone: told there, button hidden")
 	ns.Commands.Run("button")
-	check(o.rebuff:GetChecked(), "/cons button: ticked again")
+	eq(o.showNext.text, "Button", "/cons button: back")
 
 	-- the line buttons and a rebuff button with the tracker keep to its layer
 	ns.settings.rebuffPlacement = "tracker"

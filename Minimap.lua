@@ -18,12 +18,9 @@ function Minimap.Text()
 	return p and p.name or L["no preset"]
 end
 
--- What is hidden on this character, or nil.
-local function HiddenText()
-	local tracker, button = ns.TrackerHidden(), ns.ButtonHidden()
-	if tracker and button then return L["Tracker and rebuff button hidden"] end
-	return (tracker and L["Tracker hidden"]) or (button and L["Rebuff button hidden"]) or nil
-end
+-- What is hidden on this character, or nil: the tracker. (No button is a way to
+-- show what is next, not something hidden.)
+local function HiddenText() return ns.TrackerHidden() and L["Tracker hidden"] or nil end
 
 function Minimap.Tooltip(tooltip)
 	tooltip:AddLine(ns.DISPLAY_NAME)
@@ -54,18 +51,18 @@ end
 -- An entry greyed in combat. (Its action checks again: a fight may start with the menu open.)
 local function NotInCombat(entry, label) W.GreyEntry(entry, label, ns.InCombat() and L["Not during a fight"] or nil) end
 
--- The right-click's menu: the tracker and the rebuff button each on its own
--- (the Settings tab's boxes), the tracker's lock and click through, the active preset's light mode, Prepare, the Bank or Mail window.
+-- The right-click's menu: the tracker, what shows the next consumable (the
+-- Settings tab's choices), the tracker's lock and click through, the active preset's light mode, Prepare, the Bank or Mail window.
 function Minimap.Menu(_, root)
 	local P = ns.Presets
 	local p = P.Active()
 	root:CreateTitle(ns.DISPLAY_NAME .. " " .. ns.VERSION)
 	W.SettingsEntry(root)
 	root:CreateCheckbox(L["Tracker"], function() return not ns.TrackerHidden() end,
-		function() ns.SetHidden(not ns.TrackerHidden(), nil) end)
-	NotInCombat(root:CreateCheckbox(L["Rebuff button"], function() return not ns.ButtonHidden() end, function()
-		if not ns.InCombat() then ns.SetHidden(nil, not ns.ButtonHidden()) end
-	end), L["Rebuff button"])
+		function() ns.SetHidden(not ns.TrackerHidden()) end)
+	local next = root:CreateButton(L["Show next consumable"])
+	ns.ConfigUI.ShowNextMenu(next)
+	NotInCombat(next, L["Show next consumable"])
 	-- to move it without the settings
 	local s = ns.settings
 	W.LockEntry(root, L["Lock tracker"], function() return s.trackerLocked and true or false end, function()
@@ -107,8 +104,7 @@ end
 local menu = W.StaysOpen(Minimap.Menu, function() return tostring(ns.TrackerHidden()) .. tostring(ns.settings.trackerLocked) .. tostring(ns.Look().clickThrough) end, nil, true)
 function Minimap.OpenMenu(owner) return W.OpenMenu(owner, menu, nil, true) end
 
--- The broker's text, and the icon greyed while the tracker or the rebuff
--- button is hidden.
+-- The broker's text, and the icon greyed while the tracker is hidden.
 function Minimap.Update()
 	if Minimap.object then Minimap.object.text = Minimap.Text() end
 	local button = Minimap.icon and Minimap.icon:GetMinimapButton("ShConsums")

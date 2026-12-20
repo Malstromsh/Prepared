@@ -71,7 +71,6 @@ ns.LOOK_DEFAULTS = {
 	scale = 1, width = 214, side = "right", -- side of the character sheet when docked
 	showTitle = true, showRaid = true, onlyDue = true,
 	clickThrough = false,   -- the mouse ignores the tracker: no click, tooltip nor drag (TrackerUI.SyncMouse)
-	highlightNext = false,  -- the line of what the rebuff button uses next, lit (Rebuff.marked)
 	hideInCombat = true,    -- docked or floating, not while preparing (auras unreadable in combat)
 	compact = false,        -- bare icons in a grid (not while preparing), by the settings below
 	compactSize = 30, compactGapX = 5, compactGapY = 5, compactPerLine = 6, -- near the game's own buffs
@@ -265,6 +264,22 @@ local function Defaults(target, defaults)
 	end
 end
 
+-- Before "Show next consumable": the button hidden or not (by character, for
+-- all of them in older versions) and the tracker's highlight (for all). All the
+-- characters at once, the old settings then gone.
+local function MigrateShowNext(db)
+	local settings, look = db.settings, db.settings.look
+	for _, c in pairs(db.chars) do
+		if c.hidden then c.trackerHidden = true end
+		if c.showNext == nil then
+			if c.hidden or c.buttonHidden or settings.rebuffShown == false then c.showNext = "tracker"
+			elseif look.highlightNext then c.showNext = "both" end
+		end
+		c.hidden, c.buttonHidden = nil, nil
+	end
+	settings.rebuffShown, look.highlightNext = nil, nil
+end
+
 function ns.InitDB()
 	ns.newInstall = ShConsumsDB == nil
 	ShConsumsDB = ShConsumsDB or {}
@@ -309,9 +324,7 @@ function ns.InitDB()
 	-- /cons demo's made-up characters and presets: never past a reload
 	for k, c in pairs(db.chars) do if c.demo then db.chars[k] = nil end end
 	for i = #db.presets, 1, -1 do if db.presets[i].demo then table.remove(db.presets, i) end end
-	-- shown or not, per character: the tracker, the rebuff button
-	if char.hidden then char.trackerHidden, char.buttonHidden, char.hidden = true, true, nil end
-	if char.buttonHidden == nil and db.settings.rebuffShown == false then char.buttonHidden = true end
+	MigrateShowNext(db)
 	-- since the Bank / Mail window: a mode it replaced, the tracker's places beside
 	-- the bank and the mailbox
 	for _, c in pairs(db.chars) do c.puttingAway = nil end
@@ -319,21 +332,49 @@ function ns.InitDB()
 	db.probe = nil -- older versions: whether auras could be read in combat
 end
 
--- The tracker and the rebuff button hidden on this character (Settings,
--- the minimap button's menu, /prep hide). Hidden means hidden, the
--- Settings tab open or not: its previews show them.
+-- The tracker hidden on this character (Settings, the minimap button's menu,
+-- /prep hide). Hidden means hidden, the Settings tab open or not: its previews
+-- show it. What the rebuff key uses next (ShowNext, by character): "button",
+-- "tracker" (its line outlined there, the button hidden) or "both".
 function ns.TrackerHidden() return ns.char and ns.char.trackerHidden or false end
-function ns.ButtonHidden() return ns.char and ns.char.buttonHidden or false end
-function ns.SetHidden(tracker, button)
-	if tracker ~= nil then ns.char.trackerHidden = tracker or nil end
-	if button ~= nil then
-		ns.char.buttonHidden = button or nil
-		ns.settings.rebuffShown = nil -- older versions: for every character
-	end
+function ns.ShowNext() return ns.char and ns.char.showNext or "button" end
+function ns.ButtonHidden() return ns.ShowNext() == "tracker" end
+function ns.Highlighted() return ns.ShowNext() ~= "button" end
+local function ShownChanged()
 	if ns.TrackerUI then ns.TrackerUI.Refresh(); ns.TrackerUI.UpdateShown() end
 	if ns.Rebuff then ns.Rebuff.Place(); ns.Rebuff.Refresh() end
 	if ns.Minimap then ns.Minimap.Update() end
 	if ns.ConfigUI and ns.ConfigUI.RefreshSettings then ns.ConfigUI.RefreshSettings() end
+end
+function ns.SetHidden(hidden)
+	ns.char.trackerHidden = hidden or nil
+	ShownChanged()
+end
+-- showNextLast: the last one with the button (/prep button).
+-- showNextBefore: the one /prep hide took away (/prep show).
+local function ChooseNext(mode)
+	local char, was = ns.char, ns.ShowNext()
+	if was ~= "tracker" then char.showNextLast = was end
+	char.showNext = mode ~= "button" and mode or nil
+end
+function ns.SetShowNext(mode)
+	ChooseNext(mode)
+	ns.char.showNextBefore = nil
+	ShownChanged()
+end
+function ns.ToggleButton() ns.SetShowNext(ns.ButtonHidden() and (ns.char.showNextLast or "both") or "tracker") end
+-- Both at once.
+function ns.SetAllHidden(hidden)
+	local char = ns.char
+	char.trackerHidden = hidden or nil
+	if hidden then
+		char.showNextBefore = char.showNextBefore or ns.ShowNext()
+		ChooseNext("tracker")
+	else
+		ChooseNext(char.showNextBefore or ns.ShowNext())
+		char.showNextBefore = nil
+	end
+	ShownChanged()
 end
 
 -------------------------------------------------------------------------------

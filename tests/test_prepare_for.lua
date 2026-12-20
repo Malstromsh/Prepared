@@ -63,9 +63,9 @@ function RUN()
 	-- hidden then shown again from the minimap button while preparing,
 	-- with no active preset here (hidden without one: the default)
 	ns.settings.hideNoPreset = true
-	ns.SetHidden(true, true)
+	ns.SetAllHidden(true)
 	check(not t:IsShown(), "hidden")
-	ns.SetHidden(false, false)
+	ns.SetHidden(false); ns.SetShowNext("button")
 	check(t:IsShown() and t.sub.text:find("preparing for Garrosh"), "shown again, preparing")
 
 	-- at the auction house: beside its window, back to its place after

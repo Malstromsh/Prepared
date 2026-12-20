@@ -35,10 +35,10 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   welcomes a class without a preset with one button per WoWSims setup of the class (a preset with its
   consumables, active everywhere until told where) or an empty preset.
 - **Minimap button** (LibDBIcon, hidden from Settings > General): click opens the window on its
-  presets (closes it when already there), right-click opens a menu: the tracker and the rebuff button
-  each shown or not on this character (both: `/prep hide`, `/prep show`), light mode, Prepare (with the
+  presets (closes it when already there), right-click opens a menu: the tracker
+  shown or not on this character (with the rebuff button: `/prep hide`, `/prep show`), Show next consumable (below), light mode, Prepare (with the
   character's presets), Lock tracker, Click through tracker, the Bank or Mail window while one is open, Settings, and hiding the
-  minimap button. Its icon is greyed while the tracker or the rebuff button is hidden, and its tooltip says which. Minimap button collectors (SexyMap, EllesmereUI...) gather it; info bars (Titan Panel,
+  minimap button. Its icon is greyed while the tracker is hidden, and its tooltip says so. Minimap button collectors (SexyMap, EllesmereUI...) gather it; info bars (Titan Panel,
   ChocolateBar...) show the active preset (LibDataBroker). Also in the game's addons
   button by the minimap, with the same clicks. Embedded libraries in `Libs/`: LibStub, CallbackHandler-1.0,
   LibDataBroker-1.1, LibDBIcon-1.0.
@@ -144,10 +144,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   just used on is done from the press on, and nothing is offered during the cast: pressed fast, the button
   never puts a second one on the same hand. The button shows the item's cooldown,
   is shown only when something is to rebuff, hides in combat, follows the tracker (by default) or is
-  dragged by its header (its cog: its settings, turning it off on this character; `/cons button` back on). Shown or not per
-  character: the tracker and the button each have their checkbox in Settings; the minimap button's
-  menu has the same two (a hidden one stays hidden with the Settings tab open: its preview
-  shows it). With the tracker hidden, a button set to follow it stands alone in its own place. Its key works with the
+  dragged by its header (its cog: its settings). With the tracker hidden, a button set to follow it stands alone in its own place. Its key works with the
   button hidden: the note of the first use outside instances shows beside the tracker then.
 - **A click on a line of the tracker** (its icon when compact) uses its consumable, out of combat: as the mouse is released
   on it, whatever the game's "on key down" option. Released elsewhere, or dragged (the list moves by its lines too), it uses nothing.
@@ -155,7 +152,9 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   the same line uses it, then a minute without asking, the button's included ("Confirm first use outside instances").
 - **Click through tracker** (Settings, Tracker, and the minimap button's menu; off by default): the mouse ignores the tracker, its
   title and its buttons, preparing too: no click, no tooltip, no drag. The rebuff button keeps its own.
-- **Highlight next consumable** (Settings, Tracker; off by default): the tracker's line, or its icon when compact, of what the
+- **Show next consumable** (Settings, Rebuff button; its cog and the minimap button's menu too), by character: Button (by default),
+  Tracker highlight (the button hidden, its key still works; `/prep button` switches) or Both. Tracker highlight outlines the
+  tracker's line, or its icon when compact, of what the
   next press of the button or its key uses, in green; pale while it has to wait (a meal, moving, a cast...). Its tooltip says
   why, then what follows and the total cost, as the button's. Nothing in combat.
 - **Order** (a small arrow button above the editor's footer, on the drawer's edge once open): a drawer over the bottom of the list shows the preset's consumables
@@ -190,7 +189,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   read again, at its end.
 - **Settings** (third tab, one scrolling page with a section per element: general (style, item picker), tracker,
   rebuff button; live previews of the tracker and the button in a drawer beside the window): tracker placement, refresh threshold, background and border colors, scale, width, side of the
-  character sheet when docked, title, "Only show missing buffs", "Highlight next consumable", hidden in combat,
+  character sheet when docked, title, "Only show missing buffs", hidden in combat,
   compact layout (below), shopping line in capital cities only (and while the bank is open); rebuff button size, side of the tracker it sits on, header, and a small icon of the
   consumable after the next one.
 - **The cogs' menus** stay open while settings are changed in them. Their first entry, Settings, opens the Settings tab
