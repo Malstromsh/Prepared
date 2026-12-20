@@ -60,7 +60,7 @@ function Minimap.Menu(_, root)
 	local P = ns.Presets
 	local p = P.Active()
 	root:CreateTitle(ns.DISPLAY_NAME .. " " .. ns.VERSION)
-	W.AllSettings(root)
+	W.SettingsEntry(root)
 	root:CreateCheckbox(L["Tracker"], function() return not ns.TrackerHidden() end,
 		function() ns.SetHidden(not ns.TrackerHidden(), nil) end)
 	NotInCombat(root:CreateCheckbox(L["Rebuff button"], function() return not ns.ButtonHidden() end, function()

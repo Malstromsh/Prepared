@@ -75,8 +75,8 @@ reference addons' locales and the game's GlobalStrings).
   its parent's sentence ("Show when solo", not "Also solo").
 - Menus and buttons: no article ("Move to top"). Click hints: "Click: X",
   one line per click.
-- A cog's menu, in this order (`W.AllSettings`, `W.DockRadios`, `W.HideEntry`): All
-  settings, Placement and its lock, the content, Appearance, Scale or Size, Hide on
+- A cog's menu, in this order (`W.SettingsEntry`, `W.DockRadios`, `W.HideEntry`): Settings,
+  Placement and its lock, the content, Appearance, Scale or Size, Hide on
   this character. The words and values of the Settings tab; a greyed entry says why
   (`W.GreyEntry`).
 - Chat help: one line per command, "/prep x: does y" (DBM's form).
@@ -111,8 +111,7 @@ reference addons' locales and the game's GlobalStrings).
 | to craft, a craft | craft | fabriquer, fabrication |
 | reagent | reagent | composant |
 | group buffs | raid buffs | buffs de raid |
-| settings | Settings | Réglages |
-| the way to them, first entry of a cog's or the minimap button's menu | All settings | Tous les réglages |
+| settings (also the first entry of a cog's or the minimap button's menu) | Settings | Réglages |
 | key binding | key binding (label: Key) | raccourci (in a sentence: touche) |
 | shopping | shopping list, shopping line | liste d'achats, ligne d'achats |
 | auction house | auction house (AH) | hôtel des ventes (HV) |

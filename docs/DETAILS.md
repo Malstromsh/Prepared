@@ -37,7 +37,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
 - **Minimap button** (LibDBIcon, hidden from Settings > General): click opens the window on its
   presets (closes it when already there), right-click opens a menu: the tracker and the rebuff button
   each shown or not on this character (both: `/prep hide`, `/prep show`), light mode, Prepare (with the
-  character's presets), Lock tracker, the Bank or Mail window while one is open, All settings, and hiding the
+  character's presets), Lock tracker, the Bank or Mail window while one is open, Settings, and hiding the
   minimap button. Its icon is greyed while the tracker or the rebuff button is hidden, and its tooltip says which. Minimap button collectors (SexyMap, EllesmereUI...) gather it; info bars (Titan Panel,
   ChocolateBar...) show the active preset (LibDataBroker). Also in the game's addons
   button by the minimap, with the same clicks. Embedded libraries in `Libs/`: LibStub, CallbackHandler-1.0,
@@ -183,7 +183,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   character sheet when docked, title, "Only show missing buffs", hidden in combat,
   compact layout (below), shopping line in capital cities only (and while the bank is open); rebuff button size, side of the tracker it sits on, header, and a small icon of the
   consumable after the next one.
-- **The cogs' menus** stay open while settings are changed in them. Their first entry, All settings, opens the Settings tab
+- **The cogs' menus** stay open while settings are changed in them. Their first entry, Settings, opens the Settings tab
   at the section of the window it comes from, its heading lit for a moment.
 - **Compact layout** (Settings, Tracker; its box in the tracker's cog too): bare icons, without frame, title, headers or
   bottom line. Its settings show under its box: icon size, spacing, icons per row (or column), grid direction

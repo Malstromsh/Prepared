@@ -1142,7 +1142,7 @@ end
 -- Its menu (the cog in its title bar), as the tracker's: placement, size,
 -- then all the settings.
 function CraftUI.Menu(_, root)
-	W.AllSettings(root, "craft")
+	W.SettingsEntry(root, "craft")
 	root:CreateTitle(L["Placement"])
 	CraftUI.PlacementMenu(_, root)
 	root:CreateTitle(L["Scale"])

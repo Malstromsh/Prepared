@@ -16,14 +16,14 @@ function RUN()
 	t.gear:Click()
 	check(not (C.frame and C.frame:IsShown()), "the cog does not open the editor")
 	for _, text in ipairs({ "Floating", "Lock tracker", "Only show missing buffs", "Compact layout",
-		"100%", "All settings" }) do
+		"100%", "Settings" }) do
 		check(WOW.MenuEntry(text), "in the tracker's menu: " .. text)
 	end
-	-- All settings first, a line under it
+	-- Settings first, a line under it
 	local entries = WOW.lastMenu.entries
-	check(entries[1].text == "All settings" and entries[2].kind == "divider", "All settings first, then a separator")
+	check(entries[1].text == "Settings" and entries[2].kind == "divider", "Settings first, then a separator")
 	local n = 0
-	for _, e in ipairs(entries) do if e.text == "All settings" then n = n + 1 end end
+	for _, e in ipairs(entries) do if e.text == "Settings" then n = n + 1 end end
 	eq(n, 1, "once")
 	check(entries[#entries].kind ~= "divider", "no separator left at the end")
 	-- short labels, their explanation in a tooltip; the Settings tab's boxes
@@ -124,9 +124,9 @@ function RUN()
 	hit.scripts.OnClick(hit)
 	check(not C.frame:IsShown(), "clicked again: closed")
 
-	-- All settings: the Settings tab
+	-- Settings: the Settings tab
 	t.gear:Click()
-	WOW.MenuClick("All settings")
+	WOW.MenuClick("Settings")
 	check(C.frame:IsShown() and C.page == C.PAGE_SETTINGS, "the Settings tab")
 	local o = C.options
 	eq(o.craftPlace:GetText(), "Docked", "Craft or buy in the Settings tab")
@@ -148,7 +148,7 @@ function RUN()
 	ns.CraftUI.Open(id)
 	local f = PreparedCraftOrBuy
 	f.gear:Click()
-	for _, text in ipairs({ "Docked", "Floating", "120%", "All settings" }) do
+	for _, text in ipairs({ "Docked", "Floating", "120%", "Settings" }) do
 		check(WOW.MenuEntry(text), "in its menu: " .. text)
 	end
 	WOW.MenuClick("Floating")
@@ -170,7 +170,7 @@ function RUN()
 	local function Order()
 		local out = {}
 		for _, e in ipairs(WOW.lastMenu.entries) do
-			if not e.parent and (e.kind == "title" or e.kind == "divider" or e.text == "All settings" or e.text:find("^Lock") or e.text:find("^Hide on")) then
+			if not e.parent and (e.kind == "title" or e.kind == "divider" or e.text == "Settings" or e.text:find("^Lock") or e.text:find("^Hide on")) then
 				out[#out + 1] = e.kind == "divider" and "-" or e.text
 			end
 		end
@@ -179,10 +179,10 @@ function RUN()
 	WOW.bankOpen = true; WOW.Fire("BANKFRAME_OPENED"); WOW.Advance(1); U.Open(); WOW.Advance(1)
 	s.placement, s.rebuffPlacement, s.craftPos, s.transferPos = "float", "free", nil, nil
 	for _, m in ipairs({
-		{ t.gear, "All settings, -, Placement, Lock tracker, Content, Lines while preparing, Appearance, Scale, -, Hide on this character", "To the character sheet, shown with it." },
-		{ ShConsumsRebuff.header.gear, "All settings, -, Placement, Lock rebuff button, Appearance, Size, -, Hide on this character", "To the tracker, shown with it." },
-		{ f.gear, "All settings, -, Placement, Scale", "Under the tracker, as wide as it." },
-		{ PreparedTransfer.gear, "All settings, -, Placement, Mail, Lines, Scale", "Beside the bank's window." },
+		{ t.gear, "Settings, -, Placement, Lock tracker, Content, Lines while preparing, Appearance, Scale, -, Hide on this character", "To the character sheet, shown with it." },
+		{ ShConsumsRebuff.header.gear, "Settings, -, Placement, Lock rebuff button, Appearance, Size, -, Hide on this character", "To the tracker, shown with it." },
+		{ f.gear, "Settings, -, Placement, Scale", "Under the tracker, as wide as it." },
+		{ PreparedTransfer.gear, "Settings, -, Placement, Mail, Lines, Scale", "Beside the bank's window." },
 	}) do
 		m[1]:Click()
 		eq(Order(), m[2], "the common order")
@@ -268,11 +268,11 @@ function RUN()
 	eq(Pick("Floating"), nil, "a list of the Settings tab: the game's way")
 	W.OpenMenu, MenuResponse = Open, nil
 
-	-- All settings: at its own section, its heading lit
+	-- Settings: at its own section, its heading lit
 	local function At(gear)
 		C.frame:Hide()
 		gear:Click()
-		for _, e in ipairs(WOW.lastMenu.entries) do if e.text == "All settings" then e.setSelected() end end
+		for _, e in ipairs(WOW.lastMenu.entries) do if e.text == "Settings" then e.setSelected() end end
 		WOW.Advance(0.1)
 		check(C.frame:IsShown() and C.page == C.PAGE_SETTINGS, "the Settings tab")
 		return o.scroll.vscroll, o.glow and o.glow:IsShown() and o.glow.points.TOPLEFT[2]
@@ -297,7 +297,7 @@ function RUN()
 	o.scroll.height = o.content.height - 100
 	eq(At(PreparedTransfer.gear), 100, "the end of the page: as far as it goes")
 	o.scroll.height = nil
-	C.frame:Hide(); ns.Minimap.OnClick(nil, "RightButton"); WOW.MenuClick("All settings"); WOW.Advance(0.1)
+	C.frame:Hide(); ns.Minimap.OnClick(nil, "RightButton"); WOW.MenuClick("Settings"); WOW.Advance(0.1)
 	check(o.scroll.vscroll == 0 and not o.glow:IsShown(), "the minimap button's: the top")
 	ns.Look().compact = false; C.LookChanged()
 

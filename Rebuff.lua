@@ -1007,7 +1007,7 @@ function Rebuff.LockGreyed()
 end
 function Rebuff.Menu(_, root)
 	local C, s = ns.ConfigUI, ns.settings
-	W.AllSettings(root, "rebuff")
+	W.SettingsEntry(root, "rebuff")
 	root:CreateTitle(L["Placement"])
 	C.RebuffPlacementMenu(_, root)
 	W.GreyEntry(root:CreateCheckbox(L["Lock rebuff button"], function() return s.rebuffLocked and true or false end, function()

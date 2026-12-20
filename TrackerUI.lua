@@ -584,7 +584,7 @@ end
 -- tab's words and values (one setting, two places); the rest there.
 function TrackerUI.Menu(cog, root)
 	local C, s = ns.ConfigUI, ns.settings
-	W.AllSettings(root, cog == TrackerUI.frame.mover and "compact" or "tracker")
+	W.SettingsEntry(root, cog == TrackerUI.frame.mover and "compact" or "tracker")
 	root:CreateTitle(L["Placement"])
 	C.PlacementMenu(cog, root)
 	W.GreyEntry(root:CreateCheckbox(L["Lock tracker"], function() return s.trackerLocked and true or false end,

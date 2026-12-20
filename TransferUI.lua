@@ -569,7 +569,7 @@ end
 -- The cog: all the settings, the place, the mails' default recipient, the
 -- lines, the size.
 local function CogMenu(_, root)
-	W.AllSettings(root, "transfer")
+	W.SettingsEntry(root, "transfer")
 	local kind = Kind()
 	if kind then
 		root:CreateTitle(L["Placement"])
