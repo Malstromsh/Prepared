@@ -427,7 +427,7 @@ function ConfigUI.DrawRaidPreview()
 	o.layoutNote:SetPoint("TOPLEFT", look.showRaid and o.preview or o.hiddenNote, "BOTTOMLEFT", 0, -12)
 	local parts = {}
 	if look.compact then parts[#parts + 1] = L["compact"] end
-	if look.onlyDue then parts[#parts + 1] = L["only rebuffs due"] end
+	if look.onlyDue then parts[#parts + 1] = L["only missing buffs"] end
 	o.layoutNote:SetText(L["Layout of the tracker (consumables and raid buffs alike): %s."]
 		:format(#parts > 0 and table.concat(parts, ", ") or L["full lines, everything listed"]))
 	-- taller than the window when the preview needs it

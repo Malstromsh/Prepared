@@ -81,7 +81,8 @@ reference addons' locales and the game's GlobalStrings).
 |--------|----|----|
 | the buff list on screen | tracker | tracker |
 | the one button | rebuff button | bouton de rebuff |
-| a buff to put back | rebuff, due ("rebuffs due") | rebuff, à rebuff |
+| a buff to put back (the button, the threshold) | rebuff, to rebuff (never "due") | rebuff, à rebuff |
+| the same in a setting's label | missing buffs | buffs manquants |
 | the orange limit | rebuff threshold | seuil de rebuff |
 | minimap | minimap button | bouton de la minicarte |
 | preset | preset | preset |

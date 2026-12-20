@@ -33,7 +33,7 @@ Classés par exposition : ce que le joueur voit à chaque session d'abord.
 | 7 | Fenêtre /prep, curseur | Window size / Taille de la fenêtre | **Window scale** / **Échelle de la fenêtre** | idem 5 ; son infobulle parle de "scale" |
 | 8 | Réglages, sous-titres | Look / Apparence | **Appearance** / (inchangé) | REF EllesmereUI "Appearance" / "Apparence" ; "Look" n'apparaît dans aucune référence |
 | 9 | Réglages, Tracker | Refresh a buff under / Rebuff sous | **Rebuff threshold** / **Seuil de rebuff** | INC : le menu Reset dit déjà "refresh threshold" / "seuil de rebuff" ; trois verbes (refresh, due, rebuff) |
-| 10 | Réglages, Tracker | Show only what needs a refresh (hides when all is up) | **Show only rebuffs due (hidden when all is up)** / N'afficher que les rebuffs à faire (masqué quand tout est actif) | INC (même notion que 9), TOUR |
+| 10 | Réglages, Tracker | Show only what needs a refresh (hides when all is up) | **Only show missing buffs** / N'afficher que les buffs manquants (depuis la beta.13 ; avant : Show only rebuffs due) | INC (même notion que 9), TOUR |
 | 11 | Réglages, Tracker | Floating tracker grows / Le tracker flottant s'agrandit | **Growth direction** / **Sens d'agrandissement** | REF ElvUI "Growth Direction", SUF "Growth", DBM FR "Direction de croissance" ; TOUR (phrase coupée par la liste) |
 | 12 | Réglages, Tracker | Docked on the / Ancré du côté | **Side** / **Côté** | TOUR : début de phrase complété par la liste déroulante |
 | 13 | Réglages, Tracker | Show the Prepare button outside capital cities too / Afficher aussi le bouton **Prepare** hors des capitales | Show Prepare button outside capitals / Afficher aussi le bouton **Préparer** hors des capitales | INC : le bouton s'appelle "Préparer" en français |
@@ -107,7 +107,7 @@ Toutes les citations ci-dessous sont recopiées de ces fichiers. Termes du clien
 |--------|----|----|-----------|
 | la liste des buffs à l'écran | tracker | tracker | Details FR garde "Tracker de niveau d'objet" ; ElvUI FR traduit "Totem Tracker" par "Suivi des totems". "tracker" est déjà partout dans Prepared : garder |
 | le bouton unique | rebuff button | bouton de rebuff | interne ; "rebuff" n'est dans aucune référence, mais "buff" est gardé en FR par Quartz ("Couleur du buff") |
-| remettre un buff | rebuff (verbe et nom) ; "due" pour "à refaire" | rebuff ; "à rebuff" | interne. À la place de "refresh" et "needs a refresh" (voir 5.1) |
+| remettre un buff | rebuff (verbe et nom), pour le bouton et le seuil ; un réglage parle de "missing buffs" | rebuff ; "à rebuff" | interne. À la place de "refresh" et "needs a refresh" (voir 5.1) |
 | seuil d'alerte | rebuff threshold | seuil de rebuff | interne (déjà dans l'aide du Reset) |
 | bouton de la minicarte | minimap button | bouton de la minicarte | REF DBM "Show minimap button", EllesmereUI "Show Minimap Button" / "Afficher le bouton de la minicarte". Details et WA disent "icon" : "button" est majoritaire chez les références qui l'affichent dans une case |
 | preset | preset | preset | Details FR "préréglage", WA FR "Préréglé", BT4 FR "Préétablis" : aucun accord entre références. "preset" est le nom de l'addon dans tous ses textes : garder |
@@ -187,7 +187,7 @@ Toutes les citations ci-dessous sont recopiées de ces fichiers. Termes du clien
    refresh", "Refresh a buff under", "A buff turns orange when it needs a refresh",
    "Due again (orange, rebuff button) under", "the next consumable due", "nothing due",
    et "refresh threshold" dans le Reset. Le français dit déjà "rebuff" partout.
-   Proposition : EN "rebuff" et "due", FR inchangé.
+   Proposition : EN "rebuff" ("to rebuff"), jamais "due" ; un réglage dit "missing buffs".
 2. **Prepare / Préparer** : le bouton s'appelle "Préparer" en français, mais la case des
    réglages dit "le bouton Prepare" (`ConfigUI.lua:3269`).
 3. **Manual** : pastille "Manual" / "Main", menu "Use manually" / "À la main",
@@ -235,7 +235,7 @@ caractères, FR entre parenthèses.
 | The flask after the meal (else with the elixirs, while eating) | 62 (65) | Flask after the meal (else while eating) / Flacon après le repas (sinon pendant) |
 | Show the header (drag, close); without it, right-drag moves it | 61 (84) | Show header (drag, close) / Afficher l'en-tête (glisser, fermer) ; la suite dans l'aide de la section |
 | Show all consumables (every class, role, rank and level) | 56 (67) | Show all consumables (no filter) / Afficher tous les consommables (sans filtre) ; le détail est déjà dans l'aide |
-| Show only what needs a refresh (hides when all is up) | 53 (64) | Show only rebuffs due (hidden when all is up) / inchangé |
+| Show only what needs a refresh (hides when all is up) | 53 (64) | Only show missing buffs / N'afficher que les buffs manquants |
 | Show the Prepare button outside capital cities too | 50 (53) | Show Prepare button outside capitals / Afficher aussi le bouton Préparer hors des capitales |
 | Use the compact layout (icons and times only) | 45 (56) | Compact layout (icons and timers only) / Disposition compacte (icônes et durées seulement) |
 
@@ -280,7 +280,7 @@ Inchangés (compte approximatif) : environ 6 (Settings, General, Classic, Consum
 | ConfigUI.lua:3240 | Downward / Upward | Down / Up | Vers le bas / Vers le haut | (inchangé) | REF BT4 "Up" / "Down" |
 | ConfigUI.lua:3249 | Lock the floating tracker | Lock floating tracker | Verrouiller le tracker flottant | (inchangé) | FORM |
 | ConfigUI.lua:3253 | Hide the floating tracker in combat | Hide floating tracker in combat | Masquer le tracker flottant en combat | (inchangé) | FORM ; REF BT4 "Hide in Combat" |
-| ConfigUI.lua:3256 | Show only what needs a refresh (hides when all is up) | Show only rebuffs due (hidden when all is up) | N'afficher que les rebuffs à faire (masqué quand tout est actif) | (inchangé) | INC 1 |
+| ConfigUI.lua:3256 | Show only what needs a refresh (hides when all is up) | Only show missing buffs | N'afficher que les rebuffs à faire (masqué quand tout est actif) | N'afficher que les buffs manquants | INC 1 |
 | ConfigUI.lua:3258 | Refresh a buff under | Rebuff threshold | Rebuff sous | Seuil de rebuff | INC 1 |
 | ConfigUI.lua:2833 | Due again (orange, rebuff button) under | Rebuff when under (orange, rebuff button) | À rebuff (orange, bouton de rebuff) sous | (inchangé) | INC 1 |
 | ConfigUI.lua:3259 | Show the title (preset name, settings button) | Show title (preset name, settings button) | Afficher le titre (nom du preset, bouton des réglages) | (inchangé) | FORM |
@@ -292,8 +292,8 @@ Inchangés (compte approximatif) : environ 6 (Settings, General, Classic, Consum
 | ConfigUI.lua:3292 | shown | Show | affichée | Afficher | FORM (case à côté de "Border color") |
 | ConfigUI.lua:2947 | Look and position | Appearance and position | Apparence et position | (inchangé) | INC 6 |
 | ConfigUI.lua:3296 | Colors, border, scale, width, docked side, growth, title, compact layout, floating position. | (inchangé) | ...côté d'ancrage, sens d'agrandissement... | (inchangé) | déjà aligné sur les noms proposés |
-| ConfigUI.lua:3297 | ...refresh threshold, only what needs a refresh, hiding in combat... | ...rebuff threshold, only rebuffs due, hiding in combat... | (FR déjà "seuil de rebuff, rebuffs à faire seulement") | (inchangé) | INC 1 |
-| ConfigUI.lua:3300 | A buff turns orange when it needs a refresh (Refresh a buff under). | A buff turns orange when a rebuff is due (Rebuff threshold). | Un buff devient orange quand il faut le rebuff (Rebuff sous). | Un buff devient orange quand il faut le rebuff (Seuil de rebuff). | INC 1 |
+| ConfigUI.lua:3297 | ...refresh threshold, only what needs a refresh, hiding in combat... | ...rebuff threshold, only missing buffs, hiding in combat... | ...rebuffs à faire seulement... | ...buffs manquants seulement... | INC 1 |
+| ConfigUI.lua:3300 | A buff turns orange when it needs a refresh (Refresh a buff under). | A buff turns orange when it is about to fade (Rebuff threshold). | Un buff devient orange quand il faut le rebuff (Rebuff sous). | Un buff devient orange quand il va tomber (Seuil de rebuff). | INC 1 |
 | ConfigUI.lua:3299 | Docked to the character sheet (shown with it) or floating anywhere. A missing consumable stays greyed... | (inchangé) | ...grisé avec le nombre dans les sacs... | (inchangé) | correct |
 
 Inchangés : environ 10 (Tracker, Position, Placement, Content, Lines while preparing,
@@ -470,7 +470,7 @@ make, have %d, Made, each, Bought, each...).
 | RaidUI.lua:132 | Show the raid buffs in the tracker | Show raid buffs in tracker | Afficher les buffs de raid dans le tracker | (inchangé) | FORM |
 | RaidUI.lua:179, 180 | ...untick a buff you do not want asked for. / ...untick it if you do not use them. | (inchangé) | ...décocher un buff à ne pas réclamer. / ...décocher si elle ne sert pas. | (inchangé) | correct |
 | RaidUI.lua:424 | compact | (inchangé) | (sans FR) | compacte | à ajouter (s'affiche dans une phrase FR : "Disposition du tracker... : compact") |
-| RaidUI.lua:425 | only what needs a refresh | only rebuffs due | seulement les rebuffs à faire | (inchangé) | INC 1 |
+| RaidUI.lua:425 | only what needs a refresh | only missing buffs | seulement les rebuffs à faire | seulement les buffs manquants | INC 1 |
 | RaidUI.lua:37, 38 | , %d min / , %d s | (inchangé) | (sans FR) | (même texte) | volontairement absent : identique |
 
 Inchangés : environ 36.

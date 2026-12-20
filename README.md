@@ -16,7 +16,7 @@ An addon for **World of Warcraft Forever**.
 - **A tracker.** The active preset's buffs with their time left, what is missing, what needs a
   rebuff soon, and how many you have in your bags. It hides in combat by default, where the game
   does not let addons read your buffs, and comes back after the fight (Settings: Hide in combat).
-- **One rebuff button** (or a key). Each press uses the next consumable due, in the right order:
+- **One rebuff button** (or a key). Each press uses the next consumable to rebuff, in the right order:
   the buffs that would cancel a meal first, then weapon stones and oils, then the food, then the
   elixirs while you eat, and **the flask last** (unless it is Manual, the default: see below). The editor's **Order** drawer (the small arrow at
   its bottom) shows that order, step by step. Running back to the boss after a wipe? It offers

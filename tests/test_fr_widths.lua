@@ -25,7 +25,7 @@ function RUN()
 	check(o and o.minimap, "the Settings page built")
 	eq(o.minimap.label.text, "Afficher le bouton de la minicarte", "a box in French")
 
-	eq(o.onlyDue.label.text, "N'afficher que les rebuffs à faire", "its explanation in its tooltip")
+	eq(o.onlyDue.label.text, "N'afficher que les buffs manquants", "its explanation in its tooltip")
 	eq(o.compact.label.text, "Disposition compacte", "this one's too")
 
 	-- every box: its text inside its section

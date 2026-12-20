@@ -3396,8 +3396,8 @@ function ConfigUI.CreateSettingsPage(f)
 	end))
 	-- what it lists
 	s:Sep(L["Content"])
-	o.onlyDue = s:Check(W.ExplainBox(Look(s.panel, L["Show only rebuffs due"], "onlyDue"),
-		L["Show only rebuffs due"], L["The tracker is hidden when all buffs are up."]))
+	o.onlyDue = s:Check(W.ExplainBox(Look(s.panel, L["Only show missing buffs"], "onlyDue"),
+		L["Only show missing buffs"], L["Also those about to fade. Hidden when everything is up."]))
 	o.warn = W.DropButton(s.panel, DROP_W, WarnMenu)
 	s:Row(L["Rebuff threshold"], o.warn)
 	o.showTitle = s:Check(Look(s.panel, L["Show title (preset name, settings button)"], "showTitle"))
@@ -3439,10 +3439,10 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Row(L["Border color"], o.border)
 	o.trackerReset = s:Reset(ResetMenu("tracker", L["tracker"],
 		L["Colors, border, scale, width, docked side, growth, title, compact layout, floating position."],
-		L["Its appearance and position, and placement, lock, rebuff threshold, only rebuffs due, hiding in combat or without a preset, shopping line. The raid buffs keep their tab's choices."]))
+		L["Its appearance and position, and placement, lock, rebuff threshold, only missing buffs, hiding in combat or without a preset, shopping line. The raid buffs keep their tab's choices."]))
 	o.trackerHelp = s:Help(L["The active preset's consumables with their time left, and the raid buffs in a group."],
 		L["Docked to the character sheet (shown with it) or floating anywhere. A missing consumable stays greyed with the count in your bags; click a line to use it out of combat."],
-		L["A buff turns orange when a rebuff is due (Rebuff threshold)."])
+		L["A buff turns orange when it is about to fade (Rebuff threshold)."])
 	y = s:Done()
 
 	-- rebuff button
@@ -3476,7 +3476,7 @@ function ConfigUI.CreateSettingsPage(f)
 	o.rebuffReset = s:Reset(ResetMenu("rebuff", L["rebuff button"],
 		L["Size, side of the tracker, header, next consumable icon, floating position."],
 		L["Its appearance and position, and enabled, asking outside instances, placement and lock. The key stays bound."]))
-	o.rebuffHelp = s:Help(L["One button, or its key, for all the rebuffs: each press uses the next consumable due, out of combat."],
+	o.rebuffHelp = s:Help(L["One button, or its key, for all the rebuffs: each press uses the next consumable to rebuff, out of combat."],
 		L["The order of a preset: the arrow at the bottom of the Presets tab."],
 		L["Without the header, a right-drag moves the button."])
 	y = s:Done()

@@ -874,7 +874,7 @@ function Rebuff.Create()
 		-- what it is, how to move it
 		W.TipOpen(self)
 		GameTooltip:SetText(L["Rebuff button"])
-		GameTooltip:AddLine(L["Click it, or press its key, to use the next consumable due."], 1, 1, 1, true)
+		GameTooltip:AddLine(L["Click it, or press its key, to use the next consumable to rebuff."], 1, 1, 1, true)
 		if ns.settings.rebuffPlacement ~= "tracker" and not ns.settings.rebuffLocked then
 			GameTooltip:AddLine(L["Drag this bar to move it."], 0.7, 0.7, 0.7, true)
 		end
@@ -1270,7 +1270,7 @@ function Rebuff.Refresh()
 		b.icon:SetTexture(PLACEHOLDER_ICON)
 		if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
 		b.count:SetText("")
-		b.label:SetText(W.Color("999999", why == "preparing" and L["preparing"] or L["nothing due"]))
+		b.label:SetText(W.Color("999999", why == "preparing" and L["preparing"] or L["nothing to rebuff"]))
 	end
 	-- the one after; the chili greyed while it waits for a meal
 	local greyed = not action and late and late ~= held

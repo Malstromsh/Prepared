@@ -15,7 +15,7 @@ function RUN()
 	-- the cog: a menu, not the editor
 	t.gear:Click()
 	check(not (C.frame and C.frame:IsShown()), "the cog does not open the editor")
-	for _, text in ipairs({ "Floating", "Lock floating tracker", "Show only rebuffs due", "Compact layout",
+	for _, text in ipairs({ "Floating", "Lock floating tracker", "Only show missing buffs", "Compact layout",
 		"100%", "All settings" }) do
 		check(WOW.MenuEntry(text), "in the tracker's menu: " .. text)
 	end
@@ -28,7 +28,7 @@ function RUN()
 	check(entries[#entries].kind ~= "divider", "no separator left at the end")
 	-- short labels, their explanation in a tooltip; the Settings tab's boxes
 	-- say the same
-	local EXPLAINED = { ["Show only rebuffs due"] = "The tracker is hidden when all buffs are up.",
+	local EXPLAINED = { ["Only show missing buffs"] = "Also those about to fade. Hidden when everything is up.",
 		["Compact layout"] = "Icons and timers only." }
 	local function Explained(where, text)
 		for _, e in ipairs(WOW.lastMenu.entries) do
@@ -44,7 +44,7 @@ function RUN()
 	end
 	for text in pairs(EXPLAINED) do Explained("the cog", text) end
 	C.OpenSettings()
-	for key, text in pairs({ onlyDue = "Show only rebuffs due", compact = "Compact layout" }) do
+	for key, text in pairs({ onlyDue = "Only show missing buffs", compact = "Compact layout" }) do
 		local box, line, add = C.options[key], nil, GameTooltip.AddLine
 		eq(box.label.text, text, "the Settings tab's box")
 		GameTooltip.AddLine = function(_, t) line = t end

@@ -39,7 +39,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   each shown or not on this character (both: `/prep hide`, `/prep show`), light mode, Prepare (with the
   character's presets), the Bank or Mail window while one is open, Settings, and hiding the
   minimap button. Its icon is greyed while the tracker or the rebuff button is hidden, and its tooltip says which. Minimap button collectors (SexyMap, EllesmereUI...) gather it; info bars (Titan Panel,
-  ChocolateBar...) show the active preset and what is due (LibDataBroker). Also in the game's addons
+  ChocolateBar...) show the active preset (LibDataBroker). Also in the game's addons
   button by the minimap, with the same clicks. Embedded libraries in `Libs/`: LibStub, CallbackHandler-1.0,
   LibDataBroker-1.1, LibDBIcon-1.0.
 - **Tracker**: the active preset's consumables with the time left, floating (by default) or beside
@@ -138,11 +138,11 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   The Jujus need the Cache of Mau'ari in the bags: without it they are skipped, and the tracker says so while
   preparing, on a line before the first Juju, with where it is (the bank, a bank not read yet, to get again); the
   Bank window takes it. A
-  consumable is due when it is missing or has less than a share of its duration left. When the game
+  consumable is to rebuff when it is missing or has less than a share of its duration left. When the game
   asks to replace a weapon enchant, the next press confirms it, if that hand is still due. A hand a stone or an oil was
   just used on is done from the press on, and nothing is offered during the cast: pressed fast, the button
   never puts a second one on the same hand. The button shows the item's cooldown,
-  is shown only when something is due, hides in combat, follows the tracker (by default) or is
+  is shown only when something is to rebuff, hides in combat, follows the tracker (by default) or is
   dragged by its header (its cog: its settings, turning it off on this character; `/cons button` back on). Shown or not per
   character: the tracker and the button each have their checkbox in Settings; the minimap button's
   menu has the same two (a hidden one stays hidden with the Settings tab open: its preview
@@ -179,14 +179,14 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   read again, at its end.
 - **Settings** (third tab, one scrolling page with a section per element: general (style, item picker), tracker,
   rebuff button; live previews of the tracker and the button in a drawer beside the window): tracker placement, refresh threshold, background and border colors, scale, width, side of the
-  character sheet when docked, title, "only what needs a refresh", hidden in combat,
+  character sheet when docked, title, "Only show missing buffs", hidden in combat,
   compact mode (icons and times in a grid), shopping line in capital cities only (and while the bank is open); rebuff button size, side of the tracker it sits on, header, and a small icon of the
   consumable after the next one.
 - **Version panel** (a click on the name or the version in the window's title bar, or `/prep about`): the version, the author's
   Discord name and the GitHub link in read-only boxes to copy from. Its logos: `Media/`, drawn by `tools/gen_media.py`
   from the official SVGs in `tools/logos/`.
 - While the Settings tab is open, the tracker and the rebuff button show even when they would hide
-  (no preset, nothing due), the button with a placeholder, to see where they sit.
+  (no preset, nothing to rebuff), the button with a placeholder, to see where they sit.
 - **Style** (Settings tab): classic by default; with EllesmereUI installed, its look can dress the
   windows, tracker and rebuff button (through its public skinning API, EllesmereUI.RegisterSkin).
 - The editor window resizes vertically (grip in the bottom right corner; right-click: default height).

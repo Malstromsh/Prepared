@@ -508,11 +508,11 @@ function TrackerUI.Menu(_, root)
 		end)
 	if lock and lock.SetEnabled then lock:SetEnabled(s.placement == "float") end
 	root:CreateTitle(L["Content"])
-	W.ExplainEntry(root:CreateCheckbox(L["Show only rebuffs due"], function() return ns.Look().onlyDue and true or false end,
+	W.ExplainEntry(root:CreateCheckbox(L["Only show missing buffs"], function() return ns.Look().onlyDue and true or false end,
 		function()
 			ns.Look().onlyDue = not ns.Look().onlyDue
 			C.LookChanged()
-		end), L["Show only rebuffs due"], L["The tracker is hidden when all buffs are up."])
+		end), L["Only show missing buffs"], L["Also those about to fade. Hidden when everything is up."])
 	root:CreateTitle(L["Lines while preparing"])
 	C.ChoiceMenu("prepLines", C.LOOK_CHOICES.prepLines)(_, root)
 	root:CreateTitle(L["Appearance"])
@@ -765,7 +765,7 @@ function TrackerUI.ApplyLook()
 	if ConfigPreview then ConfigPreview() end
 end
 
--- Lines worth showing with "only rebuffs due".
+-- Lines worth showing with "Only show missing buffs".
 local DUE_STATES = { missing = true, low = true, other = true, notwanted = true, healthstone = true }
 
 -- A line: icon, name, time on the right. A compact cell: bigger icon, the
@@ -1450,7 +1450,7 @@ function Redraw()
 		local apart = how == "forced" and TrackerUI.InCapital()
 		TrackerUI.outKeys = not apart and OutKeys(rows) or nil
 	end
-	-- "only rebuffs due" and nothing needs it: hidden (shown with
+	-- "Only show missing buffs" and nothing needs it: hidden (shown with
 	-- an "All buffs up" line while the Settings tab is open)
 	local due = false
 	for _, d in ipairs(rows) do if DUE_STATES[d.state] then due = true break end end
@@ -1489,7 +1489,7 @@ end
 -- Preparing a preset (the Prepare button): its consumables with the count in
 -- the bags against the count to keep and, under each one missing, where the
 -- rest comes from (bank, mail, other characters, to get). Every line shows,
--- "only rebuffs due" or not; no raid buffs.
+-- "Only show missing buffs" or not; no raid buffs.
 function TrackerUI.PrepRows(p)
 	local rows = {}
 	local forKey = ns.Presets.PreparingFor()
