@@ -57,6 +57,16 @@ function RUN()
 	Beside(f, ns.OrderUI.drawer.icons[1], "an icon of the order")
 	Beside(f, ns.OrderUI.drawer.lightBtn, "its light mode")
 
+	-- its Settings and Raid buffs tabs
+	local o, r = C.options, C.raidOptions
+	for what, b in pairs({ ["an (i)"] = o.rebuffHelp, ["a box"] = o.compact, ["Hide in combat"] = o.hideInCombat,
+		["Show title"] = o.showTitle, ["a key"] = o.bindKey, ["Show when solo"] = r.solo }) do Beside(f, b, what) end
+	check(#o.rebuffHelp.lines <= 3 and #o.craftHelp.lines <= 3 and #o.transferHelp.lines <= 3, "three sentences at most")
+	C.SelectPage(2)
+	Beside(f, r.blessings[1], "a blessing")
+	eq(GameTooltip.text, "Drag: reorder.", "what does not show: the drag")
+	C.SelectPage(1)
+
 	-- the tracker
 	local function Above(b, what)
 		GameTooltip:Hide()

@@ -3101,11 +3101,11 @@ local function Section(content, title, y, width)
 		b:SetAlpha(0.8)
 		b:SetScript("OnEnter", function(btn)
 			btn:SetAlpha(1)
-			GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+			W.TipOpen(btn)
 			GameTooltip:SetText(title)
 			GameTooltip:AddLine(first, 1, 1, 1, true)
 			for _, line in ipairs(lines) do GameTooltip:AddLine(line, 0.75, 0.75, 0.75, true) end
-			GameTooltip:Show()
+			W.TipShow()
 		end)
 		b:SetScript("OnLeave", function(btn) btn:SetAlpha(0.8); GameTooltip:Hide() end)
 		b.lines = { first, ... }
@@ -3243,12 +3243,12 @@ local function KeyBinder(parent, command, width, title, about)
 	end)
 	b:SetScript("OnHide", function(self) if self.capturing then Stop(self) end end)
 	b:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		W.TipOpen(self)
 		GameTooltip:SetText(title)
 		if about then GameTooltip:AddLine(about, 1, 1, 1, true) end
 		GameTooltip:AddLine(L["Click, then press a key (with Shift, Ctrl or Alt if you like) or a side mouse button."], 1, 1, 1, true)
 		GameTooltip:AddLine(L["Escape: cancel. Right-click: unbind."], 0.7, 0.7, 0.7, true)
-		GameTooltip:Show()
+		W.TipShow()
 	end)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	function b:Refresh()
@@ -3368,10 +3368,10 @@ function ConfigUI.CreateSettingsPage(f)
 	end))
 	o.hideInCombat = s:Check(Look(s.panel, L["Hide in combat"], "hideInCombat"))
 	o.hideInCombat:HookScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		W.TipOpen(self)
 		GameTooltip:SetText(L["Hide in combat"])
 		GameTooltip:AddLine(L["Consumables used in combat would not appear in the tracker until the fight ends. Still shown while preparing."], 1, 1, 1, true)
-		GameTooltip:Show()
+		W.TipShow()
 	end)
 	o.hideInCombat:HookScript("OnLeave", function() GameTooltip:Hide() end)
 	-- where: docked (its side) or floating (growth, lock)
@@ -3402,10 +3402,10 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Row(L["Rebuff threshold"], o.warn)
 	o.showTitle = s:Check(Look(s.panel, L["Show title (preset name, settings button)"], "showTitle"))
 	o.showTitle:HookScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		W.TipOpen(self)
 		GameTooltip:SetText(L["Show title (preset name, settings button)"])
 		GameTooltip:AddLine(L["Always shown while preparing."], 1, 1, 1, true)
-		GameTooltip:Show()
+		W.TipShow()
 	end)
 	o.showTitle:HookScript("OnLeave", function() GameTooltip:Hide() end)
 	-- the setting stays "in capital cities only" (on by default); the box
@@ -3476,9 +3476,8 @@ function ConfigUI.CreateSettingsPage(f)
 	o.rebuffReset = s:Reset(ResetMenu("rebuff", L["rebuff button"],
 		L["Size, side of the tracker, header, next consumable icon, floating position."],
 		L["Its appearance and position, and enabled, asking outside instances, placement and lock. The key stays bound."]))
-	o.rebuffHelp = s:Help(L["One button, or its key, for all the rebuffs: each press uses the next consumable due in the active preset, out of combat."],
-		L["Order: first the instant buffs that would cancel a meal (scrolls, rums...), then weapon stones and oils (standing), then the food, then the elixirs while eating; after the meal, Dragonbreath Chili (any food eaten removes it, a drink does not), and the flask last."],
-		L["Shown only when something is due. The cooldown on the icon tells when a press works again; when the game asks to replace a weapon enchant, the next press confirms it."],
+	o.rebuffHelp = s:Help(L["One button, or its key, for all the rebuffs: each press uses the next consumable due, out of combat."],
+		L["The order of a preset: the arrow at the bottom of the Presets tab."],
 		L["Without the header, a right-drag moves the button."])
 	y = s:Done()
 
@@ -3491,10 +3490,9 @@ function ConfigUI.CreateSettingsPage(f)
 		function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
 	s:Row(L["Scale"], o.craftScale)
 	o.craftReset = s:Reset(ResetMenu("craft", L["Craft or buy"], L["Size and placement (under the tracker)."]))
-	o.craftHelp = s:Help(L["Buy a consumable or craft it: what each costs, what you can make with what you have, the reagents to buy."],
-		L["A click on the price of buying or crafting it chooses, for each consumable. At the end of a reagent's line, the hammer crafts it, the coin buys it: a click changes it, in every recipe."],
+	o.craftHelp = s:Help(L["Buy a consumable or craft it: what each costs, what you can make, the reagents to buy."],
 		L["Opened by a click on a line of the tracker while preparing at the auction house, or from a consumable's menu in the Presets tab."],
-		L["Under the tracker, it takes its width and the tracker scrolls to leave it room; dragged, it stays where you put it."])
+		L["Under the tracker, it takes its width; dragged, it stays where you put it."])
 	y = s:Done()
 
 	-- the window beside the bank and the mailbox
@@ -3509,8 +3507,7 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Row(L["Scale"], o.transferScale)
 	o.transferReset = s:Reset(ResetMenu("transfer", L["Bank and mail"], L["Size, lines and placement (beside its window)."]))
 	o.transferHelp = s:Help(L["Beside the bank or the mailbox: what a preset lacks to take, what is past its counts to put away."],
-		L["Bank alt: the default recipient of the mails sent from the Mail window, for this character: one of yours, or a favorite (a character of another account). Without one, you type it yourself."],
-		L["Lines: shown at most, the rest scrolled with the mouse wheel."],
+		L["Bank alt: the default recipient of the mails, for this character. Without one, you type it yourself."],
 		L["It opens by itself when there is something to take or too much, or with /prep bank."])
 	y = s:Done()
 
@@ -3761,9 +3758,9 @@ local function CreateAbout(f)
 		icon.texture:SetAllPoints()
 		icon.texture:SetTexture("Interface\\AddOns\\Prepared\\Media\\" .. logo)
 		icon:SetScript("OnEnter", function(self)
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			W.TipOpen(self)
 			GameTooltip:SetText(name)
-			GameTooltip:Show()
+			W.TipShow()
 		end)
 		icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
 		local box = ReadOnlyBox(a, value)
