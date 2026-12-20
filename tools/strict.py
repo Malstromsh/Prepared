@@ -5,7 +5,7 @@ reports each global the addon's own files read and that is not defined
 
 Usage (from the repository's root): python tools/strict.py
 Most names listed are real WoW APIs the mock does not define (81 after
-0.6.0-beta.11): compare the list before and after a change, a new name is
+0.6.0-beta.12): compare the list before and after a change, a new name is
 the one to look at."""
 import os, sys, glob
 

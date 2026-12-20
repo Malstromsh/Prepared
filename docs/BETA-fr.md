@@ -80,9 +80,11 @@ Coche ce que tu as essayé, note ce qui t'a surpris. Pas besoin de tout faire.
       envoyer » au courrier. En préparation, « Tout déposer » et « Tout envoyer » n'apparaissent pas.
 - [ ] Le résumé avant l'envoi : destinataire, objets, port. Un seul clic envoie tous les courriers ;
       « Arrêter » s'arrête au courrier en cours.
-- [ ] Un destinataire qui n'est ni un de tes personnages ni un favori : un avertissement. Un favori
-      (un personnage d'un autre compte) : aucun.
-- [ ] Reroll banque (rouage de la fenêtre, ou Réglages > Général) : le destinataire est rempli.
+- [ ] Un destinataire qui n'est ni un de tes personnages ni un favori : une confirmation est demandée avant
+      l'envoi. Un favori (un personnage d'un autre compte) : aucune.
+- [ ] Reroll banque (rouage de la fenêtre, ou Réglages > Banque et courrier) : le destinataire est rempli.
+- [ ] Le tiret en haut de la fenêtre la réduit en une icône sur le côté de la banque ou de la boîte aux
+      lettres, un clic la déplie. Le choix est retenu séparément pour la banque et le courrier.
 - [ ] Avec un addon de sacs ou de courrier : la fenêtre se place bien à côté de la sienne.
 
 **8. Partager**

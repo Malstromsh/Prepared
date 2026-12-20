@@ -46,8 +46,8 @@ An addon for **World of Warcraft Forever**.
 - **Bank and mail window.** At the bank or the mailbox, a window beside it takes what a preset is
   missing and puts away what is past the count to keep: into the bank, or into a mail to your bank
   alt. It also tells which character holds the rest. Before any mail, a summary: to whom, what, the
-  postage. One click sends them all, and you are warned when the recipient is neither one of your
-  characters nor a favorite.
+  postage. One click sends them all, after a confirmation when the recipient is neither one of your
+  characters nor a favorite. Nothing is sent without that click.
 - **WoWSims setups.** Start a preset from what [WoWSims Forever](https://github.com/wowsims/forever)
   sets up for your spec, or import a WoWSims export.
 - **Stacking rules.** The editor tells what each consumable really adds: elixirs that do not
