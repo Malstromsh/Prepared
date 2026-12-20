@@ -205,16 +205,6 @@ function W.IconName(id)
 	return "|T" .. ns.Catalog.Icon(id) .. ":14:14:0:0:64:64:5:59:5:59|t " .. ns.Catalog.Name(id)
 end
 
--- The tooltip of an element at the bottom of a window: above it, from its left
--- edge, a little apart (in the editor, on the footer's upper edge). The game
--- keeps it on the screen.
-local ABOVE_GAP = 6
-function W.TooltipAbove(owner)
-	GameTooltip:SetOwner(owner, "ANCHOR_NONE")
-	GameTooltip:ClearAllPoints()
-	GameTooltip:SetPoint("BOTTOMLEFT", owner, "TOPLEFT", 0, ABOVE_GAP)
-end
-
 function W.ItemTooltip(owner, itemID, extra)
 	W.TipOpen(owner)
 	if GameTooltip.SetItemByID then GameTooltip:SetItemByID(itemID) else GameTooltip:SetHyperlink("item:" .. itemID) end

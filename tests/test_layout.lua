@@ -180,13 +180,7 @@ function RUN()
 		end
 	end
 	ns.Look().width = set
-	-- the version: the window's title bar, the tracker title's tooltip
+	-- the version: the window's title bar
 	ns.ConfigUI.Show()
 	eq(ShConsumsConfig.version.text, "v" .. ns.VERSION, "in the window")
-	local said
-	local add = GameTooltip.AddLine
-	GameTooltip.AddLine = function(_, text) if tostring(text):find(ns.VERSION, 1, true) then said = true end end
-	t.titleHit.scripts.OnEnter(t.titleHit)
-	GameTooltip.AddLine = add
-	check(said, "in the tracker title's tooltip")
 end

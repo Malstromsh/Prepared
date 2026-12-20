@@ -89,10 +89,10 @@ local function CreateRow(parent, i)
 	row:SetScript("OnEnter", function(self)
 		if not self.data then
 			if self.empty == "setup" or self.empty == "nopreset" then
-				GameTooltip:SetOwner(self, "ANCHOR_RIGHT", TrackerUI.PastTracker(self), 0)
+				W.TipOpen(self)
 				GameTooltip:SetText(ns.DISPLAY_NAME)
 				GameTooltip:AddLine(L["Click: choose the consumables to keep up (/prep)."], 1, 1, 1, true)
-				GameTooltip:Show()
+				W.TipShow()
 			end
 			return
 		end
@@ -111,7 +111,7 @@ local function CreateRow(parent, i)
 			end
 			for _, l in ipairs(ns.TransferUI.ExpiryLines(d)) do lines[#lines + 1] = l end
 			for _, l in ipairs(ns.Auction.CraftLines(d.id)) do lines[#lines + 1] = l end
-			return W.ItemTooltip(self, d.id, lines, TrackerUI.PastTracker(self))
+			return W.ItemTooltip(self, d.id, lines)
 		end
 		local d, lines = self.data, {}
 		if d.entry.manual then
@@ -121,7 +121,6 @@ local function CreateRow(parent, i)
 		end
 		if d.via then lines[#lines + 1] = { L["Covered by %s (they do not stack)"]:format(ns.Catalog.Name(d.via)), 0.4, 0.87, 0.4 } end
 		if d.coveredBy then lines[#lines + 1] = { L["Covered by %s, stronger: the scroll cannot go on"]:format(d.coveredBy), 0.4, 0.87, 0.4 } end
-		if d.state == "missing" then lines[#lines + 1] = { L["Not active"], 1, 0.25, 0.25 } end
 		if d.state == "other" then lines[#lines + 1] = { L["Another enchant is on this weapon"], 1, 0.6, 0.2 } end
 		if d.state == "unfit" then
 			local why
@@ -137,7 +136,7 @@ local function CreateRow(parent, i)
 		end
 		lines[#lines + 1] = { string.format(L["In bags: %d (keep %d), in bank: %d"], d.bags, d.entry.want or 0, ns.Stock.Bank(d.id)), 0.7, 0.7, 0.7 }
 		if d.short and d.bags > 0 then lines[#lines + 1] = { L["Not enough for both hands"], 1, 0.25, 0.25 } end
-		W.ItemTooltip(self, d.via or d.id, lines, TrackerUI.PastTracker(self))
+		W.ItemTooltip(self, d.via or d.id, lines)
 	end)
 	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	-- a drag on a line moves the tracker (the section headers, the lines
@@ -163,18 +162,8 @@ local RAID_TEXT = {
 	healthstone = L["None in your bags: ask a warlock"],
 }
 
--- A line's tooltip starts past the tracker's right edge (its scroll bar
--- and border stay seen): how far from the line's right.
-local function PastTracker(row)
-	local f = TrackerUI.frame
-	local fr, rr = f and tonumber(f:GetRight()), tonumber(row:GetRight())
-	if not (fr and rr) then return 12 end
-	return math.max(0, fr - rr) + 4
-end
-TrackerUI.PastTracker = PastTracker
-
 function TrackerUI.RaidTooltip(owner, d)
-	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT", PastTracker(owner), 0)
+	W.TipOpen(owner)
 	GameTooltip:SetText(d.label)
 	local text = RAID_TEXT[d.state]
 	if text then GameTooltip:AddLine(text, 1, 1, 1, true) end
@@ -183,15 +172,15 @@ function TrackerUI.RaidTooltip(owner, d)
 		local class = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[fam.class] or fam.class:lower()
 		GameTooltip:AddLine((fam.party and L["From a %s of your party"] or L["From a %s"]):format(class), 0.6, 0.6, 0.6)
 	end
-	GameTooltip:Show()
+	W.TipShow()
 end
 
 -- "N out of stock": each one with what is left of it elsewhere.
 function TrackerUI.OutTooltip(owner, d)
-	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT", PastTracker(owner), 0)
+	W.TipOpen(owner)
 	GameTooltip:SetText(L["%d out of stock"]:format(#d.ids))
 	local others = ns.Stock.OtherChars()
-	for _, id in ipairs(d.ids) do
+	W.TipList(GameTooltip, d.ids, function(id)
 		local parts = {}
 		local bank, mail = ns.Stock.Bank(id), ns.Stock.Mail(id)
 		if bank > 0 then parts[#parts + 1] = L["%d bank"]:format(bank)
@@ -202,8 +191,8 @@ function TrackerUI.OutTooltip(owner, d)
 		local shade = found and 1 or 0.5
 		GameTooltip:AddDoubleLine(W.IconName(id), found and table.concat(parts, ", ") or L["none elsewhere"],
 			1, 1, 1, shade, found and 0.6 or shade, found and 0.2 or shade)
-	end
-	GameTooltip:Show()
+	end)
+	W.TipShow()
 end
 
 local function SpellIcon(id)
@@ -266,7 +255,7 @@ local function BuildFrame(f)
 	f.gear:SetPoint("TOPRIGHT", -PAD + 2, -PAD + 2)
 	f.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
 	f.gear:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(L["Settings"]); GameTooltip:Show()
+		W.TipOpen(self); GameTooltip:SetText(L["Settings"]); W.TipShow()
 	end)
 	f.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	-- the light mode's switch, with a consumable marked Light only (DrawLight)
@@ -325,16 +314,12 @@ function TrackerUI.Create()
 	f.prepBtn:SetScript("OnClick", function() TrackerUI.FooterClick() end)
 	f.prepBtn:SetScript("OnEnter", function(self)
 		local action, p = TrackerUI.footerAction, ns.Presets.Active()
-		if not action then return end
-		W.TooltipAbove(self)
-		if action == "stop" then
-			GameTooltip:SetText(L["Click: stop preparing"])
-		else
-			GameTooltip:SetText(L["Click: prepare %s"]:format(p and p.name or ""))
-			if TrackerUI.footerTip then GameTooltip:AddLine(TrackerUI.footerTip, 1, 0.6, 0.2, true) end
-			GameTooltip:AddLine(L["The tracker lists what to get and where to find it, until you click here again or enter an instance."], 1, 1, 1, true)
-		end
-		GameTooltip:Show()
+		if not action or action == "stop" then return end -- Stop preparing says it
+		W.TipOpen(self)
+		GameTooltip:SetText(L["Click: prepare %s"]:format(p and p.name or ""))
+		if TrackerUI.footerTip then GameTooltip:AddLine(TrackerUI.footerTip, 1, 0.6, 0.2, true) end
+		GameTooltip:AddLine(L["The tracker lists what to get and where to find it, until you click here again or enter an instance."], 1, 1, 1, true)
+		W.TipShow()
 	end)
 	f.prepBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.listBtn:SetScript("OnClick", function()
@@ -342,10 +327,10 @@ function TrackerUI.Create()
 		if p and ns.Auction.Available() then ns.Auction.ShoppingList(p, ns.Presets.PreparingFor()) end
 	end)
 	f.listBtn:SetScript("OnEnter", function(self)
-		W.TooltipAbove(self)
+		W.TipOpen(self)
 		GameTooltip:SetText(L["Auctionator shopping list"])
 		GameTooltip:AddLine(L["What is left to buy, with the counts: Auctionator's Shopping tab. One list, removed when you stop preparing."], 1, 1, 1, true)
-		GameTooltip:Show()
+		W.TipShow()
 	end)
 	f.listBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
@@ -472,15 +457,10 @@ function TrackerUI.TitleButton(f)
 		self.color = { f.title:GetTextColor() }
 		f.title:SetTextColor(1, 1, 1)
 		arrow:SetVertexColor(1, 1, 1)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText(L["Click: open %s"]:format(ns.DISPLAY_NAME))
-		GameTooltip:AddLine(ns.DISPLAY_NAME .. " v" .. ns.VERSION, 0.5, 0.5, 0.5)
-		GameTooltip:Show()
 	end)
 	hit:SetScript("OnLeave", function(self)
 		if self.color and self.color[1] then f.title:SetTextColor(unpack(self.color)) end
 		arrow:SetVertexColor(0.6, 0.6, 0.6)
-		GameTooltip:Hide()
 	end)
 end
 
@@ -1000,13 +980,13 @@ end
 -- "N not in light mode": each one with its time left or its count, a stone for
 -- both hands a line each.
 function TrackerUI.OthersTooltip(owner, d)
-	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT", PastTracker(owner), 0)
+	W.TipOpen(owner)
 	GameTooltip:SetText(L["%d not in light mode"]:format(d.n))
-	for _, o in ipairs(d.others) do
+	W.TipList(GameTooltip, d.others, function(o)
 		GameTooltip:AddDoubleLine(W.IconName(o.id) .. (o.mark and W.Color(GREY, " " .. HandText(o)) or ""), RowRight(o, GetTime(), TrackerUI.fighting), 1, 1, 1, 1, 1, 1)
-	end
+	end)
 	GameTooltip:AddLine(L["The rebuff button leaves them until you are back in normal mode."], 0.7, 0.7, 0.7, true)
-	GameTooltip:Show()
+	W.TipShow()
 end
 
 -- A fight begins: the counts go, once; the redraw at its end writes them
@@ -1557,7 +1537,7 @@ function TrackerUI.CacheTooltip(owner, d)
 	if d.cache == "bank" then
 		lines[#lines + 1] = { L["At the bank, the Bank window takes it."], 0.7, 0.7, 0.7 }
 	end
-	W.ItemTooltip(owner, d.id, lines, TrackerUI.PastTracker(owner))
+	W.ItemTooltip(owner, d.id, lines)
 end
 
 function TrackerUI.DrawPreparing(f, p, look)

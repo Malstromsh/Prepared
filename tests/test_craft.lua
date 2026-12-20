@@ -62,7 +62,7 @@ function RUN()
 	check(made[2] < 0.5 and made[3] > 0.8, "the craft is cheaper: green")
 	check(buy[2] == 1 and buy[3] == 1, "the buy line white")
 	check(buy[5]:find("91|T"), "the buy price on the right: " .. tostring(buy[5]))
-	check(Find(lines, "2 Mountain Silversage") or Find(lines, "2 item:13465"), "the reagents listed")
+	check(not Find(lines, "2 Mountain Silversage") and not Find(lines, "2 item:13465"), "the reagents: in the window")
 	check(Find(lines, "^Crafting saves"), "the gain")
 
 	-- a vendor price noted by Prepared itself wins (the vials)

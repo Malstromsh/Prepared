@@ -463,7 +463,8 @@ function Auction.CraftCost(id)
 end
 
 -- The tooltip lines of craft or buy ({ text, r, g, b, right }), empty when
--- no profession makes it or no price is known at all.
+-- no profession makes it or no price is known at all. Its reagents: in the Craft
+-- or buy window.
 function Auction.CraftLines(id)
 	local craft = Auction.CraftCost(id)
 	if not craft then return {} end
@@ -484,10 +485,6 @@ function Auction.CraftLines(id)
 	Line(craft.made > 1 and L["Craft (%d per craft)"]:format(craft.made) or L["Craft"], craft.each, "craft")
 	if ns.RECIPES[id][4] then
 		lines[#lines + 1] = { L["Not crafted: a quest's hand-in, %d each time."]:format(craft.made), 0.6, 0.6, 0.6 }
-	end
-	for _, r in ipairs(craft.reagents) do
-		lines[#lines + 1] = { "   " .. r.count .. " " .. ns.Catalog.Name(r.id) .. (r.viaCraft and L[", crafted"] or ""), 0.7, 0.7, 0.7,
-			r.price and Auction.Money(r.price * r.count) or "?" }
 	end
 	if #craft.missing > 0 then
 		local names = {}

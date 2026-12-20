@@ -60,6 +60,14 @@ function RUN()
 	eq(#double, 2, "a line for each")
 	eq(double[1], ns.Widgets.IconName(RUM) .. "=3 bank, 2 mail, 4 Mule", "where the rum is")
 	eq(double[2], ns.Widgets.IconName(DENSE) .. "=none elsewhere", "no weightstone anywhere")
+	local many, said, line = {}, nil, GameTooltip.AddLine
+	for i = 1, 14 do many[i] = RUM end
+	double = {}
+	GameTooltip.AddDoubleLine = function(_, left) double[#double + 1] = left end
+	GameTooltip.AddLine = function(_, text) said = text end
+	ns.TrackerUI.OutTooltip(row, { ids = many })
+	GameTooltip.AddDoubleLine, GameTooltip.AddLine = AddDoubleLine, line
+	check(#double == 9 and said == "and 5 more", "many: ten lines")
 
 	-- the rebuff button skips them
 	for _, step in ipairs(ns.Rebuff.Plan(p)) do check(step.row.id ~= RUM and step.row.id ~= DENSE, "not offered") end

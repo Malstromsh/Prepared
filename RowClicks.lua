@@ -94,7 +94,7 @@ local function CreateButton(i)
 			else
 				GameTooltip:AddLine(L["Click: use it"], 0.4, 0.87, 0.4)
 			end
-			GameTooltip:Show()
+			W.TipShow()
 		end
 	end)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)

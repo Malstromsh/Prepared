@@ -68,14 +68,14 @@ function RUN()
 	C.SelectPage(1)
 
 	-- the tracker
-	local function Above(b, what)
-		GameTooltip:Hide()
-		b.scripts.OnEnter(b)
-		check(GameTooltip.points.BOTTOMLEFT, what)
-	end
 	ns.TrackerUI.footerAction = "prepare"
-	Above(t.prepBtn, "the tracker's Prepare")
-	Above(t.listBtn, "its Auctionator list")
+	local line
+	for _, r in ipairs(t.rows) do if r:IsShown() and r.data and r.data.id == MONGOOSE then line = r end end
+	for what, b in pairs({ ["Prepare"] = t.prepBtn, ["the Auctionator list"] = t.listBtn, ["the cog"] = t.gear, ["a line"] = line }) do
+		Beside(t, b, "tracker: " .. what)
+	end
+	ns.TrackerUI.footerAction = "stop"
+	None(t.prepBtn, "Stop preparing"); None(t.titleHit, "the tracker's title")
 	Beside(t, t.lightBtn, "its light mode")
 
 	-- Craft or buy
