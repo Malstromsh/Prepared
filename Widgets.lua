@@ -216,6 +216,55 @@ function W.ExplainEntry(entry, title, text)
 	end
 	return entry
 end
+-- An entry greyed, its tooltip saying why (nil: not greyed).
+function W.GreyEntry(entry, title, why)
+	if not (entry and why) then return end
+	if entry.SetEnabled then entry:SetEnabled(false) end
+	if entry.SetTooltip then
+		entry:SetTooltip(function(tooltip)
+			tooltip:SetText(title)
+			tooltip:AddLine(why, 1, 0.6, 0.2, true)
+		end)
+	end
+end
+-- The same for a box: why() as it is hovered (nil: no tooltip).
+function W.GreyBox(cb, title, why)
+	if cb.SetMotionScriptsWhileDisabled then cb:SetMotionScriptsWhileDisabled(true) end
+	cb:HookScript("OnEnter", function(self)
+		local text = why()
+		if not text then return end
+		W.TipOpen(self)
+		GameTooltip:SetText(title)
+		GameTooltip:AddLine(text, 1, 0.6, 0.2, true)
+		W.TipShow()
+	end)
+	cb:HookScript("OnLeave", function() GameTooltip:Hide() end)
+	return cb
+end
+
+-- The cogs' menus (and the minimap button's), in one order: All settings, the
+-- placement and its lock, the content, the appearance, the scale or the size,
+-- Hide on this character.
+function W.AllSettings(root)
+	root:CreateButton(L["All settings"], function() ns.ConfigUI.OpenSettings() end)
+	root:CreateDivider()
+end
+-- Docked or Floating, the same words for each; to what it is docked: in the
+-- tooltip. window: a window, feminine in French.
+function W.DockedText(docked, window)
+	if window then return docked and L["Docked (window)"] or L["Floating (window)"] end
+	return docked and L["Docked"] or L["Floating"]
+end
+function W.DockRadios(root, docked, set, to, window)
+	local text = W.DockedText(true, window)
+	W.ExplainEntry(root:CreateRadio(text, function() return docked() end, function() set(true) end), text, to)
+	return root:CreateRadio(W.DockedText(false, window), function() return not docked() end, function() set(false) end)
+end
+function W.HideEntry(root, hide, back)
+	root:CreateDivider()
+	W.ExplainEntry(root:CreateButton(L["Hide on this character"], hide), L["Hide on this character"], back)
+end
+
 function W.ExplainBox(cb, title, text)
 	cb:HookScript("OnEnter", function(self)
 		W.TipOpen(self)

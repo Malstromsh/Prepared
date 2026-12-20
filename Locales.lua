@@ -3,6 +3,7 @@ local _, ns = ...
 -- One English word for two in another language (a window, feminine in French):
 -- its key is not the text shown.
 rawset(ns.L, "Floating (window)", "Floating")
+rawset(ns.L, "Docked (window)", "Docked")
 
 -- French. A key is the English text as written in the code (L["..."]);
 -- a missing key shows in English.
@@ -615,7 +616,17 @@ ns.AddLocale("frFR", {
 	["Send extra"] = "Envoyer le surplus",
 	["Send all"] = "Tout envoyer",
 	["Send to %s"] = "Envoyer à %s",
-	["Docked"] = "Ancrée",
+	["Docked"] = "Ancré",
+	["Docked (window)"] = "Ancrée",
+	["To the character sheet, shown with it."] = "À la fiche du personnage, affiché avec elle.",
+	["To the tracker, shown with it."] = "Au tracker, affiché avec lui.",
+	["Under the tracker, as wide as it."] = "Sous le tracker, de la même largeur.",
+	["Beside the bank's window."] = "À côté de la fenêtre de la banque.",
+	["Beside the mailbox's window."] = "À côté de la fenêtre du courrier.",
+	["Drag its header, or right-drag the button without it."] = "Glisser son en-tête ou, sans en-tête, le bouton avec le clic droit.",
+	["Only when floating"] = "Seulement si flottant",
+	["Lock rebuff button"] = "Verrouiller le bouton de rebuff",
+	["Back with /prep show, or in Settings (Show tracker on this character)."] = "Il revient avec /prep show, ou dans l'onglet Réglages (Afficher le tracker sur ce personnage).",
 	["Floating (window)"] = "Flottante",
 	["None"] = "Aucun",
 	["Bank alt: None"] = "Reroll banque : aucun",
@@ -688,12 +699,7 @@ ns.AddLocale("frFR", {
 	["Background color"] = "Couleur du fond",
 	["Border color"] = "Couleur de la bordure",
 	["Confirm first use outside instances"] = "Confirmer la première utilisation hors instance",
-	["Docked to the character sheet"] = "Ancré à la fiche du personnage",
 	["Docked to the character sheet (shown with it) or floating anywhere. A missing consumable stays greyed with the count in your bags; click a line to use it out of combat."] = "Ancré à la fiche du personnage (affiché avec elle) ou flottant n'importe où. Un consommable manquant reste grisé avec le nombre dans les sacs ; un clic sur une ligne l'utilise hors combat.",
-	["Floating (drag its header)"] = "Flottant (glisser son en-tête)",
-	["Docked to the tracker (shown with it)"] = "Ancré au tracker (affiché avec lui)",
-	["Docked to the tracker"] = "Ancré au tracker",
-	["Lock position"] = "Verrouiller la position",
 	["Show next consumable (small icon)"] = "Afficher le consommable suivant (petite icône)",
 	["Size, side of the tracker, header, next consumable icon, floating position."] = "Taille, côté du tracker, en-tête, icône du consommable suivant, position flottante.",
 	["%d farm"] = "%d à farmer",
@@ -844,8 +850,6 @@ ns.AddLocale("frFR", {
 	["%d %s for %d:"] = "%d %s pour %d :",
 	["Not crafted: a quest's hand-in, %d each time."] = "Pas une fabrication : une quête à rendre, %d à chaque fois.",
 	["Position"] = "Position",
-	["Under the tracker"] = "Sous le tracker",
-	["Where I drag it"] = "Là où elle est posée",
 	["%d-%d of %d"] = "%d-%d sur %d",
 	["Each"] = "À l'unité",
 	["You can make %d (%s runs out first)"] = "%d faisables (%s limite)",
@@ -1003,7 +1007,7 @@ ns.AddLocale("frFR", {
 	["Skipped while you move."] = "Ignoré pendant le déplacement.",
 	-- the wording audit
 	["Scale"] = "Échelle",
-	["Without the header, a right-drag moves the button."] = "Sans l'en-tête, un glisser avec le clic droit déplace le bouton.",
+	["Without the header, a right-drag moves the button, and its settings are only here."] = "Sans l'en-tête, un glisser avec le clic droit déplace le bouton, et ses réglages ne sont plus qu'ici.",
 	["One button, or its key, for all the rebuffs: each press uses the next consumable to rebuff, out of combat."] = "Un seul bouton, ou sa touche, pour tous les rebuffs : chaque appui utilise le prochain consommable à rebuff, hors combat.",
 	["The order of a preset: the arrow at the bottom of the Presets tab."] = "L'ordre d'un preset : la flèche en bas de l'onglet Presets.",
 	["Buy a consumable or craft it: what each costs, what you can make, the reagents to buy."] = "Acheter un consommable ou le fabriquer : le coût de chacun, la quantité fabricable, les composants à acheter.",

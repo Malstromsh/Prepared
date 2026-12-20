@@ -39,7 +39,7 @@ function RUN()
 	-- right-click: the menu, the tracker and the button each on its own
 	ns.settings.placement = "float"; ns.TrackerUI.Place(); ns.TrackerUI.Refresh()
 	WOW.chat = {}
-	eq(Menu(), "Prepared " .. ns.VERSION .. ", Tracker, Rebuff button, Lock tracker, Prepare, -, Settings, Hide minimap button", "the menu")
+	eq(Menu(), "Prepared " .. ns.VERSION .. ", All settings, -, Tracker, Rebuff button, Lock tracker, Prepare, -, Hide minimap button", "the menu")
 	eq(WOW.MenuEntry("Prepared").kind, "title", "its title")
 	check(not ns.TrackerHidden() and not ns.ButtonHidden() and ShConsumsTracker:IsShown(), "opening it hides nothing")
 	check(WOW.MenuEntry("Tracker").isSelected() and WOW.MenuEntry("Rebuff button").isSelected() and not Grey(), "both checked, the icon in color")
@@ -67,7 +67,7 @@ function RUN()
 	-- light mode: only with a consumable marked Light
 	local P = ns.Presets
 	p.items[1].light = true; P.Changed()
-	eq(Menu(), "Prepared " .. ns.VERSION .. ", Tracker, Rebuff button, Lock tracker, Light mode, Prepare, -, Settings, Hide minimap button", "with a Light consumable")
+	eq(Menu(), "Prepared " .. ns.VERSION .. ", All settings, -, Tracker, Rebuff button, Lock tracker, Light mode, Prepare, -, Hide minimap button", "with a Light consumable")
 	check(not WOW.MenuEntry("Light mode").isSelected(), "off")
 	WOW.MenuClick("Light mode")
 	check(P.LightMode(p) and WOW.MenuEntry("Light mode").isSelected(), "on: the preset's real mode")
@@ -86,7 +86,7 @@ function RUN()
 		e.tooltip({ SetText = function() end, AddLine = function(_, t) said = t end })
 		eq(said, "Not during a fight", "its tooltip: " .. name)
 	end
-	for _, name in ipairs({ "Tracker", "Prepare", "Settings", "Hide minimap button" }) do
+	for _, name in ipairs({ "Tracker", "Prepare", "All settings", "Hide minimap button" }) do
 		-- the title holds "Prepare" too: the entries only
 		for _, e in ipairs(WOW.lastMenu.entries) do if e.text == name then check(not e.disabled, "not greyed: " .. name) end end
 	end
@@ -118,12 +118,12 @@ function RUN()
 	check(Menu():find("Stop preparing", 1, true), "preparing without an active preset: it can stop")
 	Click("Stop preparing")
 	eq(P.Preparing(), nil, "stopped")
-	eq(Menu(), "Prepared " .. ns.VERSION .. ", Tracker, Rebuff button, Lock tracker, Prepare, -, Settings, Hide minimap button", "no active preset: no Light mode, the presets to choose")
+	eq(Menu(), "Prepared " .. ns.VERSION .. ", All settings, -, Tracker, Rebuff button, Lock tracker, Prepare, -, Hide minimap button", "no active preset: no Light mode, the presets to choose")
 	P.Delete(other.id)
 	P.Active = active
 	eq(#WOW.chat, 0, "nothing in the chat")
 	ns.ConfigUI.frame:Hide()
-	Click("Settings")
+	Click("All settings")
 	check(ShConsumsConfig:IsShown() and ns.ConfigUI.page == ns.ConfigUI.PAGE_SETTINGS, "Settings")
 	ns.ConfigUI.Show()
 	ns.ConfigUI.SelectPage(ns.ConfigUI.PAGE_SETTINGS)

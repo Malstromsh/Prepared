@@ -75,6 +75,10 @@ reference addons' locales and the game's GlobalStrings).
   its parent's sentence ("Show when solo", not "Also solo").
 - Menus and buttons: no article ("Move to top"). Click hints: "Click: X",
   one line per click.
+- A cog's menu, in this order (`W.AllSettings`, `W.DockRadios`, `W.HideEntry`): All
+  settings, Placement and its lock, the content, Appearance, Scale or Size, Hide on
+  this character. The words and values of the Settings tab; a greyed entry says why
+  (`W.GreyEntry`).
 - Chat help: one line per command, "/prep x: does y" (DBM's form).
 
 | Notion | EN | FR |
@@ -108,12 +112,13 @@ reference addons' locales and the game's GlobalStrings).
 | reagent | reagent | composant |
 | group buffs | raid buffs | buffs de raid |
 | settings | Settings | Réglages |
+| the way to them, first entry of a cog's or the minimap button's menu | All settings | Tous les réglages |
 | key binding | key binding (label: Key) | raccourci (in a sentence: touche) |
 | shopping | shopping list, shopping line | liste d'achats, ligne d'achats |
 | auction house | auction house (AH) | hôtel des ventes (HV) |
 | bags, bank, mail | bags, bank, mail | sacs, banque, courrier |
-| docked / floating | docked / floating | ancré / flottant (a window: ancrée / flottante) |
-| lock | lock ("Lock tracker") | verrouiller |
+| docked / floating (Placement, the same two words everywhere; to what it is docked: the entry's tooltip) | Docked / Floating | Ancré / Flottant (a window: Ancrée / Flottante) |
+| lock | lock ("Lock tracker", "Lock rebuff button") | verrouiller |
 | slider in percent | scale | échelle |
 | slider in pixels | size | taille |
 | look | appearance | apparence |

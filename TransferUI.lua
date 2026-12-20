@@ -544,22 +544,38 @@ function TransferUI.LinesMenu(_, root)
 	end
 end
 
--- The cog: the mails' default recipient, the place, the size, all the settings.
+-- Its place, for the bank and for the mailbox apart.
+function TransferUI.Docked(kind) return (ns.settings.transferPos or {})[kind] == nil end
+function TransferUI.SetDocked(kind, docked)
+	local pos = ns.settings.transferPos or {}
+	if docked then
+		pos[kind] = nil
+	elseif pos[kind] == nil then
+		-- where it is now; not shown: centered until dragged
+		local f = TransferUI.frame
+		local shown = f and f:IsShown() and Kind() == kind
+		local left, top = shown and tonumber(f:GetLeft()), shown and tonumber(f:GetTop())
+		pos[kind] = left and top and { left, top } or {}
+	end
+	ns.settings.transferPos = next(pos) and pos or nil
+	TransferUI.Update()
+	ns.ConfigUI.RefreshSettings()
+end
+function TransferUI.PlacementMenu(root, kind)
+	W.DockRadios(root, function() return TransferUI.Docked(kind) end, function(docked) TransferUI.SetDocked(kind, docked) end,
+		kind == "bank" and L["Beside the bank's window."] or L["Beside the mailbox's window."], true)
+end
+
+-- The cog: all the settings, the place, the mails' default recipient, the
+-- lines, the size.
 local function CogMenu(_, root)
-	-- in the tracker's cog's order: the settings first, the place, its own, the size
-	root:CreateButton(L["Settings"], function() ns.ConfigUI.OpenSettings() end)
-	root:CreateDivider()
-	root:CreateTitle(L["Placement"])
-	local pos = ns.settings.transferPos
+	W.AllSettings(root)
 	local kind = Kind()
-	root:CreateRadio(L["Docked"], function() return not (pos and pos[kind]) end, function()
-		if ns.settings.transferPos and kind then ns.settings.transferPos[kind] = nil end
-		TransferUI.Update()
-	end)
-	root:CreateRadio(L["Floating (window)"], function() return pos ~= nil and pos[kind] ~= nil end, function()
-		TransferUI.KeepPlace()
-	end)
-	root:CreateDivider()
+	if kind then
+		root:CreateTitle(L["Placement"])
+		TransferUI.PlacementMenu(root, kind)
+	end
+	root:CreateTitle(L["Mail"])
 	-- in a menu of its own: an account may have twenty characters
 	local alt = ns.Stock.BankAltName()
 	local entry = root:CreateButton(alt and L["Bank alt: %s"]:format(ns.ConfigUI.BankAltText()) or L["Bank alt: None"])
@@ -596,6 +612,7 @@ function TransferUI.KeepPlace()
 	ns.settings.transferPos = ns.settings.transferPos or {}
 	ns.settings.transferPos[kind] = { left, top }
 	TransferUI.Update()
+	ns.ConfigUI.RefreshSettings()
 end
 
 -- Minimized: an icon in its place, kept for the bank and for the mail.
@@ -732,7 +749,7 @@ local function PutIn(f, host)
 end
 -- Without one: where the player dragged the window, else the middle of the screen.
 local function PutAlone(f, pos)
-	if pos then f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos[1], pos[2])
+	if pos and pos[1] then f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos[1], pos[2])
 	else f:SetPoint("CENTER", UIParent, "CENTER", 0, 60) end
 end
 

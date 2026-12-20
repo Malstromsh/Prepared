@@ -277,7 +277,7 @@ function RUN()
 		return said
 	end
 	eq(Why(), nil, "floating: not greyed")
-	s.placement = "sheet"; eq(Why(), "Docked to the character sheet", "docked"); s.placement = "float"
+	s.placement = "sheet"; eq(Why(), "Only when floating", "docked"); s.placement = "float"
 	ns.char.trackerHidden = true; eq(Why(), "Tracker hidden", "hidden"); ns.char.trackerHidden = nil
 	WOW.state.combat = true; eq(Why(), "Not during a fight", "a fight")
 	WOW.MenuClick("Lock tracker")

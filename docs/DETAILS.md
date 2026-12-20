@@ -37,7 +37,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
 - **Minimap button** (LibDBIcon, hidden from Settings > General): click opens the window on its
   presets (closes it when already there), right-click opens a menu: the tracker and the rebuff button
   each shown or not on this character (both: `/prep hide`, `/prep show`), light mode, Prepare (with the
-  character's presets), Lock tracker, the Bank or Mail window while one is open, Settings, and hiding the
+  character's presets), Lock tracker, the Bank or Mail window while one is open, All settings, and hiding the
   minimap button. Its icon is greyed while the tracker or the rebuff button is hidden, and its tooltip says which. Minimap button collectors (SexyMap, EllesmereUI...) gather it; info bars (Titan Panel,
   ChocolateBar...) show the active preset (LibDataBroker). Also in the game's addons
   button by the minimap, with the same clicks. Embedded libraries in `Libs/`: LibStub, CallbackHandler-1.0,

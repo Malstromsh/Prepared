@@ -2912,19 +2912,17 @@ end
 
 local function PlacementMenu(_, root)
 	local s = ns.settings
-	for _, e in ipairs({ { "sheet", L["Docked to the character sheet"] }, { "float", L["Floating"] } }) do
-		root:CreateRadio(e[2], function() return s.placement == e[1] end, function()
-			s.placement = e[1]; ns.TrackerUI.Place(); ns.TrackerUI.Refresh(); ConfigUI.RefreshSettings()
-		end)
-	end
+	W.DockRadios(root, function() return s.placement == "sheet" end, function(docked)
+		s.placement = docked and "sheet" or "float"
+		ns.TrackerUI.Place(); ns.TrackerUI.Refresh(); ConfigUI.RefreshSettings()
+	end, L["To the character sheet, shown with it."])
 end
 ConfigUI.PlacementMenu = PlacementMenu -- the tracker's cog too
 function ConfigUI.RebuffPlacementMenu(_, root)
-	for _, e in ipairs({ { "tracker", L["Docked to the tracker (shown with it)"] }, { "free", L["Floating (drag its header)"] } }) do
-		root:CreateRadio(e[2], function() return ns.settings.rebuffPlacement == e[1] end, function()
-			ns.settings.rebuffPlacement = e[1]; ns.Rebuff.Place(); ns.Rebuff.Refresh(); ConfigUI.RefreshSettings()
-		end)
-	end
+	W.ExplainEntry(W.DockRadios(root, function() return ns.settings.rebuffPlacement == "tracker" end, function(docked)
+		ns.settings.rebuffPlacement = docked and "tracker" or "free"
+		ns.Rebuff.Place(); ns.Rebuff.Refresh(); ConfigUI.RefreshSettings()
+	end, L["To the tracker, shown with it."]), L["Floating"], L["Drag its header, or right-drag the button without it."])
 end
 
 -- Share of a buff's duration under which it is due again.
@@ -3404,7 +3402,8 @@ function ConfigUI.CreateSettingsPage(f)
 		end
 	end)
 	s:Row(L["Growth direction"], o.grow)
-	o.lock = s:Check(W.Check(s.panel, L["Lock tracker"], function(checked) ns.TrackerUI.SetLocked(checked) end))
+	o.lock = s:Check(W.GreyBox(W.Check(s.panel, L["Lock tracker"], function(checked) ns.TrackerUI.SetLocked(checked) end),
+		L["Lock tracker"], ns.TrackerUI.LockGreyed))
 	-- what it lists
 	s:Sep(L["Content"])
 	o.onlyDue = s:Check(W.ExplainBox(Look(s.panel, L["Only show missing buffs"], "onlyDue"),
@@ -3500,9 +3499,10 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Row(L["Placement"], o.rebuffPlace)
 	o.anchor = W.DropButton(s.panel, DROP_W, ChoiceMenu("rebuffAnchor", LOOK_CHOICES.rebuffAnchor))
 	s:Row(L["Side of the tracker"], o.anchor)
-	o.rebuffLock = s:Check(W.Check(s.panel, L["Lock position"], function(checked) ns.settings.rebuffLocked = checked end))
+	o.rebuffLock = s:Check(W.GreyBox(W.Check(s.panel, L["Lock rebuff button"], function(checked) ns.settings.rebuffLocked = checked end),
+		L["Lock rebuff button"], function() return ns.Rebuff.LockGreyed() or ns.ButtonHidden() and L["Rebuff button hidden"] or nil end))
 	o.rebuffResetPos = W.Button(s.panel, L["Reset position"], 120, 22)
-	o.rebuffResetPos:SetPoint("LEFT", o.rebuffLock, "LEFT", CONTROL_X - 8, 0)
+	o.rebuffResetPos:SetPoint("LEFT", o.rebuffLock, "LEFT", CONTROL_X + DROP_W - 120 - 8, 0)
 	o.rebuffResetPos:SetScript("OnClick", function() ns.Rebuff.ResetPosition() end)
 	s:Sep(L["Appearance"])
 	o.size = LookSlider(s.panel, "rebuffSize", 24, 80, 2, function(v) return string.format("%d px", math.floor(v + 0.5)) end)
@@ -3514,7 +3514,7 @@ function ConfigUI.CreateSettingsPage(f)
 		L["Its appearance and position, and enabled, asking outside instances, placement and lock. The key stays bound."]))
 	o.rebuffHelp = s:Help(L["One button, or its key, for all the rebuffs: each press uses the next consumable to rebuff, out of combat."],
 		L["The order of a preset: the arrow at the bottom of the Presets tab."],
-		L["Without the header, a right-drag moves the button."])
+		L["Without the header, a right-drag moves the button, and its settings are only here."])
 	y = s:Done()
 
 	-- Craft or buy: its size and where it sits (its cog has the same)
@@ -3535,8 +3535,15 @@ function ConfigUI.CreateSettingsPage(f)
 	-- the window beside the bank and the mailbox
 	s = Section(content, L["Bank and mail"], y, sw)
 	o.below[#o.below + 1] = s
+	s:Sep(L["Placement"])
+	o.bankPlace = W.DropButton(s.panel, DROP_W, function(_, root) ns.TransferUI.PlacementMenu(root, "bank") end)
+	s:Row(L["Bank window"], o.bankPlace)
+	o.mailPlace = W.DropButton(s.panel, DROP_W, function(_, root) ns.TransferUI.PlacementMenu(root, "mail") end)
+	s:Row(L["Mail window"], o.mailPlace)
+	s:Sep(L["Mail"])
 	o.bankAlt = W.DropButton(s.panel, DROP_W, function(_, root) ConfigUI.BankAltMenu(root) end)
 	s:Row(L["Bank alt"], o.bankAlt)
+	s:Sep(L["Appearance"])
 	o.transferLines = W.DropButton(s.panel, DROP_W, function(_, root) ns.TransferUI.LinesMenu(_, root) end)
 	s:Row(L["Lines"], o.transferLines)
 	o.transferScale = W.Slider(s.panel, DROP_W, 0.5, 2, 0.05, function() return ns.TransferUI.GetScale() end,
@@ -3627,7 +3634,7 @@ function ConfigUI.RefreshSettings()
 	o.lower:SetEnabled(not ns.char.showAll) -- "Show all" includes the lower ranks
 	-- tracker
 	o.trackerShown:SetChecked(not ns.TrackerHidden())
-	o.placement:SetText(s.placement == "float" and L["Floating"] or L["Docked to the character sheet"])
+	o.placement:SetText(W.DockedText(s.placement ~= "float"))
 	o.side:SetText(ChoiceText("side"))
 	o.side:SetEnabled(s.placement == "sheet")
 	o.lock:SetChecked(s.trackerLocked)
@@ -3666,7 +3673,7 @@ function ConfigUI.RefreshSettings()
 	-- rebuff button
 	local tracker = s.rebuffPlacement == "tracker"
 	o.rebuff:SetChecked(not ns.ButtonHidden())
-	o.rebuffPlace:SetText(tracker and L["Docked to the tracker"] or L["Floating"])
+	o.rebuffPlace:SetText(W.DockedText(tracker))
 	o.anchor:SetText(ChoiceText("rebuffAnchor"))
 	o.anchor:SetEnabled(tracker)
 	o.rebuffConfirm:SetChecked(s.rebuffConfirmWorld ~= false)
@@ -3680,7 +3687,9 @@ function ConfigUI.RefreshSettings()
 	o.bindKey:Refresh()
 	o.lightKey:Refresh()
 	-- craft or buy
-	o.craftPlace:SetText(s.craftPos and L["Where I drag it"] or L["Under the tracker"])
+	o.craftPlace:SetText(W.DockedText(s.craftPos == nil, true))
+	o.bankPlace:SetText(W.DockedText(ns.TransferUI.Docked("bank"), true))
+	o.mailPlace:SetText(W.DockedText(ns.TransferUI.Docked("mail"), true))
 	o.craftScale:Refresh()
 	o.transferLines:SetText(ns.TransferUI.LinesText())
 	o.transferScale:Refresh()

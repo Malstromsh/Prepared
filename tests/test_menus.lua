@@ -129,7 +129,7 @@ function RUN()
 	WOW.MenuClick("All settings")
 	check(C.frame:IsShown() and C.page == C.PAGE_SETTINGS, "the Settings tab")
 	local o = C.options
-	eq(o.craftPlace:GetText(), "Under the tracker", "Craft or buy in the Settings tab")
+	eq(o.craftPlace:GetText(), "Docked", "Craft or buy in the Settings tab")
 	-- its size from the Settings tab and from its cog: one value
 	ns.CraftUI.SetScale(1.1)
 	eq(ns.settings.craftScale, 1.1, "set")
@@ -138,7 +138,7 @@ function RUN()
 	-- where I drag it, the window never shown: centered until dragged
 	ns.CraftUI.SetFree(true)
 	check(type(ns.settings.craftPos) == "table", "free")
-	eq(o.craftPlace:GetText(), "Where I drag it", "the Settings tab follows")
+	eq(o.craftPlace:GetText(), "Floating", "the Settings tab follows")
 	ns.CraftUI.SetFree(false)
 	eq(ns.settings.craftPos, nil, "under the tracker again")
 
@@ -148,13 +148,81 @@ function RUN()
 	ns.CraftUI.Open(id)
 	local f = PreparedCraftOrBuy
 	f.gear:Click()
-	for _, text in ipairs({ "Under the tracker", "Where I drag it", "120%", "Settings" }) do
+	for _, text in ipairs({ "Docked", "Floating", "120%", "All settings" }) do
 		check(WOW.MenuEntry(text), "in its menu: " .. text)
 	end
-	WOW.MenuClick("Where I drag it")
+	WOW.MenuClick("Floating")
 	check(ns.settings.craftPos ~= nil, "free from its cog")
 	f.gear:Click()
 	WOW.MenuClick("110%")
 	eq(ns.settings.craftScale, 1.1, "its size from its cog")
 	eq(o.craftScale.slider and o.craftScale.slider:GetValue() or 1.1, 1.1, "the slider follows")
+
+	-- the cogs' menus: one order, the placement in the same two words
+	local s, U = ns.settings, ns.TransferUI
+	local function Entry(text) for _, e in ipairs(WOW.lastMenu.entries) do if e.text == text then return e end end end
+	local function Tip(e)
+		if not e.tooltip then return nil end
+		local said
+		e.tooltip({ SetText = function() end, AddLine = function(_, l) said = l end })
+		return said
+	end
+	local function Order()
+		local out = {}
+		for _, e in ipairs(WOW.lastMenu.entries) do
+			if not e.parent and (e.kind == "title" or e.kind == "divider" or e.text == "All settings" or e.text:find("^Lock") or e.text:find("^Hide on")) then
+				out[#out + 1] = e.kind == "divider" and "-" or e.text
+			end
+		end
+		return table.concat(out, ", ")
+	end
+	WOW.bankOpen = true; WOW.Fire("BANKFRAME_OPENED"); WOW.Advance(1); U.Open(); WOW.Advance(1)
+	s.placement, s.rebuffPlacement, s.craftPos, s.transferPos = "float", "free", nil, nil
+	for _, m in ipairs({
+		{ t.gear, "All settings, -, Placement, Lock tracker, Content, Lines while preparing, Appearance, Scale, -, Hide on this character", "To the character sheet, shown with it." },
+		{ ShConsumsRebuff.header.gear, "All settings, -, Placement, Lock rebuff button, Appearance, Size, -, Hide on this character", "To the tracker, shown with it." },
+		{ f.gear, "All settings, -, Placement, Scale", "Under the tracker, as wide as it." },
+		{ PreparedTransfer.gear, "All settings, -, Placement, Mail, Lines, Scale", "Beside the bank's window." },
+	}) do
+		m[1]:Click()
+		eq(Order(), m[2], "the common order")
+		check(Entry("Docked") and Entry("Floating"), "the same two words")
+		eq(Tip(Entry("Docked")), m[3], "what it is docked to")
+	end
+	-- a lock greyed says why, in the cogs and in the Settings tab
+	s.placement, s.rebuffPlacement = "sheet", "tracker"; C.RefreshSettings()
+	for _, m in ipairs({ { t.gear, "Lock tracker", o.lock }, { ShConsumsRebuff.header.gear, "Lock rebuff button", o.rebuffLock } }) do
+		m[1]:Click()
+		local e = Entry(m[2])
+		check(e.disabled and Tip(e) == "Only when floating", m[2] .. ": greyed, and why")
+		local said, add = nil, GameTooltip.AddLine
+		GameTooltip.AddLine = function(_, l) said = l end
+		m[3].scripts.OnEnter(m[3])
+		GameTooltip.AddLine = add
+		check(m[3].label.text == m[2] and not m[3]:IsEnabled() and said == "Only when floating", "its box too")
+		m[3].scripts.OnLeave(m[3])
+	end
+	s.placement = "float"; C.RefreshSettings()
+	o.lock.scripts.OnEnter(o.lock)
+	check(not GameTooltip:IsShown(), "not greyed: no tooltip")
+	-- hidden from the tracker's cog, as the rebuff button from its own
+	t.gear:Click(); WOW.MenuClick("Hide on this character")
+	check(ns.TrackerHidden() and not ns.ButtonHidden(), "the tracker hidden")
+	ns.Commands.Run("show")
+	check(not ns.TrackerHidden(), "back with /prep show")
+
+	-- the Bank and the Mail windows' places in the Settings tab, each its own
+	eq(o.bankPlace.text .. ", " .. o.mailPlace.text, "Docked, Docked", "docked")
+	local w = PreparedTransfer
+	w.GetLeft, w.GetTop = function() return 300 end, function() return 600 end
+	o.bankPlace:Click(); WOW.MenuClick("Floating")
+	check(s.transferPos.bank[1] == 300 and w.point[2] == UIParent and w.point[4] == 300, "the one shown: where it is")
+	eq(o.bankPlace.text .. ", " .. o.mailPlace.text, "Floating, Docked", "the bank's alone")
+	o.mailPlace:Click(); WOW.MenuClick("Floating")
+	check(s.transferPos.mail and s.transferPos.mail[1] == nil, "the other: no place yet")
+	WOW.bankOpen = false; WOW.Fire("BANKFRAME_CLOSED"); WOW.Fire("MAIL_SHOW"); WOW.Advance(1); U.Open(); WOW.Advance(1)
+	check(w:IsShown() and w.point[1] == "CENTER", "centered until dragged")
+	w.gear:Click(); WOW.MenuClick("Docked")
+	o.bankPlace:Click(); WOW.MenuClick("Docked")
+	check(s.transferPos == nil and o.mailPlace.text == "Docked", "docked again: nothing saved")
 end

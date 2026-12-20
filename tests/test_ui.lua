@@ -344,7 +344,7 @@ function RUN()
 	f.tabs[3]:Click()
 	check(f.settingsPage:IsShown() and not f.presetsPage:IsShown(), "settings tab")
 	local o = ns.ConfigUI.options
-	eq(o.placement.text, "Docked to the character sheet", "placement shown")
+	eq(o.placement.text, "Docked", "placement shown")
 	o.placement:Click()
 	WOW.MenuClick("Floating")
 	eq(tracker:GetParent(), UIParent, "floating tracker")

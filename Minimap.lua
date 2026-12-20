@@ -51,19 +51,8 @@ function Minimap.OnClick(owner, button)
 	ConfigUI.SelectPage(1)
 end
 
--- An entry greyed, its tooltip saying why (nil: not greyed).
-local function Greyed(entry, label, why)
-	if not (entry and why) then return end
-	if entry.SetEnabled then entry:SetEnabled(false) end
-	if entry.SetTooltip then
-		entry:SetTooltip(function(tooltip)
-			tooltip:SetText(label)
-			tooltip:AddLine(why, 1, 0.6, 0.2, true)
-		end)
-	end
-end
--- In combat. (Its action checks again: a fight may start with the menu open.)
-local function NotInCombat(entry, label) Greyed(entry, label, ns.InCombat() and L["Not during a fight"] or nil) end
+-- An entry greyed in combat. (Its action checks again: a fight may start with the menu open.)
+local function NotInCombat(entry, label) W.GreyEntry(entry, label, ns.InCombat() and L["Not during a fight"] or nil) end
 
 -- The right-click's menu: the tracker and the rebuff button each on its own
 -- (the Settings tab's boxes), the tracker's lock, the active preset's light mode, Prepare, the Bank or Mail window.
@@ -71,6 +60,7 @@ function Minimap.Menu(_, root)
 	local P = ns.Presets
 	local p = P.Active()
 	root:CreateTitle(ns.DISPLAY_NAME .. " " .. ns.VERSION)
+	W.AllSettings(root)
 	root:CreateCheckbox(L["Tracker"], function() return not ns.TrackerHidden() end,
 		function() ns.SetHidden(not ns.TrackerHidden(), nil) end)
 	NotInCombat(root:CreateCheckbox(L["Rebuff button"], function() return not ns.ButtonHidden() end, function()
@@ -78,9 +68,9 @@ function Minimap.Menu(_, root)
 	end), L["Rebuff button"])
 	-- to move it without the settings
 	local s = ns.settings
-	Greyed(root:CreateCheckbox(L["Lock tracker"], function() return s.trackerLocked and true or false end, function()
+	W.GreyEntry(root:CreateCheckbox(L["Lock tracker"], function() return s.trackerLocked and true or false end, function()
 		if not ns.InCombat() then ns.TrackerUI.SetLocked(not s.trackerLocked) end
-	end), L["Lock tracker"], ns.InCombat() and L["Not during a fight"] or s.placement ~= "float" and L["Docked to the character sheet"]
+	end), L["Lock tracker"], ns.InCombat() and L["Not during a fight"] or ns.TrackerUI.LockGreyed()
 		or ns.TrackerHidden() and L["Tracker hidden"] or nil)
 	if P.HasLight(p) then
 		NotInCombat(root:CreateCheckbox(L["Light mode"], function() return P.LightMode(p) end, function()
@@ -94,7 +84,6 @@ function Minimap.Menu(_, root)
 	local kind = ns.TransferUI.Kind()
 	if kind then root:CreateButton(kind == "bank" and L["Bank window"] or L["Mail window"], function() ns.TransferUI.Open() end) end
 	root:CreateDivider()
-	root:CreateButton(L["Settings"], function() ns.ConfigUI.OpenSettings() end)
 	-- already hidden: the menu opened from a broker bar or the addon compartment
 	if ns.settings.minimap.hide then
 		root:CreateButton(L["Show minimap button"], function() Minimap.SetShown(true) end)

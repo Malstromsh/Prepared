@@ -239,7 +239,7 @@ function RUN()
 	check(not t.scrollBar:IsShown(), "no scroll bar")
 	-- its cog: under the tracker again, a size
 	f.gear:Click()
-	WOW.MenuClick("Under the tracker")
+	WOW.MenuClick("Docked")
 	check(ns.settings.craftPos == nil and C.Docked(), "under the tracker again")
 	f.gear:Click()
 	WOW.MenuClick("120%")

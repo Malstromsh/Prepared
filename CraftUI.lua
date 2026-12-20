@@ -1135,19 +1135,18 @@ function CraftUI.SetFree(free)
 	if ns.ConfigUI.RefreshSettings then ns.ConfigUI.RefreshSettings() end
 end
 function CraftUI.PlacementMenu(_, root)
-	root:CreateRadio(L["Under the tracker"], function() return ns.settings.craftPos == nil end, function() CraftUI.SetFree(false) end)
-	root:CreateRadio(L["Where I drag it"], function() return ns.settings.craftPos ~= nil end, function() CraftUI.SetFree(true) end)
+	W.DockRadios(root, function() return ns.settings.craftPos == nil end, function(docked) CraftUI.SetFree(not docked) end,
+		L["Under the tracker, as wide as it."], true)
 end
 
 -- Its menu (the cog in its title bar), as the tracker's: placement, size,
 -- then all the settings.
 function CraftUI.Menu(_, root)
+	W.AllSettings(root)
 	root:CreateTitle(L["Placement"])
 	CraftUI.PlacementMenu(_, root)
 	root:CreateTitle(L["Scale"])
 	W.SizeRadios(root, CraftUI.GetScale, CraftUI.SetScale)
-	root:CreateDivider()
-	root:CreateButton(L["Settings"], function() ns.ConfigUI.OpenSettings() end)
 end
 
 function CraftUI.Has(id) return ns.RECIPES ~= nil and ns.RECIPES[id] ~= nil end

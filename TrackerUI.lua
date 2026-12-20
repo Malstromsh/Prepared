@@ -509,6 +509,11 @@ function TrackerUI.ShownToMove()
 		and not TrackerUI.fighting and not ns.InCombat() and true or false
 end
 
+-- Why its lock is greyed, or nil.
+function TrackerUI.LockGreyed()
+	return ns.settings.placement ~= "float" and L["Only when floating"] or nil
+end
+
 -- Locked or not: the settings, its cog and the minimap button's menu.
 function TrackerUI.SetLocked(locked)
 	ns.settings.trackerLocked = locked
@@ -629,14 +634,11 @@ end
 -- tab's words and values (one setting, two places); the rest there.
 function TrackerUI.Menu(_, root)
 	local C, s = ns.ConfigUI, ns.settings
-	-- first: a click away from the cog, the menu is tall
-	root:CreateButton(L["All settings"], function() C.OpenSettings() end)
-	root:CreateDivider()
+	W.AllSettings(root)
 	root:CreateTitle(L["Placement"])
 	C.PlacementMenu(_, root)
-	local lock = root:CreateCheckbox(L["Lock tracker"], function() return s.trackerLocked and true or false end,
-		function() TrackerUI.SetLocked(not s.trackerLocked) end)
-	if lock and lock.SetEnabled then lock:SetEnabled(s.placement == "float") end
+	W.GreyEntry(root:CreateCheckbox(L["Lock tracker"], function() return s.trackerLocked and true or false end,
+		function() TrackerUI.SetLocked(not s.trackerLocked) end), L["Lock tracker"], TrackerUI.LockGreyed())
 	root:CreateTitle(L["Content"])
 	W.ExplainEntry(root:CreateCheckbox(L["Only show missing buffs"], function() return ns.Look().onlyDue and true or false end,
 		function()
@@ -656,6 +658,8 @@ function TrackerUI.Menu(_, root)
 		ns.Look().scale = v
 		C.LookChanged()
 	end)
+	W.HideEntry(root, function() ns.SetHidden(true, nil) end,
+		L["Back with /prep show, or in Settings (Show tracker on this character)."])
 end
 
 -- Docked: child of the character sheet, at its right. Floating: free.

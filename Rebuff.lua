@@ -1001,18 +1001,22 @@ end
 -- Its menu (the cog on its header), as the tracker's: the Settings tab's
 -- words and values; turning it off is said plainly, with how to get it back.
 local SIZES = { 32, 40, 48, 56, 64 }
+-- Why its lock is greyed, or nil.
+function Rebuff.LockGreyed()
+	return ns.settings.rebuffPlacement == "tracker" and L["Only when floating"] or nil
+end
 function Rebuff.Menu(_, root)
 	local C, s = ns.ConfigUI, ns.settings
+	W.AllSettings(root)
 	root:CreateTitle(L["Placement"])
 	C.RebuffPlacementMenu(_, root)
+	W.GreyEntry(root:CreateCheckbox(L["Lock rebuff button"], function() return s.rebuffLocked and true or false end, function()
+		s.rebuffLocked = not s.rebuffLocked
+		C.RefreshSettings()
+	end), L["Lock rebuff button"], Rebuff.LockGreyed())
 	if s.rebuffPlacement == "tracker" then
 		root:CreateTitle(L["Side of the tracker"])
 		C.ChoiceMenu("rebuffAnchor", C.LOOK_CHOICES.rebuffAnchor)(_, root)
-	else
-		root:CreateCheckbox(L["Lock position"], function() return s.rebuffLocked and true or false end, function()
-			s.rebuffLocked = not s.rebuffLocked
-			C.RefreshSettings()
-		end)
 	end
 	root:CreateTitle(L["Appearance"])
 	root:CreateCheckbox(L["Show next consumable (small icon)"], function() return ns.Look().rebuffPreview and true or false end,
@@ -1025,17 +1029,8 @@ function Rebuff.Menu(_, root)
 		ns.Look().rebuffSize = v
 		C.LookChanged()
 	end, SIZES, function(v) return ("%d px"):format(v) end, SIZE)
-	root:CreateDivider()
-	local off = root:CreateButton(L["Hide on this character"], function()
-		ns.SetHidden(nil, true)
-	end)
-	if off and off.SetTooltip then
-		off:SetTooltip(function(tooltip)
-			tooltip:SetText(L["Hide on this character"])
-			tooltip:AddLine(L["Back with /prep button, or in Settings (Show rebuff button on this character)."], 1, 1, 1, true)
-		end)
-	end
-	root:CreateButton(L["Settings"], function() C.OpenSettings() end)
+	W.HideEntry(root, function() ns.SetHidden(nil, true) end,
+		L["Back with /prep button, or in Settings (Show rebuff button on this character)."])
 end
 
 -------------------------------------------------------------------------------
