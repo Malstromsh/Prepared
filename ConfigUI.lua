@@ -3085,6 +3085,7 @@ local function ResetMenu(which, name, lookText, allText)
 	end
 end
 
+local PANEL_TOP = 26 -- from a section's top to its panel's
 local function Section(content, title, y, width)
 	local s = { y = 10 }
 	s.heading = W.Heading(content, title)
@@ -3167,7 +3168,7 @@ local function Section(content, title, y, width)
 	end
 	function s:Done()
 		self.panel:SetHeight(self.y + 6)
-		return y + 18 + 8 + self.y + 6 + 16
+		return y + PANEL_TOP + self.y + 6 + 16
 	end
 	return s
 end
@@ -3368,6 +3369,7 @@ function ConfigUI.CreateSettingsPage(f)
 
 	-- tracker: where, when, and how it looks
 	s = Section(content, L["Tracker"], y, sw)
+	o.sections = { tracker = s } -- those OpenSettings goes to
 	-- shown or not (also in the minimap button's menu)
 	o.trackerShown = s:Check(W.Check(s.panel, L["Show tracker on this character"], function(checked)
 		ns.SetHidden(not checked, nil)
@@ -3446,7 +3448,7 @@ function ConfigUI.CreateSettingsPage(f)
 	o.borderShown:SetPoint("LEFT", o.border, "RIGHT", 10, 0)
 	s:Row(L["Border color"], o.border)
 	-- compact: its own settings under its box, only when it is ticked (FitCompact)
-	s:Sep(L["Compact layout"])
+	o.sections.compact = { top = s.top + PANEL_TOP + s.y, heading = s:Sep(L["Compact layout"]) }
 	o.compact = s:Check(W.ExplainBox(Look(s.panel, L["Compact layout"], "compact"),
 		L["Compact layout"], L["Icons only, without frame or names. A list while preparing."]))
 	local sub = s:Sub()
@@ -3481,6 +3483,7 @@ function ConfigUI.CreateSettingsPage(f)
 
 	-- rebuff button
 	s = Section(content, L["Rebuff button"], y, sw)
+	o.sections.rebuff = s
 	o.below[#o.below + 1] = s
 	o.rebuff = s:Check(W.Check(s.panel, L["Show rebuff button on this character"], function(checked)
 		ns.SetHidden(nil, not checked)
@@ -3519,6 +3522,7 @@ function ConfigUI.CreateSettingsPage(f)
 
 	-- Craft or buy: its size and where it sits (its cog has the same)
 	s = Section(content, L["Craft or buy"], y, sw)
+	o.sections.craft = s
 	o.below[#o.below + 1] = s
 	o.craftPlace = W.DropButton(s.panel, DROP_W, function(_, root) ns.CraftUI.PlacementMenu(_, root) end)
 	s:Row(L["Placement"], o.craftPlace)
@@ -3534,6 +3538,7 @@ function ConfigUI.CreateSettingsPage(f)
 
 	-- the window beside the bank and the mailbox
 	s = Section(content, L["Bank and mail"], y, sw)
+	o.sections.transfer = s
 	o.below[#o.below + 1] = s
 	s:Sep(L["Placement"])
 	o.bankPlace = W.DropButton(s.panel, DROP_W, function(_, root) ns.TransferUI.PlacementMenu(root, "bank") end)
@@ -3901,9 +3906,51 @@ function ConfigUI.OpenPresets(id)
 	ConfigUI.SelectPage(1)
 end
 -- The Settings tab, from a window's cog (Settings).
-function ConfigUI.OpenSettings()
+-- A heading lit for a moment: the last sections cannot come up to the top.
+local function Light(o, heading)
+	local glow = o.glow
+	if not glow then
+		glow = CreateFrame("Frame", nil, o.content)
+		o.glow = glow
+		glow:SetFrameLevel((tonumber(o.content:GetFrameLevel()) or 1) + 10)
+		local band = glow:CreateTexture(nil, "OVERLAY")
+		band:SetAllPoints()
+		band:SetColorTexture(1, 0.82, 0, 0.35)
+		glow.fade = glow:CreateAnimationGroup()
+		local alpha = glow.fade:CreateAnimation("Alpha")
+		alpha:SetFromAlpha(1); alpha:SetToAlpha(0)
+		alpha:SetStartDelay(0.4); alpha:SetDuration(1.2)
+		glow.fade:SetScript("OnFinished", function() glow:Hide() end)
+	end
+	glow:ClearAllPoints()
+	glow:SetPoint("TOPLEFT", heading, "TOPLEFT", -4, 3)
+	glow:SetPoint("BOTTOMRIGHT", heading, "BOTTOMRIGHT", 4, -3)
+	glow:Show()
+	glow.fade:Stop()
+	glow.fade:Play()
+end
+
+-- The Settings tab, scrolled to a section ("tracker", "compact", "rebuff",
+-- "craft", "transfer"), or to its top.
+function ConfigUI.OpenSettings(section)
 	ConfigUI.Create():Show()
 	ConfigUI.SelectPage(PAGE_SETTINGS)
+	local o = ConfigUI.options
+	local s, at = o.sections[section], 0
+	if s then
+		at = s.top
+		-- those under the compact layout's settings, moved along (FitCompact)
+		for _, below in ipairs(o.below) do
+			if below == s and o.compactBox:IsShown() then at = at + o.compactBox:GetHeight() end
+		end
+		at = math.max(0, math.min(at - 4, o.content:GetHeight() - (tonumber(o.scroll:GetHeight()) or 0)))
+	end
+	local function Set() o.scroll.scrollTarget = at; o.scroll:SetVerticalScroll(at) end
+	-- the first time, the page is measured by the game at the next frame
+	if o.scroll.UpdateScrollChildRect then o.scroll:UpdateScrollChildRect() end
+	Set()
+	C_Timer.After(0, Set)
+	if s then Light(o, s.heading) elseif o.glow then o.glow:Hide() end
 end
 function ConfigUI.Toggle()
 	local f = ConfigUI.Create()

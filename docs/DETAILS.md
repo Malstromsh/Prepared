@@ -183,6 +183,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   character sheet when docked, title, "Only show missing buffs", hidden in combat,
   compact layout (below), shopping line in capital cities only (and while the bank is open); rebuff button size, side of the tracker it sits on, header, and a small icon of the
   consumable after the next one.
+- **The cogs' menus** stay open while settings are changed in them. Their first entry, All settings, opens the Settings tab
+  at the section of the window it comes from, its heading lit for a moment.
 - **Compact layout** (Settings, Tracker; its box in the tracker's cog too): bare icons, without frame, title, headers or
   bottom line. Its settings show under its box: icon size, spacing, icons per line, direction (right or left, then down
   or up), centered lines, the time left on or under the icon, its sweep, the count in the bags in a corner. The raid buffs

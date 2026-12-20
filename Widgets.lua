@@ -245,8 +245,9 @@ end
 -- The cogs' menus (and the minimap button's), in one order: All settings, the
 -- placement and its lock, the content, the appearance, the scale or the size,
 -- Hide on this character.
-function W.AllSettings(root)
-	root:CreateButton(L["All settings"], function() ns.ConfigUI.OpenSettings() end)
+-- section: the one of the Settings tab it opens at (ConfigUI.OpenSettings).
+function W.AllSettings(root, section)
+	root:CreateButton(L["All settings"], function() ns.ConfigUI.OpenSettings(section) end)
 	root:CreateDivider()
 end
 -- Docked or Floating, the same words for each; to what it is docked: in the

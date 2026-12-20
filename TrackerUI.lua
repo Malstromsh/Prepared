@@ -643,11 +643,11 @@ end
 
 -- Its menu (the cog): what one changes while playing, with the Settings
 -- tab's words and values (one setting, two places); the rest there.
-function TrackerUI.Menu(_, root)
+function TrackerUI.Menu(cog, root)
 	local C, s = ns.ConfigUI, ns.settings
-	W.AllSettings(root)
+	W.AllSettings(root, cog == TrackerUI.frame.bar.gear and "compact" or "tracker")
 	root:CreateTitle(L["Placement"])
-	C.PlacementMenu(_, root)
+	C.PlacementMenu(cog, root)
 	W.GreyEntry(root:CreateCheckbox(L["Lock tracker"], function() return s.trackerLocked and true or false end,
 		function() TrackerUI.SetLocked(not s.trackerLocked) end), L["Lock tracker"], TrackerUI.LockGreyed())
 	root:CreateTitle(L["Content"])
@@ -657,7 +657,7 @@ function TrackerUI.Menu(_, root)
 			C.LookChanged()
 		end), L["Only show missing buffs"], L["Also those about to fade. Hidden when everything is up."])
 	root:CreateTitle(L["Lines while preparing"])
-	C.ChoiceMenu("prepLines", C.LOOK_CHOICES.prepLines)(_, root)
+	C.ChoiceMenu("prepLines", C.LOOK_CHOICES.prepLines)(cog, root)
 	root:CreateTitle(L["Appearance"])
 	W.ExplainEntry(root:CreateCheckbox(L["Compact layout"], function() return ns.Look().compact and true or false end,
 		function()

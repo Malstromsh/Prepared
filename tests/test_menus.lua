@@ -268,6 +268,39 @@ function RUN()
 	eq(Pick("Floating"), nil, "a list of the Settings tab: the game's way")
 	W.OpenMenu, MenuResponse = Open, nil
 
+	-- All settings: at its own section, its heading lit
+	local function At(gear)
+		C.frame:Hide()
+		gear:Click()
+		for _, e in ipairs(WOW.lastMenu.entries) do if e.text == "All settings" then e.setSelected() end end
+		WOW.Advance(0.1)
+		check(C.frame:IsShown() and C.page == C.PAGE_SETTINGS, "the Settings tab")
+		return o.scroll.vscroll, o.glow and o.glow:IsShown() and o.glow.points.TOPLEFT[2]
+	end
+	s.placement = "float"; ns.Look().compact = false; C.LookChanged()
+	local CUT = 4 -- above the heading
+	local function Section(gear, key, what)
+		local at, lit = At(gear)
+		check(at == -o.sections[key].heading.point[5] - CUT and lit == o.sections[key].heading, what .. ": " .. tostring(at))
+		return at
+	end
+	ShConsumsRebuff:Show()
+	local rebuffAt = Section(ShConsumsRebuff.header.gear, "rebuff", "the rebuff button's")
+	check(Section(t.gear, "tracker", "the tracker's") < rebuffAt, "higher")
+	check(Section(PreparedTransfer.gear, "transfer", "the Bank window's") > Section(f.gear, "craft", "Craft or buy's"), "the last one")
+	ns.Look().compact = true; C.LookChanged()
+	local at, lit = At(t.bar.gear)
+	local compactTop = o.sections.compact.top
+	check(at == compactTop - CUT and lit == o.sections.compact.heading and lit.text == "Compact layout", "compact: at its settings")
+	check(at > o.sections.tracker.top and at < rebuffAt, "in the tracker's section")
+	check(Section(ShConsumsRebuff.header.gear, "rebuff", "the sections moved along") == rebuffAt + o.compactBox.height, "lower by its settings")
+	o.scroll.height = o.content.height - 100
+	eq(At(PreparedTransfer.gear), 100, "the end of the page: as far as it goes")
+	o.scroll.height = nil
+	C.frame:Hide(); ns.Minimap.OnClick(nil, "RightButton"); WOW.MenuClick("All settings"); WOW.Advance(0.1)
+	check(o.scroll.vscroll == 0 and not o.glow:IsShown(), "the minimap button's: the top")
+	ns.Look().compact = false; C.LookChanged()
+
 	-- the Bank and the Mail windows' places in the Settings tab, each its own
 	eq(o.bankPlace.text .. ", " .. o.mailPlace.text, "Docked, Docked", "docked")
 	local w = PreparedTransfer
