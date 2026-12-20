@@ -157,7 +157,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   next press of the button or its key uses, in green (teal in light mode); pale while it has to wait (a meal, moving, a cast...), with
   why in a word instead of its time ("stop", "chili", "eating", "drinking"; compact: when it fits the icon). Its icon shows
   the item's cooldown, the cast of the stone being applied, or the 10 s until the buff of the meal or the drink in progress, while
-  it runs, as the button does. Its tooltip says
+  it runs, as the button does. The preset's food or drink in progress counts down the same 10 s on its own line, the one
+  highlighted or not. Its tooltip says
   why, then what follows. Nothing in combat.
 - **The tooltip of a tracker's line** (its icon when compact), not preparing: a few lines, its name and hand, why it waits, the
   stock only when it is under the count to keep, what follows what is next, what a click does. With Shift, the full one: the

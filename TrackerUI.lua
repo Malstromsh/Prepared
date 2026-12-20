@@ -1392,14 +1392,20 @@ local function MarkRow(row, tone, look, light)
 end
 
 -- The sweep over a line's icon: the cooldown of what the rebuff button uses
--- next while it runs, or what it waits for (f.recharge, its line only), else its
--- buff's time left (row.buffStart, row.buffLength: compact, as its option says),
+-- next while it runs, or what it waits for (f.recharge, its line only), the wait for
+-- the buff of the meal in progress (row.meal, Rebuff.meal: the food's own line), else
+-- its buff's time left (row.buffStart, row.buffLength: compact, as its option says),
 -- else none.
+-- That buff late: "0s" that long at most, then the line as usual.
+local LATE = 2
+local function MealWait(row, now) return row.meal ~= nil and now < row.meal.ends + LATE end
 local function Sweep(f, row)
 	local start, length, cooldown = row.buffStart, row.buffLength, false
 	local cool, mark = f.recharge, ns.Rebuff.marked
 	if cool and mark and type(row.data) == "table" and GetTime() < cool[1] + cool[2] and ns.Rebuff.MarkOf(row.data) == mark then
 		start, length, cooldown = cool[1], cool[2], true
+	elseif MealWait(row, GetTime()) then
+		start, length, cooldown = row.meal.since, row.meal.ends - row.meal.since, true
 	end
 	if not start then
 		if row.cdStart then
@@ -1434,9 +1440,11 @@ function TrackerUI.SetRecharge(start, length)
 	for _, row in ipairs(f.rows) do if row:IsShown() then Sweep(f, row) end end
 end
 
--- A line's time, as Draw writes it; row.word: why it waits, in a word.
+-- A line's time, as Draw writes it; the meal in progress: the time until its
+-- buff, pale; row.word: why it waits, in a word.
 local function TimeText(f, row, now)
 	local d, compact = row.data, f.lookCompact
+	if MealWait(row, now) then return W.Color("b0b0b0", ns.Tracker.FormatShort(row.meal.ends, now)) end
 	if row.word then return row.word end
 	if compact then return IconText(d, now) end
 	return d.raid and RaidRight(d, now) or RowRight(d, now, TrackerUI.fighting)
@@ -1474,29 +1482,33 @@ local function TimeFontBack(row)
 	FitFont(row.time, TimeFont(ns.Look().compactSize))
 end
 
--- From Rebuff.marked, worked out by the button's refresh. redrawn: the lines
+-- From Rebuff.marked and Rebuff.meal, worked out by the button's refresh. redrawn: the lines
 -- may have changed places. Never in combat: its start takes the mark away.
 function TrackerUI.Highlight(redrawn)
 	local f = TrackerUI.frame
 	if not f then return end
 	local fight = ns.InCombat()
 	local mark = not fight and ns.Rebuff.marked or nil
-	local shown = mark and mark.key .. mark.tone .. (ns.Rebuff.StateWord(mark.action, mark.why) or "") or nil
+	local meal = not fight and ns.Rebuff.meal or nil
+	local shown = (mark or meal) and (mark and mark.key .. mark.tone .. (ns.Rebuff.StateWord(mark.action, mark.why) or "") or "")
+		.. (meal and " " .. meal.id .. " " .. meal.since or "") or nil
 	if f.markShown == shown and not (redrawn and shown) then return end
 	f.markShown = shown
 	for _, row in ipairs(f.rows) do
 		local of = shown and row.data and ns.Rebuff.MarkOf(row.data)
 		MarkRow(row, of and of.tone, ns.Look(), f.light == "on")
 		if row.data and row:IsShown() then
-			local word = of and MarkWord(f, row, mark) or nil
+			local eaten = meal and row.data.id == meal.id and not row.data.raid and meal or nil
+			-- its time while it counts down, the word after
+			local word = of and not (eaten and GetTime() < eaten.ends + LATE) and MarkWord(f, row, mark) or nil
 			if not word then TimeFontBack(row) end
-			if word or row.word or not row.rightText then
-				row.word = word
+			if word or eaten or row.word or row.meal or not row.rightText then
+				row.word, row.meal = word, eaten
 				WriteTime(f, row, GetTime())
 			end
 			Sweep(f, row)
 		else
-			row.word = nil
+			row.word, row.meal = nil, nil
 			TimeFontBack(row)
 		end
 	end
@@ -1509,7 +1521,7 @@ end
 function TrackerUI.StartFight()
 	TrackerUI.fighting = true
 	TrackerUI.lastFight = { redraws = 0, total = 0, max = 0, start = GetTime() }
-	ns.Rebuff.marked = nil
+	ns.Rebuff.marked, ns.Rebuff.meal = nil, nil
 	TrackerUI.Highlight()
 	local f = TrackerUI.frame
 	if f.dragging then f:GetScript("OnDragStop")(f) end -- its overlay goes: dropped here
@@ -1883,9 +1895,14 @@ function TrackerUI.Tick()
 	-- hidden (all buffs up, a closed sheet...): nothing to write until then
 	if not f:IsVisible() then return end
 	if f.recharge and now >= f.recharge[1] + f.recharge[2] then TrackerUI.SetRecharge(0) end
+	local over = false
 	for _, row in ipairs(f.rows) do
-		if row.timed and row.data and row:IsShown() then WriteTime(f, row, now) end
+		if row.data and row:IsShown() then
+			if row.meal and not MealWait(row, now) then over = true
+			elseif row.timed or row.meal then WriteTime(f, row, now) end
+		end
 	end
+	if over then ns.Rebuff.meal = nil; TrackerUI.Highlight(true) end
 end
 
 -- A redraw asked for: done once, at the next frame, however many ask.

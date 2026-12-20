@@ -138,6 +138,7 @@ end
 -- another use would cancel (not a rum, drunk at once); drink: a drink.
 function Rebuff.LockMeal(row)
 	if ns.InCombat() or not (row.c and row.c.k == "food") then return end
+	ns.Tracker.Used(row.id)
 	Rebuff.mealLock = { id = row.id, entry = row.entry, at = GetTime(), bags = ns.Stock.Bags(row.id),
 		due = DUE[row.state] or false, sits = Phase(row) ~= PHASE_INSTANT, drink = Rebuff.IsDrink(row) }
 	C_Timer.After(MEAL_LOCK + 0.1, Rebuff.Refresh)
@@ -564,6 +565,12 @@ end
 local SIZE, HEADER = 40, 14
 -- seconds of eating or drinking before its buff comes (the 30 s meal at 20 s left)
 local WELL_FED_DELAY = 10
+-- Whether the buff of a meal or a drink begun then is still to come. Well Fed already
+-- given by it: nothing more to wait for (an older one does not count).
+local function Unfed(since)
+	local wf = ns.Tracker.snapshot.wellFed
+	return since ~= nil and not (wf and wf.expires and wf.duration and wf.expires - wf.duration >= since - 1)
+end
 local WAIT_ICON = "Interface\\Icons\\INV_Misc_PocketWatch_01"
 local PLACEHOLDER_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 
@@ -892,9 +899,14 @@ end
 -- The tracker's line to highlight (option): what the next press uses, or what
 -- waits. Rebuff.marked = { key, tone = "next" or "wait", action, why, held,
 -- late }, as Rebuff.Next gave them to the button's refresh; nil: none.
+-- Rebuff.meal = { id, since, ends }: the preset's food or drink in progress, until its
+-- buff should come: counted down on its own line, the one highlighted or not.
 local function Mark(action, why, held, late)
 	local entry
+	Rebuff.meal = nil
 	if ns.Highlighted() then
+		local id, since = ns.Tracker.snapshot.mealId, ns.Tracker.snapshot.mealSince
+		if id and why ~= "preparing" and Unfed(since) then Rebuff.meal = { id = id, since = since, ends = since + WELL_FED_DELAY } end
 		if action then entry = (action.row or action.lock).entry
 		elseif held then entry = held.entry end
 	end
@@ -1448,11 +1460,8 @@ function Rebuff.UpdateCooldown()
 	local start, duration = CastTimes()
 	local casting = start ~= nil
 	if not start and b.shownEating then
-		local snap = ns.Tracker.snapshot
-		local since, wf = snap.eatingSince, snap.wellFed
-		-- Well Fed already given by this meal: nothing more to wait for
-		local fed = since and wf and wf.expires and wf.duration and wf.expires - wf.duration >= since - 1
-		if since and not fed and GetTime() < since + WELL_FED_DELAY then start, duration = since, WELL_FED_DELAY end
+		local since = ns.Tracker.snapshot.eatingSince
+		if Unfed(since) and GetTime() < since + WELL_FED_DELAY then start, duration = since, WELL_FED_DELAY end
 	end
 	if not start then start, duration = ItemCooldown(b.shownId) end
 	-- the tracker's outlined icon: the same, of the casts only the stone's being

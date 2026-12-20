@@ -127,16 +127,41 @@ local function Since(expires, duration)
 	return nil
 end
 
+-- The preset's food or drink used last, and when: its aura is often the game's
+-- "Food" or "Drink", which does not tell which one it is. Known from its press
+-- (Rebuff.LockMeal), or, eaten from the bags or an action bar, from its count there
+-- going down.
+local USED_NEAR = 3 -- seconds at most between its use and its aura's start
+function Tracker.Used(id) Tracker.used = { id = id, at = GetTime() } end
+local foodCounts = {}
+local function CountFoods()
+	if ns.InCombat() then return end
+	local used = false
+	for _, e in ipairs(ns.Presets.Enabled(ns.Presets.Active())) do
+		local c = ns.Catalog.Get(e.id)
+		if c and c.k == "food" and not ns.Catalog.Stacks(e.id) then -- not a rum, drunk at once
+			local n, before = ns.Stock.Bags(e.id), foodCounts[e.id]
+			foodCounts[e.id] = n
+			if before and n < before then Tracker.Used(e.id); used = true end
+		end
+	end
+	local snap = Tracker.snapshot
+	if used and (snap.eating or snap.drinking) and not snap.mealId then
+		Tracker.ReadMeal()
+		if snap.mealId then Tracker.Changed() end
+	end
+end
+
 -- Reads the meal into the snapshot, out of combat only: eating, drinking
 -- (any food or drink, the preset's or not), and when the meal began
 -- (eatingSince: its buff comes after a few seconds; a plain water too, its aura is
 -- the same; with a meal and a drink, the meal's). mealId: the preset's item being
--- eaten or drunk, when its aura is its own: others have the game's "Food" or "Drink",
--- which do not tell. Also called right before a press: the snapshot comes a moment
+-- eaten or drunk, by its own aura or as the one just used (Tracker.Used), mealSince:
+-- when it began. Also called right before a press: the snapshot comes a moment
 -- after the auras.
 function Tracker.ReadMeal()
 	if ns.InCombat() then return end
-	local eating, drinking, ateSince, drankSince, mealId = false, false, nil, nil, nil
+	local eating, drinking, ateSince, drankSince, mealId, mealSince = false, false, nil, nil, nil, nil
 	local api = C_UnitAuras or {}
 	if api.GetPlayerAuraBySpellID then
 		for _, e in ipairs(ns.Presets.Enabled(ns.Presets.Active())) do
@@ -148,7 +173,7 @@ function Tracker.ReadMeal()
 					local known = not ns.IsSecret(aura)
 					local name = known and ns.Public(aura.name)
 					local since = known and Since(aura.expirationTime, aura.duration) or nil
-					mealId = mealId or e.id
+					if not mealId then mealId, mealSince = e.id, since end
 					local food, drink = name and EATING_NAMES[name], name and DRINKING_NAMES[name]
 					-- another name, or hidden: what the item is
 					if not (food or drink) then
@@ -179,8 +204,13 @@ function Tracker.ReadMeal()
 			end
 		end
 	end
+	local used = Tracker.used
+	if not mealId and used then
+		local since = Tracker.IsDrink(used.id) and drankSince or ateSince
+		if since and math.abs(used.at - since) <= USED_NEAR then mealId, mealSince = used.id, since end
+	end
 	local snap = Tracker.snapshot
-	snap.eating, snap.drinking, snap.eatingSince, snap.mealId = eating, drinking, ateSince or drankSince, mealId
+	snap.eating, snap.drinking, snap.eatingSince, snap.mealId, snap.mealSince = eating, drinking, ateSince or drankSince, mealId, mealSince
 end
 
 local function ReadWellFed()
@@ -529,6 +559,9 @@ function Tracker.OnLogin()
 	ns.On("PLAYER_REGEN_ENABLED", hands)
 	ns.On("PLAYER_ENTERING_WORLD", hands)
 	ns.Presets.Listen(snapshot)
+	ns.Presets.Listen(CountFoods)
+	ns.Stock.Listen(CountFoods)
+	CountFoods()
 	Tracker.ReadHands()
 	Tracker.Snapshot()
 end

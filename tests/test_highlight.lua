@@ -345,6 +345,55 @@ function RUN()
 	R.LockMeal(RowOf(STEW).data); R.Refresh()
 	check(Lit():find(" wait", 1, true) and RowOf(R.marked.held.id).cdDuration == nil, "just pressed: pale, no sweep yet")
 	R.mealLock = nil; R.Refresh()
+	-- which food: the one just used. Eaten from the bags (its count there), pressed, or a drink: its own line
+	-- counts down to its buff and is swept, the elixir to drink meanwhile lit all the same
+	for _, way in ipairs({ "bags", "press", "drink" }) do
+		for _, compact in ipairs({ true, false }) do
+			local what = way .. (compact and ", compact: " or ", list: ")
+			WOW.items[STEW].spell = way == "drink" and "Drink" or "Nutritious Food"
+			look.compact = compact; ns.ConfigUI.LookChanged()
+			auras[ns.Catalog.Get(MONGOOSE).b], auras[FEDBUFF] = nil, nil
+			ns.Tracker.used = nil; WOW.Advance(10); Read()
+			local at, key = WOW.now, way == "drink" and DRINK or FOOD
+			if way == "press" then R.LockMeal(RowOf(STEW).data) end
+			auras[key] = { expirationTime = at + 30, duration = 30, name = way == "drink" and "Drink" or "Food" }; Read()
+			if way ~= "press" then
+				check(ns.Tracker.snapshot.mealId == nil and RowOf(STEW).cdDuration == nil, what .. "not known yet")
+				WOW.state.bags[STEW] = WOW.state.bags[STEW] - 1; WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
+			end
+			local row = RowOf(STEW)
+			eq(ns.Tracker.snapshot.mealId, STEW, what .. "which one is known")
+			eq(Lit(), MONGOOSE .. " next", what .. "the elixir lit")
+			check(row.cdStart == at and row.cdDuration == 10 and row.cd:IsShown(), what .. "the food's icon swept")
+			WOW.now = at + 5; T.Tick()
+			eq(Text(row), "5s", what .. "half way")
+			T.Refresh()
+			check(Text(row) == "5s" and row.cdDuration == 10, what .. "drawn again: the same")
+			WOW.now = at + 10; T.Tick()
+			eq(Text(row), "0s", what .. "when it should come")
+			if way == "press" then -- late
+				WOW.now = at + 12.5; T.Tick()
+				check(Text(row) ~= "0s" and row.cdDuration == nil, what .. "late: as usual")
+			end
+			auras[FEDBUFF] = { expirationTime = WOW.now + 3600, duration = 3600, name = "Well Fed" }; Read()
+			check(R.Eating() and Text(row):find(compact and "59m" or "59:5", 1, true), what .. "its buff's time, the meal not over: " .. Text(row))
+			eq(row.cdDuration, compact and 3600 or nil, what .. "its buff's sweep")
+			auras[key] = nil; Read()
+		end
+	end
+	WOW.items[STEW].spell = "Nutritious Food"
+	-- a bread, that stew used long ago: not it
+	auras[FEDBUFF] = nil; WOW.Advance(10)
+	auras[FOOD] = { expirationTime = WOW.now + 30, duration = 30, name = "Food" }; Read()
+	check(ns.Tracker.snapshot.mealId == nil and RowOf(STEW).cdDuration == nil, "another food: not its line")
+	-- a fight in the middle of it
+	ns.Tracker.Used(STEW); Read()
+	check(RowOf(STEW).cdDuration == 10, "counting")
+	WOW.state.combat = true; WOW.Fire("PLAYER_REGEN_DISABLED")
+	check(RowOf(STEW).cdDuration == nil, "a fight: no more")
+	WOW.state.combat = false; auras[FOOD] = nil; WOW.Fire("PLAYER_REGEN_ENABLED"); WOW.Advance(1)
+	WOW.state.bags[STEW] = 5; WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
+	Buff(MONGOOSE)
 	Buff(CHILI); Buff(STEW); Read()
 	ns.SetShowNext("button"); WOW.Advance(1)
 	check(Lit() == "", "the button alone: nothing on the tracker")
