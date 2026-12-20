@@ -55,18 +55,21 @@ function W.Check(parent, label, onClick)
 end
 
 -------------------------------------------------------------------------------
--- Tooltips. One of an element of a window of the addon opens outside that
--- window, level with the element: on the right, on the left when there is no
--- room; the editor's on the side the element is nearest to. Neither over another
--- window of the addon, while there is room. W.TipOpen(owner), its lines, then
+-- Tooltips. One of an element of a window of the addon opens against that window,
+-- outside it, level with the element; it grows upwards rather than under the
+-- window. The side is the window's, the same for all its elements: the right (the
+-- editor: the left), the other one without room there or with another window of
+-- the addon in the way. Never further than against the window: with no free side it
+-- covers the other one, near the mouse. W.TipOpen(owner), its lines, then
 -- W.TipShow() (again after a line added later).
 -------------------------------------------------------------------------------
 local TIP_GAP, TIP_LINES = 4, 10 -- from the window; the lines of a list
+local TIP_ROOM = 300 -- the width a side is chosen for: the same whatever the tooltip
 local tipWindows, tipOwner = {}, nil
 
--- f is one of these windows; nearest: the side by the element's place in it.
-function W.TipWindow(f, nearest)
-	f.tipWindow, f.tipNearest = true, nearest
+-- f is one of these windows; left: its tooltips on its left.
+function W.TipWindow(f, left)
+	f.tipWindow, f.tipLeft = true, left
 	tipWindows[#tipWindows + 1] = f
 	return f
 end
@@ -85,22 +88,19 @@ local function WindowOf(owner)
 	return f or owner
 end
 
--- Where the tooltip (box: its width, top and bottom) starts on that side of the
--- window, past the other windows it would cover (avoid); nil: off the screen.
-local function TipEdge(window, rect, box, screen, right, avoid)
-	local edge, moved = right and rect.right or rect.left, avoid
-	while moved do
-		moved = false
-		for _, f in ipairs(tipWindows) do
-			local o = f ~= window and f:IsVisible() and Rect(f)
-			if o and o.top > box.bottom and o.bottom < box.top then
-				if right and o.left < edge + box.width and o.right > edge then edge, moved = o.right, true
-				elseif not right and o.right > edge - box.width and o.left < edge then edge, moved = o.left, true end
-			end
-		end
+-- Whether that side of the window has that width on the screen.
+local function OnScreen(rect, screen, right, width)
+	if right then return rect.right + width <= screen.right end
+	return rect.left - width >= screen.left
+end
+-- And no other window of the addon there, at any height of this one.
+local function Free(window, rect, right, width)
+	local left = right and rect.right or rect.left - width
+	for _, f in ipairs(tipWindows) do
+		local o = f ~= window and f:IsVisible() and Rect(f)
+		if o and o.top > rect.bottom and o.bottom < rect.top and o.left < left + width and o.right > left then return false end
 	end
-	if right and edge + box.width > screen.right or not right and edge - box.width < screen.left then return nil end
-	return edge
+	return true
 end
 
 local function PlaceTip()
@@ -112,21 +112,26 @@ local function PlaceTip()
 	if not (o and rect and screen and width and height) then
 		return tip:SetPoint("TOPLEFT", window, "TOPRIGHT", TIP_GAP, 0)
 	end
-	height = height * scale
-	local top = math.min(math.max(o.top, screen.bottom + height), screen.top)
-	local box = { width = (width + TIP_GAP) * scale, top = top, bottom = top - height }
-	local right = not window.tipNearest or rect.right - o.right <= o.left - rect.left
-	local edge
-	for _, try in ipairs({ { right, true }, { not right, true }, { right, false }, { not right, false } }) do
-		edge = TipEdge(window, rect, box, screen, try[1], try[2])
-		if edge then right = try[1] break end
+	width, height = (width + TIP_GAP) * scale, height * scale
+	local first, room, right = not window.tipLeft, (TIP_ROOM + TIP_GAP) * scale, nil
+	for _, free in ipairs({ true, false }) do
+		for _, side in ipairs({ first, not first }) do
+			if right == nil and OnScreen(rect, screen, side, room) and (not free or Free(window, rect, side, room)) then right = side end
+		end
 	end
-	if not edge then -- no room on either side: the game keeps it on the screen
+	-- a wider one than that, or no room for that much on either side
+	if right == nil or not OnScreen(rect, screen, right, width) then
 		right = screen.right - rect.right >= rect.left - screen.left
-		edge = right and rect.right or rect.left
 	end
-	local x = edge / scale + (right and TIP_GAP or -TIP_GAP)
-	tip:SetPoint(right and "TOPLEFT" or "TOPRIGHT", UIParent, "BOTTOMLEFT", x, top / scale)
+	local x = right and rect.right / scale + TIP_GAP or rect.left / scale - TIP_GAP
+	local side = right and "LEFT" or "RIGHT"
+	-- no lower than its window (nor than the screen): held by its bottom then
+	local floor = math.max(math.min(rect.bottom, o.bottom), screen.bottom)
+	if o.top - height < floor then
+		tip:SetPoint("BOTTOM" .. side, UIParent, "BOTTOMLEFT", x, math.max(math.min(floor, screen.top - height), screen.bottom) / scale)
+	else
+		tip:SetPoint("TOP" .. side, UIParent, "BOTTOMLEFT", x, math.min(o.top, screen.top) / scale)
+	end
 end
 
 function W.TipOpen(owner)

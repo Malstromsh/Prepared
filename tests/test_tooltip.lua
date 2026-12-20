@@ -24,37 +24,44 @@ function RUN()
 		return point[1] .. " " .. point[4] .. " " .. point[5]
 	end
 
-	At(window, 500, 800, 700, 300); At(b, 520, 560, 400, 380)
-	eq(Tip(), "TOPLEFT 804 400", "on the right, level with the element")
-	At(window, 1300, 1580, 700, 300); At(b, 1320, 1360, 400, 380)
-	eq(Tip(), "TOPRIGHT 1296 400", "at the screen's edge: on the left")
-	At(b, 1320, 1360, 60, 40)
-	eq(Tip(), "TOPRIGHT 1296 100", "at its bottom: kept on the screen")
+	At(window, 500, 800, 700, 300); At(b, 520, 560, 600, 580)
+	eq(Tip(), "TOPLEFT 804 600", "on the right, level with the element")
+	At(window, 1300, 1580, 700, 300); At(b, 1320, 1360, 600, 580)
+	eq(Tip(), "TOPRIGHT 1296 600", "at the screen's edge: on the left")
+	-- near the bottom of its window: upwards, not under it
+	At(window, 500, 800, 700, 300); At(b, 520, 560, 320, 305)
+	eq(Tip(200, 100), "BOTTOMLEFT 804 300", "its bottom on the window's")
+	eq(Tip(200, 20), "TOPLEFT 804 320", "a short one: level with the element")
+	eq(Tip(200, 700), "BOTTOMLEFT 804 200", "a tall one: its top kept on the screen")
+	At(window, 500, 800, 200, -50); At(b, 520, 560, 20, 5)
+	eq(Tip(), "BOTTOMLEFT 804 0", "a window past the screen's bottom: on the screen")
 	-- other scales: the window's, the tooltip's
-	At(window, 500, 800, 700, 300, 0.5); At(b, 520, 560, 400, 380, 0.5); At(GameTooltip, 0, 0, 0, 0, 2)
-	eq(Tip(), "TOPLEFT 204 100", "in the tooltip's own units")
+	At(window, 500, 800, 1400, 600, 0.5); At(b, 520, 560, 1200, 1180, 0.5); At(GameTooltip, 0, 0, 0, 0, 2)
+	eq(Tip(), "TOPLEFT 204 300", "in the tooltip's own units")
 	At(GameTooltip, 0, 0, 0, 0)
 
-	-- another window of the addon beside it
-	At(window, 500, 800, 700, 300); At(b, 520, 560, 400, 380)
+	-- another window of the addon: the other side, never past it
+	At(window, 500, 800, 700, 300); At(b, 520, 560, 600, 580)
 	local beside = At(W.TipWindow(CreateFrame("Frame", nil, window)), 804, 1000, 700, 300)
-	eq(Tip(), "TOPLEFT 1004 400", "past it")
-	At(beside, 804, 1500, 700, 300)
-	eq(Tip(), "TOPRIGHT 496 400", "no room past it: the other side")
-	At(beside, 804, 1000, 700, 450)
-	eq(Tip(), "TOPLEFT 804 400", "higher than the tooltip: not in its way")
-	At(beside, 804, 1500, 700, 300); At(window, 100, 800, 700, 300)
-	eq(Tip(), "TOPLEFT 804 400", "no room either side: over it rather than over its own")
+	eq(Tip(), "TOPRIGHT 496 600", "on the right: on the left")
+	At(beside, 804, 1000, 400, 350)
+	eq(Tip(), "TOPRIGHT 496 600", "beside another line only: the same side for all")
+	At(beside, 804, 1000, 290, 100)
+	eq(Tip(), "TOPLEFT 804 600", "lower than the window: not in its way")
+	At(beside, 1000, 1500, 700, 300); At(window, 0, 800, 700, 300)
+	eq(Tip(), "TOPLEFT 804 600", "no free side: against its window, over the other one")
 	beside:Hide()
 
-	-- the editor: the nearest side
-	window.tipNearest = true
-	At(window, 500, 1000, 700, 300); At(b, 520, 560, 400, 380)
-	eq(Tip(), "TOPRIGHT 496 400", "on its left")
-	At(b, 900, 980, 400, 380)
-	eq(Tip(), "TOPLEFT 1004 400", "on its right")
-	At(window, 100, 600, 700, 300); At(b, 120, 160, 400, 380)
-	eq(Tip(), "TOPLEFT 604 400", "no room there: the other one")
+	-- the editor: always on its left, whatever the element or the tooltip
+	window.tipLeft = true
+	At(window, 500, 1000, 700, 300)
+	for _, x in ipairs({ 520, 940 }) do
+		At(b, x, x + 40, 600, 580)
+		eq(Tip(100), "TOPRIGHT 496 600", "on its left")
+		eq(Tip(300), "TOPRIGHT 496 600", "a wide one too")
+	end
+	At(window, 200, 700, 700, 300)
+	eq(Tip(100) .. ", " .. Tip(300), "TOPLEFT 704 600, TOPLEFT 704 600", "no room for a wide one: on the right, the narrow ones too")
 
 	-- lists
 	local items = {}

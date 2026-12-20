@@ -44,9 +44,10 @@ with `check`, `eq`, `login()`, `WOW.*` from `tests/wow_mock.lua`).
   its own Prepared window beside it, as Craft or buy at the auction house and
   Bank / Mail at the bank and the mailbox: no bank or mail action in the tracker
   nor in the editor's footer, which takes nothing more.
-- Tooltips. Place: outside the window of their element, level with it, on the side
-  with room (right by default, in the editor the side nearest to the element),
-  never over that window nor over another Prepared one beside it: `W.TipOpen(owner)`,
+- Tooltips. Place: against the window of their element, outside it, level with it,
+  growing upwards rather than under the window. One side for all its elements (the
+  right, the editor: the left), the other when there is no room or another Prepared
+  window in the way; never past that one: near the mouse first. `W.TipOpen(owner)`,
   the lines, `W.TipShow()`, never `GameTooltip:SetOwner`. (A menu's are placed by the
   game, the minimap button's by LibDBIcon.)
   Use: none that repeats what is shown or what a click makes obvious. Kept: why a
