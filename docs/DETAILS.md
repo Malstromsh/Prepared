@@ -204,7 +204,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   (ten, as WeakAuras' grids: "Right, then Down", "Centered Horizontal, then Up", "Down, then Left"...), the time left on or under the icon, its sweep, the count in the bags in a corner;
   two small buttons center it on the screen, horizontally or vertically (once, as a drag; floating, not preparing). The raid buffs
   have a line of their own. One out of stock keeps its icon, paler, with a red 0; its tooltip says where some is left.
-  A list again while preparing, from the same place. Floating and unlocked, an overlay exactly over the icons
+  A list again while preparing, at its own place: where it is dragged then, else where the tracker was as a list, else the
+  middle of the screen's right edge; the icons come back to theirs. Floating and unlocked, an overlay exactly over the icons
   moves it (right-click: its menu) and takes their clicks, shown out of
   combat even with nothing missing; **Lock tracker** (Settings, the cog, the minimap button's menu) hides it. Unlocking a
   floating list from there shows it too, until it is locked or the interface reloaded.

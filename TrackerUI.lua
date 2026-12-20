@@ -423,6 +423,11 @@ function TrackerUI.Create()
 		self:StopMovingOrSizing()
 		self.dragging = false
 		if TrackerUI.docked then TrackerUI.SaveDockOffset() else TrackerUI.SavePosition() end
+		-- a list: where the one of preparing opens too, once compact
+		local pos = ns.settings.trackerPos
+		if pos and ns.settings.placement == "float" and not TrackerUI.docked and not ns.Look().compact then
+			ns.settings.prepPos = { unpack(pos) }
+		end
 		TrackerUI.Refresh() -- near the bottom of the screen: fewer lines while preparing
 		if ns.RowClicks then ns.RowClicks.Update() end
 		if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
@@ -714,15 +719,22 @@ function TrackerUI.ByColumn(look)
 	return first == "down" or first == "up"
 end
 
+-- The setting that holds the floating tracker's place: compact, the list shown
+-- while preparing has its own, the icons keep theirs. TrackerUI.placed: the one
+-- the frame was placed by last (Place).
+local function PosKey()
+	return ns.settings.placement == "float" and ns.Look().compact and ns.Presets.Preparing() and "prepPos" or "trackerPos"
+end
+
 -- The floating tracker's place, by the point that stays when its size
 -- changes: a list that grows downward, its top; upward, its bottom; compact, the
--- first icon's corner, or the middle of its side when centered. While preparing too: the list
--- opens from the icons' place. Returns the point, its side ("LEFT", "RIGHT", "")
+-- first icon's corner, or the middle of its side when centered (while preparing:
+-- as a list). Returns the point, its side ("LEFT", "RIGHT", "")
 -- and its height ("TOP", "BOTTOM").
 function TrackerUI.Held()
 	local look = ns.Look()
 	local side, height = "LEFT", look.grow == "up" and "BOTTOM" or "TOP"
-	if look.compact then
+	if look.compact and PosKey() ~= "prepPos" then
 		local first, second = TrackerUI.Direction(look)
 		side = first == "center" and "" or (first == "left" or second == "left") and "RIGHT" or "LEFT"
 		height = (first == "up" or second == "up") and "BOTTOM" or "TOP"
@@ -730,18 +742,19 @@ function TrackerUI.Held()
 	return height .. side, side, height
 end
 
--- In the frame's own units, as its anchor offsets are.
+-- In the frame's own units, as its anchor offsets are. Not while the frame is
+-- still at its other place (preparing just started or stopped).
 function TrackerUI.SavePosition()
-	local f = TrackerUI.frame
-	if not f or ns.settings.placement ~= "float" or TrackerUI.docked then return end
+	local f, key = TrackerUI.frame, PosKey()
+	if not f or ns.settings.placement ~= "float" or TrackerUI.docked or TrackerUI.placed ~= key then return end
 	local left, right, top, bottom = f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom()
 	if not (left and right and top and bottom) then return end
 	local point, side, height = TrackerUI.Held()
-	ns.settings.trackerPos = { point, "BOTTOMLEFT",
+	local pos = { point, "BOTTOMLEFT",
 		side == "LEFT" and left or side == "RIGHT" and right or (left + right) / 2,
 		height == "TOP" and top or bottom }
+	ns.settings[key] = pos
 	f:ClearAllPoints()
-	local pos = ns.settings.trackerPos
 	f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
 end
 
@@ -771,7 +784,7 @@ end
 -- Held by another point from now on (a setting changed, an older version's
 -- place): the same place on the screen. Before it is drawn again.
 function TrackerUI.KeepPlace()
-	local pos = ns.settings.trackerPos
+	local pos = ns.settings[PosKey()]
 	if pos and pos[1] ~= TrackerUI.Held() and not ns.InCombat() then TrackerUI.SavePosition() end
 end
 
@@ -850,6 +863,14 @@ end
 function TrackerUI.Place()
 	local f = TrackerUI.frame
 	if not f then return end
+	local key = PosKey()
+	if TrackerUI.placed and TrackerUI.placed ~= key then
+		-- from the icons' place to the list's, or back: a drag under way ends
+		-- there; once drawn, what follows it is placed again (Switched)
+		if f.dragging then f:StopMovingOrSizing(); f.dragging = false end
+		f.switched, f.lastHeight = true, nil
+	end
+	TrackerUI.placed = key
 	f:ClearAllPoints()
 	local dock = TrackerUI.Dock()
 	TrackerUI.docked = dock
@@ -870,8 +891,9 @@ function TrackerUI.Place()
 		TrackerUI.UpdateShown()
 	else
 		f:SetParent(UIParent)
-		local pos = ns.settings.trackerPos
+		local pos = ns.settings[key]
 		if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+		elseif key == "prepPos" then f:SetPoint("RIGHT", UIParent, "RIGHT", 0, 0) -- out of the way
 		else f:SetPoint(ns.Look().compact and TrackerUI.Held() or "CENTER", UIParent, "CENTER", 0, 0) end -- a new install: in sight, to move
 		TrackerUI.UpdateShown()
 	end
@@ -880,6 +902,14 @@ function TrackerUI.Place()
 	TrackerUI.SyncStrata()
 	if ns.RowClicks and not ns.InCombat() then ns.RowClicks.Update() end
 	if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
+end
+
+-- Drawn at its other place: held by today's point there, should the setting that
+-- gives it have changed since.
+local function Switched(f)
+	if not f.switched or ns.InCombat() then return end
+	f.switched = nil
+	TrackerUI.KeepPlace()
 end
 
 -- Hidden in combat (option), docked or floating: a buff put back there would
@@ -1502,9 +1532,9 @@ function TrackerUI.PrepMaxHeight(f)
 	local craft, ah = ns.CraftUI and ns.CraftUI.Docked(), TrackerUI.docked
 	local moved = not ah or (ns.settings.dockOffsets or {}).auction ~= nil
 	if not moved and not craft then return nil end
-	-- held by its bottom (no auction house window to sit beside):
+	-- held by its bottom or its middle (no auction house window to sit beside):
 	-- its top follows its height, nothing to measure from
-	if not ah and select(3, TrackerUI.Held()) ~= "TOP" then return nil end
+	if not ah and (select(3, TrackerUI.Held()) ~= "TOP" or not ns.settings[PosKey()]) then return nil end
 	local top = tonumber(f:GetTop())
 	if not top then return nil end
 	local fs = tonumber(f:GetEffectiveScale()) or 1
@@ -1848,8 +1878,9 @@ end
 function Redraw()
 	local f = TrackerUI.frame
 	if not f then return end
-	-- preparing started or stopped at the auction house
-	if (TrackerUI.Dock() or false) ~= (TrackerUI.docked or false) then TrackerUI.Place() end
+	-- preparing started or stopped, at the auction house or compact: moved in the
+	-- same frame as it is drawn
+	if (TrackerUI.Dock() or false) ~= (TrackerUI.docked or false) or TrackerUI.placed ~= PosKey() then TrackerUI.Place() end
 	TrackerUI.SyncStrata()
 	local p, how = ns.Presets.Active()
 	-- docked to a closed character sheet: nothing to draw
@@ -1921,6 +1952,7 @@ function Redraw()
 	f.outOfStock = nil
 	if not look.compact then lines, f.outOfStock = GroupOut(lines, TrackerUI.outKeys) end -- compact: an icon each
 	local h = Draw(f, title, sub, lines, raid, nil, look, GetTime(), empty, icon, TrackerUI.footerAction)
+	Switched(f)
 	TrackerUI.Highlight(true)
 	TrackerUI.SyncMover()
 	if ns.RowClicks then ns.RowClicks.Update() end
@@ -2050,6 +2082,7 @@ function TrackerUI.DrawPreparing(f, p, look)
 		c.total > 0 and shopText or nil, all, GetTime(), "prepnone",
 		ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON, "stop", TrackerUI.PrepMaxHeight(f),
 		(tonumber(look.prepLines) or 0) > 0 and look.prepLines or nil)
+	Switched(f)
 	TrackerUI.SyncMover()
 	if ns.RowClicks then ns.RowClicks.Update() end
 	if h ~= f.lastHeight then

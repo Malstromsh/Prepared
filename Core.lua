@@ -304,6 +304,11 @@ function ns.InitDB()
 	if look.compactCenterX then look.compactDir = (look.compactDir or ""):find("up$") and "centerup" or "centerdown" end
 	look.compactCenterX, look.compactCenterY = nil, nil
 	Defaults(db.settings.look, ns.LOOK_DEFAULTS)
+	-- compact, the list shown while preparing has its own place: the list's, as
+	-- long as it is known (already compact: it is not, the default one)
+	if not look.compact and db.settings.trackerPos and not db.settings.prepPos then
+		db.settings.prepPos = { unpack(db.settings.trackerPos) }
+	end
 	-- once per account: hiding in combat, off by default before, is now on.
 	-- The old default was saved as a choice is: on for everyone.
 	if not db.hideInCombatMigrated then
