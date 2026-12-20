@@ -659,6 +659,16 @@ local function DrawLight(f, title)
 	f.title:SetPoint("RIGHT", f, "RIGHT", -TITLE_RIGHT - (shown and b:GetWidth() + 4 or 0), 0)
 end
 
+-- The light mode's key: the new mode is said in the chat when the tracker's
+-- header does not show it (title hidden, compact, preparing, tracker hidden).
+function TrackerUI.LightKey()
+	if not ns.Presets.ToggleLight() then return end
+	TrackerUI.Refresh() -- now: the switch may hide or show the tracker
+	local f = TrackerUI.frame
+	if f and ns.Look().showTitle and f.lightBtn:IsVisible() then return end
+	ns.Print(ns.Presets.LightMode(ns.Presets.Active()) and W.Color(ns.Presets.LIGHT_COLOR, L["Light mode"]) or L["Normal mode"])
+end
+
 -- Opened from its cog, or from the overlay that moves it when compact.
 local function Cog()
 	local f = TrackerUI.frame
