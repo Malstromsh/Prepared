@@ -265,7 +265,25 @@ function RUN()
 	local cd = pv.rows[2].cd
 	check(cd:IsShown() and cd.cd and cd.cd[2] == 7200 and math.abs(cd.cd[1] - (GetTime() + 6120 - 7200)) < 1, "compact: time left swept over the icon")
 	check(not pv.rows[4].cd:IsShown(), "missing: no swipe")
-	o.compact:SetChecked(false); o.compact:Click()
+	-- its settings, under its box: shown with it, the sections under them moved
+	local function Top(s) return -s.heading.point[5] end
+	local rebuffTop, high, all = Top(o.below[1]), o.trackerPanel.height, o.content.height
+	check(#o.below == 3 and o.compactBox:IsShown(), "compact: its settings shown")
+	check(not o.grow:IsEnabled() and not o.showTitle:IsEnabled() and not o.shopCapital:IsEnabled(), "those without effect greyed")
+	o.compactSize.slider:SetValue(44); o.compactPerLine.slider:SetValue(3)
+	check(look.compactSize == 44 and pv.rows[2].width == 44 and pv.rows[5].point[5] == -49 and ns.TrackerUI.rows[2].width == 44, "applied at once, the preview too")
+	o.compactDir:Click(); WOW.MenuClick("Left, then up")
+	check(look.compactDir == "leftup" and o.compactDir.label.text == "Left, then up", "its direction")
+	o.compactTime:Click(); WOW.MenuClick("Under the icon")
+	eq(look.compactTime, "under", "the time")
+	for _, k in ipairs({ "compactCenterX", "compactCenterY" }) do o[k]:SetChecked(true); o[k]:Click() end
+	for _, k in ipairs({ "compactSweep", "compactStock" }) do o[k]:SetChecked(false); o[k]:Click() end
+	check(look.compactCenterX and look.compactCenterY and not look.compactSweep and not look.compactStock, "the boxes")
+	ns.ConfigUI.ResetSection("tracker", false)
+	for k, v in pairs(ns.LOOK_DEFAULTS) do if k:find("^compact") then eq(look[k], v, "reset: " .. k) end end
+	check(not o.compactBox:IsShown() and o.grow:IsEnabled() == (ns.settings.placement == "float") and o.showTitle:IsEnabled(), "a list again: hidden")
+	local more = o.compactBox.height
+	check(more > 200 and rebuffTop - Top(o.below[1]) == more and high - o.trackerPanel.height == more and all - o.content.height == more, "the sections under them back up")
 	o.width.slider:SetValue(300)
 	check(pv.scale < 1 and o.trackerScale.text:find("shown at"), "wide tracker scaled down to fit")
 	check(pv.point[1] == "TOPLEFT" and pv.point[4] == 0 and pv.point[5] == 0, "scaled preview: no scaled offset")

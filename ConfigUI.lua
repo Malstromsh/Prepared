@@ -2984,6 +2984,9 @@ local LOOK_CHOICES = {
 	rebuffAnchor = { { "below", L["Below the tracker"] }, { "above", L["Above the tracker"] },
 		{ "left", L["Left of the tracker"] }, { "right", L["Right of the tracker"] } },
 	prepLines = { { 10, "10" }, { 15, "15" }, { 20, "20" }, { 0, L["All"] } },
+	compactDir = { { "rightdown", L["Right, then down"] }, { "leftdown", L["Left, then down"] },
+		{ "rightup", L["Right, then up"] }, { "leftup", L["Left, then up"] } },
+	compactTime = { { "in", L["On the icon"] }, { "under", L["Under the icon"] } },
 }
 
 ConfigUI.ChoiceMenu, ConfigUI.LOOK_CHOICES = ChoiceMenu, LOOK_CHOICES -- the rebuff button's cog too
@@ -3007,7 +3010,9 @@ end
 -- it. The key binding and the raid buffs (their tab) are left alone.
 local RESETS = {
 	tracker = {
-		look = { "bg", "prepBg", "border", "borderShown", "scale", "width", "side", "grow", "showTitle", "compact", "prepLines" },
+		look = { "bg", "prepBg", "border", "borderShown", "scale", "width", "side", "grow", "showTitle", "compact", "prepLines",
+			"compactSize", "compactGapX", "compactGapY", "compactPerLine", "compactDir",
+			"compactCenterX", "compactCenterY", "compactTime", "compactSweep", "compactStock" },
 		options = { look = { "onlyDue", "hideInCombat", "shopCapitalOnly" },
 			settings = { "placement", "refreshShare", "refreshMin", "trackerLocked", "hideNoPreset" } },
 		pos = "trackerPos",
@@ -3112,6 +3117,7 @@ local function Section(content, title, y, width)
 		b.lines = { first, ... }
 		return b
 	end
+	s.top = y
 	s.panel = W.Panel(content)
 	s.panel:SetPoint("TOPLEFT", s.heading, "BOTTOMLEFT", -2, -8)
 	s.panel:SetWidth(width)
@@ -3153,6 +3159,13 @@ local function Section(content, title, y, width)
 		line:SetPoint("RIGHT", self.panel, "RIGHT", -10, 0)
 		self.y = self.y + 18
 		return text
+	end
+	-- rows of their own, in a frame shown or hidden as one (its height: box.y)
+	function s:Sub()
+		local box = CreateFrame("Frame", nil, self.panel)
+		box:SetPoint("TOPLEFT", self.panel, "TOPLEFT", 0, -self.y)
+		box:SetSize(width, 1)
+		return setmetatable({ panel = box, y = 0 }, { __index = self })
 	end
 	function s:Done()
 		self.panel:SetHeight(self.y + 6)
@@ -3420,8 +3433,6 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Row(L["Light mode key"], o.lightKey)
 	-- how it looks
 	s:Sep(L["Appearance"])
-	o.compact = s:Check(W.ExplainBox(Look(s.panel, L["Compact layout"], "compact"),
-		L["Compact layout"], L["Icons and timers only."]))
 	o.scale = LookSlider(s.panel, "scale", 0.5, 2, 0.05, function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
 	s:Row(L["Scale"], o.scale)
 	o.width = LookSlider(s.panel, "width", 150, 360, 2, function(v) return string.format("%d px", math.floor(v + 0.5)) end)
@@ -3435,6 +3446,30 @@ function ConfigUI.CreateSettingsPage(f)
 	o.borderShown = Look(s.panel, L["Show"], "borderShown")
 	o.borderShown:SetPoint("LEFT", o.border, "RIGHT", 10, 0)
 	s:Row(L["Border color"], o.border)
+	-- compact: its own settings under its box, only when it is ticked (FitCompact)
+	s:Sep(L["Compact layout"])
+	o.compact = s:Check(W.ExplainBox(Look(s.panel, L["Compact layout"], "compact"),
+		L["Compact layout"], L["Icons only, without frame or names. A list while preparing."]))
+	local sub = s:Sub()
+	local function Pixels(v) return string.format("%d px", v) end
+	local function Number(v) return string.format("%d", v) end
+	for _, e in ipairs({ { "compactSize", L["Icon size"], 16, 64, Pixels }, { "compactGapX", L["Horizontal spacing"], 0, 30, Pixels },
+		{ "compactGapY", L["Vertical spacing"], 0, 30, Pixels }, { "compactPerLine", L["Icons per line"], 1, 20, Number } }) do
+		o[e[1]] = LookSlider(sub.panel, e[1], e[3], e[4], 1, e[5])
+		sub:Row(e[2], o[e[1]])
+	end
+	o.compactDir = W.DropButton(sub.panel, DROP_W, ChoiceMenu("compactDir", LOOK_CHOICES.compactDir))
+	sub:Row(L["Direction"], o.compactDir)
+	o.compactCenterX = sub:Check(W.ExplainBox(Look(sub.panel, L["Center icons horizontally"], "compactCenterX"),
+		L["Center icons horizontally"], L["Each line stays centered as icons come and go."]))
+	o.compactCenterY = sub:Check(W.ExplainBox(Look(sub.panel, L["Center icons vertically"], "compactCenterY"),
+		L["Center icons vertically"], L["Floating: the lines grow upwards and downwards alike."]))
+	o.compactTime = W.DropButton(sub.panel, DROP_W, ChoiceMenu("compactTime", LOOK_CHOICES.compactTime))
+	sub:Row(L["Time left"], o.compactTime)
+	o.compactSweep = sub:Check(Look(sub.panel, L["Show time left sweep"], "compactSweep"))
+	o.compactStock = sub:Check(Look(sub.panel, L["Show count in bags"], "compactStock"))
+	sub.panel:SetHeight(sub.y)
+	o.compactBox, o.trackerPanel = sub.panel, s.panel
 	o.trackerReset = s:Reset(ResetMenu("tracker", L["tracker"],
 		L["Colors, border, scale, width, docked side, growth, title, compact layout, floating position."],
 		L["Its appearance and position, and placement, lock, rebuff threshold, only missing buffs, hiding in combat or without a preset, shopping line. The raid buffs keep their tab's choices."]))
@@ -3442,9 +3477,12 @@ function ConfigUI.CreateSettingsPage(f)
 		L["Docked to the character sheet (shown with it) or floating anywhere. A missing consumable stays greyed with the count in your bags; click a line to use it out of combat."],
 		L["A buff turns orange when it is about to fade (Rebuff threshold)."])
 	y = s:Done()
+	o.trackerH = s.y + 6 -- without those of the compact layout
+	o.below = {} -- the sections under it, as placed then
 
 	-- rebuff button
 	s = Section(content, L["Rebuff button"], y, sw)
+	o.below[#o.below + 1] = s
 	o.rebuff = s:Check(W.Check(s.panel, L["Show rebuff button on this character"], function(checked)
 		ns.SetHidden(nil, not checked)
 	end))
@@ -3481,6 +3519,7 @@ function ConfigUI.CreateSettingsPage(f)
 
 	-- Craft or buy: its size and where it sits (its cog has the same)
 	s = Section(content, L["Craft or buy"], y, sw)
+	o.below[#o.below + 1] = s
 	o.craftPlace = W.DropButton(s.panel, DROP_W, function(_, root) ns.CraftUI.PlacementMenu(_, root) end)
 	s:Row(L["Placement"], o.craftPlace)
 	o.craftScale = W.Slider(s.panel, DROP_W, 0.5, 2, 0.05, function() return ns.CraftUI.GetScale() end,
@@ -3495,6 +3534,7 @@ function ConfigUI.CreateSettingsPage(f)
 
 	-- the window beside the bank and the mailbox
 	s = Section(content, L["Bank and mail"], y, sw)
+	o.below[#o.below + 1] = s
 	o.bankAlt = W.DropButton(s.panel, DROP_W, function(_, root) ConfigUI.BankAltMenu(root) end)
 	s:Row(L["Bank alt"], o.bankAlt)
 	o.transferLines = W.DropButton(s.panel, DROP_W, function(_, root) ns.TransferUI.LinesMenu(_, root) end)
@@ -3509,9 +3549,23 @@ function ConfigUI.CreateSettingsPage(f)
 		L["It opens by itself when there is something to take or too much, or with /prep bank."])
 	y = s:Done()
 
-	content:SetHeight(y - 6) -- no empty space under the last section
+	o.content, o.contentH = content, y - 6 -- no empty space under the last section
+	content:SetHeight(o.contentH)
 	ConfigUI.CreateDrawer(f, page, o)
 	return page
+end
+
+-- The compact layout's settings shown or hidden: the tracker's section as tall
+-- as needed, those under it moved along.
+function ConfigUI.FitCompact()
+	local o, on = ConfigUI.options, ns.Look().compact and true or false
+	if o.compactFit == on then return end
+	o.compactFit = on
+	local more = on and o.compactBox:GetHeight() or 0
+	o.compactBox:SetShown(on)
+	o.trackerPanel:SetHeight(o.trackerH + more)
+	for _, s in ipairs(o.below) do s.heading:SetPoint("TOPLEFT", o.content, "TOPLEFT", 10, -s.top - more) end
+	o.content:SetHeight(o.contentH + more)
 end
 
 -- The previews, in a drawer beside the window's right edge (shown with the
@@ -3580,7 +3634,10 @@ function ConfigUI.RefreshSettings()
 	o.lock:SetEnabled(s.placement == "float")
 	o.hideInCombat:SetChecked(look.hideInCombat)
 	o.grow:SetText(look.grow == "up" and L["Up"] or L["Down"])
-	o.grow:SetEnabled(s.placement == "float")
+	-- compact: its own direction, no title, no bottom line
+	o.grow:SetEnabled(s.placement == "float" and not look.compact)
+	o.showTitle:SetEnabled(not look.compact)
+	o.shopCapital:SetEnabled(not look.compact)
 	o.hideNoPreset:SetChecked(s.hideNoPreset)
 	local minimum = s.refreshMin or 120
 	o.warn:SetText((SHARE_LABEL[s.refreshShare or 12] or ("1/" .. (s.refreshShare or 12)))
@@ -3600,6 +3657,10 @@ function ConfigUI.RefreshSettings()
 	o.showTitle:SetChecked(look.showTitle)
 	o.onlyDue:SetChecked(look.onlyDue)
 	o.compact:SetChecked(look.compact)
+	ConfigUI.FitCompact()
+	for _, k in ipairs({ "compactSize", "compactGapX", "compactGapY", "compactPerLine" }) do o[k]:Refresh() end
+	for _, k in ipairs({ "compactDir", "compactTime" }) do o[k]:SetText(ChoiceText(k)) end
+	for _, k in ipairs({ "compactCenterX", "compactCenterY", "compactSweep", "compactStock" }) do o[k]:SetChecked(look[k]) end
 	o.prepLines:SetText(ChoiceText("prepLines"))
 	o.shopCapital:SetChecked(not look.shopCapitalOnly)
 	-- rebuff button

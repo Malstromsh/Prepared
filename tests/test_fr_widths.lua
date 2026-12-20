@@ -30,7 +30,7 @@ function RUN()
 
 	-- every box: its text inside its section
 	local boxes = { "minimap", "showAll", "lower", "trackerShown", "hideNoPreset", "lock", "hideInCombat", "onlyDue",
-		"showTitle", "shopCapital", "compact", "rebuff", "rebuffConfirm", "flaskAfter", "rebuffLock", "header", "preview" }
+		"showTitle", "shopCapital", "compact", "compactCenterX", "compactCenterY", "compactSweep", "compactStock", "rebuff", "rebuffConfirm", "flaskAfter", "rebuffLock", "header", "preview" }
 	for _, k in ipairs(boxes) do
 		local cb = o[k]
 		local panel = cb.points.TOPLEFT[2]

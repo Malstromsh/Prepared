@@ -29,7 +29,7 @@ function RUN()
 	-- short labels, their explanation in a tooltip; the Settings tab's boxes
 	-- say the same
 	local EXPLAINED = { ["Only show missing buffs"] = "Also those about to fade. Hidden when everything is up.",
-		["Compact layout"] = "Icons and timers only." }
+		["Compact layout"] = "Icons only, without frame or names. A list while preparing." }
 	local function Explained(where, text)
 		for _, e in ipairs(WOW.lastMenu.entries) do
 			if e.text == text then

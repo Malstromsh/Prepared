@@ -619,7 +619,7 @@ function TrackerUI.Menu(_, root)
 		function()
 			ns.Look().compact = not ns.Look().compact
 			C.LookChanged()
-		end), L["Compact layout"], L["Icons and timers only."])
+		end), L["Compact layout"], L["Icons only, without frame or names. A list while preparing."])
 	root:CreateTitle(L["Scale"])
 	W.SizeRadios(root, function() return ns.Look().scale end, function(v)
 		ns.Look().scale = v
@@ -1885,7 +1885,14 @@ function TrackerUI.DrawPreview(f, room, opts)
 		{ raid = true, key = "fort", label = L["Fortitude"], state = "active", expires = now + 1500, duration = 1800 },
 		{ raid = true, key = "kings", label = L["Blessing of Kings"], state = "missing" },
 	}) or {}
-	if opts and opts.rows then rows = opts.rows end
+	if opts and opts.rows then rows = opts.rows
+	elseif look.compact then
+		-- a few more: a second line, a stone on each hand
+		rows[4].mark = true
+		rows[#rows + 1] = { id = 12404, state = "missing", bags = 8, mark = true, entry = { want = 10, slot = "oh" } }
+		rows[#rows + 1] = { id = 9088, state = "active", expires = now + 2900, duration = 3600, bags = 5, entry = { want = 5 } }
+		rows[#rows + 1] = { id = 8412, state = "active", expires = now + 1700, duration = 3600, bags = 2, entry = { want = 5 } }
+	end
 	f.outOfStock = nil
 	if not look.compact then rows, f.outOfStock = GroupOut(rows, OutKeys(rows)) end
 	-- the shopping line as outside a capital city: there it shows only with
