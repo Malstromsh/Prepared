@@ -202,7 +202,7 @@ function RUN()
 	Word(STEW, nil, "x5", "", "stopped")
 	WOW.state.auras[433] = { expirationTime = WOW.now + 30, duration = 30, name = "Food" }; Read()
 	check(Lit():find(" wait", 1, true), "eating: pale")
-	Word(R.marked.held.id, nil, "eating", "", "another food")
+	Word(R.marked.held.id, nil, "eating", "", "another food") -- (6 a letter here: too wide)
 	local id = R.marked.held.id
 	text = Tip(id)
 	eq(Count(text, "Waits for the end of the current meal.") + Count(text, "In progress: its buff comes in a moment."), 1, "eating: why, once")
@@ -280,94 +280,74 @@ function RUN()
 	Cool(MONGOOSE)
 	container.GetItemCooldown = real
 
-	-- the meal in progress: pale, the time until its buff, not until its end; the elixir meanwhile lit
-	WOW.items[STEW] = { name = "Stew", spell = "Food", spellID = 5004 }
-	local function Eat(left) WOW.state.auras[5004] = left and { expirationTime = WOW.now + left, duration = 30, name = "Food" } or nil; Read() end
-	-- the meal's buff on since then
-	local function Fed(at) WOW.state.auras[ns.Catalog.Get(STEW).b] = { expirationTime = at + 3600, duration = 3600 }; Read() end
-	local function To(at) WOW.now = at; T.Tick() end
-	for _, compact in ipairs({ true, false }) do
-		look.compact = compact; ns.ConfigUI.LookChanged()
-		local way = compact and "compact: " or "list: "
-		Fed(WOW.now - 3500) -- about to fade: not this meal's
-		local row = RowOf(STEW)
-		local function Text() return (compact and row.time or row.right).text end
-		local at = WOW.now
-		WOW.state.auras[5004] = { expirationTime = at + 30, duration = 30, name = "Food" }
-		ns.Tracker.Snapshot(); R.Refresh()
-		check(Text():find("b0b0b0", 1, true) and Text():find("b010s", 1, true), way .. "10 at its start, pale: " .. Text())
-		eq(Lit(), STEW .. " wait, " .. MONGOOSE .. " next", way .. "the elixir lit, the food pale")
-		check(row.cdStart == at and row.cdDuration == 10 and row.cd:IsShown(), way .. "swept as long")
-		To(at + 5)
-		check(Text():find("b05s", 1, true), way .. "half way: " .. Text())
-		T.Refresh()
-		check(Text():find("b05s", 1, true) and row.cdDuration == 10, way .. "drawn again: the same")
-		To(at + 10)
-		check(Text():find("b00s", 1, true), way .. "0 when it should come: " .. Text())
-		Fed(at + 10)
-		check(R.Eating() and not Text():find("b0b0b0", 1, true), way .. "there, the meal not over")
-		check(Text():find(compact and "59m" or "59:5", 1, true), way .. "its buff's time left: " .. Text())
-		eq(row.cdDuration, compact and 3600 or nil, way .. "its sweep too")
-		eq(Lit(), MONGOOSE .. " next", way .. "the elixir alone")
-		check(not (ns.db.mealDelays and ns.db.mealDelays[STEW]), way .. "the usual time: not kept")
-		Eat(nil)
-		-- late: 0 a moment, then the line as usual
-		WOW.Advance(5)
-		Fed(WOW.now - 3500); Eat(30)
-		at = ns.Tracker.snapshot.mealSince
-		To(at + 11.5)
-		check(Text():find("b00s", 1, true), way .. "late: 0 still")
-		To(at + 12.5)
-		check(not Text():find("b0b0b0", 1, true) and row.cdDuration ~= 10, way .. "too late: as usual, " .. Text())
-		T.Refresh()
-		check(not Text():find("b0b0b0", 1, true), way .. "drawn again: the same")
-		Eat(nil)
-		-- cut short
-		Eat(30)
-		check(Text():find("b0b0b0", 1, true), way .. "another meal")
-		Eat(nil)
-		check(not Text():find("b0b0b0", 1, true) and row.cdDuration ~= 10, way .. "cut short: as usual")
-		eq(Lit(), MONGOOSE .. " next", way .. "the elixir alone")
+	-- a meal or a drink, as Forever has them: the aura "Food" (1129) or "Drink", the item's use spell
+	-- another one ("Nutritious Food", the catalog's buff). Which one it is, is not known: what waits for its
+	-- end is pale, with the word and the sweep of the button
+	local FOOD, DRINK, FEDBUFF = 1129, 430, 24799
+	WOW.items[STEW] = { name = "Stew", spell = "Nutritious Food", spellID = ns.Catalog.Get(STEW).b }
+	local auras, b = WOW.state.auras, R.button
+	local function Plain(text) return (text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
+	local function Text(row) return (Plain((look.compact and row.time or row.right).text)) end
+	-- a smaller font takes less room (the mock counts letters only)
+	local function Measured(row)
+		local size = 14
+		row.time.GetFont = function() return "font", size, "OUTLINE" end
+		row.time.SetFont = function(_, _, s) size = s end
+		row.time.GetStringWidth = function() return #Plain(row.time.text) * size * 0.45 end
+		return function() return size end
 	end
-	-- it came after another time: kept for the next meal, the button's too; the usual one again: forgotten
-	for _, took in ipairs({ 15, 10 }) do
-		Eat(30)
-		local at = ns.Tracker.snapshot.mealSince
-		Fed(at + took); Eat(nil)
-		eq(ns.db.mealDelays and ns.db.mealDelays[STEW], took ~= 10 and took or nil, "measured")
-		Fed(WOW.now - 3500); Eat(30)
-		at = ns.Tracker.snapshot.mealSince
-		eq(R.mealMark and R.mealMark.ends, at + took, "the next meal: as long")
-		local from, length = R.FedWait(at, STEW)
-		check(from == at and length == took, "for the button too")
-		Eat(nil)
+	Buff(MONGOOSE); Buff(TITANS)
+	auras[ns.Catalog.Get(STEW).b], auras[ns.Catalog.Get(CHILI).b] = nil, nil
+	for _, kind in ipairs({ { FOOD, "Food", "eating" }, { DRINK, "Drink", "drinking" } }) do
+		for _, compact in ipairs({ true, false }) do
+			local what = kind[3] .. (compact and ", compact: " or ", list: ")
+			look.compact = compact; ns.ConfigUI.LookChanged(); Read()
+			eq(Lit(), STEW .. " next", what .. "the food first")
+			local size = Measured(RowOf(CHILI))
+			local at = WOW.now
+			auras[kind[1]] = { expirationTime = at + 30, duration = 30, name = kind[2] }; Read()
+			check(ns.Tracker.snapshot.mealId == nil and R.Eating(), what .. "which one is not known")
+			local held = R.marked.held.id
+			eq(Lit(), held .. " wait", what .. "what waits for its end, pale")
+			eq(b.icon.texture, ns.Catalog.Icon(held), what .. "the one the button shows")
+			eq(Plain(b.label.text), kind[3], what .. "the button's word")
+			local row = RowOf(held)
+			if held ~= CHILI then size = Measured(row); T.Highlight(true) end
+			eq(Text(row), kind[3], what .. "the same word")
+			if compact then check(size() < 14 and size() >= 8 and row.time:GetStringWidth() <= 34, what .. "its letters fit: " .. size()) end
+			check(b.cooldown.cd[1] == at and b.cooldown.cd[2] == 10, what .. "the button's sweep")
+			check(row.cdStart == at and row.cdDuration == 10 and row.cd:IsShown(), what .. "the same")
+			T.Refresh()
+			check(Text(row) == kind[3] and row.cdDuration == 10, what .. "drawn again: the same")
+			WOW.now = at + 10; T.Tick(); R.UpdateCooldown()
+			check(row.cdDuration == nil and Text(row) == kind[3], what .. "10 s: no more sweep, waiting still")
+			-- its buff, the meal not over
+			auras[FEDBUFF] = { expirationTime = WOW.now + 3600, duration = 3600, name = "Well Fed" }; Read()
+			eq(Lit(), CHILI .. " wait", what .. "fed: the chili waits for the end")
+			check(RowOf(CHILI).cdDuration == nil and not b.cooldown.cd, what .. "nothing to sweep")
+			auras[kind[1]] = nil; Read()
+			eq(Lit(), CHILI .. " next", what .. "over: the chili")
+			check(Text(RowOf(CHILI)) ~= kind[3], what .. "its word gone")
+			if compact then eq(size(), 14, what .. "the time's letters back") end
+			auras[FEDBUFF] = nil
+		end
 	end
-	-- a drink that gives a buff: the same
-	WOW.items[STEW].spell = "Drink"
-	WOW.state.auras[5004] = { expirationTime = WOW.now + 30, duration = 30, name = "Drink" }; Read()
-	check(ns.Tracker.snapshot.drinking and not ns.Tracker.snapshot.eating, "a drink")
-	eq(R.mealMark and R.mealMark.ends, ns.Tracker.snapshot.mealSince + 10, "a drink: until its buff")
-	-- its buff there, the chili waits for its end: what waits is pale, why told
-	WOW.state.auras[ns.Catalog.Get(CHILI).b] = nil
-	Buff(MONGOOSE); Fed(WOW.now)
-	eq(Lit(), CHILI .. " wait", "the drink not over: the chili waits")
-	check(Tip(CHILI):find("Waits for the end of the current drink.", 1, true), "why")
-	Eat(nil)
-	WOW.items[STEW].spell = "Food"
-	-- a plain water: nothing counted
-	WOW.state.auras[430] = { expirationTime = WOW.now + 30, duration = 30, name = "Drink" }; Read()
-	check(R.mealMark == nil, "a plain water: no line of its own")
-	WOW.state.auras[430] = nil; Buff(CHILI); Read()
-	Fed(WOW.now - 3500)
-	Buff(MONGOOSE); WOW.state.auras[ns.Catalog.Get(TITANS).b] = nil; Eat(30)
-	eq(Lit(), STEW .. " wait", "nothing to use before its end: the food alone")
-	Buff(TITANS); Eat(nil)
-	for _, row in ipairs(f.rows) do if row.data and row.data.id == STEW then R.LockMeal(row.data) end end
-	R.Refresh()
-	check(R.mealMark and R.mealMark.ends == nil and Lit() == STEW .. " wait", "just pressed: pale, no time yet")
-	R.mealLock = nil
+	-- an elixir to drink meanwhile: it, as on the button
+	auras[ns.Catalog.Get(MONGOOSE).b] = nil
+	auras[FOOD] = { expirationTime = WOW.now + 30, duration = 30, name = "Food" }; Read()
+	eq(Lit(), MONGOOSE .. " next", "eating: the elixir")
+	check(RowOf(MONGOOSE).cdDuration ~= 10, "no wait for it")
+	-- cut short
+	Buff(MONGOOSE); auras[FOOD] = nil; Read()
+	eq(Lit(), STEW .. " next", "cut short: the food again")
+	check(RowOf(STEW).cdDuration == nil, "its sweep gone")
+	-- just pressed, its aura not read yet
+	R.LockMeal(RowOf(STEW).data); R.Refresh()
+	check(Lit():find(" wait", 1, true) and RowOf(R.marked.held.id).cdDuration == nil, "just pressed: pale, no sweep yet")
+	R.mealLock = nil; R.Refresh()
+	Buff(CHILI); Buff(STEW); Read()
 	ns.SetShowNext("button"); WOW.Advance(1)
-	check(Lit() == "" and R.mealMark == nil, "the button alone: nothing on the tracker")
+	check(Lit() == "", "the button alone: nothing on the tracker")
 	ns.SetShowNext("tracker")
 	WOW.items[STEW] = nil
 	WOW.state.auras[ns.Catalog.Get(CHILI).b], WOW.state.auras[ns.Catalog.Get(STEW).b] = nil, nil

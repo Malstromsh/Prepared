@@ -1392,19 +1392,14 @@ local function MarkRow(row, tone, look, light)
 end
 
 -- The sweep over a line's icon: the cooldown of what the rebuff button uses
--- next while it runs (f.recharge, its line only), the wait for the buff of the
--- meal in progress (row.mealSince, row.mealEnds), else its buff's time left
--- (row.buffStart, row.buffLength: compact, as its option says), else none.
--- A meal's buff late: "0s" that long at most, then the line as usual.
-local LATE = 2
-local function MealWait(row, now) return row.mealEnds ~= nil and now < row.mealEnds + LATE end
+-- next while it runs, or what it waits for (f.recharge, its line only), else its
+-- buff's time left (row.buffStart, row.buffLength: compact, as its option says),
+-- else none.
 local function Sweep(f, row)
 	local start, length, cooldown = row.buffStart, row.buffLength, false
 	local cool, mark = f.recharge, ns.Rebuff.marked
 	if cool and mark and type(row.data) == "table" and GetTime() < cool[1] + cool[2] and ns.Rebuff.MarkOf(row.data) == mark then
 		start, length, cooldown = cool[1], cool[2], true
-	elseif MealWait(row, GetTime()) then
-		start, length, cooldown = row.mealSince, row.mealEnds - row.mealSince, true
 	end
 	if not start then
 		if row.cdStart then
@@ -1424,7 +1419,7 @@ local function Sweep(f, row)
 end
 
 -- From Rebuff.UpdateCooldown: what is next recharges (its cooldown, the global
--- one), or not (0). Over, the tracker's Tick puts the time left back.
+-- one) or waits (a stone's cast, a meal's or a drink's buff), or not (0). Over, the tracker's Tick puts the time left back.
 function TrackerUI.SetRecharge(start, length)
 	local f = TrackerUI.frame
 	if not f then return end
@@ -1439,11 +1434,9 @@ function TrackerUI.SetRecharge(start, length)
 	for _, row in ipairs(f.rows) do if row:IsShown() then Sweep(f, row) end end
 end
 
--- A line's time, as Draw writes it; the meal in progress: the time until its buff, pale;
--- row.word: why it waits, in a word.
+-- A line's time, as Draw writes it; row.word: why it waits, in a word.
 local function TimeText(f, row, now)
 	local d, compact = row.data, f.lookCompact
-	if MealWait(row, now) then return W.Color("b0b0b0", ns.Tracker[compact and "FormatShort" or "FormatLeft"](row.mealEnds, now)) end
 	if row.word then return row.word end
 	if compact then return IconText(d, now) end
 	return d.raid and RaidRight(d, now) or RowRight(d, now, TrackerUI.fighting)
@@ -1456,38 +1449,55 @@ local function WriteTime(f, row, now)
 	if row.layoutKey == "list" then FitName(row, true) end
 end
 
--- Why the outlined line waits, in a word; on an icon only when it fits in it.
+-- Why the outlined line waits, in a word; on an icon in smaller letters when it is
+-- too wide for it, not at all when they would be too small.
+local WORD_MIN = 8
 local function MarkWord(f, row, mark)
 	local word = ns.Rebuff.StateWord(mark.action, mark.why, f.lookCompact)
 	if not (word and f.lookCompact) then return word end
+	local full, room = TimeFont(ns.Look().compactSize), tonumber(row.icon:GetWidth()) or 0
+	FitFont(row.time, full)
 	row.time:SetText(word)
 	row.rightText = nil -- written again by Highlight
-	return W.TextWidth(row.time) <= (tonumber(row.icon:GetWidth()) or 0) and word or nil
+	local width = W.TextWidth(row.time)
+	if width > room then
+		row.wordFont = true
+		FitFont(row.time, math.max(WORD_MIN, math.floor(full * room / width)))
+		width = W.TextWidth(row.time)
+	end
+	return width <= room and word or nil
+end
+-- The time's letters again, the word gone.
+local function TimeFontBack(row)
+	if not row.wordFont then return end
+	row.wordFont = nil
+	FitFont(row.time, TimeFont(ns.Look().compactSize))
 end
 
--- From Rebuff.marked and mealMark, worked out by the button's refresh. redrawn: the lines
+-- From Rebuff.marked, worked out by the button's refresh. redrawn: the lines
 -- may have changed places. Never in combat: its start takes the mark away.
 function TrackerUI.Highlight(redrawn)
 	local f = TrackerUI.frame
 	if not f then return end
 	local fight = ns.InCombat()
-	local mark, meal = not fight and ns.Rebuff.marked or nil, not fight and ns.Rebuff.mealMark or nil
-	local shown = (mark or meal) and (mark and mark.key .. mark.tone .. (ns.Rebuff.StateWord(mark.action, mark.why) or "") or "") .. (meal and " " .. meal.key .. tostring(meal.ends) or "") or nil
+	local mark = not fight and ns.Rebuff.marked or nil
+	local shown = mark and mark.key .. mark.tone .. (ns.Rebuff.StateWord(mark.action, mark.why) or "") or nil
 	if f.markShown == shown and not (redrawn and shown) then return end
 	f.markShown = shown
 	for _, row in ipairs(f.rows) do
 		local of = shown and row.data and ns.Rebuff.MarkOf(row.data)
 		MarkRow(row, of and of.tone, ns.Look(), f.light == "on")
 		if row.data and row:IsShown() then
-			local ends = of and meal and of.key == meal.key and meal.ends or nil
-			local word = of and of == mark and MarkWord(f, row, mark) or nil
-			if ends or word or row.mealEnds or row.word or not row.rightText then
-				row.mealSince, row.mealEnds, row.word = ends and meal.since, ends, word
+			local word = of and MarkWord(f, row, mark) or nil
+			if not word then TimeFontBack(row) end
+			if word or row.word or not row.rightText then
+				row.word = word
 				WriteTime(f, row, GetTime())
 			end
 			Sweep(f, row)
 		else
-			row.mealEnds, row.word = nil, nil
+			row.word = nil
+			TimeFontBack(row)
 		end
 	end
 end
@@ -1499,7 +1509,7 @@ end
 function TrackerUI.StartFight()
 	TrackerUI.fighting = true
 	TrackerUI.lastFight = { redraws = 0, total = 0, max = 0, start = GetTime() }
-	ns.Rebuff.marked, ns.Rebuff.mealMark = nil, nil
+	ns.Rebuff.marked = nil
 	TrackerUI.Highlight()
 	local f = TrackerUI.frame
 	if f.dragging then f:GetScript("OnDragStop")(f) end -- its overlay goes: dropped here
@@ -1874,13 +1884,7 @@ function TrackerUI.Tick()
 	if not f:IsVisible() then return end
 	if f.recharge and now >= f.recharge[1] + f.recharge[2] then TrackerUI.SetRecharge(0) end
 	for _, row in ipairs(f.rows) do
-		if row.data and row:IsShown() then
-			if row.mealEnds and not MealWait(row, now) then
-				row.mealEnds = nil
-				WriteTime(f, row, now)
-				Sweep(f, row)
-			elseif row.timed or row.mealEnds then WriteTime(f, row, now) end
-		end
+		if row.timed and row.data and row:IsShown() then WriteTime(f, row, now) end
 	end
 end
 

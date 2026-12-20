@@ -104,7 +104,8 @@ function RUN()
 	auras(buffed({ [430] = aura("Drink") }))
 	local label = ShConsumsRebuffButton.label.text or ""
 	check(ShConsumsRebuff:IsShown() and label:find("drinking"), "the button says so: " .. label)
-	check(not ShConsumsRebuffButton.cooldown.cd, "a plain water: no wait for Well Fed")
+	local cd = ShConsumsRebuffButton.cooldown.cd
+	check(cd and cd[1] == ns.Tracker.snapshot.eatingSince and cd[2] == 10, "any drink, its aura does not tell which: swept 10 s")
 	auras(buffed())
 	eq((ns.Rebuff.Next() or {}).id, TEA, "the drink over: the tea")
 	-- a drink begun right before the press, not in the snapshot yet

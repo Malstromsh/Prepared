@@ -177,44 +177,6 @@ function Rebuff.MealId()
 	return ns.Tracker.snapshot.mealId
 end
 
--- The buff a meal or a drink gives (Well Fed) comes after a few seconds of it, not
--- at its end. Its aura does not tell when: the usual time, or the one measured
--- for that item (Rebuff.MeasureMeal).
-local WELL_FED_DELAY = 10 -- seconds (the 30 s meal at 20 s left)
-
--- When that buff came, for a meal begun at since: nil while it has not (one
--- from before the meal does not count). id: the preset's item, nil: another.
-local function FedAt(since, id)
-	local snap, c = ns.Tracker.snapshot, id and ns.Catalog.Get(id)
-	for _, rec in pairs({ own = c and c.b and snap.auras[c.b] or nil, fed = snap.wellFed }) do
-		if rec.expires and rec.duration and rec.expires - rec.duration >= since - 1 then return rec.expires - rec.duration end
-	end
-end
-
--- Waiting for it: when the meal began, and how long from then; nil: it came, or
--- nothing to wait for.
-function Rebuff.FedWait(since, id)
-	if not since or FedAt(since, id) then return nil end
-	return since, id and ns.db.mealDelays and ns.db.mealDelays[id] or WELL_FED_DELAY
-end
-
--- It has just come: the time it took, kept for that item when it is not the usual
--- one. Not with a meal and a drink at once: whose buff it is, is not known.
-function Rebuff.MeasureMeal()
-	local snap = ns.Tracker.snapshot
-	local id, since = snap.mealId, snap.mealSince
-	if ns.InCombat() or not (id and since) or (snap.eating and snap.drinking) then return end
-	local at = FedAt(since, id)
-	local took = at and at - since
-	if not took or took < 1 then return end
-	took = math.floor(took * 10 + 0.5) / 10
-	if math.abs(took - WELL_FED_DELAY) < 1 then took = nil end
-	if took or ns.db.mealDelays then
-		ns.db.mealDelays = ns.db.mealDelays or {}
-		ns.db.mealDelays[id] = took
-	end
-end
-
 -- Why something waits while eating or drinking (tooltips).
 function Rebuff.WaitText()
 	return Rebuff.OnlyDrinking() and L["Waits for the end of the current drink."] or L["Waits for the end of the current meal."]
@@ -600,6 +562,8 @@ end
 -- Button
 -------------------------------------------------------------------------------
 local SIZE, HEADER = 40, 14
+-- seconds of eating or drinking before its buff comes (the 30 s meal at 20 s left)
+local WELL_FED_DELAY = 10
 local WAIT_ICON = "Interface\\Icons\\INV_Misc_PocketWatch_01"
 local PLACEHOLDER_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 
@@ -903,13 +867,13 @@ function Rebuff.MarkReason(mark)
 end
 
 -- The same in a word, colored: under the button, on the tracker's line outlined;
--- nil: nothing to say. icon: on an icon, the shortest, and only what the player
--- has to act on.
+-- nil: nothing to say. icon: on an icon, the shortest; not the game's question,
+-- already on the screen.
 function Rebuff.StateWord(action, why, icon)
 	if action then return not icon and action.kind == "confirm" and W.Color("ff9933", L["confirm"]) or nil end
 	if why == "moving" then return W.Color("999999", icon and L["stop (on an icon)"] or L["stop"]) end
 	if why == "chili" then return W.Color("ff9933", L["chili"]) end
-	if why == "eating" and not icon then return W.Color("999999", Rebuff.OnlyDrinking() and L["drinking"] or L["eating"]) end
+	if why == "eating" then return W.Color("999999", Rebuff.OnlyDrinking() and L["drinking"] or L["eating"]) end
 end
 
 -- Under the name of what is next or waits, in a tooltip: its step, or why it
@@ -928,33 +892,11 @@ end
 -- The tracker's line to highlight (option): what the next press uses, or what
 -- waits. Rebuff.marked = { key, tone = "next" or "wait", action, why, held,
 -- late }, as Rebuff.Next gave them to the button's refresh; nil: none.
--- Rebuff.mealMark: the same for the preset's meal or drink in progress, pale, until
--- its buff comes; since, ends: when it began, when that buff should come (nil: not
--- known). What can be used meanwhile keeps its own mark; what only waits for the
--- meal's end has none until then.
-local function MealEntry()
-	local lock = Rebuff.MealLocked()
-	if lock then return lock.entry end
-	local id = Rebuff.MealId()
-	for _, e in ipairs(id and ns.Presets.Enabled(ns.Presets.Active()) or {}) do if e.id == id then return e end end
-end
 local function Mark(action, why, held, late)
 	local entry
-	Rebuff.mealMark = nil
 	if ns.Highlighted() then
-		local meal = not ns.Presets.Preparing() and Rebuff.Eating() and MealEntry()
-		local snap = ns.Tracker.snapshot
-		local since, length
-		if meal and not Rebuff.MealLocked() and snap.mealId == meal.id and snap.mealSince then
-			since, length = Rebuff.FedWait(snap.mealSince, meal.id)
-			if not since then meal = nil end -- its buff is on: its line as usual
-		end
-		if meal then
-			Rebuff.mealMark = { key = ns.TrackerUI.LineKey(meal), tone = "wait", why = "eating", held = { id = meal.id, entry = meal },
-				since = since, ends = since and since + length or nil }
-		end
 		if action then entry = (action.row or action.lock).entry
-		elseif held and not (meal and why == "eating") then entry = held.entry end
+		elseif held then entry = held.entry end
 	end
 	Rebuff.marked = entry and { key = ns.TrackerUI.LineKey(entry), tone = action and "next" or "wait",
 		action = action, why = why, held = held, late = late } or nil
@@ -964,10 +906,9 @@ end
 -- The mark of a line of the tracker, or nil (the previews' sample lines, of
 -- no preset: their entries have no id).
 function Rebuff.MarkOf(d)
-	local mark, meal = Rebuff.marked, Rebuff.mealMark
-	if not (mark or meal) or not (d.entry and d.entry.id) or d.prep then return nil end
-	local key = ns.TrackerUI.LineKey(d.entry)
-	return mark and mark.key == key and mark or meal and meal.key == key and meal or nil
+	local mark = Rebuff.marked
+	if not mark or not (d.entry and d.entry.id) or d.prep then return nil end
+	return mark.key == ns.TrackerUI.LineKey(d.entry) and mark or nil
 end
 
 -- What follows that line, in one: "Next: A, B, C and 4 more", an enchant
@@ -1495,7 +1436,8 @@ end
 
 -- The swipe over the icon, the first of:
 --   1. a stone or an oil being applied (its cast);
---   2. waiting for the meal: from its start until Well Fed comes;
+--   2. waiting for the meal or the drink, whichever it is: from its start until
+--      Well Fed comes;
 --   3. the item's cooldown (elixirs share one), the global one too (a
 --      scroll right after another).
 -- Pressing does nothing useful until it ends. At once on the game's events,
@@ -1504,15 +1446,18 @@ function Rebuff.UpdateCooldown()
 	local b = Rebuff.button
 	if not (b and b.cooldown) or ns.InCombat() then return end -- hidden in a fight, drawn again after it
 	local start, duration = CastTimes()
-	local busy = start ~= nil
+	local casting = start ~= nil
 	if not start and b.shownEating then
-		local since, length = Rebuff.FedWait(ns.Tracker.snapshot.eatingSince, ns.Tracker.snapshot.mealId)
-		if since and GetTime() < since + length then start, duration = since, length end
+		local snap = ns.Tracker.snapshot
+		local since, wf = snap.eatingSince, snap.wellFed
+		-- Well Fed already given by this meal: nothing more to wait for
+		local fed = since and wf and wf.expires and wf.duration and wf.expires - wf.duration >= since - 1
+		if since and not fed and GetTime() < since + WELL_FED_DELAY then start, duration = since, WELL_FED_DELAY end
 	end
-	if not start then start, duration = ItemCooldown(b.shownId) else busy = true end
-	-- the tracker's outlined icon: the cooldown, or the cast of the stone being
-	-- applied (a meal: its own line's, TrackerUI.Highlight)
-	ns.TrackerUI.SetRecharge((not busy or b.shownCasting) and start or 0, duration)
+	if not start then start, duration = ItemCooldown(b.shownId) end
+	-- the tracker's outlined icon: the same, of the casts only the stone's being
+	-- applied
+	ns.TrackerUI.SetRecharge((not casting or b.shownCasting) and start or 0, duration)
 	if start > 0 and duration > 0 then b.cooldown:SetCooldown(start, duration)
 	elseif b.cooldown.Clear then b.cooldown:Clear() end
 end
@@ -1527,7 +1472,7 @@ function Rebuff.OnLogin()
 	local soon = ns.Debounce(0.2, Rebuff.Refresh, "rebuff button")
 	local function refresh() if not ns.InCombat() then soon() end end
 	-- the lock first, at once: a short meal's aura must not be missed
-	ns.Tracker.Listen(function() Rebuff.MealLocked(); Rebuff.MeasureMeal() end)
+	ns.Tracker.Listen(function() Rebuff.MealLocked() end)
 	ns.Tracker.Listen(refresh)
 	ns.Presets.Listen(refresh)
 	ns.Stock.Listen(refresh)
