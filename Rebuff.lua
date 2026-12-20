@@ -973,18 +973,20 @@ end
 
 -- Size, header and preview from the Settings tab (out of combat:
 -- the frame is protected).
+-- MARGIN: around the button, in its frame.
+local MARGIN = 4
 -- Sizes and places the parts of a rebuff frame (the real one or the
 -- preview): header, button, the next one's icon.
 local function Arrange(f, b, look)
 	local size = tonumber(look.rebuffSize) or SIZE
 	local small = math.floor(size * 0.5)
 	local preview = look.rebuffPreview
-	f:SetSize(size + 8 + (preview and (small + 4) or 0), size + (look.rebuffHeader and (HEADER + 6) or 8))
+	f:SetSize(size + 2 * MARGIN + (preview and (small + 4) or 0), size + (look.rebuffHeader and (HEADER + 6) or 2 * MARGIN))
 	f.header:SetShown(look.rebuffHeader)
 	b:SetSize(size, size)
 	b:ClearAllPoints()
-	if look.rebuffHeader then b:SetPoint("TOPLEFT", f.header, "BOTTOMLEFT", 4, -2)
-	else b:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -4) end
+	if look.rebuffHeader then b:SetPoint("TOPLEFT", f.header, "BOTTOMLEFT", MARGIN, -2)
+	else b:SetPoint("TOPLEFT", f, "TOPLEFT", MARGIN, -MARGIN) end
 	f.preview:SetSize(small, small)
 	f.preview:ClearAllPoints()
 	f.preview:SetPoint("BOTTOMLEFT", b, "BOTTOMRIGHT", 4, 0)
@@ -1160,6 +1162,7 @@ function Rebuff.Place()
 	local f = Rebuff.frame
 	if not f or ns.InCombat() or HeldForFight() then return end
 	f:ClearAllPoints()
+	f:SetClampRectInsets(0, 0, 0, 0)
 	local tracker = ns.TrackerUI and ns.TrackerUI.frame
 	if ns.settings.rebuffPlacement == "tracker" and tracker then
 		-- the tracker's place, kept: the tracker hidden on this character,
@@ -1180,6 +1183,16 @@ function Rebuff.Place()
 			local held, x = "LEFT", left
 			if ns.settings.placement == "float" then held = select(2, ns.TrackerUI.Held()) end
 			if held == "RIGHT" then x = left + width elseif held == "" then x = left + width / 2 end
+			-- compact, the tracker is as large as its icons: the button itself in
+			-- line with them, its frame's margin past them (and past the screen's
+			-- edge, where they can be)
+			if tracker.lookCompact then
+				local over = ns.Look().rebuffHeader and 0 or MARGIN -- a header: its top in line
+				f:SetClampRectInsets(MARGIN, -MARGIN, -over, 0)
+				if side == "left" or side == "right" then top = top + over
+				elseif held == "LEFT" then x = x - MARGIN
+				elseif held == "RIGHT" then x = x + MARGIN end
+			end
 			if side == "above" then f:SetPoint("BOTTOM" .. held, UIParent, "BOTTOMLEFT", x, top + 4)
 			elseif side == "left" then f:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", left - 4, top)
 			elseif side == "right" then f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left + width + 4, top)

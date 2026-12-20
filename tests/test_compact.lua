@@ -254,9 +254,16 @@ function RUN()
 	check(at.point[1] == "TOP" and at.point[4] == 200 and at.point[5] == 396, "centered: under its middle")
 	look.compactDir = "downleft"
 	ns.Rebuff.Place()
-	check(at.point[1] == "TOPRIGHT" and at.point[4] == 300, "towards the left: at its right")
+	check(at.point[1] == "TOPRIGHT" and at.point[4] == 304, "towards the left: at its right, the button in line with the icons")
 	look.rebuffAnchor = "above"; ns.Rebuff.Place()
 	check(at.point[1] == "BOTTOMRIGHT" and at.point[5] == 504, "above: right over it")
+	-- the button itself in line with the icons, not its frame
+	look.compactDir, look.rebuffAnchor = "rightdown", "below"; ns.Rebuff.Place()
+	check(at.point[1] == "TOPLEFT" and at.point[4] + ShConsumsRebuffButton.point[4] == 100, "below: its left edge, the icons'")
+	local header = look.rebuffHeader
+	look.rebuffHeader, look.rebuffAnchor = false, "right"; ns.Rebuff.ApplyLook()
+	check(at.point[5] + ShConsumsRebuffButton.point[5] == 500, "beside: its top, the icons'")
+	look.rebuffHeader = header; ns.Rebuff.ApplyLook()
 	look.rebuffAnchor, look.compactDir = "below", "rightdown"
 
 	-- nothing missing: unlocked, still there to be moved; locked, hidden
