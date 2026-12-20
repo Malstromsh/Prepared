@@ -92,7 +92,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
     moves, and the number of slots lacking is said.
   - Under the lines, where the rest of what is missing is ("Elsewhere: Brioche 7, to buy 5"), each consumable in its
     tooltip. "Prepare" prepares the preset chosen: the tracker then tells it line by line.
-  - "Store extra", "Store all": past the count to keep, or all that the bags hold of the list (not while preparing). The soulbound items go
+  - "Store extra", "Store all": past the count to keep, or all that the bags hold of the list (not while preparing), with the Cache of
+    Mau'ari when no Juju stays in the bags. The soulbound items go
     first; when it does not all fit, it asks before storing what does.
   - At the mailbox, "Send extra" and "Send all" open a summary: the recipient, the items, how many mails, the postage.
     Several mails end their subject with " [2/3]", by which Kerzo Postal Suite shows them as one.

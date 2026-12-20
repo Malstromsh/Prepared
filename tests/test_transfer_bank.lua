@@ -141,6 +141,41 @@ function RUN()
 	S[BANK][1] = { CACHE, 1 }; S[1][4] = nil; WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
 	P.SetPreparing(p.id, "Mule-Bite"); WOW.Advance(1)
 	for _, item in ipairs(T.BankItems(Choice())) do check(item.id ~= CACHE, "not for another character") end
+
+	-- Store all: the Cache goes with the Jujus, after them
+	local OTHER = 12450
+	P.SetPreparing(nil); WOW.Advance(1)
+	local choice, U = { p = p }, ns.TransferUI
+	local function Put(all, ...) -- the bags, then stored
+		Reset(); Fill(0, ...); WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
+		T.Store(choice, all); WOW.Advance(10)
+		return WOW.Have(POWER) .. "/" .. WOW.Have(CACHE)
+	end
+	eq(Put(true, { CACHE, 1, bound = true }, { POWER, 7 }, { TITANS, 2 }), "0/0", "both stored")
+	eq(WOW.Have(CACHE, true) + WOW.Have(POWER, true), 8, "in the bank")
+	P.SetPreparing(p.id); WOW.Advance(1); Take()
+	eq(WOW.Have(POWER) .. "/" .. WOW.Have(CACHE), "5/1", "taken back with them")
+	P.SetPreparing(nil); WOW.Advance(1)
+	eq(Put(false, { CACHE, 1 }, { POWER, 7 }), "5/1", "Store extra: Jujus stay, the Cache too")
+	eq(Put(true, { CACHE, 1 }, { TITANS, 2 }), "0/1", "no Juju goes: it stays")
+	eq(Put(true, { CACHE, 1 }, { POWER, 7 }, { OTHER, 3 }), "0/1", "a Juju of no preset stays: the Cache too")
+	-- its tooltip, the icon's
+	Reset(); Fill(0, { CACHE, 1 }, { POWER, 7 }); WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
+	local items = select(3, T.PlanStore(choice, true))
+	check(#items == 2 and items[2].id == CACHE, "listed, last")
+	for _, item in ipairs((ns.MailPrep.Plan(choice, true))) do check(item.id ~= CACHE, "never by mail") end
+	U.Open(); WOW.Advance(0.1)
+	local said, add = "", GameTooltip.AddLine
+	GameTooltip.AddLine = function(_, l) said = said .. l .. " / " end
+	U.frame.all.scripts.OnEnter(U.frame.all); U.frame.all.scripts.OnLeave(U.frame.all)
+	GameTooltip.AddLine = add
+	check(said:find("Cache of Mau'ari", 1, true), "told by the button: " .. said)
+	-- one free slot in the bank: the Juju's
+	for i = 2, 8 do S[BANK][i] = { 99, 1 } end
+	for i = 1, 4 do S[5][i] = { 99, 1 } end
+	WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
+	local moves, short = T.PlanStore(choice, true)
+	check(#moves == 1 and moves[1].id == POWER and short == 1, "one slot: for the Juju")
 	P.RemoveItem(p, 3)
 
 	-- the source open comes first

@@ -465,7 +465,7 @@ function TransferUI.Todo(kind, choice)
 	if choice.forKey then
 		if kind == "mail" then Count(L["Send to %s"]:format(CharName(choice.forKey)), (ns.MailPrep.Plan(choice))) end
 	elseif #parts == 0 and not (ns.Presets.Preparing() or ns.Presets.Active()) then
-		if kind == "bank" then Count(L["Store all"], ns.Transfer.Leaving(choice, true))
+		if kind == "bank" then Count(L["Store all"], ns.Transfer.StoreItems(choice, true))
 		else Count(L["Send all"], (ns.MailPrep.Plan(choice, true))) end
 	end
 	if #out == 0 then out[1] = L["Nothing to do here"] end

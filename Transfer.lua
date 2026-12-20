@@ -911,10 +911,29 @@ local function BoundFirst(items)
 	return first
 end
 
--- What a click moves to the bank (Transfer.Leaving).
+-- What a click puts in the bank, in this order: Transfer.Leaving and, when all the
+-- Jujus of the bags go with it, the Cache of Mau'ari, of no use without them (taken
+-- back with them: Transfer.BankItems). Last: its slot is theirs first.
+function Transfer.StoreItems(choice, all, id)
+	local items, cache = BoundFirst(Transfer.Leaving(choice, all, id)), ns.Catalog.MAUARI_CACHE
+	if not all or id or Stock.CacheWhere() ~= "bags" then return items end
+	local going, jujus = {}, false
+	for _, item in ipairs(items) do
+		going[item.id] = true
+		jujus = jujus or ns.Catalog.JUJUS[item.id] == true
+	end
+	if not jujus or going[cache] then return items end
+	for juju in pairs(ns.Catalog.JUJUS) do
+		if not going[juju] and Stock.Bags(juju) > 0 then return items end
+	end
+	items[#items + 1] = { id = cache, n = Stock.Bags(cache) }
+	return items
+end
+
+-- What a click moves to the bank.
 -- Returns the moves that fit, how many free slots lack for the rest, the items.
 function Transfer.PlanStore(choice, all, id)
-	local items = Stock.bankOpen and BoundFirst(Transfer.Leaving(choice, all, id)) or {}
+	local items = Stock.bankOpen and Transfer.StoreItems(choice, all, id) or {}
 	local every, missing = Moves(items, Stock.BagIds(), Stock.BankIds())
 	local moves = {}
 	for _, m in ipairs(every) do if not m.to.lost then moves[#moves + 1] = m end end
