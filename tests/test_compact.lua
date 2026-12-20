@@ -162,4 +162,89 @@ function RUN()
 	end
 	eq(table.concat(hands, ", "), "MH 16, OH 17", "each hand")
 	ns.Rebuff.ScreenRect = rect
+
+	-- the bar to move it: floating, unlocked, not preparing, not in a fight
+	local s, bar = ns.settings, f.bar
+	check(bar:IsShown() and bar.point[1] == "BOTTOMLEFT" and bar.point[2] == f and bar.point[3] == "TOPLEFT", "unlocked: a bar over the icons")
+	check(bar:GetWidth() >= bar.text:GetStringWidth() + 14, "its name inside")
+	T.SetLocked(true)
+	check(s.trackerLocked and not bar:IsShown(), "locked: none")
+	T.SetLocked(false)
+	s.placement = "sheet"; T.SyncBar()
+	check(not bar:IsShown(), "beside the character sheet: none")
+	s.placement = "float"; T.SyncBar()
+	P.SetPreparing(p.id); WOW.Advance(1)
+	check(not bar:IsShown(), "preparing: none")
+	P.SetPreparing(nil); WOW.Advance(1)
+	check(bar:IsShown(), "back")
+	look.compact = false; T.ApplyLook()
+	check(not bar:IsShown(), "a list: none")
+	look.compact = true; T.ApplyLook()
+
+	-- dragged by it, saved by the point it is held by
+	f.GetLeft, f.GetRight, f.GetTop, f.GetBottom = function() return 100 end, function() return 300 end, function() return 500 end, function() return 400 end
+	local function Pos() return table.concat(s.trackerPos, " ") end
+	bar.scripts.OnDragStart(bar)
+	check(f.dragging, "dragged by the bar")
+	bar.scripts.OnDragStop(bar)
+	eq(Pos(), "TOPLEFT BOTTOMLEFT 100 500", "its first corner")
+	for _, c in ipairs({ { "leftdown", false, false, "TOPRIGHT BOTTOMLEFT 300 500", "BOTTOMRIGHT" },
+		{ "rightup", false, false, "BOTTOMLEFT BOTTOMLEFT 100 400", "BOTTOMLEFT" }, { "leftup", false, false, "BOTTOMRIGHT BOTTOMLEFT 300 400", "BOTTOMRIGHT" },
+		{ "rightdown", true, false, "TOP BOTTOMLEFT 200 500", "BOTTOM" }, { "rightup", true, false, "BOTTOM BOTTOMLEFT 200 400", "BOTTOM" },
+		{ "leftdown", false, true, "RIGHT BOTTOMLEFT 300 450", "BOTTOMRIGHT" }, { "rightdown", true, true, "CENTER BOTTOMLEFT 200 450", "BOTTOM" } }) do
+		look.compactDir, look.compactCenterX, look.compactCenterY = c[1], c[2], c[3]
+		ns.ConfigUI.LookChanged()
+		eq(Pos(), c[4], c[1] .. ": the same place, held by its own point")
+		check(f.point[1] == s.trackerPos[1], "anchored by it")
+		eq(bar.point[1], c[5], "the bar on that side")
+	end
+
+	-- the rebuff button on that side, over the bar
+	s.rebuffPlacement = "tracker"
+	f.width, f.height = 200, 100
+	local at = ShConsumsRebuff
+	look.rebuffAnchor = "below"; ns.Rebuff.Place()
+	check(at.point[1] == "TOP" and at.point[4] == 200 and at.point[5] == 396, "centered: under its middle")
+	look.compactDir, look.compactCenterX, look.compactCenterY = "leftdown", false, false
+	ns.Rebuff.Place()
+	check(at.point[1] == "TOPRIGHT" and at.point[4] == 300, "from right to left: at its right")
+	look.rebuffAnchor = "above"; ns.Rebuff.Place()
+	check(at.point[1] == "BOTTOMRIGHT" and at.point[5] == 500 + 16 + 4, "above: over the bar")
+	look.rebuffAnchor, look.compactDir = "below", "rightdown"
+
+	-- nothing missing: unlocked, still there to be moved; locked, hidden
+	look.onlyDue = true
+	for id in pairs(WOW.state.bags) do WOW.state.bags[id] = 0 end
+	WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
+	check(f:IsShown() and bar:IsShown(), "unlocked: still there")
+	WOW.state.combat = true; WOW.Fire("PLAYER_REGEN_DISABLED")
+	check(not bar:IsShown() and not f:IsShown(), "a fight: gone")
+	WOW.state.combat = false; WOW.Fire("PLAYER_REGEN_ENABLED"); WOW.Advance(1)
+	check(f:IsShown() and bar:IsShown(), "after it: back")
+	T.SetLocked(true)
+	check(not f:IsShown(), "locked: hidden")
+	-- from the minimap button's menu, a list too: until locked again
+	local function Menu() ns.Minimap.OnClick(nil, "RightButton"); return WOW.MenuEntry("Lock tracker") end
+	look.compact = false; T.Refresh()
+	check(Menu().isSelected() and not f:IsShown(), "a list, locked")
+	WOW.MenuClick("Lock tracker")
+	check(not s.trackerLocked and f:IsShown() and not bar:IsShown(), "unlocked: shown to be moved")
+	Menu(); WOW.MenuClick("Lock tracker")
+	check(s.trackerLocked and not f:IsShown(), "locked: hidden")
+	s.trackerLocked = false; T.unlocked = nil; T.Refresh()
+	check(not f:IsShown(), "unlocked since before: as ever")
+	-- greyed, and why
+	local function Why()
+		local e, said = Menu(), nil
+		if not e.disabled then return nil end
+		e.tooltip({ SetText = function() end, AddLine = function(_, t) said = t end })
+		return said
+	end
+	eq(Why(), nil, "floating: not greyed")
+	s.placement = "sheet"; eq(Why(), "Docked to the character sheet", "docked"); s.placement = "float"
+	ns.char.trackerHidden = true; eq(Why(), "Tracker hidden", "hidden"); ns.char.trackerHidden = nil
+	WOW.state.combat = true; eq(Why(), "Not during a fight", "a fight")
+	WOW.MenuClick("Lock tracker")
+	check(not s.trackerLocked, "a click then: nothing")
+	WOW.state.combat = false
 end

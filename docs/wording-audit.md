@@ -278,7 +278,7 @@ Inchangés (compte approximatif) : environ 6 (Settings, General, Classic, Consum
 | ConfigUI.lua:2872 | Right of the character sheet / Left of the character sheet | Right of character sheet / Left of character sheet | À droite de la fiche du personnage / À gauche... | (inchangé) | allège la liste une fois le libellé "Side" posé |
 | ConfigUI.lua:3248 | Floating tracker grows | Growth direction | Le tracker flottant s'agrandit | Sens d'agrandissement | REF ElvUI, SUF ; TOUR. Le "floating" peut passer dans l'infobulle |
 | ConfigUI.lua:3240 | Downward / Upward | Down / Up | Vers le bas / Vers le haut | (inchangé) | REF BT4 "Up" / "Down" |
-| ConfigUI.lua:3249 | Lock the floating tracker | Lock floating tracker | Verrouiller le tracker flottant | (inchangé) | FORM |
+| ConfigUI.lua:3249 | Lock the floating tracker | Lock tracker (beta.13) | Verrouiller le tracker flottant | Verrouiller le tracker | FORM |
 | ConfigUI.lua:3253 | Hide the floating tracker in combat | Hide floating tracker in combat | Masquer le tracker flottant en combat | (inchangé) | FORM ; REF BT4 "Hide in Combat" |
 | ConfigUI.lua:3256 | Show only what needs a refresh (hides when all is up) | Only show missing buffs | N'afficher que les rebuffs à faire (masqué quand tout est actif) | N'afficher que les buffs manquants | INC 1 |
 | ConfigUI.lua:3258 | Refresh a buff under | Rebuff threshold | Rebuff sous | Seuil de rebuff | INC 1 |

@@ -51,21 +51,22 @@ function Minimap.OnClick(owner, button)
 	ConfigUI.SelectPage(1)
 end
 
--- An entry greyed in combat, its tooltip saying why. (Its action checks
--- again: a fight may start with the menu open.)
-local function NotInCombat(entry, label)
-	if not (entry and ns.InCombat()) then return end
+-- An entry greyed, its tooltip saying why (nil: not greyed).
+local function Greyed(entry, label, why)
+	if not (entry and why) then return end
 	if entry.SetEnabled then entry:SetEnabled(false) end
 	if entry.SetTooltip then
 		entry:SetTooltip(function(tooltip)
 			tooltip:SetText(label)
-			tooltip:AddLine(L["Not during a fight"], 1, 0.6, 0.2, true)
+			tooltip:AddLine(why, 1, 0.6, 0.2, true)
 		end)
 	end
 end
+-- In combat. (Its action checks again: a fight may start with the menu open.)
+local function NotInCombat(entry, label) Greyed(entry, label, ns.InCombat() and L["Not during a fight"] or nil) end
 
 -- The right-click's menu: the tracker and the rebuff button each on its own
--- (the Settings tab's boxes), the active preset's light mode, Prepare, the Bank or Mail window.
+-- (the Settings tab's boxes), the tracker's lock, the active preset's light mode, Prepare, the Bank or Mail window.
 function Minimap.Menu(_, root)
 	local P = ns.Presets
 	local p = P.Active()
@@ -75,6 +76,12 @@ function Minimap.Menu(_, root)
 	NotInCombat(root:CreateCheckbox(L["Rebuff button"], function() return not ns.ButtonHidden() end, function()
 		if not ns.InCombat() then ns.SetHidden(nil, not ns.ButtonHidden()) end
 	end), L["Rebuff button"])
+	-- to move it without the settings
+	local s = ns.settings
+	Greyed(root:CreateCheckbox(L["Lock tracker"], function() return s.trackerLocked and true or false end, function()
+		if not ns.InCombat() then ns.TrackerUI.SetLocked(not s.trackerLocked) end
+	end), L["Lock tracker"], ns.InCombat() and L["Not during a fight"] or s.placement ~= "float" and L["Docked to the character sheet"]
+		or ns.TrackerHidden() and L["Tracker hidden"] or nil)
 	if P.HasLight(p) then
 		NotInCombat(root:CreateCheckbox(L["Light mode"], function() return P.LightMode(p) end, function()
 			if not ns.InCombat() and P.HasLight(p) then P.ToggleLight(p) end

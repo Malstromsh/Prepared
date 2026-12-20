@@ -2961,6 +2961,7 @@ end
 -- section.
 -------------------------------------------------------------------------------
 local function LookChanged()
+	ns.TrackerUI.KeepPlace()
 	ns.TrackerUI.Place()
 	ns.TrackerUI.ApplyLook()
 	ns.Rebuff.ApplyLook()
@@ -3390,10 +3391,7 @@ function ConfigUI.CreateSettingsPage(f)
 		end
 	end)
 	s:Row(L["Growth direction"], o.grow)
-	o.lock = s:Check(W.Check(s.panel, L["Lock floating tracker"], function(checked)
-		ns.settings.trackerLocked = checked
-		ConfigUI.RefreshSettings()
-	end))
+	o.lock = s:Check(W.Check(s.panel, L["Lock tracker"], function(checked) ns.TrackerUI.SetLocked(checked) end))
 	-- what it lists
 	s:Sep(L["Content"])
 	o.onlyDue = s:Check(W.ExplainBox(Look(s.panel, L["Only show missing buffs"], "onlyDue"),

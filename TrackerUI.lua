@@ -368,6 +368,8 @@ function TrackerUI.Create()
 		if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
 	end)
 
+	TrackerUI.CreateBar(f)
+
 	-- refresh the timers every second while shown
 	local elapsed = 0
 	f:SetScript("OnUpdate", function(self, dt)
@@ -393,6 +395,95 @@ function TrackerUI.Create()
 	end)
 	TrackerUI.Place()
 	return f
+end
+
+-- Compact, the tracker has nothing to be held by: a bar over its icons, out of
+-- its frame (they do not move with it), as the rebuff button's header. Floating
+-- and unlocked only, not preparing, not in a fight.
+local BAR_H, BAR_GAP = 14, 2
+function TrackerUI.CreateBar(f)
+	local bar = CreateFrame("Frame", nil, f, "BackdropTemplate")
+	f.bar = bar
+	bar:SetHeight(BAR_H)
+	if bar.SetBackdrop then
+		bar:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
+		bar:SetBackdropColor(0, 0, 0, 0.6)
+	end
+	bar.text = W.Text(bar, "GameFontNormalSmall", L["Tracker"])
+	bar.text:SetPoint("LEFT", 3, 0)
+	bar.gear = CreateFrame("Button", nil, bar)
+	bar.gear:SetSize(BAR_H - 2, BAR_H - 2)
+	bar.gear:SetPoint("RIGHT", -1, 0)
+	bar.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
+	bar.gear:SetScript("OnClick", function(self) W.OpenMenu(self, TrackerUI.Menu) end)
+	bar.gear:SetScript("OnEnter", function(self)
+		W.TipOpen(self); GameTooltip:SetText(L["Settings"]); W.TipShow()
+	end)
+	bar.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	bar:EnableMouse(true)
+	bar:RegisterForDrag("LeftButton")
+	bar:SetScript("OnDragStart", function()
+		if not ns.InCombat() then f:GetScript("OnDragStart")(f) end
+	end)
+	bar:SetScript("OnDragStop", function() f:GetScript("OnDragStop")(f) end)
+	bar:SetScript("OnEnter", function(self)
+		W.TipOpen(self)
+		GameTooltip:SetText(L["Tracker"])
+		GameTooltip:AddLine(L["Drag this bar to move it."], 1, 1, 1, true)
+		GameTooltip:AddLine(L["Lock tracker, in its cog or the minimap button's menu, hides this bar."], 0.7, 0.7, 0.7, true)
+		W.TipShow()
+	end)
+	bar:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	bar:Hide()
+	ns.Skin.Track("frame", bar)
+end
+
+-- The room the bar takes over the tracker, in the tracker's own units.
+function TrackerUI.BarRoom()
+	local f = TrackerUI.frame
+	return f and f.bar:IsVisible() and BAR_H + BAR_GAP or 0
+end
+
+function TrackerUI.SyncBar()
+	local f, s = TrackerUI.frame, ns.settings
+	local bar = f.bar
+	local show = ns.Look().compact and s.placement == "float" and not s.trackerLocked and not ns.Presets.Preparing()
+		and not TrackerUI.fighting and not ns.InCombat() or false
+	local changed = show ~= bar:IsShown()
+	bar:SetShown(show)
+	if show then
+		-- on the side the tracker is held by, as wide as it or as its own text
+		local _, side = TrackerUI.Held()
+		local width = tonumber(f:GetWidth()) or 0
+		local wide = math.max(width, math.ceil(W.TextWidth(bar.text)) + BAR_H + 8)
+		bar:SetWidth(wide)
+		bar:ClearAllPoints()
+		bar:SetPoint("BOTTOM" .. side, f, "TOP" .. side, 0, BAR_GAP)
+		-- kept on the screen with the tracker
+		local more = wide - width
+		f:SetClampRectInsets(side == "RIGHT" and -more or side == "" and -more / 2 or 0,
+			side == "LEFT" and more or side == "" and more / 2 or 0, BAR_H + BAR_GAP, 0)
+	elseif changed then
+		f:SetClampRectInsets(0, 0, 0, 0)
+	end
+	if changed and ns.Rebuff and s.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
+end
+
+-- Unlocked to be moved: shown out of combat even with nothing to show. The
+-- compact layout, as long as it is; the list, unlocked by default, only from the
+-- moment it is unlocked (TrackerUI.unlocked) to the next lock or reload.
+function TrackerUI.ShownToMove()
+	local s = ns.settings
+	return s.placement == "float" and not s.trackerLocked and (ns.Look().compact or TrackerUI.unlocked)
+		and not TrackerUI.fighting and not ns.InCombat() and true or false
+end
+
+-- Locked or not: the settings, its cog and the minimap button's menu.
+function TrackerUI.SetLocked(locked)
+	ns.settings.trackerLocked = locked
+	TrackerUI.unlocked = not locked
+	TrackerUI.Refresh()
+	ns.ConfigUI.RefreshSettings()
 end
 
 -- How far the character sheet's side tabs stick out of its right edge
@@ -512,11 +603,8 @@ function TrackerUI.Menu(_, root)
 	root:CreateDivider()
 	root:CreateTitle(L["Placement"])
 	C.PlacementMenu(_, root)
-	local lock = root:CreateCheckbox(L["Lock floating tracker"], function() return s.trackerLocked and true or false end,
-		function()
-			s.trackerLocked = not s.trackerLocked
-			C.RefreshSettings()
-		end)
+	local lock = root:CreateCheckbox(L["Lock tracker"], function() return s.trackerLocked and true or false end,
+		function() TrackerUI.SetLocked(not s.trackerLocked) end)
 	if lock and lock.SetEnabled then lock:SetEnabled(s.placement == "float") end
 	root:CreateTitle(L["Content"])
 	W.ExplainEntry(root:CreateCheckbox(L["Only show missing buffs"], function() return ns.Look().onlyDue and true or false end,
@@ -540,22 +628,42 @@ function TrackerUI.Menu(_, root)
 end
 
 -- Docked: child of the character sheet, at its right. Floating: free.
--- The floating tracker's place, by the edge that stays when its height
--- changes (Settings: grows downward, the top stays; upward, the bottom
--- stays). In the frame's own units, as its anchor offsets are.
+-- The floating tracker's place, by the point that stays when its size
+-- changes: a list that grows downward, its top; upward, its bottom; compact, the
+-- first icon's corner, or the middle when centered. While preparing too: the list
+-- opens from the icons' place. Returns the point, its side ("LEFT", "RIGHT", "")
+-- and its height ("TOP", "BOTTOM", "").
+function TrackerUI.Held()
+	local look = ns.Look()
+	local side, height = "LEFT", look.grow == "up" and "BOTTOM" or "TOP"
+	if look.compact then
+		side = look.compactCenterX and "" or look.compactDir:find("^left") and "RIGHT" or "LEFT"
+		height = look.compactCenterY and "" or look.compactDir:find("up$") and "BOTTOM" or "TOP"
+	end
+	local point = height .. side
+	return point == "" and "CENTER" or point, side, height
+end
+
+-- In the frame's own units, as its anchor offsets are.
 function TrackerUI.SavePosition()
 	local f = TrackerUI.frame
 	if not f or ns.settings.placement ~= "float" or TrackerUI.docked then return end
-	local left, top, bottom = f:GetLeft(), f:GetTop(), f:GetBottom()
-	if not (left and top and bottom) then return end
-	if ns.Look().grow == "up" then
-		ns.settings.trackerPos = { "BOTTOMLEFT", "BOTTOMLEFT", left, bottom }
-	else
-		ns.settings.trackerPos = { "TOPLEFT", "BOTTOMLEFT", left, top }
-	end
+	local left, right, top, bottom = f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom()
+	if not (left and right and top and bottom) then return end
+	local point, side, height = TrackerUI.Held()
+	ns.settings.trackerPos = { point, "BOTTOMLEFT",
+		side == "LEFT" and left or side == "RIGHT" and right or (left + right) / 2,
+		height == "TOP" and top or height == "BOTTOM" and bottom or (top + bottom) / 2 }
 	f:ClearAllPoints()
 	local pos = ns.settings.trackerPos
 	f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+end
+
+-- Held by another point from now on (a setting changed, an older version's
+-- place): the same place on the screen. Before it is drawn again.
+function TrackerUI.KeepPlace()
+	local pos = ns.settings.trackerPos
+	if pos and pos[1] ~= TrackerUI.Held() and not ns.InCombat() then TrackerUI.SavePosition() end
 end
 
 -- Preparing at the auction house: the tracker beside its window (the shopping
@@ -655,9 +763,10 @@ function TrackerUI.Place()
 		f:SetParent(UIParent)
 		local pos = ns.settings.trackerPos
 		if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
-		else f:SetPoint("CENTER", UIParent, "CENTER", 0, 0) end -- a new install: in sight, to move
+		else f:SetPoint(ns.Look().compact and TrackerUI.Held() or "CENTER", UIParent, "CENTER", 0, 0) end -- a new install: in sight, to move
 		TrackerUI.UpdateShown()
 	end
+	TrackerUI.SyncBar()
 	W.FitBorders() -- its parent, thus its scale, may have changed
 	TrackerUI.SyncStrata()
 	if ns.RowClicks and not ns.InCombat() then ns.RowClicks.Update() end
@@ -679,9 +788,9 @@ function TrackerUI.UpdateShown(p)
 	-- preparing: its preset, even without an active one (a bank character)
 	if p == nil then p = ns.Presets.Preparing() or ns.Presets.Active() end
 	local want = true
-	local settingsOpen = ns.ConfigUI.SettingsOpen()
-	if ns.settings.hideNoPreset and not p and not TrackerUI.raidOnly and not settingsOpen then want = false end
-	if TrackerUI.allUp and not settingsOpen then want = false end
+	local anyway = ns.ConfigUI.SettingsOpen() or TrackerUI.ShownToMove()
+	if ns.settings.hideNoPreset and not p and not TrackerUI.raidOnly and not anyway then want = false end
+	if TrackerUI.allUp and not anyway then want = false end
 	if ns.TrackerHidden() then want = false end -- hidden on this character
 	if TrackerUI.HiddenForFight() then want = false end
 	if want ~= (f:IsShown() and true or false) then
@@ -1087,6 +1196,11 @@ function TrackerUI.StartFight()
 	TrackerUI.fighting = true
 	TrackerUI.lastFight = { redraws = 0, total = 0, max = 0, start = GetTime() }
 	local f = TrackerUI.frame
+	if f.dragging then f:GetScript("OnDragStop")(f) end -- its bar goes: dropped here
+	if f.bar:IsShown() then
+		f.bar:Hide()
+		TrackerUI.UpdateShown() -- shown only to be moved: no longer
+	end
 	if not f:IsVisible() then TrackerUI.outKeys = nil end
 	if TrackerUI.HiddenForFight() then TrackerUI.UpdateShown() return end
 	if not f:IsVisible() then return end
@@ -1155,9 +1269,9 @@ function TrackerUI.PrepMaxHeight(f)
 	local craft, ah = ns.CraftUI and ns.CraftUI.Docked(), TrackerUI.docked
 	local moved = not ah or (ns.settings.dockOffsets or {}).auction ~= nil
 	if not moved and not craft then return nil end
-	-- held by its bottom (no auction house window to sit beside): its top
-	-- follows its height, nothing to measure from
-	if not ah and ns.Look().grow == "up" then return nil end
+	-- held by its bottom or its middle (no auction house window to sit beside):
+	-- its top follows its height, nothing to measure from
+	if not ah and select(3, TrackerUI.Held()) ~= "TOP" then return nil end
 	local top = tonumber(f:GetTop())
 	if not top then return nil end
 	local fs = tonumber(f:GetEffectiveScale()) or 1
@@ -1589,6 +1703,7 @@ function Redraw()
 	f.outOfStock = nil
 	if not look.compact then lines, f.outOfStock = GroupOut(lines, TrackerUI.outKeys) end -- compact: an icon each
 	local h = Draw(f, title, sub, lines, raid, nil, look, GetTime(), empty, icon, TrackerUI.footerAction)
+	TrackerUI.SyncBar()
 	if ns.RowClicks then ns.RowClicks.Update() end
 	-- the rebuff button docked to the tracker follows its size
 	if h ~= f.lastHeight or f:GetWidth() ~= f.lastWidth then
@@ -1716,6 +1831,7 @@ function TrackerUI.DrawPreparing(f, p, look)
 		c.total > 0 and shopText or nil, all, GetTime(), "prepnone",
 		ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON, "stop", TrackerUI.PrepMaxHeight(f),
 		(tonumber(look.prepLines) or 0) > 0 and look.prepLines or nil)
+	TrackerUI.SyncBar()
 	if ns.RowClicks then ns.RowClicks.Update() end
 	if h ~= f.lastHeight then
 		f.lastHeight = h
@@ -1799,10 +1915,7 @@ function TrackerUI.OnLogin()
 	TrackerUI.Refresh()
 	-- a place saved by another anchor (older versions: by its centre) is
 	-- held by the chosen edge from now on, once laid out
-	C_Timer.After(1, function()
-		local pos, want = ns.settings.trackerPos, ns.Look().grow == "up" and "BOTTOMLEFT" or "TOPLEFT"
-		if pos and pos[1] ~= want and not ns.InCombat() then TrackerUI.SavePosition() end
-	end)
+	C_Timer.After(1, TrackerUI.KeepPlace)
 	-- several changes in one frame (loot, the end of a fight): one redraw
 	ns.Tracker.Listen(TrackerUI.RequestRefresh)
 	ns.Presets.Listen(TrackerUI.RequestRefresh)

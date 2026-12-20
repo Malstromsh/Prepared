@@ -15,7 +15,7 @@ function RUN()
 	-- the cog: a menu, not the editor
 	t.gear:Click()
 	check(not (C.frame and C.frame:IsShown()), "the cog does not open the editor")
-	for _, text in ipairs({ "Floating", "Lock floating tracker", "Only show missing buffs", "Compact layout",
+	for _, text in ipairs({ "Floating", "Lock tracker", "Only show missing buffs", "Compact layout",
 		"100%", "All settings" }) do
 		check(WOW.MenuEntry(text), "in the tracker's menu: " .. text)
 	end
@@ -68,7 +68,7 @@ function RUN()
 	eq(ns.Look().scale, 1.2, "the size, the Settings tab's value")
 	eq(t:GetScale(), 1.2, "applied")
 	t.gear:Click()
-	WOW.MenuClick("Lock floating tracker")
+	WOW.MenuClick("Lock tracker")
 	eq(ns.settings.trackerLocked, true, "locked from the cog")
 	-- a size set by the slider: shown checked among the steps
 	ns.Look().scale = 0.95

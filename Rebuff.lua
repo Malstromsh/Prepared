@@ -1170,10 +1170,18 @@ function Rebuff.Place()
 			Rebuff.SyncLayer()
 			-- the side of the tracker it sits on (Appearance tab)
 			local side = ns.Look().rebuffAnchor
-			if side == "above" then f:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left, top + 4)
+			-- above or below, on the side the tracker is held by: it does not
+			-- move as the icons come and go
+			local held, x = "LEFT", left
+			if ns.settings.placement == "float" then held = select(2, ns.TrackerUI.Held()) end
+			if held == "RIGHT" then x = left + width elseif held == "" then x = left + width / 2 end
+			if side == "above" then
+				-- over its bar
+				local scale = height > 0 and height / (tonumber(tracker:GetHeight()) or height) or 1
+				f:SetPoint("BOTTOM" .. held, UIParent, "BOTTOMLEFT", x, top + ns.TrackerUI.BarRoom() * scale + 4)
 			elseif side == "left" then f:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", left - 4, top)
 			elseif side == "right" then f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left + width + 4, top)
-			else f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top - height - 4) end
+			else f:SetPoint("TOP" .. held, UIParent, "BOTTOMLEFT", x, top - height - 4) end
 			return
 		end
 	end
