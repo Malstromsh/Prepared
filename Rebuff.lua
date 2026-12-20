@@ -873,11 +873,26 @@ end
 -- The tracker's line to highlight (option): what the next press uses, or what
 -- waits. Rebuff.marked = { key, tone = "next" or "wait", action, why, held,
 -- late }, as Rebuff.Next gave them to the button's refresh; nil: none.
+-- Rebuff.mealMark: the same for the preset's meal or drink in progress, pale,
+-- ends: when it is over (nil: not known). What can be used meanwhile keeps its
+-- own mark; what only waits for its end has none.
+local function MealEntry()
+	local lock = Rebuff.MealLocked()
+	if lock then return lock.entry end
+	local id = Rebuff.MealId()
+	for _, e in ipairs(id and ns.Presets.Enabled(ns.Presets.Active()) or {}) do if e.id == id then return e end end
+end
 local function Mark(action, why, held, late)
 	local entry
+	Rebuff.mealMark = nil
 	if ns.Highlighted() then
+		local meal = not ns.Presets.Preparing() and Rebuff.Eating() and MealEntry()
+		if meal then
+			Rebuff.mealMark = { key = ns.TrackerUI.LineKey(meal), tone = "wait", why = "eating", held = { id = meal.id, entry = meal },
+				ends = ns.Tracker.snapshot.mealId == meal.id and ns.Tracker.snapshot.mealEnds or nil }
+		end
 		if action then entry = (action.row or action.lock).entry
-		elseif held then entry = held.entry end
+		elseif held and not (meal and why == "eating") then entry = held.entry end
 	end
 	Rebuff.marked = entry and { key = ns.TrackerUI.LineKey(entry), tone = action and "next" or "wait",
 		action = action, why = why, held = held, late = late } or nil
@@ -886,8 +901,10 @@ end
 
 -- The mark of a line of the tracker, or nil.
 function Rebuff.MarkOf(d)
-	local mark = Rebuff.marked
-	return mark and d.entry and not d.prep and ns.TrackerUI.LineKey(d.entry) == mark.key and mark or nil
+	local mark, meal = Rebuff.marked, Rebuff.mealMark
+	if not (mark or meal) or not d.entry or d.prep then return nil end
+	local key = ns.TrackerUI.LineKey(d.entry)
+	return mark and mark.key == key and mark or meal and meal.key == key and meal or nil
 end
 
 -- In that line's tooltip: what the button's says, a shorter list (the item's
@@ -1385,6 +1402,7 @@ function Rebuff.UpdateCooldown()
 	local b = Rebuff.button
 	if not (b and b.cooldown) or ns.InCombat() then return end -- hidden in a fight, drawn again after it
 	local start, duration = CastTimes()
+	local busy = start ~= nil
 	if not start and b.shownEating then
 		local snap = ns.Tracker.snapshot
 		local since, wf = snap.eatingSince, snap.wellFed
@@ -1392,7 +1410,9 @@ function Rebuff.UpdateCooldown()
 		local fed = since and wf and wf.expires and wf.duration and wf.expires - wf.duration >= since - 1
 		if since and not fed and GetTime() < since + WELL_FED_DELAY then start, duration = since, WELL_FED_DELAY end
 	end
-	if not start then start, duration = ItemCooldown(b.shownId) end
+	if not start then start, duration = ItemCooldown(b.shownId) else busy = true end
+	-- the tracker's outlined icon: the cooldown alone (a cast, a meal: pale)
+	ns.TrackerUI.SetRecharge(not busy and start or 0, duration)
 	if start > 0 and duration > 0 then b.cooldown:SetCooldown(start, duration)
 	elseif b.cooldown.Clear then b.cooldown:Clear() end
 end

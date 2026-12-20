@@ -35,6 +35,7 @@ function RUN()
 		for _, row in ipairs(f.rows) do
 			local line, glow = row.nextLine, row.nextGlow
 			if row:IsShown() and line and (line:IsShown() or glow:IsShown()) then
+				check(row.nextBorder:IsShown() == line:IsShown(), "a list: the line outlined")
 				check(line:IsShown() ~= glow:IsShown() and glow:IsShown() == (f.lookCompact and true or false), "a line lit, or an icon's glow")
 				out[#out + 1] = row.data.id .. (row.data.entry.slot or "") .. " " .. row.nextTone
 			end
@@ -150,6 +151,84 @@ function RUN()
 	eq(Lit(), DENSE .. "mh wait", "being applied: pale")
 	R.handLocks, R.applying = {}, nil
 	R.Refresh()
+
+	-- the next one's cooldown over its icon, then its time left again
+	local container, cools = C_Container, {}
+	local real = container.GetItemCooldown
+	container.GetItemCooldown = function(id) local c = cools[id]; if c then return c[1], c[2] end return 0, 0 end
+	local function RowOf(id, slot)
+		for _, row in ipairs(f.rows) do
+			if row:IsShown() and row.data and row.data.id == id and (not slot or row.data.entry.slot == slot) then return row end
+		end
+	end
+	local function Cool(id, start, length) cools[id] = start and { start, length }; WOW.Fire("BAG_UPDATE_COOLDOWN"); WOW.Advance(0.3) end
+	WOW.state.weapon.mh = { left = 1800000, id = ns.Catalog.Get(DENSE).e }
+	WOW.Fire("UNIT_INVENTORY_CHANGED", "player")
+	Buff(STEW); Buff(CHILI)
+	WOW.state.auras[ns.Catalog.Get(MONGOOSE).b] = { expirationTime = WOW.now + 100, duration = 3600 }; Read() -- about to fade
+	for _, compact in ipairs({ true, false }) do
+		look.compact = compact; ns.ConfigUI.LookChanged(); WOW.Advance(1)
+		eq(Lit(), MONGOOSE .. " next", "the elixir about to fade")
+		local row = RowOf(MONGOOSE)
+		local before = row.cdDuration
+		eq(before, compact and 3600 or nil, "before: the time left, or nothing in a list")
+		local at = WOW.now
+		Cool(MONGOOSE, at, 20)
+		check(row.cdStart == at and row.cdDuration == 20 and row.cd:IsShown(), "its cooldown")
+		T.Refresh()
+		check(row.cdDuration == 20, "drawn again: the same")
+		check(RowOf(TITANS).cdDuration ~= 20, "not on the others")
+		WOW.now = at + 19; T.Tick(); eq(row.cdDuration, 20, "still running")
+		WOW.now = at + 20; T.Tick()
+		eq(row.cdDuration, before, "over, no event: the time left back")
+		Cool(MONGOOSE)
+	end
+	Cool(MONGOOSE, WOW.now, 20)
+
+	-- a fight in the middle of it: its time left
+	look.hideInCombat, look.compact = false, true; ns.ConfigUI.LookChanged()
+	eq(RowOf(MONGOOSE).cdDuration, 20, "recharging")
+	WOW.state.combat = true; WOW.Fire("PLAYER_REGEN_DISABLED")
+	eq(RowOf(MONGOOSE).cdDuration, 3600, "a fight: the buff's")
+	WOW.Fire("BAG_UPDATE_COOLDOWN"); T.Refresh()
+	eq(RowOf(MONGOOSE).cdDuration, 3600, "nothing more in it")
+	WOW.state.combat = false; WOW.Fire("PLAYER_REGEN_ENABLED"); WOW.Advance(1)
+	Cool(MONGOOSE)
+	container.GetItemCooldown = real
+
+	-- the meal in progress: pale, its own time left; the elixir meanwhile lit
+	WOW.items[STEW] = { name = "Stew", spell = "Food", spellID = 5004 }
+	local function Eat(left) WOW.state.auras[5004] = left and { expirationTime = WOW.now + left, duration = 30, name = "Food" } or nil; Read() end
+	for _, compact in ipairs({ true, false }) do
+		look.compact = compact; ns.ConfigUI.LookChanged()
+		Eat(30)
+		eq(Lit(), STEW .. " wait, " .. MONGOOSE .. " next", "eating: the elixir lit, the food pale")
+		local row = RowOf(STEW)
+		local function Text() return (compact and row.time or row.right).text end
+		check(Text():find("29s", 1, true) and Text():find("b0b0b0", 1, true), "the meal's time left, pale: " .. Text())
+		WOW.now = WOW.now + 5; T.Tick()
+		check(Text():find("24s", 1, true), "it runs: " .. Text())
+		T.Refresh()
+		check(Text():find("24s", 1, true), "drawn again: the same")
+		Eat(nil)
+		check(not Text():find("24s", 1, true) and not Text():find("b0b0b0", 1, true) and Text():find("5", 1, true), "over: its buff's again: " .. Text())
+		eq(Lit(), MONGOOSE .. " next", "the elixir alone")
+	end
+	Buff(MONGOOSE); WOW.state.auras[ns.Catalog.Get(TITANS).b] = nil; Eat(30)
+	eq(Lit(), STEW .. " wait", "nothing to use before its end: the food alone")
+	Buff(TITANS); Eat(nil)
+	for _, row in ipairs(f.rows) do if row.data and row.data.id == STEW then R.LockMeal(row.data) end end
+	R.Refresh()
+	check(R.mealMark and R.mealMark.ends == nil and Lit() == STEW .. " wait", "just pressed: pale, no time yet")
+	R.mealLock = nil
+	ns.SetShowNext("button"); WOW.Advance(1)
+	check(Lit() == "" and R.mealMark == nil, "the button alone: nothing on the tracker")
+	ns.SetShowNext("tracker")
+	WOW.items[STEW] = nil
+	WOW.state.auras[ns.Catalog.Get(CHILI).b], WOW.state.auras[ns.Catalog.Get(STEW).b] = nil, nil
+	WOW.state.weapon.mh = nil
+	WOW.Fire("UNIT_INVENTORY_CHANGED", "player"); Read()
+	eq(Lit(), DENSE .. "mh next", "the stone due again")
 
 	-- a fight: gone from its start, nothing until its end
 	look.hideInCombat = false

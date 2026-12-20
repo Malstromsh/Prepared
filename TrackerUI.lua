@@ -1248,15 +1248,19 @@ end
 -- The line of what the rebuff button uses next (option): lit, or pale while it
 -- waits. Compact: a glow around its icon, under its texts. Not gold (the mouse
 -- over), blue (preparing) nor orange (about to fade).
-local MARKS = { next = { 0.3, 1, 0.3, 0.28 }, wait = { 0.75, 0.75, 0.75, 0.16 } }
+-- A list: the line outlined, a light band in it.
+local MARKS = { next = { 0.3, 1, 0.3, 0.16, 0.9 }, wait = { 0.75, 0.75, 0.75, 0.08, 0.5 } } -- color, band, outline
 local function MarkRow(row, tone, look)
 	if not tone then
-		if row.nextLine then row.nextLine:Hide(); row.nextGlow:Hide() end
+		if row.nextLine then row.nextLine:Hide(); row.nextGlow:Hide(); row.nextBorder:Hide() end
 		return
 	end
 	if not row.nextLine then
 		row.nextLine = row:CreateTexture(nil, "BACKGROUND")
 		row.nextLine:SetAllPoints(row)
+		row.nextBorder = CreateFrame("Frame", nil, row)
+		row.nextBorder:SetAllPoints(row)
+		W.PixelBorder(row.nextBorder, 1, 1, 1, 1)
 		row.nextGlow = row.over:CreateTexture(nil, "ARTWORK")
 		row.nextGlow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
 		row.nextGlow:SetBlendMode("ADD")
@@ -1264,25 +1268,96 @@ local function MarkRow(row, tone, look)
 	end
 	local c, compact = MARKS[tone], look.compact and true or false
 	row.nextLine:SetColorTexture(c[1], c[2], c[3], c[4])
+	row.nextBorder:SetBackdropBorderColor(c[1], c[2], c[3], c[5])
 	row.nextGlow:SetVertexColor(c[1], c[2], c[3])
 	row.nextGlow:SetAlpha(tone == "wait" and 0.6 or 1)
 	row.nextGlow:SetSize(look.compactSize * 1.9, look.compactSize * 1.9) -- its ring is half its texture
 	row.nextTone = tone
 	row.nextLine:SetShown(not compact)
+	row.nextBorder:SetShown(not compact)
 	row.nextGlow:SetShown(compact)
 end
 
--- From Rebuff.marked, worked out by the button's refresh. redrawn: the lines
+-- The sweep over a line's icon: the cooldown of what the rebuff button uses
+-- next while it runs (f.recharge, its line only), else its buff's time left
+-- (row.buffStart, row.buffLength: compact, as its option says), else none.
+local function Sweep(f, row)
+	local start, length, cooldown = row.buffStart, row.buffLength, false
+	local cool, mark = f.recharge, ns.Rebuff.marked
+	if cool and mark and type(row.data) == "table" and GetTime() < cool[1] + cool[2] and ns.Rebuff.MarkOf(row.data) == mark then
+		start, length, cooldown = cool[1], cool[2], true
+	end
+	if not start then
+		if row.cdStart then
+			row.cdStart, row.cdDuration = nil, nil
+			if row.cd.Clear then row.cd:Clear() end
+			row.cd:Hide()
+		end
+		return
+	end
+	if row.cdStart ~= start or row.cdDuration ~= length then
+		row.cdStart, row.cdDuration = start, length
+		-- a cooldown clears as it goes, a buff's time left darkens
+		if row.cd.SetReverse then row.cd:SetReverse(not cooldown) end
+		row.cd:SetCooldown(start, length)
+	end
+	row.cd:Show()
+end
+
+-- From Rebuff.UpdateCooldown: what is next recharges (its cooldown, the global
+-- one), or not (0). Over, the tracker's Tick puts the time left back.
+function TrackerUI.SetRecharge(start, length)
+	local f = TrackerUI.frame
+	if not f then return end
+	local cool = f.recharge
+	if not (start > 0 and length > 0 and GetTime() < start + length) then
+		if not cool then return end
+		f.recharge = nil
+	else
+		if cool and cool[1] == start and cool[2] == length then return end
+		f.recharge = { start, length }
+	end
+	for _, row in ipairs(f.rows) do if row:IsShown() then Sweep(f, row) end end
+end
+
+-- A line's time, as Draw writes it; row.mealEnds: the meal's, pale, instead.
+local function TimeText(f, row, now)
+	local d, compact = row.data, f.lookCompact
+	if row.mealEnds then return W.Color("b0b0b0", ns.Tracker[compact and "FormatShort" or "FormatLeft"](row.mealEnds, now)) end
+	if compact then return IconText(d, now) end
+	return d.raid and RaidRight(d, now) or RowRight(d, now, TrackerUI.fighting)
+end
+local function WriteTime(f, row, now)
+	local text = TimeText(f, row, now)
+	if text == row.rightText then return end
+	row.rightText = text
+	;(f.lookCompact and row.time or row.right):SetText(text)
+	if row.layoutKey == "list" then FitName(row, true) end
+end
+
+-- From Rebuff.marked and mealMark, worked out by the button's refresh. redrawn: the lines
 -- may have changed places. Never in combat: its start takes the mark away.
 function TrackerUI.Highlight(redrawn)
 	local f = TrackerUI.frame
 	if not f then return end
-	local mark = not ns.InCombat() and ns.Rebuff.marked or nil
-	local shown = mark and mark.key .. mark.tone
+	local fight = ns.InCombat()
+	local mark, meal = not fight and ns.Rebuff.marked or nil, not fight and ns.Rebuff.mealMark or nil
+	local shown = (mark or meal) and (mark and mark.key .. mark.tone or "") .. (meal and " " .. meal.key .. tostring(meal.ends) or "") or nil
 	if f.markShown == shown and not (redrawn and shown) then return end
 	f.markShown = shown
 	for _, row in ipairs(f.rows) do
-		MarkRow(row, mark and row.data and ns.Rebuff.MarkOf(row.data) and mark.tone, ns.Look())
+		local of = shown and row.data and ns.Rebuff.MarkOf(row.data)
+		MarkRow(row, of and of.tone, ns.Look())
+		if row.data and row:IsShown() then
+			local ends = of and meal and of.key == meal.key and meal.ends or nil
+			if ends or row.mealEnds then
+				row.mealEnds = ends
+				WriteTime(f, row, GetTime())
+			end
+			Sweep(f, row)
+		else
+			row.mealEnds = nil
+		end
 	end
 end
 
@@ -1293,7 +1368,7 @@ end
 function TrackerUI.StartFight()
 	TrackerUI.fighting = true
 	TrackerUI.lastFight = { redraws = 0, total = 0, max = 0, start = GetTime() }
-	ns.Rebuff.marked = nil
+	ns.Rebuff.marked, ns.Rebuff.mealMark = nil, nil
 	TrackerUI.Highlight()
 	local f = TrackerUI.frame
 	if f.dragging then f:GetScript("OnDragStop")(f) end -- its overlay goes: dropped here
@@ -1575,17 +1650,8 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 		-- compact: the swipe of a buff with a known end and duration
 		local d2 = type(d) == "table" and d or nil
 		local start = look.compact and look.compactSweep and d2 and d2.expires and d2.expires > 0 and d2.duration and (d2.expires - d2.duration)
-		if start then
-			if row.cdStart ~= start or row.cdDuration ~= d2.duration then
-				row.cdStart, row.cdDuration = start, d2.duration
-				row.cd:SetCooldown(start, d2.duration)
-			end
-			row.cd:Show()
-		elseif row.cdStart then
-			row.cdStart, row.cdDuration = nil, nil
-			if row.cd.Clear then row.cd:Clear() end
-			row.cd:Hide()
-		end
+		row.buffStart, row.buffLength = start or nil, start and d2.duration or nil
+		Sweep(f, row)
 		row:Show()
 	end
 	for i = #slots + 1, #f.rows do f.rows[i]:Hide(); f.rows[i].data = nil end
@@ -1671,16 +1737,9 @@ function TrackerUI.Tick()
 	if not TrackerUI.nextChange or now >= TrackerUI.nextChange then return TrackerUI.Refresh() end
 	-- hidden (all buffs up, a closed sheet...): nothing to write until then
 	if not f:IsVisible() then return end
+	if f.recharge and now >= f.recharge[1] + f.recharge[2] then TrackerUI.SetRecharge(0) end
 	for _, row in ipairs(f.rows) do
-		if row.timed and row.data and row:IsShown() then
-			local text = f.lookCompact and IconText(row.data, now)
-				or row.timed == "raid" and RaidRight(row.data, now) or RowRight(row.data, now)
-			if text ~= row.rightText then
-				row.rightText = text
-				;(f.lookCompact and row.time or row.right):SetText(text)
-				if row.layoutKey == "list" then FitName(row, true) end
-			end
-		end
+		if (row.timed or row.mealEnds) and row.data and row:IsShown() then WriteTime(f, row, now) end
 	end
 end
 

@@ -155,7 +155,9 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
 - **Show next consumable** (Settings, Rebuff button; its cog and the minimap button's menu too), by character: Button (by default),
   Tracker highlight (the button hidden, its key still works; `/prep button` switches) or Both. Tracker highlight outlines the
   tracker's line, or its icon when compact, of what the
-  next press of the button or its key uses, in green; pale while it has to wait (a meal, moving, a cast...). Its tooltip says
+  next press of the button or its key uses, in green; pale while it has to wait (a meal, moving, a cast...). Its icon shows
+  the item's cooldown while it runs. The preset's meal in progress is outlined too, pale, with the meal's time left; what can be
+  used meanwhile keeps the green. Its tooltip says
   why, then what follows and the total cost, as the button's. Nothing in combat.
 - **Order** (a small arrow button above the editor's footer, on the drawer's edge once open): a drawer over the bottom of the list shows the preset's consumables
   as the rebuff button would use them, from no buff at all, step by step (instant, standing still, seated, after
