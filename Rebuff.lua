@@ -1019,6 +1019,13 @@ function Rebuff.Menu(_, root)
 		C.ChoiceMenu("rebuffAnchor", C.LOOK_CHOICES.rebuffAnchor)(_, root)
 	end
 	root:CreateTitle(L["Appearance"])
+	-- unticked, this menu goes with its cog: how to get it back
+	W.ExplainEntry(root:CreateCheckbox(L["Show header (drag, close)"], function() return ns.Look().rebuffHeader and true or false end,
+		function()
+			ns.Look().rebuffHeader = not ns.Look().rebuffHeader
+			C.LookChanged()
+		end), L["Show header (drag, close)"],
+		L["Without it, a right-drag moves the button and this menu is gone: the header comes back in Settings."])
 	root:CreateCheckbox(L["Show next consumable (small icon)"], function() return ns.Look().rebuffPreview and true or false end,
 		function()
 			ns.Look().rebuffPreview = not ns.Look().rebuffPreview

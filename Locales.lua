@@ -628,6 +628,7 @@ ns.AddLocale("frFR", {
 	["Beside the mailbox's window."] = "À côté de la fenêtre du courrier.",
 	["Drag its header, or right-drag the button without it."] = "Glisser son en-tête ou, sans en-tête, le bouton avec le clic droit.",
 	["Only when floating"] = "Seulement si flottant",
+	["Without it, a right-drag moves the button and this menu is gone: the header comes back in Settings."] = "Sans lui, un glisser avec le clic droit déplace le bouton et ce menu disparaît : l'en-tête se réaffiche dans les Réglages.",
 	["Lock rebuff button"] = "Verrouiller le bouton de rebuff",
 	["Back with /prep show, or in Settings (Show tracker on this character)."] = "Il revient avec /prep show, ou dans l'onglet Réglages (Afficher le tracker sur ce personnage).",
 	["Floating (window)"] = "Flottante",
