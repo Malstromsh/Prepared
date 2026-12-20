@@ -261,6 +261,13 @@ function W.DockRadios(root, docked, set, to, window)
 	W.ExplainEntry(root:CreateRadio(text, function() return docked() end, function() set(true) end), text, to)
 	return root:CreateRadio(W.DockedText(false, window), function() return not docked() end, function() set(false) end)
 end
+-- A lock's box, with a padlock open or closed as it is (the menu is built again by
+-- a click: the lock is in its W.StaysOpen's shape). why: greyed, its reason.
+local PADLOCK = "|TInterface\\Buttons\\LockButton-%s-Up:16:16:0:0|t "
+function W.LockEntry(root, label, locked, toggle, why)
+	local icon = PADLOCK:format(locked() and "Locked" or "Unlocked")
+	W.GreyEntry(root:CreateCheckbox(icon .. label, locked, toggle), label, why)
+end
 function W.HideEntry(root, hide, back)
 	root:CreateDivider()
 	W.ExplainEntry(root:CreateButton(L["Hide on this character"], hide), L["Hide on this character"], back)

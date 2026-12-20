@@ -576,7 +576,7 @@ local function Cog()
 end
 local cogMenu
 function TrackerUI.OpenMenu(cog)
-	cogMenu = cogMenu or W.StaysOpen(TrackerUI.Menu, function() return ns.settings.placement end, Cog)
+	cogMenu = cogMenu or W.StaysOpen(TrackerUI.Menu, function() return ns.settings.placement .. tostring(ns.settings.trackerLocked) end, Cog)
 	W.OpenMenu(cog, cogMenu)
 end
 
@@ -587,8 +587,8 @@ function TrackerUI.Menu(cog, root)
 	W.SettingsEntry(root, cog == TrackerUI.frame.mover and "compact" or "tracker")
 	root:CreateTitle(L["Placement"])
 	C.PlacementMenu(cog, root)
-	W.GreyEntry(root:CreateCheckbox(L["Lock tracker"], function() return s.trackerLocked and true or false end,
-		function() TrackerUI.SetLocked(not s.trackerLocked) end), L["Lock tracker"], TrackerUI.LockGreyed())
+	W.LockEntry(root, L["Lock tracker"], function() return s.trackerLocked and true or false end,
+		function() TrackerUI.SetLocked(not s.trackerLocked) end, TrackerUI.LockGreyed())
 	root:CreateTitle(L["Content"])
 	W.ExplainEntry(root:CreateCheckbox(L["Only show missing buffs"], function() return ns.Look().onlyDue and true or false end,
 		function()

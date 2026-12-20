@@ -16,7 +16,7 @@ function RUN()
 	local function Menu()
 		o.OnClick(nil, "RightButton")
 		local out = {}
-		for _, e in ipairs(WOW.lastMenu.entries) do if not e.parent then out[#out + 1] = e.kind == "divider" and "-" or e.text end end
+		for _, e in ipairs(WOW.lastMenu.entries) do if not e.parent then out[#out + 1] = e.kind == "divider" and "-" or (e.text:gsub("^|T.-|t ", "")) end end
 		return table.concat(out, ", ")
 	end
 	local function Click(text) -- the whole label: the title holds "Prepare"

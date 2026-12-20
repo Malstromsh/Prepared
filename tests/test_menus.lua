@@ -160,7 +160,8 @@ function RUN()
 
 	-- the cogs' menus: one order, the placement in the same two words
 	local s, U, W = ns.settings, ns.TransferUI, ns.Widgets
-	local function Entry(text) for _, e in ipairs(WOW.lastMenu.entries) do if e.text == text then return e end end end
+	local function Plain(text) return text and (text:gsub("^|T.-|t ", "")) end -- without a lock's padlock
+	local function Entry(text) for _, e in ipairs(WOW.lastMenu.entries) do if Plain(e.text) == text then return e end end end
 	local function Tip(e)
 		if not e.tooltip then return nil end
 		local said
@@ -170,8 +171,8 @@ function RUN()
 	local function Order()
 		local out = {}
 		for _, e in ipairs(WOW.lastMenu.entries) do
-			if not e.parent and (e.kind == "title" or e.kind == "divider" or e.text == "Settings" or e.text:find("^Lock") or e.text:find("^Hide on")) then
-				out[#out + 1] = e.kind == "divider" and "-" or e.text
+			if not e.parent and (e.kind == "title" or e.kind == "divider" or e.text == "Settings" or Plain(e.text):find("^Lock") or e.text:find("^Hide on")) then
+				out[#out + 1] = e.kind == "divider" and "-" or Plain(e.text)
 			end
 		end
 		return table.concat(out, ", ")
@@ -219,7 +220,7 @@ function RUN()
 	local function Pick(text)
 		opened = {}
 		for _, e in ipairs(WOW.lastMenu.entries) do
-			if e.text == text and e.setSelected then
+			if Plain(e.text) == text and e.setSelected then
 				local response = e.setSelected(e.data)
 				WOW.Advance(0.1)
 				return response, opened[1]
@@ -231,8 +232,14 @@ function RUN()
 	ns.TrackerUI.Place(); ns.TrackerUI.Refresh()
 	CharacterFrame:Show()
 	t.gear:Click()
-	for _, text in ipairs({ "110%", "90%", "20", "Lock tracker", "Lock tracker" }) do eq(Pick(text), "refresh", text .. ": stays open") end
+	for _, text in ipairs({ "110%", "90%", "20" }) do eq(Pick(text), "refresh", text .. ": stays open") end
 	eq(ns.Look().scale, 0.9, "each applied")
+	-- the padlock, closed or open
+	local function Padlock(text) return Entry(text).text:match("LockButton%-(%a+)%-Up") end
+	for _, want in ipairs({ "Locked", "Unlocked" }) do
+		local response, again = Pick("Lock tracker")
+		check(response == "close" and again == t.gear and Padlock("Lock tracker") == want, "the tracker's padlock: " .. want)
+	end
 	local response, again = Pick("Docked")
 	check(response == "close" and again == t.gear and Entry("Lock tracker").disabled, "docked: built again, its lock greyed")
 	eq(Pick("Docked"), "refresh", "docked already: nothing to build")
@@ -253,6 +260,9 @@ function RUN()
 	s.placement = "float"; ns.TrackerUI.Place()
 	ShConsumsRebuff.header.gear:Click()
 	eq(Pick("48 px"), "refresh", "the rebuff button's size")
+	eq(Padlock("Lock rebuff button"), "Unlocked", "its padlock open")
+	Pick("Lock rebuff button"); eq(Padlock("Lock rebuff button"), "Locked", "closed")
+	Pick("Lock rebuff button")
 	check(Pick("Docked") == "close" and Entry("Side of the tracker"), "docked: its side offered")
 	PreparedTransfer.gear:Click()
 	eq(Pick("110%"), "refresh", "the Bank window's")
@@ -261,8 +271,8 @@ function RUN()
 	ns.Minimap.OnClick(nil, "RightButton")
 	check(Pick("Tracker") == "close" and Entry("Lock tracker").disabled, "the minimap button's: the lock greyed")
 	Pick("Tracker")
-	eq(Pick("Lock tracker"), "refresh", "its lock")
-	Pick("Lock tracker")
+	Pick("Lock tracker"); eq(Padlock("Lock tracker"), "Locked", "its padlock closed")
+	Pick("Lock tracker"); eq(Padlock("Lock tracker"), "Unlocked", "open")
 	-- the Settings tab's lists close, as the game's
 	o.placement:Click()
 	eq(Pick("Floating"), nil, "a list of the Settings tab: the game's way")

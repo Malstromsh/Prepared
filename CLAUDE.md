@@ -75,7 +75,7 @@ reference addons' locales and the game's GlobalStrings).
   its parent's sentence ("Show when solo", not "Also solo").
 - Menus and buttons: no article ("Move to top"). Click hints: "Click: X",
   one line per click.
-- A cog's menu, in this order (`W.SettingsEntry`, `W.DockRadios`, `W.HideEntry`): Settings,
+- A cog's menu, in this order (`W.SettingsEntry`, `W.DockRadios`, `W.LockEntry`, `W.HideEntry`): Settings,
   Placement and its lock, the content, Appearance, Scale or Size, Hide on
   this character. The words and values of the Settings tab; a greyed entry says why
   (`W.GreyEntry`).

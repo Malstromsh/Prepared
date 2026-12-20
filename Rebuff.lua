@@ -1010,10 +1010,10 @@ function Rebuff.Menu(_, root)
 	W.SettingsEntry(root, "rebuff")
 	root:CreateTitle(L["Placement"])
 	C.RebuffPlacementMenu(_, root)
-	W.GreyEntry(root:CreateCheckbox(L["Lock rebuff button"], function() return s.rebuffLocked and true or false end, function()
+	W.LockEntry(root, L["Lock rebuff button"], function() return s.rebuffLocked and true or false end, function()
 		s.rebuffLocked = not s.rebuffLocked
 		C.RefreshSettings()
-	end), L["Lock rebuff button"], Rebuff.LockGreyed())
+	end, Rebuff.LockGreyed())
 	if s.rebuffPlacement == "tracker" then
 		root:CreateTitle(L["Side of the tracker"])
 		C.ChoiceMenu("rebuffAnchor", C.LOOK_CHOICES.rebuffAnchor)(_, root)
@@ -1033,7 +1033,7 @@ function Rebuff.Menu(_, root)
 		L["Back with /prep button, or in Settings (Show rebuff button on this character)."])
 end
 
-local cogMenu = W.StaysOpen(Rebuff.Menu, function() return ns.settings.rebuffPlacement end)
+local cogMenu = W.StaysOpen(Rebuff.Menu, function() return ns.settings.rebuffPlacement .. tostring(ns.settings.rebuffLocked) end)
 function Rebuff.OpenMenu(cog) W.OpenMenu(cog, cogMenu) end
 
 -------------------------------------------------------------------------------

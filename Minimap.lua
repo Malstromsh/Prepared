@@ -68,9 +68,9 @@ function Minimap.Menu(_, root)
 	end), L["Rebuff button"])
 	-- to move it without the settings
 	local s = ns.settings
-	W.GreyEntry(root:CreateCheckbox(L["Lock tracker"], function() return s.trackerLocked and true or false end, function()
+	W.LockEntry(root, L["Lock tracker"], function() return s.trackerLocked and true or false end, function()
 		if not ns.InCombat() then ns.TrackerUI.SetLocked(not s.trackerLocked) end
-	end), L["Lock tracker"], ns.InCombat() and L["Not during a fight"] or ns.TrackerUI.LockGreyed()
+	end, ns.InCombat() and L["Not during a fight"] or ns.TrackerUI.LockGreyed()
 		or ns.TrackerHidden() and L["Tracker hidden"] or nil)
 	if P.HasLight(p) then
 		NotInCombat(root:CreateCheckbox(L["Light mode"], function() return P.LightMode(p) end, function()
@@ -98,8 +98,8 @@ function Minimap.Menu(_, root)
 	end
 end
 
--- Its lock depends on the tracker's box.
-local menu = W.StaysOpen(Minimap.Menu, function() return ns.TrackerHidden() end, nil, true)
+-- Its lock depends on the tracker's box, and its padlock on itself.
+local menu = W.StaysOpen(Minimap.Menu, function() return tostring(ns.TrackerHidden()) .. tostring(ns.settings.trackerLocked) end, nil, true)
 function Minimap.OpenMenu(owner) return W.OpenMenu(owner, menu, nil, true) end
 
 -- The broker's text, and the icon greyed while the tracker or the rebuff
