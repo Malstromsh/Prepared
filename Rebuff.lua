@@ -908,10 +908,11 @@ local function Mark(action, why, held, late)
 	ns.TrackerUI.Highlight()
 end
 
--- The mark of a line of the tracker, or nil.
+-- The mark of a line of the tracker, or nil (the previews' sample lines, of
+-- no preset: their entries have no id).
 function Rebuff.MarkOf(d)
 	local mark, meal = Rebuff.marked, Rebuff.mealMark
-	if not (mark or meal) or not d.entry or d.prep then return nil end
+	if not (mark or meal) or not (d.entry and d.entry.id) or d.prep then return nil end
 	local key = ns.TrackerUI.LineKey(d.entry)
 	return mark and mark.key == key and mark or meal and meal.key == key and meal or nil
 end

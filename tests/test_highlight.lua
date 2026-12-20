@@ -86,6 +86,20 @@ function RUN()
 	local sample = 0
 	for _, row in ipairs(o.trackerPreview.rows) do if row.nextLine and row.nextLine:IsShown() then sample = sample + 1 end end
 	eq(sample, 1, "shown in the preview")
+	-- the mouse over its sample lines, something being next: nothing of the real one
+	check(R.marked ~= nil, "something is next")
+	for _, shift in ipairs({ false, true }) do
+		WOW.shift = shift
+		for _, row in ipairs(o.trackerPreview.rows) do
+			if row:IsShown() and row.data then
+				said = {}
+				row.scripts.OnEnter(row)
+				check(not table.concat(said, "\n"):find("Next: ", 1, true), "a sample line: not what follows")
+			end
+		end
+	end
+	WOW.shift = false
+	GameTooltip:Hide()
 	ShConsumsConfig:Hide(); WOW.Advance(1)
 	eq(Lit(), RUM .. " next", "the rum first")
 	look.compact = true; ns.ConfigUI.LookChanged()
