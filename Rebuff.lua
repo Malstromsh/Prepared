@@ -471,12 +471,12 @@ end
 local UPCOMING_LINES = 7 -- with what is next, why and the total: ten or so
 
 -- Each with its buying price, then how many and the total ("+": some without
--- a known price).
-local function UpcomingLines(p)
+-- a known price). most: lines for them.
+local function UpcomingLines(p, most)
 	local rows, total, unknown = Rebuff.UpcomingPrices(p)
 	if #rows == 0 then return end
 	GameTooltip:AddLine(" ")
-	W.TipList(GameTooltip, rows, function(row) GameTooltip:AddDoubleLine(row[1], row[2], 1, 1, 1, 1, 1, 1) end, UPCOMING_LINES)
+	W.TipList(GameTooltip, rows, function(row) GameTooltip:AddDoubleLine(row[1], row[2], 1, 1, 1, 1, 1, 1) end, most or UPCOMING_LINES)
 	local text = #rows == 1 and L["1 consumable"] or L["%d consumables"]:format(#rows)
 	if total > 0 then text = L["%s, about %s"]:format(text, ns.Auction.ShortMoney(total) .. (unknown and "+" or "")) end
 	GameTooltip:AddLine(text, 1, 0.82, 0)
@@ -833,6 +833,65 @@ local function PostClick(self, _, down)
 	C_Timer.After(0.5, Rebuff.Refresh)
 end
 
+-- Under the name of what is next or waits, in a tooltip: its step, or why it
+-- waits (Rebuff.Next's returns), then the chili that waits for the meal.
+local function ReasonLines(action, why, held, late)
+	if action and action.kind == "use" then
+		GameTooltip:AddLine(Rebuff.IsDrink(action.row) and L["drink (sit and drink)"] or Rebuff.PhaseText(action.phase), 0.7, 0.7, 0.7)
+		local start, duration = ItemCooldown(action.id)
+		if start > 0 and duration > 1.5 then
+			GameTooltip:AddLine(string.format(L["Cooldown: %ds"], math.ceil(start + duration - GetTime())), 1, 0.6, 0.2)
+		end
+	elseif why == "casting" then
+		GameTooltip:AddLine(L["Waits for the end of the cast."], 1, 1, 1, true)
+	elseif why == "eating" then
+		if held and held.id == Rebuff.MealId() then
+			GameTooltip:AddLine(L["In progress: its buff comes in a moment."], 1, 1, 1, true)
+		else
+			GameTooltip:AddLine(Rebuff.WaitText(), 1, 1, 1, true)
+		end
+	elseif why == "moving" then
+		GameTooltip:AddLine(L["Stop to use it: the food and the weapon stones and oils wait while you move."], 1, 1, 1, true)
+	elseif why == "chili" then
+		GameTooltip:AddLine(L["Eating would remove %s: eat it yourself if you want the food buff."]:format(ns.Catalog.Name(12217)), 1, 0.6, 0.2, true)
+	end
+	if late then
+		GameTooltip:AddLine(L["%s: after the meal (eating removes it)"]:format(ns.Catalog.Name(late.id)), 0.7, 0.7, 0.7, true)
+	end
+end
+
+-- The tracker's line to highlight (option): what the next press uses, or what
+-- waits. Rebuff.marked = { key, tone = "next" or "wait", action, why, held,
+-- late }, as Rebuff.Next gave them to the button's refresh; nil: none.
+local function Mark(action, why, held, late)
+	local entry
+	if ns.Look().highlightNext then
+		if action then entry = (action.row or action.lock).entry
+		elseif held then entry = held.entry end
+	end
+	Rebuff.marked = entry and { key = ns.TrackerUI.LineKey(entry), tone = action and "next" or "wait",
+		action = action, why = why, held = held, late = late } or nil
+	ns.TrackerUI.Highlight()
+end
+
+-- The mark of a line of the tracker, or nil.
+function Rebuff.MarkOf(d)
+	local mark = Rebuff.marked
+	return mark and d.entry and not d.prep and ns.TrackerUI.LineKey(d.entry) == mark.key and mark or nil
+end
+
+-- In that line's tooltip: what the button's says, a shorter list (the item's
+-- own lines are there too).
+local MARK_LINES = 4
+function Rebuff.MarkLines(mark)
+	if mark.action and mark.action.kind == "confirm" then
+		GameTooltip:AddLine(L["Confirm the weapon enchant"], 1, 1, 1, true)
+	end
+	ReasonLines(mark.action, mark.why, mark.held, mark.late)
+	local p = ns.Presets.Active()
+	if p then UpcomingLines(p, MARK_LINES) end
+end
+
 function Rebuff.Create()
 	if Rebuff.frame then return Rebuff.frame end
 	-- container: header + button. Hidden in combat by the game (its parent's
@@ -942,32 +1001,14 @@ function Rebuff.Create()
 			GameTooltip:AddLine(L["Click to accept the replacement."], 1, 1, 1, true)
 		elseif action then
 			GameTooltip:SetText(L["Next: %s"]:format(ns.Catalog.Name(action.id)))
-			GameTooltip:AddLine(Rebuff.IsDrink(action.row) and L["drink (sit and drink)"] or Rebuff.PhaseText(action.phase), 0.7, 0.7, 0.7)
-			local start, duration = ItemCooldown(action.id)
-			if start > 0 and duration > 1.5 then
-				GameTooltip:AddLine(string.format(L["Cooldown: %ds"], math.ceil(start + duration - GetTime())), 1, 0.6, 0.2)
-			end
-		elseif why == "casting" then
-			GameTooltip:SetText(ns.Catalog.Name(held.id))
-			GameTooltip:AddLine(L["Waits for the end of the cast."], 1, 1, 1, true)
 		elseif why == "eating" then
-			local drinking = Rebuff.OnlyDrinking()
-			GameTooltip:SetText(held and ns.Catalog.Name(held.id) or drinking and L["Drinking"] or L["Eating"])
-			if held and held.id == Rebuff.MealId() then
-				GameTooltip:AddLine(L["In progress: its buff comes in a moment."], 1, 1, 1, true)
-			else
-				GameTooltip:AddLine(Rebuff.WaitText(), 1, 1, 1, true)
-			end
+			GameTooltip:SetText(held and ns.Catalog.Name(held.id) or Rebuff.OnlyDrinking() and L["Drinking"] or L["Eating"])
 		elseif why == "moving" then
 			GameTooltip:SetText(L["Next: %s"]:format(ns.Catalog.Name(held.id)))
-			GameTooltip:AddLine(L["Stop to use it: the food and the weapon stones and oils wait while you move."], 1, 1, 1, true)
-		elseif why == "chili" then
+		elseif held then -- "casting", "chili"
 			GameTooltip:SetText(ns.Catalog.Name(held.id))
-			GameTooltip:AddLine(L["Eating would remove %s: eat it yourself if you want the food buff."]:format(ns.Catalog.Name(12217)), 1, 0.6, 0.2, true)
 		end
-		if late then
-			GameTooltip:AddLine(L["%s: after the meal (eating removes it)"]:format(ns.Catalog.Name(late.id)), 0.7, 0.7, 0.7, true)
-		end
+		ReasonLines(action, why, held, late)
 		local p = not ns.Presets.Preparing() and ns.Presets.Active()
 		if p then
 			if ns.Presets.LightMode(p) then GameTooltip:AddLine(W.Color(ns.Presets.LIGHT_COLOR, L["Light mode"])) end
@@ -1260,6 +1301,7 @@ function Rebuff.Refresh()
 	-- worked out once for both
 	local action, why, held, late, plan, ownMeal = Rebuff.Next()
 	Rebuff.UpdateVisibility(action, why)
+	Mark(action, why, held, late)
 	-- the editor's Order drawer: what the button skips on the move
 	ns.OrderUI.Mark(nil, plan, ownMeal)
 	local id

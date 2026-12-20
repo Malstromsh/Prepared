@@ -81,12 +81,17 @@ local function CreateButton(i)
 		local row = Row(self)
 		local onEnter = row and row:GetScript("OnEnter")
 		if onEnter then onEnter(row) end
+		W.TipRefill(self)
 		local d = row and row.data
 		if d and not d.raid and not d.prep and d.bags > 0 and d.state ~= "unfit" then
 			local chili = ns.Rebuff.MealWouldRemove()
+			local mark = ns.Rebuff.MarkOf(d)
+			local told = mark and (mark.why == "chili" or mark.why == "eating") -- by the line's own tooltip
 			if chili and ns.Rebuff.IsMeal(d) then
+				if told then return end
 				GameTooltip:AddLine(L["Eating would remove %s: eat it yourself if you want the food buff."]:format(ns.Catalog.Name(chili)), 1, 0.6, 0.2, true)
 			elseif ns.Rebuff.FoodBlocked(d) then
+				if told then return end
 				GameTooltip:AddLine(ns.Rebuff.WaitText(), 1, 0.6, 0.2, true)
 			elseif ns.Stock.JujuBlocked(d.id) then
 				GameTooltip:AddLine(L["%s must be in the bags to use the Jujus."]:format(ns.Catalog.Name(ns.Catalog.MAUARI_CACHE)), 1, 0.6, 0.2, true)

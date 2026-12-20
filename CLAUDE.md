@@ -88,6 +88,7 @@ reference addons' locales and the game's GlobalStrings).
 | a buff to put back (the button, the threshold) | rebuff, to rebuff (never "due") | rebuff, à rebuff |
 | the same in a setting's label | missing buffs | buffs manquants |
 | the orange limit | rebuff threshold | seuil de rebuff |
+| the tracker's line of what the button uses next, lit | highlight ("Highlight next consumable") | surligner ("Surligner le prochain consommable") |
 | minimap | minimap button | bouton de la minicarte |
 | preset | preset | preset |
 | consumable | consumable | consommable (never "conso") |

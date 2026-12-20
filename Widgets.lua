@@ -67,6 +67,7 @@ end
 local TIP_GAP, TIP_LINES = 4, 10 -- from the window; the lines of a list
 local TIP_ROOM = 300 -- the width a side is chosen for: the same whatever the tooltip
 local tipWindows, tipOwner = {}, nil
+local tipFill -- what fills it again instead of its owner (W.TipRefill)
 local tipFilling, tipLong = false, false -- between W.TipOpen and W.TipShow; a list cut short in it
 
 -- f is one of these windows; side: its tipSide (a part of it may have its own).
@@ -145,7 +146,7 @@ local function PlaceTip()
 end
 
 function W.TipOpen(owner)
-	tipOwner, tipFilling, tipLong = owner, true, false
+	tipOwner, tipFill, tipFilling, tipLong = owner, nil, true, false
 	GameTooltip:SetOwner(owner, "ANCHOR_NONE")
 	GameTooltip:ClearAllPoints()
 	GameTooltip:SetPoint("TOPLEFT", WindowOf(owner), "TOPRIGHT", TIP_GAP, 0)
@@ -158,9 +159,13 @@ shiftWatch:SetScript("OnEvent", function(self, _, key)
 		return self:UnregisterEvent("MODIFIER_STATE_CHANGED")
 	end
 	if key ~= "LSHIFT" and key ~= "RSHIFT" then return end
-	local fill = tipOwner:GetScript("OnEnter")
-	if fill then fill(tipOwner) end
+	local by = tipFill or tipOwner
+	local fill = by:GetScript("OnEnter")
+	if fill then fill(by) end
 end)
+-- An element over the owner that adds its lines to the tooltip: filled again by
+-- its OnEnter, which calls the owner's.
+function W.TipRefill(by) tipFill = by end
 
 -- Placed once shown: its size is known then.
 function W.TipShow()
@@ -326,7 +331,8 @@ function W.IconName(id)
 	return "|T" .. ns.Catalog.Icon(id) .. ":14:14:0:0:64:64:5:59:5:59|t " .. ns.Catalog.Name(id)
 end
 
-function W.ItemTooltip(owner, itemID, extra)
+-- more(): adds the last lines itself (a list).
+function W.ItemTooltip(owner, itemID, extra, more)
 	W.TipOpen(owner)
 	if GameTooltip.SetItemByID then GameTooltip:SetItemByID(itemID) else GameTooltip:SetHyperlink("item:" .. itemID) end
 	for _, line in ipairs(extra or {}) do
@@ -337,6 +343,7 @@ function W.ItemTooltip(owner, itemID, extra)
 			GameTooltip:AddLine(line[1], line[2] or 1, line[3] or 1, line[4] or 1, true)
 		end
 	end
+	if more then more() end
 	W.TipShow()
 end
 

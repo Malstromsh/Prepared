@@ -3014,7 +3014,7 @@ local RESETS = {
 		look = { "bg", "prepBg", "border", "borderShown", "scale", "width", "side", "grow", "showTitle", "compact", "prepLines",
 			"compactSize", "compactGapX", "compactGapY", "compactPerLine", "compactDir",
 			"compactTime", "compactSweep", "compactStock" },
-		options = { look = { "onlyDue", "hideInCombat", "shopCapitalOnly" },
+		options = { look = { "onlyDue", "highlightNext", "hideInCombat", "shopCapitalOnly" },
 			settings = { "placement", "refreshShare", "refreshMin", "trackerLocked", "hideNoPreset" } },
 		pos = "trackerPos",
 	},
@@ -3412,6 +3412,8 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Sep(L["Content"])
 	o.onlyDue = s:Check(W.ExplainBox(Look(s.panel, L["Only show missing buffs"], "onlyDue"),
 		L["Only show missing buffs"], L["Also those about to fade. Hidden when everything is up."]))
+	o.highlightNext = s:Check(W.ExplainBox(Look(s.panel, L["Highlight next consumable"], "highlightNext"),
+		L["Highlight next consumable"], L["The one the rebuff button or its key uses next. Pale: it has to wait, its tooltip says why."]))
 	o.warn = W.DropButton(s.panel, DROP_W, WarnMenu)
 	s:Row(L["Rebuff threshold"], o.warn)
 	o.showTitle = s:Check(Look(s.panel, L["Show title (preset name, settings button)"], "showTitle"))
@@ -3481,7 +3483,7 @@ function ConfigUI.CreateSettingsPage(f)
 	o.compactBox, o.trackerPanel = sub.panel, s.panel
 	o.trackerReset = s:Reset(ResetMenu("tracker", L["tracker"],
 		L["Colors, border, scale, width, docked side, growth, title, compact layout, floating position."],
-		L["Its appearance and position, and placement, lock, rebuff threshold, only missing buffs, hiding in combat or without a preset, shopping line. The raid buffs keep their tab's choices."]))
+		L["Its appearance and position, and placement, lock, rebuff threshold, only missing buffs, next consumable highlighted, hiding in combat or without a preset, shopping line. The raid buffs keep their tab's choices."]))
 	o.trackerHelp = s:Help(L["The active preset's consumables with their time left, and the raid buffs in a group."],
 		L["Docked to the character sheet (shown with it) or floating anywhere. A missing consumable stays greyed with the count in your bags; click a line to use it out of combat."],
 		L["A buff turns orange when it is about to fade (Rebuff threshold)."])
@@ -3681,6 +3683,7 @@ function ConfigUI.RefreshSettings()
 	o.width:Refresh()
 	o.showTitle:SetChecked(look.showTitle)
 	o.onlyDue:SetChecked(look.onlyDue)
+	o.highlightNext:SetChecked(look.highlightNext)
 	o.compact:SetChecked(look.compact)
 	ConfigUI.FitCompact()
 	for _, k in ipairs({ "compactSize", "compactGapX", "compactGapY", "compactPerLine" }) do o[k]:Refresh() end

@@ -142,7 +142,8 @@ local function CreateRow(parent, i)
 			lines[#lines + 1] = { where or L["none elsewhere"], shade, where and 0.6 or shade, where and 0.2 or shade }
 		end
 		if d.short and d.bags > 0 then lines[#lines + 1] = { L["Not enough for both hands"], 1, 0.25, 0.25 } end
-		W.ItemTooltip(self, d.via or d.id, lines)
+		local mark = ns.Rebuff.MarkOf(d)
+		W.ItemTooltip(self, d.via or d.id, lines, mark and function() ns.Rebuff.MarkLines(mark) end)
 	end)
 	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	-- a drag on a line moves the tracker (the section headers, the lines
@@ -1125,6 +1126,7 @@ end
 -- the end of it. Returns the lines left, and that line's data or nil.
 local OUT_STATES = { missing = true, other = true }
 local OUT_ICON = "Interface\\Icons\\INV_Misc_Bag_08"
+function TrackerUI.LineKey(entry) return entry.id .. ":" .. (entry.slot or "") end
 local function OutKey(d) return d.id .. ":" .. ((d.entry and d.entry.slot) or "") end
 local function OutKeys(rows)
 	local keys = {}
@@ -1195,6 +1197,47 @@ function TrackerUI.OthersTooltip(owner, d)
 	W.TipShow()
 end
 
+-- The line of what the rebuff button uses next (option): lit, or pale while it
+-- waits. Compact: a glow around its icon, under its texts. Not gold (the mouse
+-- over), blue (preparing) nor orange (about to fade).
+local MARKS = { next = { 0.3, 1, 0.3, 0.28 }, wait = { 0.75, 0.75, 0.75, 0.16 } }
+local function MarkRow(row, tone, look)
+	if not tone then
+		if row.nextLine then row.nextLine:Hide(); row.nextGlow:Hide() end
+		return
+	end
+	if not row.nextLine then
+		row.nextLine = row:CreateTexture(nil, "BACKGROUND")
+		row.nextLine:SetAllPoints(row)
+		row.nextGlow = row.over:CreateTexture(nil, "ARTWORK")
+		row.nextGlow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+		row.nextGlow:SetBlendMode("ADD")
+		row.nextGlow:SetPoint("CENTER", row.icon, "CENTER", 0, 0)
+	end
+	local c, compact = MARKS[tone], look.compact and true or false
+	row.nextLine:SetColorTexture(c[1], c[2], c[3], c[4])
+	row.nextGlow:SetVertexColor(c[1], c[2], c[3])
+	row.nextGlow:SetAlpha(tone == "wait" and 0.6 or 1)
+	row.nextGlow:SetSize(look.compactSize * 1.9, look.compactSize * 1.9) -- its ring is half its texture
+	row.nextTone = tone
+	row.nextLine:SetShown(not compact)
+	row.nextGlow:SetShown(compact)
+end
+
+-- From Rebuff.marked, worked out by the button's refresh. redrawn: the lines
+-- may have changed places. Never in combat: its start takes the mark away.
+function TrackerUI.Highlight(redrawn)
+	local f = TrackerUI.frame
+	if not f then return end
+	local mark = not ns.InCombat() and ns.Rebuff.marked or nil
+	local shown = mark and mark.key .. mark.tone
+	if f.markShown == shown and not (redrawn and shown) then return end
+	f.markShown = shown
+	for _, row in ipairs(f.rows) do
+		MarkRow(row, mark and row.data and ns.Rebuff.MarkOf(row.data) and mark.tone, ns.Look())
+	end
+end
+
 -- A fight begins: the counts go, once; the redraw at its end writes them
 -- back. A tracker not drawn now may hold an old grouping: none in this fight.
 -- The raid buffs' section goes too: one redraw, only when it shows.
@@ -1202,6 +1245,8 @@ end
 function TrackerUI.StartFight()
 	TrackerUI.fighting = true
 	TrackerUI.lastFight = { redraws = 0, total = 0, max = 0, start = GetTime() }
+	ns.Rebuff.marked = nil
+	TrackerUI.Highlight()
 	local f = TrackerUI.frame
 	if f.dragging then f:GetScript("OnDragStop")(f) end -- its overlay goes: dropped here
 	if f.mover:IsShown() then
@@ -1710,6 +1755,7 @@ function Redraw()
 	f.outOfStock = nil
 	if not look.compact then lines, f.outOfStock = GroupOut(lines, TrackerUI.outKeys) end -- compact: an icon each
 	local h = Draw(f, title, sub, lines, raid, nil, look, GetTime(), empty, icon, TrackerUI.footerAction)
+	TrackerUI.Highlight(true)
 	TrackerUI.SyncMover()
 	if ns.RowClicks then ns.RowClicks.Update() end
 	-- the rebuff button docked to the tracker follows its size
@@ -1906,6 +1952,10 @@ function TrackerUI.DrawPreview(f, room, opts)
 	-- its option, so the preview tells what the option changes
 	Draw(f, L["Raid night"], "", rows, raid, nil, look, now, "allup", ns.ICON,
 		not look.compact and not look.shopCapitalOnly and "prepare" or nil)
+	-- the missing one with some left, as the next
+	for _, row in ipairs(f.rows) do
+		MarkRow(row, look.highlightNext and not opts and row.data and row.data.id == 20452 and "next", look)
+	end
 	local scale = math.min(look.scale or 1, room / math.max(1, f:GetWidth()))
 	f:SetScale(scale)
 	return scale

@@ -147,7 +147,11 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   dragged by its header (its cog: its settings, turning it off on this character; `/cons button` back on). Shown or not per
   character: the tracker and the button each have their checkbox in Settings; the minimap button's
   menu has the same two (a hidden one stays hidden with the Settings tab open: its preview
-  shows it). With the tracker hidden, a button set to follow it stands alone in its own place.
+  shows it). With the tracker hidden, a button set to follow it stands alone in its own place. Its key works with the
+  button hidden: the note of the first use outside instances shows beside the tracker then.
+- **Highlight next consumable** (Settings, Tracker; off by default): the tracker's line, or its icon when compact, of what the
+  next press of the button or its key uses, in green; pale while it has to wait (a meal, moving, a cast...). Its tooltip says
+  why, then what follows and the total cost, as the button's. Nothing in combat.
 - **Order** (a small arrow button above the editor's footer, on the drawer's edge once open): a drawer over the bottom of the list shows the preset's consumables
   as the rebuff button would use them, from no buff at all, step by step (instant, standing still, seated, after
   the meal, flask); a thin line parts the steps, and each icon's tooltip names its step and gives its place. What does not stack (two flasks) is pale behind
@@ -180,7 +184,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   read again, at its end.
 - **Settings** (third tab, one scrolling page with a section per element: general (style, item picker), tracker,
   rebuff button; live previews of the tracker and the button in a drawer beside the window): tracker placement, refresh threshold, background and border colors, scale, width, side of the
-  character sheet when docked, title, "Only show missing buffs", hidden in combat,
+  character sheet when docked, title, "Only show missing buffs", "Highlight next consumable", hidden in combat,
   compact layout (below), shopping line in capital cities only (and while the bank is open); rebuff button size, side of the tracker it sits on, header, and a small icon of the
   consumable after the next one.
 - **The cogs' menus** stay open while settings are changed in them. Their first entry, Settings, opens the Settings tab
