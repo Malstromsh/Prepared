@@ -73,9 +73,11 @@ function RUN()
 	-- a size set by the slider: shown checked among the steps
 	ns.Look().scale = 0.95
 	t.gear:Click()
-	local e = WOW.MenuEntry("95%")
+	local function Radio(text) for _, r in ipairs(WOW.lastMenu.entries) do if r.kind == "radio" and r.text == text then return r end end end
+	local e = Radio("95%")
 	check(e and e.isSelected(), "the slider's 95% checked in the menu")
-	check(not WOW.MenuEntry("100%").isSelected(), "not 100%")
+	check(not Radio("100%").isSelected(), "not 100%")
+	check(WOW.MenuEntry("Scale   95%"), "its entry says it")
 
 	-- the preset's name: a click opens the editor, a drag does not
 	local hit = t.titleHit
@@ -181,12 +183,12 @@ function RUN()
 	s.rebuffPlacement, s.craftPos, s.transferPos = "free", nil, nil
 	-- the tracker: always floating, its lock alone in the placement's stead
 	t.gear:Click()
-	eq(Order(), "Settings, -, Lock tracker, Content, Lines while preparing, Appearance, Scale, -, Hide on this character", "the tracker's order")
+	eq(Order(), "Settings, -, Lock tracker, -, -, -, Hide on this character", "the tracker's order")
 	check(not Entry("Docked") and not Entry("Floating"), "the tracker: no placement")
 	for _, m in ipairs({
-		{ ShConsumsRebuff.header.gear, "Settings, -, Placement, Lock rebuff button, Appearance, Size, Show next consumable", "To the tracker, shown with it." },
-		{ f.gear, "Settings, -, Placement, Scale", "Under the tracker, as wide as it." },
-		{ PreparedTransfer.gear, "Settings, -, Placement, Mail, Lines, Scale", "Beside the bank's window." },
+		{ ShConsumsRebuff.header.gear, "Settings, -, Placement, Lock rebuff button, Appearance, Show next consumable", "To the tracker, shown with it." },
+		{ f.gear, "Settings, -, Placement, -", "Under the tracker, as wide as it." },
+		{ PreparedTransfer.gear, "Settings, -, Placement, -, -", "Beside the bank's window." },
 	}) do
 		m[1]:Click()
 		eq(Order(), m[2], "the common order")

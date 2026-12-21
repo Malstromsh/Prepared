@@ -1172,17 +1172,18 @@ function Rebuff.Menu(_, root)
 			ns.Look().rebuffPreview = not ns.Look().rebuffPreview
 			C.LookChanged()
 		end), L["Show upcoming (small icon)"], C.UPCOMING_TEXT)
-	root:CreateTitle(L["Size"])
-	W.SizeRadios(root, function() return tonumber(ns.Look().rebuffSize) end, function(v)
-		ns.Look().rebuffSize = v
-		C.LookChanged()
-	end, SIZES, function(v) return ("%d px"):format(v) end, SIZE)
+	W.ValueEntry(root, L["Size"], function(menu)
+		W.SizeRadios(menu, function() return tonumber(ns.Look().rebuffSize) end, function(v)
+			ns.Look().rebuffSize = v
+			C.LookChanged()
+		end, SIZES, function(v) return ("%d px"):format(v) end, SIZE)
+	end)
 	root:CreateTitle(L["Show next consumable"])
 	C.ShowNextMenu(root, L["This menu goes with the button: both are back with /prep button, or in Settings."])
 end
 
-local cogMenu = W.StaysOpen(Rebuff.Menu, function() return ns.settings.rebuffPlacement .. tostring(ns.settings.rebuffLocked) .. ns.Look().rebuffAnchor end)
-function Rebuff.OpenMenu(cog) W.OpenMenu(cog, cogMenu) end
+local cogMenu = W.StaysOpen(Rebuff.Menu, function() return ns.settings.rebuffPlacement .. tostring(ns.settings.rebuffLocked) .. ns.Look().rebuffAnchor end, nil, true)
+function Rebuff.OpenMenu(cog) W.OpenMenu(cog, cogMenu, nil, true) end
 
 -------------------------------------------------------------------------------
 -- Preview in the Settings tab: a look-alike (not the secure button), with a

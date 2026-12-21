@@ -1145,8 +1145,8 @@ function CraftUI.Menu(_, root)
 	W.SettingsEntry(root, "craft")
 	root:CreateTitle(L["Placement"])
 	CraftUI.PlacementMenu(_, root)
-	root:CreateTitle(L["Scale"])
-	W.SizeRadios(root, CraftUI.GetScale, CraftUI.SetScale)
+	root:CreateDivider()
+	W.ValueEntry(root, L["Scale"], function(menu) W.SizeRadios(menu, CraftUI.GetScale, CraftUI.SetScale) end)
 end
 
 function CraftUI.Has(id) return ns.RECIPES ~= nil and ns.RECIPES[id] ~= nil end

@@ -465,6 +465,49 @@ function W.SizeRadios(root, get, set, sizes, fmt, default)
 	end
 end
 
+-- A numbered choice in a menu (lines, scale, size): one entry with its value
+-- ("Scale   100%"), its choices in its submenu. fill(menu) adds them as radios
+-- (the Settings tab's fillers, as they are). A choice keeps the menu open (the
+-- submenu is out of W.StaysOpen's reach) and writes the new value in the entry,
+-- measured for the widest one: a longer value never overflows it.
+local VALUE_GAP = "   "
+function W.ValueEntry(root, label, fill)
+	local choices, now = {}, nil
+	fill({ CreateRadio = function(_, text, selected, set, ...)
+		choices[#choices + 1] = { text = text, selected = selected, set = set, n = select("#", ...), ... }
+		if not now and selected() then now = text end
+	end })
+	local function Text(value) return value and label .. VALUE_GAP .. value or label end
+	local entry = root:CreateButton(Text(now))
+	local drawn
+	if entry.AddInitializer then
+		-- nothing returned: the game measures the entry, the spacer counted
+		entry:AddInitializer(function(frame)
+			drawn = frame
+			local fs = frame.fontString
+			if not (fs and fs.GetStringWidth and frame.AttachTexture) then return end
+			local shown, widest = fs:GetText(), 0
+			for _, c in ipairs(choices) do
+				fs:SetText(Text(c.text))
+				widest = math.max(widest, tonumber(fs:GetStringWidth()) or 0)
+			end
+			fs:SetText(shown)
+			local spacer = frame:AttachTexture()
+			spacer:ClearAllPoints()
+			spacer:SetPoint("LEFT", fs, "LEFT", 0, 0)
+			spacer:SetSize(math.ceil(widest), 1)
+		end)
+	end
+	for _, c in ipairs(choices) do
+		entry:CreateRadio(c.text, c.selected, function(...)
+			c.set(...)
+			if drawn and drawn.fontString then drawn.fontString:SetText(Text(c.text)) end
+			return MenuResponse and MenuResponse.Refresh or nil
+		end, unpack(c, 1, c.n))
+	end
+	return entry
+end
+
 -- The owner's half of the screen: on the right, at the bottom.
 local function ScreenSide(owner)
 	local x, y = owner:GetCenter()
@@ -1171,8 +1214,8 @@ function W.SideWindow(name, width, pad, menu, dragged)
 	f.gear:SetSize(14, 14)
 	f.gear:SetPoint("RIGHT", f.close, "LEFT", -2, 0)
 	f.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
-	menu = W.StaysOpen(menu)
-	f.gear:SetScript("OnClick", function(self) W.OpenMenu(self, menu) end)
+	menu = W.StaysOpen(menu, nil, nil, true)
+	f.gear:SetScript("OnClick", function(self) W.OpenMenu(self, menu, nil, true) end)
 	f.gear:SetScript("OnEnter", function(self)
 		W.TipOpen(self)
 		GameTooltip:SetText(ns.L["Settings"])

@@ -659,8 +659,8 @@ local function Cog()
 end
 local cogMenu
 function TrackerUI.OpenMenu(cog)
-	cogMenu = cogMenu or W.StaysOpen(TrackerUI.Menu, function() return tostring(ns.settings.trackerLocked) end, Cog)
-	W.OpenMenu(cog, cogMenu)
+	cogMenu = cogMenu or W.StaysOpen(TrackerUI.Menu, function() return tostring(ns.settings.trackerLocked) end, Cog, true)
+	W.OpenMenu(cog, cogMenu, nil, true)
 end
 
 -- Its menu (the cog): what one changes while playing, with the Settings
@@ -671,24 +671,24 @@ function TrackerUI.Menu(cog, root)
 	W.SettingsEntry(root, cog == TrackerUI.frame.mover and "compact" or "tracker")
 	W.LockEntry(root, L["Lock tracker"], function() return s.trackerLocked and true or false end,
 		function() TrackerUI.SetLocked(not s.trackerLocked) end, TrackerUI.LockGreyed())
-	root:CreateTitle(L["Content"])
+	root:CreateDivider()
 	W.ExplainEntry(root:CreateCheckbox(L["Only show missing buffs"], function() return ns.Look().onlyDue and true or false end,
 		function()
 			ns.Look().onlyDue = not ns.Look().onlyDue
 			C.LookChanged()
 		end), L["Only show missing buffs"], L["Also those about to fade. Hidden when everything is up."])
-	root:CreateTitle(L["Lines while preparing"])
-	C.ChoiceMenu("prepLines", C.LOOK_CHOICES.prepLines)(cog, root)
-	root:CreateTitle(L["Appearance"])
+	W.ValueEntry(root, L["Lines while preparing"], function(menu) C.ChoiceMenu("prepLines", C.LOOK_CHOICES.prepLines)(cog, menu) end)
+	root:CreateDivider()
 	W.ExplainEntry(root:CreateCheckbox(L["Compact layout"], function() return ns.Look().compact and true or false end,
 		function()
 			ns.Look().compact = not ns.Look().compact
 			C.LookChanged()
 		end), L["Compact layout"], L["Icons only, without frame or names. A list while preparing."])
-	root:CreateTitle(L["Scale"])
-	W.SizeRadios(root, function() return ns.Look().scale end, function(v)
-		ns.Look().scale = v
-		C.LookChanged()
+	W.ValueEntry(root, L["Scale"], function(menu)
+		W.SizeRadios(menu, function() return ns.Look().scale end, function(v)
+			ns.Look().scale = v
+			C.LookChanged()
+		end)
 	end)
 	W.HideEntry(root, function() ns.SetHidden(true) end,
 		L["Back with /prep show, or in Settings (Show tracker on this character)."])

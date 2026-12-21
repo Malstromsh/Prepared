@@ -577,16 +577,15 @@ local function CogMenu(_, root)
 		root:CreateTitle(L["Placement"])
 		TransferUI.PlacementMenu(root, kind)
 	end
-	root:CreateTitle(L["Mail"])
+	root:CreateDivider()
 	-- in a menu of its own: an account may have twenty characters
 	local alt = ns.Stock.BankAltName()
 	local entry = root:CreateButton(alt and L["Bank alt: %s"]:format(ns.ConfigUI.BankAltText()) or L["Bank alt: None"])
 	if not alt then W.ExplainEntry(entry, L["Bank alt: None"], L["You type the recipient yourself."]) end
 	ns.ConfigUI.BankAltMenu(entry)
-	root:CreateTitle(L["Lines"])
-	TransferUI.LinesMenu(_, root)
-	root:CreateTitle(L["Scale"])
-	W.SizeRadios(root, TransferUI.GetScale, TransferUI.SetScale)
+	W.ValueEntry(root, L["Lines"], function(menu) TransferUI.LinesMenu(_, menu) end)
+	root:CreateDivider()
+	W.ValueEntry(root, L["Scale"], function(menu) W.SizeRadios(menu, TransferUI.GetScale, TransferUI.SetScale) end)
 end
 
 -- Every preset of the character; first, the one prepared for another one.
