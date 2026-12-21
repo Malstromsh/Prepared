@@ -1144,45 +1144,52 @@ local SIZES = { 32, 40, 48, 56, 64 }
 function Rebuff.LockGreyed()
 	return ns.settings.rebuffPlacement == "tracker" and L["Only when floating"] or nil
 end
-function Rebuff.Menu(_, root)
+-- The side's value in its entry: the side alone, the entry says of what.
+local SIDE_SHORT = { [L["Below the tracker"]] = L["Below"], [L["Above the tracker"]] = L["Above"],
+	[L["Left of the tracker"]] = L["Left"], [L["Right of the tracker"]] = L["Right"] }
+local cogMenu
+function Rebuff.Menu(cog, root)
 	local C, s = ns.ConfigUI, ns.settings
 	W.SettingsEntry(root, "rebuff")
 	root:CreateTitle(L["Placement"])
-	C.RebuffPlacementMenu(_, root)
+	C.RebuffPlacementMenu(cog, root)
 	W.LockEntry(root, L["Lock rebuff button"], function() return s.rebuffLocked and true or false end, function()
 		s.rebuffLocked = not s.rebuffLocked
 		C.RefreshSettings()
 	end, Rebuff.LockGreyed())
-	if s.rebuffPlacement == "tracker" then
-		root:CreateTitle(L["Side of the tracker"])
-		C.ChoiceMenu("rebuffAnchor", C.LOOK_CHOICES.rebuffAnchor)(_, root)
-		root:CreateTitle(L["Alignment"])
-		C.AlignMenu(_, root)
-	end
+	-- docked only; the alignment's words follow the side: the menu built again
+	local floating = s.rebuffPlacement ~= "tracker" and L["Only when docked"] or nil
+	W.GreyEntry(W.ValueEntry(root, L["Side of the tracker"], function(menu)
+		C.ChoiceMenu("rebuffAnchor", C.LOOK_CHOICES.rebuffAnchor)(cog, menu)
+	end, SIDE_SHORT, function() return W.ReopenMenu(cog, cogMenu, true) end), L["Side of the tracker"], floating)
+	W.GreyEntry(W.ValueEntry(root, L["Alignment"], function(menu) C.AlignMenu(cog, menu) end), L["Alignment"], floating)
 	root:CreateTitle(L["Appearance"])
 	-- unticked, this menu goes with its cog: how to get it back
-	W.ExplainEntry(root:CreateCheckbox(L["Show header (drag, close)"], function() return ns.Look().rebuffHeader and true or false end,
+	W.ExplainEntry(root:CreateCheckbox(L["Show header"], function() return ns.Look().rebuffHeader and true or false end,
 		function()
 			ns.Look().rebuffHeader = not ns.Look().rebuffHeader
 			C.LookChanged()
-		end), L["Show header (drag, close)"],
-		L["Without it, a right-drag moves the button and this menu is gone: the header comes back in Settings."])
-	W.ExplainEntry(root:CreateCheckbox(L["Show upcoming (small icon)"], function() return ns.Look().rebuffPreview and true or false end,
+		end), L["Show header"], C.HEADER_TEXT .. "\n"
+		.. L["Without it, a right-drag moves the button and this menu is gone: the header comes back in Settings."])
+	W.ExplainEntry(root:CreateCheckbox(L["Show upcoming"], function() return ns.Look().rebuffPreview and true or false end,
 		function()
 			ns.Look().rebuffPreview = not ns.Look().rebuffPreview
 			C.LookChanged()
-		end), L["Show upcoming (small icon)"], C.UPCOMING_TEXT)
+		end), L["Show upcoming"], C.UPCOMING_TEXT)
 	W.ValueEntry(root, L["Size"], function(menu)
 		W.SizeRadios(menu, function() return tonumber(ns.Look().rebuffSize) end, function(v)
 			ns.Look().rebuffSize = v
 			C.LookChanged()
 		end, SIZES, function(v) return ("%d px"):format(v) end, SIZE)
 	end)
-	root:CreateTitle(L["Show next consumable"])
-	C.ShowNextMenu(root, L["This menu goes with the button: both are back with /prep button, or in Settings."])
+	root:CreateDivider()
+	-- the tracker's highlight alone: the button is gone, its menu with it
+	W.ValueEntry(root, L["Show next consumable"], function(menu)
+		C.ShowNextMenu(menu, L["This menu goes with the button: both are back with /prep button, or in Settings."])
+	end, nil, function() if ns.ButtonHidden() then return MenuResponse and MenuResponse.CloseAll or nil end end)
 end
 
-local cogMenu = W.StaysOpen(Rebuff.Menu, function() return ns.settings.rebuffPlacement .. tostring(ns.settings.rebuffLocked) .. ns.Look().rebuffAnchor end, nil, true)
+cogMenu = W.StaysOpen(Rebuff.Menu, function() return ns.settings.rebuffPlacement .. tostring(ns.settings.rebuffLocked) .. ns.Look().rebuffAnchor end, nil, true)
 function Rebuff.OpenMenu(cog) W.OpenMenu(cog, cogMenu, nil, true) end
 
 -------------------------------------------------------------------------------

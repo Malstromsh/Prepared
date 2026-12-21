@@ -2975,7 +2975,8 @@ end
 -- stay: in a submenu, which W.StaysOpen does not reach: the menu stays open.
 local SHOW_NEXT = { { "button", L["Button"] }, { "tracker", L["Tracker highlight"] }, { "both", L["Both"] } }
 local OUTLINE_TEXT = L["Outlines what the rebuff key uses next. A pale outline means it has to wait (eating, moving...): hover it to see why."]
-ConfigUI.UPCOMING_TEXT = L["The one that follows the next consumable."]
+ConfigUI.UPCOMING_TEXT = L["A small icon of the one that follows the next consumable."]
+ConfigUI.HEADER_TEXT = L["A bar above the button: drag it to move the button, its cross closes it."]
 function ConfigUI.ShowNextMenu(root, back, stay)
 	for _, c in ipairs(SHOW_NEXT) do
 		local entry = root:CreateRadio(c[2], function() return ns.ShowNext() == c[1] end,
@@ -3574,9 +3575,8 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Sep(L["Appearance"])
 	o.size = LookSlider(s.panel, "rebuffSize", 24, 80, 2, function(v) return string.format("%d px", math.floor(v + 0.5)) end)
 	s:Row(L["Size"], o.size)
-	o.header = s:Check(Look(s.panel, L["Show header (drag, close)"], "rebuffHeader"))
-	o.preview = s:Check(W.ExplainBox(Look(s.panel, L["Show upcoming (small icon)"], "rebuffPreview"),
-		L["Show upcoming (small icon)"], ConfigUI.UPCOMING_TEXT))
+	o.header = s:Check(W.ExplainBox(Look(s.panel, L["Show header"], "rebuffHeader"), L["Show header"], ConfigUI.HEADER_TEXT))
+	o.preview = s:Check(W.ExplainBox(Look(s.panel, L["Show upcoming"], "rebuffPreview"), L["Show upcoming"], ConfigUI.UPCOMING_TEXT))
 	o.rebuffReset = s:Reset(ResetMenu("rebuff", L["rebuff button"],
 		L["Size, side of the tracker, alignment, offsets, header, upcoming consumable icon, floating position."],
 		L["Its appearance and position, and what shows the next consumable, asking outside instances, placement and lock. The key stays bound."]))

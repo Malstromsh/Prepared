@@ -465,19 +465,28 @@ function W.SizeRadios(root, get, set, sizes, fmt, default)
 	end
 end
 
--- A numbered choice in a menu (lines, scale, size): one entry with its value
--- ("Scale   100%"), its choices in its submenu. fill(menu) adds them as radios
--- (the Settings tab's fillers, as they are). A choice keeps the menu open (the
--- submenu is out of W.StaysOpen's reach) and writes the new value in the entry,
--- measured for the widest one: a longer value never overflows it.
+-- A numbered choice in a menu (lines, scale, size), or a short list of words:
+-- one entry with its value ("Scale   100%"), its choices in its submenu.
+-- fill(menu) adds them as radios (the Settings tab's fillers, as they are; their
+-- tooltips kept). A choice keeps the menu open (the submenu is out of
+-- W.StaysOpen's reach) and writes the new value in the entry, measured for the
+-- widest one: a longer value never overflows it.
+-- short: a choice's text -> the value shown in the entry (default: the same).
+-- after(): the menu's response after a choice (nil: it stays open), e.g. built
+-- again when other entries depend on it, or closed with its owner.
 local VALUE_GAP = "   "
-function W.ValueEntry(root, label, fill)
+function W.ValueEntry(root, label, fill, short, after)
 	local choices, now = {}, nil
 	fill({ CreateRadio = function(_, text, selected, set, ...)
-		choices[#choices + 1] = { text = text, selected = selected, set = set, n = select("#", ...), ... }
+		local c = { text = text, selected = selected, set = set, n = select("#", ...), ... }
+		choices[#choices + 1] = c
 		if not now and selected() then now = text end
+		return { SetTooltip = function(_, fn) c.tooltip = fn end, SetEnabled = function(_, on) c.disabled = not on end }
 	end })
-	local function Text(value) return value and label .. VALUE_GAP .. value or label end
+	local function Text(value)
+		if not value then return label end
+		return label .. VALUE_GAP .. (short and short[value] or value)
+	end
 	local entry = root:CreateButton(Text(now))
 	local drawn
 	if entry.AddInitializer then
@@ -499,11 +508,15 @@ function W.ValueEntry(root, label, fill)
 		end)
 	end
 	for _, c in ipairs(choices) do
-		entry:CreateRadio(c.text, c.selected, function(...)
+		local radio = entry:CreateRadio(c.text, c.selected, function(...)
 			c.set(...)
 			if drawn and drawn.fontString then drawn.fontString:SetText(Text(c.text)) end
+			local response = after and after()
+			if response ~= nil then return response end
 			return MenuResponse and MenuResponse.Refresh or nil
 		end, unpack(c, 1, c.n))
+		if radio and c.tooltip and radio.SetTooltip then radio:SetTooltip(c.tooltip) end
+		if radio and c.disabled and radio.SetEnabled then radio:SetEnabled(false) end
 	end
 	return entry
 end

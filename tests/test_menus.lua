@@ -186,7 +186,7 @@ function RUN()
 	eq(Order(), "Settings, -, Lock tracker, -, -, -, Hide on this character", "the tracker's order")
 	check(not Entry("Docked") and not Entry("Floating"), "the tracker: no placement")
 	for _, m in ipairs({
-		{ ShConsumsRebuff.header.gear, "Settings, -, Placement, Lock rebuff button, Appearance, Show next consumable", "To the tracker, shown with it." },
+		{ ShConsumsRebuff.header.gear, "Settings, -, Placement, Lock rebuff button, Appearance, -", "To the tracker, shown with it." },
 		{ f.gear, "Settings, -, Placement, -", "Under the tracker, as wide as it." },
 		{ PreparedTransfer.gear, "Settings, -, Placement, -, -", "Beside the bank's window." },
 	}) do
@@ -315,8 +315,9 @@ function RUN()
 	eq(Padlock("Lock rebuff button"), "unlock", "its padlock open")
 	Pick("Lock rebuff button"); eq(Padlock("Lock rebuff button"), "lock", "closed")
 	Pick("Lock rebuff button")
-	local HEADER = "Show header (drag, close)"
-	check(Entry(HEADER).isSelected() and Tip(Entry(HEADER)):find("Settings", 1, true), "its header's box, and how to get it back")
+	local HEADER = "Show header"
+	check(Entry(HEADER).isSelected() and Tip(Entry(HEADER)):find("drag it", 1, true) and Tip(Entry(HEADER)):find("Settings", 1, true), "its header's box: what it is, how to get it back")
+	check(Tip(Entry("Show upcoming")):find("small icon", 1, true), "upcoming: the small icon in its tooltip")
 	local header = ShConsumsRebuff.header
 	response, again = Pick(HEADER)
 	check(not ns.Look().rebuffHeader and not header:IsShown() and response == "close" and again == nil, "unticked: the menu goes with the cog")
@@ -324,12 +325,20 @@ function RUN()
 	o.header:SetChecked(true); o.header:Click()
 	check(header:IsShown(), "back from there")
 	header.gear:Click()
-	check(not Entry("Alignment"), "floating: no alignment")
-	check(Pick("Docked") == "close" and Entry("Side of the tracker"), "docked: its side offered")
-	check(Entry("Alignment") and Entry("Right") and not Entry("Bottom") and Tip(Entry("Auto")), "its alignment too")
-	check(Pick("Left of the tracker") == "close" and Entry("Bottom") and not Entry("Right"), "in the words of the side")
+	local side, align = Entry("Side of the tracker   Below"), Entry("Alignment   Auto")
+	check(side and side.disabled and Tip(side) == "Only when docked", "floating: the side greyed, and why")
+	check(align and align.disabled and Tip(align) == "Only when docked", "the alignment too")
+	check(Pick("Docked") == "close" and not Entry("Side of the tracker   Below").disabled, "docked: its side offered")
+	check(not Entry("Alignment   Auto").disabled and Entry("Right") and not Entry("Bottom") and Tip(Entry("Auto")), "its alignment too, its tooltip kept")
+	check(Pick("Left of the tracker") == "close" and Entry("Side of the tracker   Left") and Entry("Bottom") and not Entry("Right"), "in the words of the side, built again")
 	eq(Pick("Bottom"), "refresh", "stays open"); eq(ns.Look().rebuffAlign, "end", "applied")
+	header.gear:Click(); check(Entry("Alignment   Bottom") ~= nil, "its value in the entry once reopened")
 	Pick("Auto"); Pick("Below the tracker")
+	header.gear:Click()
+	check(Entry("Show next consumable   Button") and Tip(Entry("Tracker highlight")):find("/prep button", 1, true), "what shows the next one: a submenu, its tooltips kept")
+	eq(Pick("Both"), "refresh", "stays open")
+	check(Pick("Tracker highlight") == "close" and ns.ButtonHidden(), "the button hidden: its menu closed")
+	ns.SetShowNext("button")
 	PreparedTransfer.gear:Click()
 	eq(Pick("110%"), "refresh", "the Bank window's")
 	f.gear:Click()

@@ -96,7 +96,7 @@ reference addons' locales and the game's GlobalStrings).
 | the orange limit | rebuff threshold | seuil de rebuff |
 | what the rebuff key uses next; how it shows (by character: the only way to hide the button) | next ("Show next consumable": Button / Tracker highlight / Both) | prochain ("Afficher le prochain consommable" : Bouton / Surlignage du tracker / Les deux) |
 | its mark on the tracker's line or icon; while it waits | outline, pale outline | contour, contour pâle |
-| the one that follows the next, small beside the button | upcoming ("Show upcoming (small icon)") | suivant ("Afficher le suivant (petite icône)") |
+| the one that follows the next, small beside the button | upcoming ("Show upcoming", the small icon in its tooltip) | suivant ("Afficher le suivant") |
 | minimap | minimap button | bouton de la minicarte |
 | preset | preset | preset |
 | consumable | consumable | consommable (never "conso") |

@@ -82,7 +82,7 @@ function RUN()
 	local function Button() ShConsumsRebuff.header.gear:Click() end
 	Button()
 	Check(Button, "Size", "40 px", { "32 px", "40 px", "48 px", "56 px", "64 px" }, "56 px", "56 px", function() return look.rebuffSize == 56 end)
-	check(Entry("Appearance") and Entry("Placement") and Entry("Show next consumable"), "the rebuff button: its titles over several entries kept")
+	check(Entry("Appearance") and Entry("Placement") and not Entry("Show next consumable") and not Entry("Side of the tracker"), "the rebuff button: its titles over several entries kept, no other")
 
 	local id
 	for k in pairs(ns.RECIPES) do id = k; break end
