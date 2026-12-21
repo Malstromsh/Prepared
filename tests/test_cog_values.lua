@@ -1,6 +1,6 @@
 -- The cogs' entries with a submenu (lines, scale, size, the rebuff button's
 -- side, alignment and next consumable): the label on the left, the value in
--- grey on the right before the arrow, never touching; the choices in the
+-- grey on the right, in one column for the menu, never touching; the choices in the
 -- submenu without the entry's context, which stays open and writes the new
 -- value; the cogs' submenus open toward the middle of the screen.
 function RUN()
@@ -12,7 +12,7 @@ function RUN()
 	ns.TrackerUI.Refresh()
 	MenuResponse = { Refresh = "refresh", CloseAll = "close" }
 	local t = ShConsumsTracker
-	local ARROW, GAP = 16, 16
+	local GAP = 16
 
 	local function Entry(text)
 		for _, e in ipairs(WOW.lastMenu.entries) do if e.text == text then return e end end
@@ -49,10 +49,12 @@ function RUN()
 		local v = frame.value
 		eq(v and v.text, value, label .. ": its value")
 		check(v.color and v.color[1] < 1 and v.color[1] == v.color[2], label .. ": in grey")
-		check(v.point[1] == "RIGHT" and v.point[2] == frame and v.point[4] == -ARROW, label .. ": on the right, before the arrow")
+		-- from the label's left, not the entry's right edge (the game measures the entry)
+		check(v.point[1] == "RIGHT" and v.point[2] == frame.fontString and v.point[3] == "LEFT", label .. ": from the label")
 		local widest = 0
 		for _, c in ipairs(choices) do widest = math.max(widest, Width(c)) end
-		eq(frame.spacer.width, Width(label) + GAP + widest + ARROW, label .. ": room for the widest value, never touching")
+		check(v.point[4] >= Width(label) + GAP + widest, label .. ": room for the widest value, never touching")
+		eq(frame.spacer.width, v.point[4], label .. ": the entry as wide as its column")
 		eq(Pick(label, pick), "refresh", label .. ": stays open")
 		eq(v.text, pick, label .. ": the entry follows")
 		check(applied(), label .. ": applied")
@@ -64,6 +66,10 @@ function RUN()
 	Check(Tracker, "Lines while preparing", "15", { "10", "15", "20", "All" }, "All", function() return look.prepLines == 0 end)
 	Check(Tracker, "Scale", "100%", { "80%", "90%", "100%", "110%", "120%" }, "110%", function() return look.scale == 1.1 end)
 	check(not Entry("Content") and not Entry("Appearance"), "the tracker: no title over one entry")
+	Tracker()
+	local column = math.max(Width("Lines while preparing") + GAP + Width("All"), Width("Scale") + GAP + Width("120%"))
+	eq(WOW.DrawEntry("Lines while preparing").value.point[4], column, "one column: the longest label, a gap, the widest value")
+	eq(WOW.DrawEntry("Scale").value.point[4], column, "the same for each entry of the menu")
 	-- a scale set by the slider: its value, among the choices
 	look.scale = 1.05; ns.ConfigUI.LookChanged()
 	Tracker()
@@ -109,8 +115,7 @@ function RUN()
 	for _, fn in ipairs(d.initializers) do fn(frame, d) end
 	eq(frame.fontString.text, "Scale   |cff999999100%|r", "no room of its own: after the label")
 
-	-- toward the middle of the screen: a cog on the right, its submenus to the
-	-- left, the value at the right edge the arrow has left
+	-- toward the middle of the screen: a cog on the right, its submenus to the left
 	UIParent.GetCenter = function() return 960, 540 end
 	UIParent.GetEffectiveScale = function() return 1 end
 	local create, anchor = MenuUtil.CreateContextMenu, nil
@@ -132,7 +137,7 @@ function RUN()
 		cog:Click()
 		check(anchor[1] == "TOPRIGHT" and anchor[2] == cog, m[2] .. ": the menu to the left of its cog")
 		local f, desc = WOW.DrawEntry(m[2])
-		check(f.value.point[1] == "RIGHT" and f.value.point[4] == 0, m[2] .. ": its value at the right edge")
+		check(f.value.point[2] == f.fontString, m[2] .. ": its value moved with the label")
 		local first = desc.children[1]
 		local menu = CreateFrame("Frame")
 		for _, fn in ipairs(first.initializers or {}) do fn(CreateFrame("Button"), first, menu) end
@@ -141,7 +146,6 @@ function RUN()
 		ns.Widgets.OpenMenu(CreateFrame("Button"), function() end, true)
 		cog:Click()
 		check(anchor[1] == "TOPLEFT", m[2] .. ": on the left, to the right")
-		check(WOW.DrawEntry(m[2]).value.point[4] == -ARROW, m[2] .. ": its value before the arrow")
 		cog.GetCenter, cog.GetEffectiveScale = nil, nil
 	end
 end

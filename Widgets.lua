@@ -466,16 +466,17 @@ function W.SizeRadios(root, get, set, sizes, fmt, default)
 end
 
 -- A numbered choice in a menu (lines, scale, size), or a short list of words:
--- one entry, its label on the left, its value in grey on the right before the
--- arrow; its choices in its submenu. fill(menu) adds them as radios (the
+-- one entry, its label on the left, its value in grey on the right; its choices
+-- in its submenu. fill(menu) adds them as radios (the
 -- Settings tab's fillers, as they are; their tooltips kept). A choice keeps the
 -- menu open (the submenu is out of W.StaysOpen's reach) and writes the new value
--- in the entry, which is measured for the widest one: label and value never touch.
+-- in the entry. The values of a menu share one column, from the labels' left
+-- (anchored to the entry's right edge, the game's measure of the entry would
+-- feed on itself): as far as the longest label, a gap and the widest value.
 -- short: a choice's text -> its words in the submenu and the entry, the context
 -- given by the label ("Below", not "Below the tracker").
 -- after(): the menu's response after a choice (nil: it stays open), e.g. built
 -- again when other entries depend on it, or closed with its owner.
-local ARROW = 16 -- the width of a submenu's arrow
 local VALUE_GAP = 16 -- at least, between a label and its value
 local VALUE_GREY = { 0.6, 0.6, 0.6 }
 function W.ValueEntry(root, label, fill, short, after)
@@ -487,6 +488,10 @@ function W.ValueEntry(root, label, fill, short, after)
 		if not now and selected() then now = c.text end
 		return { SetTooltip = function(_, fn) c.tooltip = fn end, SetEnabled = function(_, on) c.disabled = not on end }
 	end })
+	-- the menu's value entries, for their column
+	local group = root.prepValues
+	if not group then group = {}; root.prepValues = group end
+	group[#group + 1] = { label = label, choices = choices }
 	local entry = root:CreateButton(label)
 	local value -- the value as drawn
 	if entry.AddInitializer then
@@ -501,19 +506,25 @@ function W.ValueEntry(root, label, fill, short, after)
 			value = frame:AttachFontString()
 			if fs.GetFontObject and value.SetFontObject then value:SetFontObject(fs:GetFontObject()) end
 			value:SetTextColor(VALUE_GREY[1], VALUE_GREY[2], VALUE_GREY[3])
-			local widest = 0
-			for _, c in ipairs(choices) do
-				value:SetText(c.text)
-				widest = math.max(widest, tonumber(value:GetStringWidth()) or 0)
+			local shown, column = fs:GetText(), 0
+			for _, g in ipairs(group) do
+				fs:SetText(g.label)
+				local widest = 0
+				for _, c in ipairs(g.choices) do
+					value:SetText(c.text)
+					widest = math.max(widest, tonumber(value:GetStringWidth()) or 0)
+				end
+				column = math.max(column, (tonumber(fs:GetStringWidth()) or 0) + VALUE_GAP + widest)
 			end
+			column = math.ceil(column)
+			fs:SetText(shown)
 			value:SetText(now or "")
 			value:ClearAllPoints()
-			value:SetPoint("RIGHT", frame, "RIGHT", -ARROW, 0)
-			entry.valueText = value -- ArrowToLeft puts it at the edge
+			value:SetPoint("RIGHT", fs, "LEFT", column, 0)
 			local spacer = frame:AttachTexture()
 			spacer:ClearAllPoints()
 			spacer:SetPoint("LEFT", fs, "LEFT", 0, 0)
-			spacer:SetSize(math.ceil((tonumber(fs:GetStringWidth()) or 0) + VALUE_GAP + widest + ARROW), 1)
+			spacer:SetSize(column, 1)
 		end)
 	end
 	for _, c in ipairs(choices) do
@@ -545,7 +556,8 @@ end
 -- moved before the text, the text (its box first) set back by as much; an
 -- entry without an arrow is set back too, all stay aligned. Added last: the
 -- game has placed all of it, and measures the entry after.
-local function ArrowToLeft(frame, valueText)
+local ARROW = 16
+local function ArrowToLeft(frame)
 	local content = frame.leftTexture1 or frame.fontString
 	if not content then return end -- a divider: the whole width
 	local _, _, _, x, y = content:GetPoint(1)
@@ -556,11 +568,6 @@ local function ArrowToLeft(frame, valueText)
 	arrow:SetSize(ARROW, ARROW)
 	arrow:SetPoint("LEFT", frame, "LEFT", 0, 0)
 	if frame.arrow then arrow:SetTexCoord(1, 0, 0, 1) end
-	-- a value (W.ValueEntry): at the edge the arrow has left
-	if valueText then
-		valueText:ClearAllPoints()
-		valueText:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
-	end
 end
 
 -- The submenus of root opened to its left, their arrows on that side. The game
@@ -574,7 +581,7 @@ local function SubmenusToLeft(root)
 	if not arrows then return end
 	for _, entry in root:EnumerateElementDescriptions() do
 		-- nothing returned: a size returned would replace the measured one
-		entry:AddInitializer(function(frame) ArrowToLeft(frame, entry.valueText) end)
+		entry:AddInitializer(function(frame) ArrowToLeft(frame) end)
 		if entry:HasElements() then
 			local parent
 			entry:AddInitializer(function(frame) parent = frame end)

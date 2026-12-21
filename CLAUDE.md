@@ -82,7 +82,7 @@ reference addons' locales and the game's GlobalStrings).
   the content, Appearance, Scale or Size, Hide on this character. The words and values of the Settings tab; a greyed entry says why
   (`W.GreyEntry`).
 - Numbered choices (lines, scale, size) in a menu: one entry, its label on the
-  left, its value in grey on the right before the arrow, never touching; its
+  left, its value in grey on the right (one column for the menu), never touching; its
   choices in a submenu (`W.ValueEntry`), without the context the entry gives
   ("Below", not "Below the tracker"), the value in the same words. A section title
   over a single entry is a divider. A cog's submenus open toward the middle of
@@ -150,6 +150,10 @@ reference addons' locales and the game's GlobalStrings).
 - Text widths differ by font and scale: the user plays with Arial Narrow,
   most players with the default font, and the game rasterizes fonts at each
   UI scale. Measure (`GetStringWidth`) and fit; never assume a width.
+- A menu entry is measured by the game from its regions: a region anchored to
+  the entry's right edge makes its width grow with itself (the menu became
+  huge). Anchor from the left (the label's font string) and widen with an
+  empty attached texture.
 - The mock's `GetStringWidth` counts characters, textures included; tests
   that depend on a width override it.
 - Tests that move items: `WOW.UseBags(sizes)` in SETUP gives real slots, locks
