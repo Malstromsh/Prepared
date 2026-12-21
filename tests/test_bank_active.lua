@@ -121,5 +121,26 @@ function RUN()
 	WOW.Bank(true); WOW.Advance(1)
 	check(Window() and U.frame.preset.text == "Week 1", "nothing anywhere: Week 1 all the same")
 	WOW.Bank(false); WOW.Advance(1)
+
+	-- a preparation stopped: the preset kept, nothing of it here or not
+	ns.char.transferPick = nil
+	Set(nil, { { MONGOOSE, 5 } })
+	WOW.Bank(true); WOW.Advance(1)
+	local f = U.frame
+	check(f.preset.text == "Raid", "Raid active, its elixirs to take")
+	f.preset:Click(); WOW.MenuClick("Week 1"); WOW.Advance(0.1)
+	f.prepare:Click(); WOW.Advance(1)
+	check(P.Preparing() == b and f.preset.text == "Week 1", "Week 1 chosen, prepared")
+	f.prepare:Click(); WOW.Advance(1)
+	check(P.Preparing() == nil and f.preset.text == "Week 1", "stopped: still Week 1")
+	WOW.Bank(false); WOW.Advance(1)
+	ns.char.transferPick = nil
+	WOW.Bank(true); WOW.Advance(1)
+	check(f.preset.text == "Raid", "another visit: Raid")
+	P.SetPreparing(b.id); WOW.Advance(1)
+	check(f.preset.text == "Week 1", "Week 1 prepared elsewhere: it")
+	P.SetPreparing(nil); WOW.Advance(1)
+	check(f.preset.text == "Week 1", "stopped elsewhere: still Week 1")
+	WOW.Bank(false); WOW.Advance(1)
 	P.Force(nil)
 end

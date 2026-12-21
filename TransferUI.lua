@@ -1041,7 +1041,12 @@ function TransferUI.Update()
 	local same = known and visit.prep == PrepKey()
 	-- the preset first shown stays, done or not, until another is active
 	local stays = same and (visit.picked or visit.active == ns.Presets.Active())
-	if not stays then
+	-- a preparation stopped: the preset shown stays (for this character now)
+	local stopped = known and not same and not ns.Presets.Preparing() and ns.Presets.VisibleFor(p, ns.CharKey())
+	if stopped then
+		Choose({ p = p }, visit.picked)
+		visit.prep, visit.active = PrepKey(), ns.Presets.Active()
+	elseif not stays then
 		Choose(DefaultChoice(kind), false)
 		visit.prep, visit.active = PrepKey(), ns.Presets.Active()
 	end
