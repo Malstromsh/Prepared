@@ -1,28 +1,20 @@
-## 0.6.0-beta.13: compact tracker rework and tracker highlight
-
-**Compact tracker rework**
-- Bare icons, no frame or title, like a WeakAura. Icon size, spacing, icons per row, grid direction (in WeakAuras' words: "Right, then Down"...), time on or under the icon, time-left sweep, count in bags.
-- Default: like the game's buffs, left to right, 6 per row.
-- Unlock to move it: an overlay covers the icons, nothing shifts when you lock it again. Two buttons center it on the screen.
-- While preparing, the tracker becomes a list again, at its own place.
-- Out of stock and not in light mode: one icon each.
-
-**Tracker highlight**
-- New setting, per character: Show next consumable: Button, Tracker highlight, or Both. In Tracker highlight, the rebuff button is hidden and the tracker outlines what your rebuff key uses next.
-- The outline tells what the button told: cooldown, a meal or drink counting down to its buff, a word when it waits ("stop", "chili"), a pale outline while waiting.
-- Teal in light mode.
+## 0.6.0-beta.14: always floating tracker, tidier menus
 
 **Tracker**
-- A line is used on release, never from a drag. The first use outside instances asks first, as the rebuff button does.
-- Click through tracker: the mouse passes through it (Settings, or the minimap menu to turn it off).
-- Short tooltips on its lines; hold Shift for the full one.
-- Only show missing buffs (was "Show only rebuffs due"): a consumable with none in your bags no longer keeps the tracker shown.
+- The tracker is always floating: docking it to the character sheet is gone (it only showed with the sheet open, and looked lost). If yours was docked, it now shows where it last floated, or beside where the sheet opens, with its lock kept.
+- A preset forced to Always stays shown: with "Only show missing buffs", its "out of stock" and "not in light mode" lines keep the tracker on screen even when everything else is up.
+- "N not in light mode" counts only consumables that give a buff the rebuff button could put back; potions, explosives, bandages and the like keep their own line, as outside light mode.
 
 **Rebuff button**
-- Hidden, its key still asks before the first use outside instances, in sight.
-- A key pressed in a fight no longer reuses the last consumable.
-- Docked to the tracker: aligned with it, with offsets.
+- The note before the first use outside instances keeps one sentence, "Press again to use X."; a thin bar under it fills during the short wait instead of a second message.
 
-**Menus and settings**
-- Cog menus share one order and the Settings tab's words, and stay open when you change something. Locks show a padlock.
-- Sliders: the mouse wheel scrolls the page instead of changing them.
+**Bank and Mail windows**
+- They open with an active preset just as without one (they could stay hidden, icon included).
+- Always shown at the bank and the mailbox, without a close button: minimize them to their icon.
+- While preparing, Store all and Send all stay visible but greyed (stop the preparation to use them), and Prepare becomes Stop preparing.
+- Stopping a preparation keeps the preset shown instead of choosing another.
+
+**Menus**
+- Cog menus are shorter: Lines while preparing, Scale and Size open in a submenu, their value shown in grey on the right. A section title over a single entry becomes a divider, and submenus open toward the middle of the screen.
+- Rebuff button's cog: side, alignment and Show next consumable in submenus; side and alignment stay greyed while the button floats.
+- "Show header" and "Show upcoming" lose their parentheses: their tooltips say what they show.

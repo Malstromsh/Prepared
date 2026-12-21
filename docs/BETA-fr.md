@@ -47,7 +47,8 @@ Coche ce que tu as essayé, note ce qui t'a surpris. Pas besoin de tout faire.
       réel des appuis.
 - [ ] Mode light : marquer des consommables « Light » (sur leur ligne dans l'éditeur), puis cliquer
       sur la plume dans l'en-tête du tracker. Le bouton n'utilise plus que ceux-là, les autres
-      passent dans une ligne « hors du mode light ».
+      qui donnent un buff passent dans une ligne « hors du mode light » (les potions, explosifs,
+      bandages... gardent leur propre ligne).
 - [ ] Un consommable marqué « Manuel » : le bouton le saute, un clic sur sa ligne dans le tracker
       l'utilise. Les flacons et les buffs des Terres foudroyées le sont dès leur ajout ; un clic sur
       « Manuel » (sur leur ligne dans l'éditeur) l'enlève.
@@ -74,12 +75,13 @@ Coche ce que tu as essayé, note ce qui t'a surpris. Pas besoin de tout faire.
       clique sur Envoyer.
 
 **7. La banque et le courrier**
-- [ ] À l'ouverture de la banque ou de la boîte aux lettres, une fenêtre s'affiche à côté s'il y a
-      quelque chose à prendre ou un surplus. Sinon : `/prep bank`. Le preset se choisit en haut.
+- [ ] À l'ouverture de la banque ou de la boîte aux lettres, une fenêtre s'affiche à côté, toujours,
+      avec ou sans preset actif. Le preset se choisit en haut.
 - [ ] « Prendre ce qui manque » : le compte exact à la banque. Au courrier, les pièces jointes se
       prennent en entier : un éventuel surplus est annoncé sur le bouton.
 - [ ] « Déposer le surplus » et « Tout déposer » à la banque, « Envoyer le surplus » et « Tout
-      envoyer » au courrier. En préparation, « Tout déposer » et « Tout envoyer » n'apparaissent pas.
+      envoyer » au courrier. En préparation, « Tout déposer » et « Tout envoyer » sont grisés
+      (leur info-bulle dit pourquoi) et « Préparer » devient « Arrêter la préparation ».
 - [ ] Le résumé avant l'envoi : destinataire, objets, port. Un seul clic envoie tous les courriers ;
       « Arrêter » s'arrête au courrier en cours.
 - [ ] Un destinataire qui n'est ni un de tes personnages ni un favori : une confirmation est demandée avant
