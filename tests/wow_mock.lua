@@ -318,6 +318,33 @@ function WOW.MenuClick(text)
 	end
 	error("menu entry not found: " .. text)
 end
+-- An entry of the last menu drawn as the game does (its text, then its
+-- initializers): a W.ValueEntry's value is frame.value.
+function WOW.DrawEntry(text)
+	local function Find(list)
+		for _, d in ipairs(list or {}) do
+			if d.entry and d.entry.text == text then return d end
+			local found = Find(d.children)
+			if found then return found end
+		end
+	end
+	local d = Find(WOW.lastMenu.children)
+	if not d then return nil end
+	local frame = CreateFrame("Button")
+	frame.fontString = frame:CreateFontString()
+	frame.fontString:SetPoint("LEFT", frame, "LEFT", 0, 0)
+	frame.fontString:SetText(text)
+	frame.AttachTexture = function(self) self.spacer = self:CreateTexture(); return self.spacer end
+	frame.AttachFontString = function(self) self.value = self:CreateFontString(); return self.value end
+	if d.children then frame.arrow = frame:CreateTexture(); frame.arrow:SetPoint("RIGHT", frame, "RIGHT", 0, 0) end
+	for _, fn in ipairs(d.initializers or {}) do fn(frame, d, CreateFrame("Frame")) end
+	return frame, d
+end
+-- The value a W.ValueEntry shows beside its label.
+function WOW.MenuValue(label)
+	local frame = WOW.DrawEntry(label)
+	return frame and frame.value and frame.value.text
+end
 function WOW.MenuEntry(text)
 	for _, e in ipairs(WOW.lastMenu.entries) do
 		if type(e.text) == "string" and e.text:find(text, 1, true) then return e end

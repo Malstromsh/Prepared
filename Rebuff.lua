@@ -1144,7 +1144,7 @@ local SIZES = { 32, 40, 48, 56, 64 }
 function Rebuff.LockGreyed()
 	return ns.settings.rebuffPlacement == "tracker" and L["Only when floating"] or nil
 end
--- The side's value in its entry: the side alone, the entry says of what.
+-- The side in its submenu and its entry: the side alone, the entry says of what.
 local SIDE_SHORT = { [L["Below the tracker"]] = L["Below"], [L["Above the tracker"]] = L["Above"],
 	[L["Left of the tracker"]] = L["Left"], [L["Right of the tracker"]] = L["Right"] }
 local cogMenu

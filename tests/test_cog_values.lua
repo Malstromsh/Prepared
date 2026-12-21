@@ -1,6 +1,8 @@
--- The cogs' numbered choices (lines, scale, size): one entry with its value, the
--- choices in its submenu, which stays open and writes the new value in the
--- entry; the cogs' submenus open toward the middle of the screen.
+-- The cogs' entries with a submenu (lines, scale, size, the rebuff button's
+-- side, alignment and next consumable): the label on the left, the value in
+-- grey on the right before the arrow, never touching; the choices in the
+-- submenu without the entry's context, which stays open and writes the new
+-- value; the cogs' submenus open toward the middle of the screen.
 function RUN()
 	login()
 	local ns = ShConsums
@@ -10,6 +12,7 @@ function RUN()
 	ns.TrackerUI.Refresh()
 	MenuResponse = { Refresh = "refresh", CloseAll = "close" }
 	local t = ShConsumsTracker
+	local ARROW, GAP = 16, 16
 
 	local function Entry(text)
 		for _, e in ipairs(WOW.lastMenu.entries) do if e.text == text then return e end end
@@ -27,76 +30,87 @@ function RUN()
 		end
 		error("no choice " .. text .. " under " .. parent)
 	end
-	-- the entry's description (its initializers), found by its text
-	local function Description(text, list)
-		for _, d in ipairs(list or WOW.lastMenu.children or {}) do
-			if d.entry and d.entry.text == text then return d end
-			local found = d.children and Description(text, d.children)
-			if found then return found end
-		end
-	end
-	-- drawn as the game does: its text, then the initializers
-	local function Draw(text)
-		local d = Description(text)
-		local frame = CreateFrame("Button")
-		frame.fontString = frame:CreateFontString()
-		frame.fontString:SetPoint("LEFT", frame, "LEFT", 0, 0)
-		frame.fontString:SetText(text)
-		frame.AttachTexture = function(self) self.spacer = self:CreateTexture(); return self.spacer end
-		for _, fn in ipairs(d.initializers or {}) do eq(fn(frame, d, CreateFrame("Frame")), nil, text .. ": its size left to the game") end
-		return frame
+	local function Width(text)
+		local fs = CreateFrame("Frame"):CreateFontString()
+		fs:SetText(text)
+		return fs:GetStringWidth()
 	end
 
-	-- each cog: the entry, its value, its choices; a pick
-	local function Check(open, label, value, choices, pick, after, applied)
+	-- each entry: its label, its value, its choices; a pick
+	local function Check(open, label, value, choices, pick, applied)
 		open()
-		local text = label .. "   " .. value
-		local e = Entry(text)
-		check(e and e.kind == "button", label .. ": one entry with its value")
-		check(not Entry(label), label .. ": no title")
-		eq(Radios(text), table.concat(choices, " "), label .. ": its choices in its submenu")
-		local frame = Draw(text)
-		local widest, fs = 0, frame:CreateFontString()
-		for _, c in ipairs(choices) do fs:SetText(label .. "   " .. c); widest = math.max(widest, fs:GetStringWidth()) end
-		eq(frame.fontString.text, text, label .. ": its own value drawn")
-		eq(frame.spacer and frame.spacer.width, widest, label .. ": measured for the widest value")
-		eq(Pick(text, pick), "refresh", label .. ": stays open")
-		eq(frame.fontString.text, label .. "   " .. after, label .. ": the entry follows")
+		local e = Entry(label)
+		check(e and e.kind == "button", label .. ": one entry")
+		eq(Radios(label), table.concat(choices, " "), label .. ": its choices in its submenu")
+		local frame, d = WOW.DrawEntry(label)
+		for _, fn in ipairs(d.initializers) do eq(fn(frame, d, CreateFrame("Frame")), nil, label .. ": its size left to the game") end
+		frame = WOW.DrawEntry(label)
+		eq(frame.fontString.text, label, label .. ": the label alone on the left")
+		local v = frame.value
+		eq(v and v.text, value, label .. ": its value")
+		check(v.color and v.color[1] < 1 and v.color[1] == v.color[2], label .. ": in grey")
+		check(v.point[1] == "RIGHT" and v.point[2] == frame and v.point[4] == -ARROW, label .. ": on the right, before the arrow")
+		local widest = 0
+		for _, c in ipairs(choices) do widest = math.max(widest, Width(c)) end
+		eq(frame.spacer.width, Width(label) + GAP + widest + ARROW, label .. ": room for the widest value, never touching")
+		eq(Pick(label, pick), "refresh", label .. ": stays open")
+		eq(v.text, pick, label .. ": the entry follows")
 		check(applied(), label .. ": applied")
 		open()
-		check(Entry(label .. "   " .. after), label .. ": reopened with it")
+		eq(WOW.MenuValue(label), pick, label .. ": reopened with it")
 	end
 	local look = ns.Look()
 	local function Tracker() t.gear:Click() end
-	Check(Tracker, "Lines while preparing", "15", { "10", "15", "20", "All" }, "All", "All", function() return look.prepLines == 0 end)
-	Check(Tracker, "Scale", "100%", { "80%", "90%", "100%", "110%", "120%" }, "110%", "110%", function() return look.scale == 1.1 end)
+	Check(Tracker, "Lines while preparing", "15", { "10", "15", "20", "All" }, "All", function() return look.prepLines == 0 end)
+	Check(Tracker, "Scale", "100%", { "80%", "90%", "100%", "110%", "120%" }, "110%", function() return look.scale == 1.1 end)
 	check(not Entry("Content") and not Entry("Appearance"), "the tracker: no title over one entry")
 	-- a scale set by the slider: its value, among the choices
 	look.scale = 1.05; ns.ConfigUI.LookChanged()
 	Tracker()
-	check(Entry("Scale   105%"), "the slider's value in the entry")
-	eq(Radios("Scale   105%"), "80% 90% 100% 105% 110% 120%", "and among the choices")
+	eq(WOW.MenuValue("Scale"), "105%", "the slider's value in the entry")
+	eq(Radios("Scale"), "80% 90% 100% 105% 110% 120%", "and among the choices")
 	look.scale = 1; ns.ConfigUI.LookChanged()
 
-	ns.settings.rebuffPlacement = "free"
+	ns.settings.rebuffPlacement = "tracker"
 	local function Button() ShConsumsRebuff.header.gear:Click() end
+	Check(Button, "Size", "40 px", { "32 px", "40 px", "48 px", "56 px", "64 px" }, "56 px", function() return look.rebuffSize == 56 end)
+	Check(Button, "Alignment", "Auto", { "Auto", "Left", "Center", "Right" }, "Center", function() return look.rebuffAlign == "center" end)
+	Check(Button, "Show next consumable", "Button", { "Button", "Tracker highlight", "Both" }, "Both", function() return ns.ShowNext() == "both" end)
+	-- the side: its words without the tracker, in the submenu and the entry;
+	-- the menu built again (the alignment's words follow)
 	Button()
-	Check(Button, "Size", "40 px", { "32 px", "40 px", "48 px", "56 px", "64 px" }, "56 px", "56 px", function() return look.rebuffSize == 56 end)
-	check(Entry("Appearance") and Entry("Placement") and not Entry("Show next consumable") and not Entry("Side of the tracker"), "the rebuff button: its titles over several entries kept, no other")
+	eq(Radios("Side of the tracker"), "Below Above Left Right", "the side alone in its submenu")
+	eq(WOW.MenuValue("Side of the tracker"), "Below", "and in its entry")
+	eq(Pick("Side of the tracker", "Left"), "close", "a side: the menu built again")
+	WOW.Advance(0.1)
+	check(look.rebuffAnchor == "left" and WOW.MenuValue("Side of the tracker") == "Left", "applied, its value")
+	eq(Radios("Alignment"), "Auto Top Center Bottom", "the alignment in the side's words")
+	look.rebuffAnchor, look.rebuffAlign = "below", "auto"
+	ns.SetShowNext("button")
+	check(Entry("Appearance").kind == "title" and Entry("Placement").kind == "title" and Entry("Show next consumable").kind == "button", "the rebuff button: its titles over several entries kept")
 
 	local id
 	for k in pairs(ns.RECIPES) do id = k; break end
 	ns.CraftUI.Open(id)
 	local function Craft() PreparedCraftOrBuy.gear:Click() end
-	Check(Craft, "Scale", "100%", { "80%", "90%", "100%", "110%", "120%" }, "90%", "90%", function() return ns.settings.craftScale == 0.9 end)
+	Check(Craft, "Scale", "100%", { "80%", "90%", "100%", "110%", "120%" }, "90%", function() return ns.settings.craftScale == 0.9 end)
 
 	WOW.bankOpen = true; WOW.Fire("BANKFRAME_OPENED"); WOW.Advance(1); ns.TransferUI.Open(); WOW.Advance(1)
 	local function Bank() PreparedTransfer.gear:Click() end
-	Check(Bank, "Lines", "15", { "10", "15", "20", "All" }, "20", "20", function() return ns.settings.transferLines == 20 end)
-	Check(Bank, "Scale", "100%", { "80%", "90%", "100%", "110%", "120%" }, "120%", "120%", function() return ns.settings.transferScale == 1.2 end)
+	Check(Bank, "Lines", "15", { "10", "15", "20", "All" }, "20", function() return ns.settings.transferLines == 20 end)
+	Check(Bank, "Scale", "100%", { "80%", "90%", "100%", "110%", "120%" }, "120%", function() return ns.settings.transferScale == 1.2 end)
 	check(not Entry("Mail"), "the Bank window: no title over the bank alt alone")
 
-	-- toward the middle of the screen: a cog on the right, its submenus to the left
+	-- the game without room of its own for the value: after the label, grey
+	Tracker()
+	local frame, d = CreateFrame("Button"), nil
+	for _, e in ipairs(WOW.lastMenu.children) do if e.entry.text == "Scale" then d = e end end
+	frame.fontString, frame.AttachFontString = frame:CreateFontString(), false
+	for _, fn in ipairs(d.initializers) do fn(frame, d) end
+	eq(frame.fontString.text, "Scale   |cff999999100%|r", "no room of its own: after the label")
+
+	-- toward the middle of the screen: a cog on the right, its submenus to the
+	-- left, the value at the right edge the arrow has left
 	UIParent.GetCenter = function() return 960, 540 end
 	UIParent.GetEffectiveScale = function() return 1 end
 	local create, anchor = MenuUtil.CreateContextMenu, nil
@@ -110,17 +124,16 @@ function RUN()
 				OpenMenu = function(_, _, _, a) anchor = a; return CreateFrame("Frame") end }
 		end,
 	}
-	for _, m in ipairs({ { t.gear, "Scale   100%" }, { ShConsumsRebuff.header.gear, "Size   56 px" },
-		{ PreparedCraftOrBuy.gear, "Scale   90%" }, { PreparedTransfer.gear, "Scale   120%" } }) do
+	for _, m in ipairs({ { t.gear, "Scale" }, { ShConsumsRebuff.header.gear, "Size" },
+		{ PreparedCraftOrBuy.gear, "Scale" }, { PreparedTransfer.gear, "Scale" } }) do
 		local cog = m[1]
 		cog.GetCenter, cog.GetEffectiveScale = function() return 1800, 1000 end, function() return 1 end
 		ns.Widgets.OpenMenu(CreateFrame("Button"), function() end, true) -- whatever was open, closed
 		cog:Click()
 		check(anchor[1] == "TOPRIGHT" and anchor[2] == cog, m[2] .. ": the menu to the left of its cog")
-		local d = Description(m[2])
-		local frame = Draw(m[2])
-		frame.arrow = nil
-		local first = d.children[1]
+		local f, desc = WOW.DrawEntry(m[2])
+		check(f.value.point[1] == "RIGHT" and f.value.point[4] == 0, m[2] .. ": its value at the right edge")
+		local first = desc.children[1]
 		local menu = CreateFrame("Frame")
 		for _, fn in ipairs(first.initializers or {}) do fn(CreateFrame("Button"), first, menu) end
 		check(menu.point and menu.point[1] == "TOPRIGHT" and menu.point[3] == "TOPLEFT", m[2] .. ": its submenu to the left")
@@ -128,6 +141,7 @@ function RUN()
 		ns.Widgets.OpenMenu(CreateFrame("Button"), function() end, true)
 		cog:Click()
 		check(anchor[1] == "TOPLEFT", m[2] .. ": on the left, to the right")
+		check(WOW.DrawEntry(m[2]).value.point[4] == -ARROW, m[2] .. ": its value before the arrow")
 		cog.GetCenter, cog.GetEffectiveScale = nil, nil
 	end
 end

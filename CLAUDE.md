@@ -81,8 +81,10 @@ reference addons' locales and the game's GlobalStrings).
   Placement and its lock (the tracker's: its lock alone, it is always floating),
   the content, Appearance, Scale or Size, Hide on this character. The words and values of the Settings tab; a greyed entry says why
   (`W.GreyEntry`).
-- Numbered choices (lines, scale, size) in a menu: one entry with its value
-  ("Scale   100%"), its choices in a submenu (`W.ValueEntry`). A section title
+- Numbered choices (lines, scale, size) in a menu: one entry, its label on the
+  left, its value in grey on the right before the arrow, never touching; its
+  choices in a submenu (`W.ValueEntry`), without the context the entry gives
+  ("Below", not "Below the tracker"), the value in the same words. A section title
   over a single entry is a divider. A cog's submenus open toward the middle of
   the screen, as the minimap button's (`inward` of `W.OpenMenu`).
 - Chat help: one line per command, "/prep x: does y" (DBM's form).
