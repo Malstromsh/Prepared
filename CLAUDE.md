@@ -78,8 +78,8 @@ reference addons' locales and the game's GlobalStrings).
 - Menus and buttons: no article ("Move to top"). Click hints: "Click: X",
   one line per click.
 - A cog's menu, in this order (`W.SettingsEntry`, `W.DockRadios`, `W.LockEntry`, `W.HideEntry`): Settings,
-  Placement and its lock, the content, Appearance, Scale or Size, Hide on
-  this character. The words and values of the Settings tab; a greyed entry says why
+  Placement and its lock (the tracker's: its lock alone, it is always floating),
+  the content, Appearance, Scale or Size, Hide on this character. The words and values of the Settings tab; a greyed entry says why
   (`W.GreyEntry`).
 - Chat help: one line per command, "/prep x: does y" (DBM's form).
 
@@ -121,7 +121,7 @@ reference addons' locales and the game's GlobalStrings).
 | shopping | shopping list, shopping line | liste d'achats, ligne d'achats |
 | auction house | auction house (AH) | hôtel des ventes (HV) |
 | bags, bank, mail | bags, bank, mail | sacs, banque, courrier |
-| docked / floating (Placement, the same two words everywhere; to what it is docked: the entry's tooltip) | Docked / Floating | Ancré / Flottant (a window: Ancrée / Flottante) |
+| docked / floating (Placement of the rebuff button, Craft or buy, the Bank and Mail windows, the same two words everywhere; to what it is docked: the entry's tooltip; the tracker is always floating) | Docked / Floating | Ancré / Flottant (a window: Ancrée / Flottante) |
 | where along the tracker's side the docked button sits | alignment (Auto, Left / Top, Center, Right / Bottom) | alignement (Auto, Gauche / Haut, Centre, Droite / Bas) |
 | moved from there, in pixels | horizontal offset, vertical offset | décalage horizontal, décalage vertical |
 | lock (with its padlock: `W.LockEntry` in a menu, `W.LockBox` in the Settings tab) | lock ("Lock tracker", "Lock rebuff button") | verrouiller |

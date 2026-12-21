@@ -42,8 +42,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   ChocolateBar...) show the active preset (LibDataBroker). Also in the game's addons
   button by the minimap, with the same clicks. Embedded libraries in `Libs/`: LibStub, CallbackHandler-1.0,
   LibDataBroker-1.1, LibDBIcon-1.0.
-- **Tracker**: the active preset's consumables with the time left, floating (by default) or beside
-  the character sheet. A missing consumable stays in the list, greyed, with the count in the bags. Those with none
+- **Tracker**: the active preset's consumables with the time left, floating anywhere on screen
+  (moved by a drag once unlocked). A missing consumable stays in the list, greyed, with the count in the bags. Those with none
   left in the bags are one greyed line at the bottom, "N out of stock" (compact: one icon, their number on it), whose tooltip says what is left of each in the
   bank, the mail or on another character; one used up in a fight keeps its line until the end of it. The counts are
   hidden during a fight. With "Only show missing buffs", what cannot be put back (none left in the bags, not marked Light
@@ -58,7 +58,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   keep stays the total, and the preset's cost counts one for each hand. Main hand and Off hand can be chosen instead (right-click on its line);
   the same stone in two entries, a hand each (older presets, imports), becomes one on Auto with both counts;
   the weapon is read when the equipment changes. Auras are hidden from addons in
-  combat: the tracker hides during a fight, docked or floating ("Hide in combat", on by default), and comes back
+  combat: the tracker hides during a fight ("Hide in combat", on by default), and comes back
   at its end once they are read again. Not while preparing. With the option off, it counts down in combat from the
   last reading.
 - **Shopping list**: what is missing in the bags and where to find it: the bank, the mailbox, the
@@ -196,8 +196,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   The game hides auras from addons in combat: the section is hidden during a fight and comes back,
   read again, at its end.
 - **Settings** (third tab, one scrolling page with a section per element: general (style, item picker), tracker,
-  rebuff button; live previews of the tracker and the button in a drawer beside the window): tracker placement, refresh threshold, background and border colors, scale, width, side of the
-  character sheet when docked, title, "Only show missing buffs", hidden in combat,
+  rebuff button; live previews of the tracker and the button in a drawer beside the window): refresh threshold, background and border colors, scale, width, growth direction, lock, title, "Only show missing buffs", hidden in combat,
   compact layout (below), shopping line in capital cities only (and while the bank is open); rebuff button size, side of the tracker it sits on, alignment along it and offsets, header, and a small icon of the
   consumable after the next one.
 - **The cogs' menus** stay open while settings are changed in them. Their first entry, Settings, opens the Settings tab

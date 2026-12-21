@@ -31,7 +31,7 @@ Coche ce que tu as essayé, note ce qui t'a surpris. Pas besoin de tout faire.
 - [ ] Un buff passe en orange quand il faut le rebuff.
 - [ ] Clic sur une ligne (hors combat) : utilise le consommable, au relâchement du clic. Hors instance, le
       premier clic demande une confirmation.
-- [ ] Réglages : position (ancré à la fiche du personnage ou flottant), échelle, couleurs.
+- [ ] Réglages : position (flottant, déplaçable une fois déverrouillé), échelle, couleurs.
 - [ ] En combat : le tracker se masque, puis revient à jour à la fin du combat (Réglages > Masquer en
       combat). En préparation, il reste affiché.
 - [ ] Clic droit sur le bouton de la minicarte : un menu (Réglages, tracker, Afficher le prochain
