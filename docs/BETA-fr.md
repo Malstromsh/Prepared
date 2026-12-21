@@ -6,28 +6,28 @@ de la bêta : trouver ce qui casse ou ce qui n'est pas clair chez quelqu'un d'au
 
 ## Installer
 
-1. Télécharge le zip de la dernière version (page *Releases* du dépôt GitHub).
-2. Dézippe-le dans `World of Warcraft\_forever_\Interface\AddOns` : ça crée un dossier `Prepared`.
-3. **Redémarre complètement le jeu** (un `/reload` ne suffit pas pour un nouvel addon).
-4. Installe aussi **BugSack** et **BugGrabber** (CurseForge) : ils attrapent les erreurs Lua, que tu
-   pourras copier dans ton rapport.
+1. Télécharger le zip de la dernière version (page *Releases* du dépôt GitHub).
+2. Le dézipper dans `World of Warcraft\_forever_\Interface\AddOns` : ça crée un dossier `Prepared`.
+3. **Redémarrer complètement le jeu** (un `/reload` ne suffit pas pour un nouvel addon).
+4. Installer aussi **BugSack** et **BugGrabber** (CurseForge) : ils attrapent les erreurs Lua, à
+   copier dans le rapport.
 5. Conseillé : **Auctionator**, pour tester les listes d'achats.
 
-Pour mettre à jour : supprime l'ancien dossier `Prepared`, dézippe le nouveau, redémarre le jeu.
-Tes presets et réglages sont gardés (ils sont dans le dossier `WTF`, pas dans celui de l'addon).
+Pour mettre à jour : supprimer l'ancien dossier `Prepared`, dézipper le nouveau, redémarrer le jeu.
+Les presets et réglages sont gardés (ils sont dans le dossier `WTF`, pas dans celui de l'addon).
 
 ## À tester
 
-Coche ce que tu as essayé, note ce qui t'a surpris. Pas besoin de tout faire.
+Cochez ce que vous avez essayé, notez ce qui vous a surpris. Pas besoin de tout faire.
 
 **1. Premier lancement**
-- [ ] `/prep` ouvre la fenêtre. L'accueil propose de partir des presets WoWSims de ta classe.
-- [ ] Crée un preset, ajoute quelques consommables (« Ajouter un consommable », ou glisse un
-      objet de tes sacs sur la fenêtre), règle combien en garder.
+- [ ] `/prep` ouvre la fenêtre. L'accueil propose de partir des presets WoWSims de la classe du personnage.
+- [ ] Créer un preset, ajouter quelques consommables (« Ajouter un consommable », ou glisser un
+      objet des sacs sur la fenêtre), régler combien en garder.
 - [ ] Les textes sont en français, rien ne déborde des boutons ou des listes.
 
 **2. Le tracker**
-- [ ] Il montre tes buffs avec le temps restant, ce qui manque, et combien tu en as dans tes sacs.
+- [ ] Il montre les buffs avec le temps restant, ce qui manque, et combien il en reste dans les sacs.
 - [ ] Un buff passe en orange quand il faut le rebuff.
 - [ ] Clic sur une ligne (hors combat) : utilise le consommable, au relâchement du clic. Hors instance, le
       premier clic demande une confirmation.
@@ -55,24 +55,24 @@ Coche ce que tu as essayé, note ce qui t'a surpris. Pas besoin de tout faire.
 - [ ] En marchant : la nourriture et les pierres / huiles attendent (icône grisée « à l'arrêt »).
 - [ ] Hors instance : le premier appui demande une confirmation (protection contre les clics par
       erreur).
-- [ ] Associe-lui une touche (Réglages > Bouton de rebuff > Raccourci).
+- [ ] Lui associer une touche (Réglages > Bouton de rebuff > Raccourci).
 
 **4. Les buffs de raid** (en groupe)
-- [ ] Onglet « Buffs de raid » : les buffs que ton groupe peut donner, et ce qui te manque.
+- [ ] Onglet « Buffs de raid » : les buffs que le groupe peut donner, et ce qui manque.
 - [ ] En combat, si le tracker reste affiché : leur section disparaît, puis revient à la fin.
 - [ ] Avec des paladins : les bénédictions attendues selon leur nombre.
 
 **5. Préparer un raid** (en capitale ou banque ouverte, avec un preset actif)
 - [ ] Le bouton « Préparer » en bas du tracker : un clic lance la préparation. Le tracker liste
-      chaque consommable et où le trouver (banque, courrier, tes autres persos, à acheter).
+      chaque consommable et où le trouver (banque, courrier, autres personnages, à acheter).
 - [ ] À l'hôtel des ventes avec Auctionator : bouton « Liste Auctionator », clic sur une ligne pour
-      la chercher. Un achat doit être compté dans ta boîte aux lettres.
+      la chercher. Un achat doit être compté dans la boîte aux lettres.
 - [ ] Clic sur le même bouton en bas (« Arrêter la préparation ») : arrête la préparation.
 
-**6. Préparer pour un autre perso** (si tu as un reroll)
-- [ ] Menu des presets > « Préparer pour » : choisis un preset d'un autre de tes persos.
-- [ ] À la boîte aux lettres : « Envoyer à… », dans la fenêtre Courrier, ouvre un résumé. Vérifie, puis
-      clique sur Envoyer.
+**6. Préparer pour un autre personnage** (avec un reroll)
+- [ ] Menu des presets > « Préparer pour » : choisir le preset d'un autre de vos personnages.
+- [ ] À la boîte aux lettres : « Envoyer à… », dans la fenêtre Courrier, ouvre un résumé. Le vérifier, puis
+      cliquer sur Envoyer.
 
 **7. La banque et le courrier**
 - [ ] À l'ouverture de la banque ou de la boîte aux lettres, une fenêtre s'affiche à côté, toujours,
@@ -84,7 +84,7 @@ Coche ce que tu as essayé, note ce qui t'a surpris. Pas besoin de tout faire.
       (leur info-bulle dit pourquoi) et « Préparer » devient « Arrêter la préparation ».
 - [ ] Le résumé avant l'envoi : destinataire, objets, port. Un seul clic envoie tous les courriers ;
       « Arrêter » s'arrête au courrier en cours.
-- [ ] Un destinataire qui n'est ni un de tes personnages ni un favori : une confirmation est demandée avant
+- [ ] Un destinataire qui n'est ni un de vos personnages ni un favori : une confirmation est demandée avant
       l'envoi. Un favori (un personnage d'un autre compte) : aucune.
 - [ ] Reroll banque (rouage de la fenêtre, ou Réglages > Banque et courrier) : le destinataire est rempli.
 - [ ] Le tiret en haut de la fenêtre la réduit en une icône sur le côté de la banque ou de la boîte aux
@@ -97,9 +97,9 @@ Coche ce que tu as essayé, note ce qui t'a surpris. Pas besoin de tout faire.
 
 ## Signaler un problème
 
-Sur la page *Issues* du dépôt GitHub (ou directement à Malström). Indique :
-- ce que tu faisais, ce que tu attendais, ce qui s'est passé ;
-- ta classe, client français ou anglais ;
+Sur la page *Issues* du dépôt GitHub (ou directement à Malström). Indiquez :
+- ce que vous faisiez, ce que vous attendiez, ce qui s'est passé ;
+- votre classe, client français ou anglais ;
 - l'erreur copiée depuis BugSack s'il y en a une ;
 - une capture d'écran si c'est visuel.
 
