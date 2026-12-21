@@ -97,9 +97,10 @@ function RUN()
 	ns.char.transferPick = nil
 	Visit(false)
 
-	-- the active one: opened to take or for a surplus, not for exact counts
+	-- the active one: opened as without it (test_bank_active.lua), its Store all
 	P.Force(a.id)
-	Set({ { MONGOOSE, 20 } }); Visit(true); check(not Shown(), "exact counts: closed, other presets too")
+	Set({ { MONGOOSE, 20 } }); Visit(true)
+	check(Shown() and f.preset.text == "Raid" and Buttons() == "Store all", "exact counts: Store all, as not active")
 	Set({ { MONGOOSE, 23 } }); check(Shown(), "a surplus: opened")
 	eq(f.preset.text, "Raid", "the active preset")
 	check(Line(MONGOOSE).count.text == "23/20" and Line(MONGOOSE).move.text:find("ff9933-3", 1, true), "its line: what moves, in orange")

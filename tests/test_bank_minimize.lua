@@ -67,10 +67,10 @@ function RUN()
 	U.frame.min:Click(); check(Icon() and tab:GetParent() == MailFrame, "it is now")
 	eq(Tip(), "Prepared: Mail / 5 to take, 7 extra / Click: expand", "at the mailbox")
 	tab:Click(); Mail(false); Bank(true); check(Icon(), "the bank still is")
-	Bank(false); Set({ { MONGOOSE, 20 }, { TITANS, 2 } }); Bank(true)
+	Bank(false); Set(); Bank(true)
 	check(not Icon() and not Window(), "nothing to do: nothing, as for the window")
-	Set({ { MONGOOSE, 20 }, { TITANS, 3 } }); check(Icon() and not Window(), "a surplus: the icon")
-	Set({ { MONGOOSE, 20 }, { TITANS, 2 } })
+	Set({ { TITANS, 3 } }); check(Icon() and not Window(), "something to do: the icon")
+	Set()
 	eq(Tip(), "Prepared: Bank / Nothing to do here / Click: expand", "done: said")
 
 	-- closed by the cross: no icon either before the next visit

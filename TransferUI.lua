@@ -236,24 +236,25 @@ end
 
 -- That one, else the preset prepared, else the active one, else the first with
 -- something to do; and whether there is (opens: asked only when that may open the
--- window).
+-- window). Active or not, the same work: emptying the bags of it counts too,
+-- but while preparing. The active one with nothing to do here gives way to the
+-- first one with something; the one chosen or prepared stays.
 local function DefaultChoice(kind, opens)
 	local P = ns.Presets
+	local all = not P.Preparing()
 	local picked = Picked()
-	if picked then
-		-- nothing prepared nor active: emptying the bags of it counts too
-		return picked, opens and HasWork(kind, picked, not P.Preparing() and not P.Active())
+	if picked then return picked, opens and HasWork(kind, picked, all) end
+	if P.Preparing() then
+		local choice = { p = P.Preparing(), forKey = P.PreparingFor() }
+		return choice, opens and HasWork(kind, choice, false)
 	end
-	local p, forKey = P.Preparing(), P.PreparingFor()
-	if not p then p, forKey = P.Active(), nil end
-	if p then
-		local choice = { p = p, forKey = forKey }
-		return choice, opens and HasWork(kind, choice)
-	end
+	local active = P.Active() and { p = P.Active() }
+	-- (asked open or not: the window then keeps the one it opened on)
+	if active and HasWork(kind, active, true) then return active, opens end
 	for _, p in ipairs(P.Mine()) do
 		if HasWork(kind, { p = p }, true) then return { p = p }, true end
 	end
-	return P.Mine()[1] and { p = P.Mine()[1] } or nil, false
+	return active or (P.Mine()[1] and { p = P.Mine()[1] }) or nil, false
 end
 
 local function Choose(choice, picked)
