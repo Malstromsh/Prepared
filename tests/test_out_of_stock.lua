@@ -172,7 +172,8 @@ function RUN()
 	T.Refresh()
 	check(not Out() and Line(DENSE), "nothing out of stock: no line")
 
-	-- Only show missing buffs: one with none left does not keep the tracker
+	-- Only show missing buffs, a preset in Auto: one with none left does not
+	-- keep the tracker
 	look.onlyDue = true
 	local function Buff(id, on)
 		WOW.state.auras[ns.Catalog.Get(id).b] = on and { expirationTime = WOW.now + 3000, duration = 3600 } or nil
@@ -180,7 +181,9 @@ function RUN()
 	end
 	local function Bags(id, n) WOW.state.bags[id] = n; WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1) end
 	P.RemoveItem(p, #p.items); P.RemoveItem(p, #p.items) -- the potion, the weightstone
-	P.Changed(); WOW.Advance(1)
+	p.cond, p.auto = {}, true
+	P.Force(nil); WOW.Advance(1)
+	eq(select(2, P.Active()), "auto", "in Auto")
 	WOW.state.auras = {}
 	Bags(RUM, 0)
 	Buff(MONGOOSE, true); Buff(STEW, true)
@@ -198,6 +201,33 @@ function RUN()
 	check(T.frame:IsShown() and Line(RUM), "used up in the fight: still there")
 	Combat(false); WOW.Advance(1)
 	check(not T.frame:IsShown(), "after it: hidden")
+
+	-- forced to Always: the line of those out of stock keeps it, alone
+	P.Force(p.id); WOW.Advance(1)
+	eq(select(2, P.Active()), "forced", "forced")
+	check(T.frame:IsShown() and Out() and Out().name.text:find("1 out of stock"), "always: shown for the rum")
+	check(not Line(MONGOOSE) and not Line(STEW), "the active ones still hidden")
+	look.compact = true; T.ApplyLook()
+	local bag = Out()
+	check(T.frame:IsShown() and bag and bag.time.text:find("1") and not Line(MONGOOSE) and not Line(STEW), "compact: the bag alone")
+	look.compact = false; T.ApplyLook()
+	-- a fight, not hidden in combat: the same
+	Combat(true); T.Refresh()
+	check(T.frame:IsShown() and Out(), "in a fight: still shown")
+	Combat(false); WOW.Advance(1)
+	-- hidden in combat: hidden there all the same
+	look.hideInCombat = true
+	Combat(true)
+	check(not T.frame:IsShown(), "hidden in combat")
+	Combat(false); WOW.Advance(1)
+	look.hideInCombat = false
+	check(T.frame:IsShown() and Out(), "after it: back")
+	-- nothing out of stock and all up: nothing to show, hidden
+	Bags(RUM, 2); Buff(RUM, true)
+	check(not T.frame:IsShown(), "always, all up and in the bags: hidden")
+	Buff(RUM, false)
+	check(T.frame:IsShown() and Line(RUM), "the rum missing: shown")
+	Bags(RUM, 0)
 	look.onlyDue = false; T.Refresh()
 	check(T.frame:IsShown() and Out(), "every line asked for: shown")
 end

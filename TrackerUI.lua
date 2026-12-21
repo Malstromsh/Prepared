@@ -1987,7 +1987,7 @@ function Redraw()
 	-- an "All buffs up" line while the Settings tab is open). What cannot be
 	-- put back does not keep it: none left in the bags (as they were before a
 	-- fight: one used up in it does not hide the tracker), not marked Light in
-	-- light mode.
+	-- light mode; except for a preset forced to Always (below).
 	if not fight then
 		TrackerUI.noneLeft = {}
 		for _, d in ipairs(rows) do if d.bags <= 0 then TrackerUI.noneLeft[d.id] = true end end
@@ -1999,7 +1999,14 @@ function Redraw()
 	for _, d in ipairs(raid) do if DUE_STATES[d.state] then due = true break end end
 	-- raid buffs without a preset (setting): the tracker shows for them
 	TrackerUI.raidOnly = not p and #raid > 0
-	TrackerUI.allUp = (p ~= nil or TrackerUI.raidOnly) and look.onlyDue and not due
+	local lines
+	lines, f.notInMode = GroupOthers(rows, f.light == "on")
+	lines = OnePerHand(lines)
+	lines, f.outOfStock = GroupOut(lines, TrackerUI.outKeys)
+	-- a preset forced to Always: its "out of stock" or "not in light mode"
+	-- line keeps it on screen (the active ones still hidden)
+	local keep = how == "forced" and (f.outOfStock or f.notInMode) and true or false
+	TrackerUI.allUp = (p ~= nil or TrackerUI.raidOnly) and look.onlyDue and not due and not keep
 	if not TrackerUI.UpdateShown(p or false) or not f:IsVisible() then return end
 	local title, sub
 	if p then
@@ -2015,10 +2022,6 @@ function Redraw()
 	local empty = (not p and #raid == 0 and (#ns.Presets.Mine() == 0 and "setup" or "nopreset")) or ((#rows == 0 and #raid == 0) and "noitems") or "allup"
 	TrackerUI.footerAction = (shopText and p) and "prepare" or nil
 	TrackerUI.footerTip = shopText -- what is missing and where, in the button's tooltip
-	local lines
-	lines, f.notInMode = GroupOthers(rows, f.light == "on")
-	lines = OnePerHand(lines)
-	lines, f.outOfStock = GroupOut(lines, TrackerUI.outKeys)
 	local h = Draw(f, title, sub, lines, raid, nil, look, GetTime(), empty, icon, TrackerUI.footerAction)
 	Switched(f)
 	TrackerUI.Highlight(true)

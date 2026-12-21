@@ -325,8 +325,11 @@ function RUN()
 	look.rebuffHeader = header; ns.Rebuff.ApplyLook()
 	look.rebuffAnchor, look.compactDir = "below", "rightdown"
 
-	-- nothing missing: unlocked, still there to be moved; locked, hidden
+	-- nothing missing (a preset in Auto: forced, those out of stock keep it):
+	-- unlocked, still there to be moved; locked, hidden
 	look.onlyDue = true
+	Active = P.Active
+	P.Active = function() return p, "auto" end
 	for id in pairs(WOW.state.bags) do WOW.state.bags[id] = 0 end
 	WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
 	check(f:IsShown() and mover:IsShown(), "unlocked: still there")
@@ -346,6 +349,7 @@ function RUN()
 	check(s.trackerLocked and not f:IsShown(), "locked: hidden")
 	s.trackerLocked = false; T.unlocked = nil; T.Refresh()
 	check(not f:IsShown(), "unlocked since before: as ever")
+	P.Active = Active
 	-- greyed, and why
 	local function Why()
 		local e, said = Menu(), nil

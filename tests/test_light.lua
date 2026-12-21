@@ -158,11 +158,16 @@ function RUN()
 	check(Others() and Others().time.text:find("3", 1, true), "nothing out of stock: the feather")
 	ns.Look().compact = false; T.ApplyLook(); WOW.Advance(1)
 	WOW.state.bags[MONGOOSE], WOW.state.bags[RUM] = 5, 5
-	-- only the missing ones: the line too, with a Light one to put back; it
-	-- does not keep the tracker by itself
+	-- only the missing ones: the line too, with a Light one to put back
 	ns.Look().onlyDue = true; T.Refresh()
 	check(Others(), "only the missing ones: the line shows")
 	WOW.state.auras[ns.Catalog.Get(MONGOOSE).b] = { expirationTime = WOW.now + 3000, duration = 3600 }; Read()
+	-- forced to Always: the line keeps the tracker, alone
+	check(f:IsShown() and Others() and not Row(MONGOOSE) and not Row(TITANS), "always, what is marked Light up: the line alone")
+	-- in Auto: it does not keep it by itself
+	p.cond, p.auto = {}, true
+	P.Force(nil); WOW.Advance(1)
+	eq(select(2, P.Active()), "auto", "in Auto")
 	check(not f:IsShown(), "what is marked Light is up, the rest missing: hidden")
 	P.ToggleLight(); WOW.Advance(1)
 	check(f:IsShown() and Row(TITANS), "normal mode: shown for them")
@@ -170,6 +175,7 @@ function RUN()
 	check(not f:IsShown(), "light mode again: hidden")
 	WOW.state.auras = {}; Read()
 	check(f:IsShown() and Row(MONGOOSE), "the Light one off: shown")
+	P.Force(p.id); Read()
 	ns.Look().onlyDue = false; T.Refresh()
 	local click = CreateFrame("Button")
 	check(Tooltip(button):find("Light mode"), "the button's tooltip names the mode")

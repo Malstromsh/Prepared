@@ -47,7 +47,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   left in the bags are one greyed line at the bottom, "N out of stock" (compact: one icon, their number on it), whose tooltip says what is left of each in the
   bank, the mail or on another character; one used up in a fight keeps its line until the end of it. The counts are
   hidden during a fight. With "Only show missing buffs", what cannot be put back (none left in the bags, not marked Light
-  in light mode) does not keep the tracker on screen by itself. While preparing, every line and every count shows. An elixir
+  in light mode) does not keep the tracker on screen by itself, except for a preset forced to Always: its "out of stock"
+  or "not in light mode" line keeps it. While preparing, every line and every count shows. An elixir
   of the same exclusive group (they do not stack) counts as done. Two flasks, or two enchants for the same hand, are one or the
   other too: the rebuff button uses the first of the preset that is in the bags, the others are then
   covered (for the weapons, the one on a hand has its only line). A sharpening stone needs a bladed weapon in its hand, a weightstone a blunt one (the Elemental
