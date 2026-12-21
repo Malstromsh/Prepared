@@ -170,6 +170,24 @@ function RUN()
 	U.frame.all.scripts.OnEnter(U.frame.all); U.frame.all.scripts.OnLeave(U.frame.all)
 	GameTooltip.AddLine = add
 	check(said:find("Cache of Mau'ari", 1, true), "told by the button: " .. said)
+	-- preparing: Store all greyed, still found; Prepare becomes Stop preparing
+	local all, prep = U.frame.all, U.frame.prepare
+	check(all:IsShown() and all:IsEnabled(), "Store all: not preparing")
+	check(prep:IsShown() and prep:GetText():find("Prepare", 1, true), "Prepare: not preparing")
+	P.SetPreparing(p.id); WOW.Advance(1); U.Update()
+	check(all:IsShown() and not all:IsEnabled(), "Store all: greyed while preparing")
+	said = ""
+	GameTooltip.AddLine = function(_, l) said = said .. l .. " / " end
+	all.scripts.OnEnter(all); all.scripts.OnLeave(all)
+	GameTooltip.AddLine = add
+	check(said:find("Not while preparing: stop the preparation to store everything.", 1, true), "says why: " .. said)
+	all.scripts.OnClick(all); WOW.Advance(10)
+	eq(WOW.Have(POWER) .. "/" .. WOW.Have(CACHE), "7/1", "nothing stored")
+	check(prep:IsShown() and prep:GetText():find("Stop preparing", 1, true), "Stop preparing, same place")
+	prep.scripts.OnClick(prep); WOW.Advance(1); U.Update()
+	check(not P.Preparing(), "stopped")
+	check(all:IsEnabled() and prep:GetText():find("Prepare", 1, true) and not prep:GetText():find("Stop preparing", 1, true), "back as before")
+
 	-- one free slot in the bank: the Juju's
 	for i = 2, 8 do S[BANK][i] = { 99, 1 } end
 	for i = 1, 4 do S[5][i] = { 99, 1 } end

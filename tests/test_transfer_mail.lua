@@ -186,4 +186,19 @@ function RUN()
 	U.Update()
 	GetInboxItem = item
 	check(read <= 50 * 16, "read once: " .. read)
+
+	-- preparing: Send all greyed, still found, and says why
+	Inbox(); S[0][1] = { MONGOOSE, 20 }; S[0][2] = { TITANS, 2 }
+	WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Advance(1)
+	U.Open(); WOW.Advance(0.1); U.Update()
+	local all = U.frame.all
+	check(all:IsShown() and not all:IsEnabled() and all:GetText() == "Send all", "Send all: greyed while preparing")
+	local said, add = "", GameTooltip.AddLine
+	GameTooltip.AddLine = function(_, l) said = said .. l .. " / " end
+	all.scripts.OnEnter(all); all.scripts.OnLeave(all)
+	GameTooltip.AddLine = add
+	check(said:find("Not while preparing: stop the preparation to send everything.", 1, true), "says why: " .. said)
+	check(U.frame.prepare:GetText():find("Stop preparing", 1, true), "Stop preparing")
+	P.SetPreparing(nil); WOW.Advance(1); U.Update()
+	check(all:IsShown() and all:IsEnabled(), "Send all: not preparing")
 end

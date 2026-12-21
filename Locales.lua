@@ -638,6 +638,8 @@ ns.AddLocale("frFR", {
 	["Take (%d extra)"] = "Prendre (%d en trop)",
 	["Send extra"] = "Envoyer le surplus",
 	["Send all"] = "Tout envoyer",
+	["Not while preparing: stop the preparation to store everything."] = "Pas pendant la préparation : arrêter la préparation pour tout déposer.",
+	["Not while preparing: stop the preparation to send everything."] = "Pas pendant la préparation : arrêter la préparation pour tout envoyer.",
 	["Send to %s"] = "Envoyer à %s",
 	["Docked"] = "Ancré",
 	["Docked (window)"] = "Ancrée",

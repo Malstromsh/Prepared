@@ -204,6 +204,7 @@ local ICON_W, GAP, BUTTON_H = 18, 8, 20 -- an icon and its gap; between a line's
 local GREEN_HEX, ORANGE_HEX, GREY_HEX, RED_HEX, BLUE_HEX = "66dd66", "ff9933", "999999", "ff4040", "8888ff"
 local ELSEWHERE_W = 220 -- that line does not widen the window past this: it wraps
 local PREPARE_ICON = "|TInterface\\GossipFrame\\VendorGossipIcon:12:12:0:0|t "
+local PREP_HEX = "6fa8ff" -- the tracker's, for a preparation
 local WHITE, GREY = { 1, 1, 1 }, { 0.7, 0.7, 0.7 }
 
 -- One visit of the bank or the mailbox: choice = { p, forKey }, picked (by the
@@ -427,9 +428,12 @@ local function ForState(choice)
 	end }
 end
 
--- Not preparing: the tracker then shows where everything of it is.
+-- Not preparing: the tracker then shows where everything of it is. Preparing:
+-- the same place stops it.
 local function PrepareState(choice)
-	if ns.Presets.Preparing() then return nil end
+	if ns.Presets.Preparing() then
+		return { text = PREPARE_ICON .. W.Color(PREP_HEX, L["Stop preparing"]), click = function() ns.Presets.SetPreparing(nil) end }
+	end
 	return { text = PREPARE_ICON .. L["Prepare"], click = function() ns.Presets.SetPreparing(choice.p.id) end, tip = function()
 		Line(L["The tracker lists this preset's consumables with what is missing and where to find it: bank, mail, your other characters, or to get. Until you stop or enter an instance."], WHITE)
 	end }
@@ -466,6 +470,7 @@ local function SetState(b, state)
 	b.state = state
 	b:SetShown(state ~= nil)
 	if not state then return end
+	b:SetEnabled(not state.disabled)
 	b:SetText(state.text)
 	b:SetWidth(1) -- never narrower than its text: its least width
 	b.least = math.ceil(tonumber(b:GetWidth()) or 80)
@@ -476,6 +481,8 @@ local function CreateAction(f)
 	local b = W.Button(f, "", 60, BUTTON_H)
 	if b.SetNormalFontObject then b:SetNormalFontObject("GameFontNormalSmall") end
 	if b.SetHighlightFontObject then b:SetHighlightFontObject("GameFontHighlightSmall") end
+	-- greyed, it still says why
+	if b.SetMotionScriptsWhileDisabled then b:SetMotionScriptsWhileDisabled(true) end
 	function b.Tip()
 		if not (b.state and b.state.tip) then return GameTooltip:Hide() end
 		W.TipOpen(b)
@@ -483,7 +490,7 @@ local function CreateAction(f)
 		b.state.tip()
 		W.TipShow()
 	end
-	b:SetScript("OnClick", function() if b.state then b.state.click() end end)
+	b:SetScript("OnClick", function() if b.state and not b.state.disabled then b.state.click() end end)
 	b:SetScript("OnEnter", function() b.hover = true; b.Tip() end)
 	b:SetScript("OnLeave", function() b.hover = nil; GameTooltip:Hide() end)
 	b:SetScript("OnHide", function() if b.hover then b.hover = nil; GameTooltip:Hide() end end)
@@ -963,8 +970,14 @@ local function DrawWindow(f, kind)
 		SetState(f.all, nil)
 	else
 		SetState(f.extra, PutState(kind, choice, false))
-		-- preparing: the bags are filled, not emptied
-		SetState(f.all, not ns.Presets.Preparing() and PutState(kind, choice, true) or nil)
+		-- preparing: the bags are filled, not emptied; greyed, to be found
+		local all = PutState(kind, choice, true)
+		if all and ns.Presets.Preparing() then
+			local why = kind == "bank" and L["Not while preparing: stop the preparation to store everything."]
+				or L["Not while preparing: stop the preparation to send everything."]
+			all = { text = all.text, disabled = true, click = function() end, tip = function() Line(why, RED) end }
+		end
+		SetState(f.all, all)
 	end
 	SetState(f.prepare, PrepareState(choice))
 	local sources, items = TransferUI.Elsewhere(kind, choice)

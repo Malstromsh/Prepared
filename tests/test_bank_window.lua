@@ -177,12 +177,15 @@ function RUN()
 	border:Hide(); eq(Level(), 15, "the border gone")
 	MailFrame.GetEffectiveScale, UIParent.GetEffectiveScale = function() return 0.8 end, function() return 0.4 end
 	U.Update(); eq(string.format("%.2f", f:GetScale()), "0.50", "its own size, whatever the window's scale")
+	-- Stop preparing beside it: its icon drawn, not counted as letters
+	f.prepare.GetStringWidth = function(self) return #((self.text or ""):gsub("|T.-|t ?", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) * 6 + 14 end
 	MailFrame.GetEffectiveScale, UIParent.GetEffectiveScale = nil, nil; U.Update()
 	eq(f.take.text, "Take (4 extra)", "a surplus: in the text, short beside these lines")
 	check(Line(TITANS).move.text:find("+5", 1, true) and Tip(Line(TITANS)):find("Attachments taken: 5", 1, true) and Tip(Line(TITANS)):find("In the mail: 5", 1, true), "the line: what comes, its detail")
 	check(Tip(f.take) == "" and f.take.text:find("4 extra", 1, true), "the surplus in its text, no tooltip")
 	f.take:Click(); WOW.Advance(5); eq(WOW.Have(TITANS), 6, "taken")
-	check(f.extra.text == "Send extra" and not f.all:IsShown() and not f.prepare:IsShown(), "preparing: the surplus only, the bags are not emptied; no Prepare")
+	check(f.extra.text == "Send extra" and f.all:IsShown() and not f.all:IsEnabled() and f.prepare.text:find("Stop preparing", 1, true),
+		"preparing: the bags are not emptied, Send all greyed; Stop preparing")
 	check(not Tip(f.extra):find("Titans", 1, true) and Tip(f.extra):find("You write who", 1, true) and Tip(f.extra):find("click Send", 1, true), "to whom; what, in the summary")
 	f.extra:Click(); PreparedSend.attach:Click(); WOW.Advance(5)
 	local n4 = 0; for _, x in pairs(WOW.sendMail) do n4 = n4 + x[2] end
@@ -227,7 +230,7 @@ function RUN()
 	-- Prepare: the preset chosen, the tracker then lists it
 	f.prepare.scripts.OnEnter(f.prepare); f.prepare:Click(); WOW.Advance(0.1)
 	check(P.Preparing() == b and Shown() and f.preset.text == "Week 1", "Prepare: the preset chosen")
-	check(not f.prepare:IsShown() and not f.all:IsShown() and f.take:IsShown(), "then neither Prepare nor Send all")
+	check(f.prepare.text:find("Stop preparing", 1, true) and not (f.all:IsShown() and f.all:IsEnabled()) and f.take:IsShown(), "then Stop preparing, no Send all to click")
 	t.prepBtn:Click(); WOW.Advance(0.1)
 	check(P.Preparing() == nil and Shown() and f.preset.text == "Week 1", "Stop preparing in the tracker: still that preset")
 	P.RemoveItem(b, 2); ns.db.chars["Brioche-Bite"] = nil
