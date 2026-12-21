@@ -175,7 +175,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   marked) marks it; the preset then has a second mode (a feather in the tracker's header, a key set in the Settings
   tab or Key Bindings > AddOns, or `/prep light`) where the rebuff button
   uses only those, for the trash or the first tries. A "Light" label in the header says it is on, the others
-  are one line at the bottom, "N not in light mode", its tooltip lists them. Kept per character for each preset;
+  that leave a buff are one line at the bottom, "N not in light mode", its tooltip lists them (what leaves
+  none, a potion or an explosive, keeps its own line). Kept per character for each preset;
   back to normal when nothing is marked anymore; never switched in combat. The shopping and the bag room count every
   consumable; the costs count those marked Light only (their amounts in teal), and the first of those that do not stack. "Use manually" (the amber "Manual" pill on a line): the rebuff button skips it,
   it stays tracked, with a hand on its line, whose click uses it; a meal so

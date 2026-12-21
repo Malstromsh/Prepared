@@ -443,8 +443,7 @@ function Rebuff.Order(p)
 	local rows, manual, seen, entries = {}, {}, {}, ns.Tracker.Entries(p)
 	for _, e in ipairs(entries) do
 		local c = ns.Catalog.Get(e.id)
-		local buff = c and (ns.Catalog.WEAPON_KINDS[c.k] or (ns.Tracker.BUFF_KINDS[c.k] and c.b))
-		if buff and not ns.Tracker.Unfit(e, entries) then
+		if ns.Tracker.GivesBuff(c) and not ns.Tracker.Unfit(e, entries) then
 			local row = { entry = e, id = e.id, c = c, state = "missing" }
 			if not e.manual then rows[#rows + 1] = row
 			elseif not seen[e.id] then

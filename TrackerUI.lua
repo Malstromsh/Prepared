@@ -1326,13 +1326,15 @@ local function OnePerHand(rows)
 end
 
 -- In light mode, the consumables not marked Light: out of the list too, in
--- one line under it (grey lines passed for those out of stock). Returns the
--- lines left, and that line's data or nil.
+-- one line under it (grey lines passed for those out of stock). Only those
+-- the rebuff button could use (ns.Tracker.GivesBuff): a potion, an explosive...
+-- keeps its line, as in normal mode. Returns the lines left, and that line's
+-- data or nil.
 local function GroupOthers(rows, light)
 	if not light then return rows, nil end
 	local kept, others, seen, n = {}, {}, {}, 0
 	for _, d in ipairs(rows) do
-		if not d.notLight then
+		if not (d.notLight and ns.Tracker.GivesBuff(d.c)) then
 			kept[#kept + 1] = d
 		else
 			others[#others + 1] = d

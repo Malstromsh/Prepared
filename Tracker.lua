@@ -493,6 +493,13 @@ function Tracker.Row(e, now, entries)
 	return row
 end
 
+-- True for what leaves a buff the rebuff button can put back: a weapon
+-- enchant, or a kind kept up with a known buff. False for what is only
+-- carried (potions, explosives, healthstones, bandages...).
+function Tracker.GivesBuff(c)
+	return c ~= nil and (ns.Catalog.WEAPON_KINDS[c.k] or (Tracker.BUFF_KINDS[c.k] and c.b ~= nil)) and true or false
+end
+
 -- True for a stone, an oil or a poison that goes on no weapon in hand.
 function Tracker.Unfit(e, entries)
 	local c = ns.Catalog.Get(e.id)

@@ -369,5 +369,34 @@ function RUN()
 	check(GetBindingKey(CMD) == nil and o.lightKey.text:find("Not bound"), "a right-click unbinds")
 	check(o.bindKey.text:find("Not bound"), "the rebuff key left alone")
 	check(BINDING_NAME_SHCONSUMS_LIGHT == "Toggle light mode", "the key's name in the game's window")
+	ns.ConfigUI.frame:Hide()
+
+	-- what leaves no buff (a potion) is never in "N not in light mode": its own
+	-- line, as in normal mode, nor in the count nor in the tooltip
+	local POTION = 13444
+	local function Name(id) return ns.Catalog.Name(id) end
+	WOW.state.bags[POTION] = 5
+	Preset(MONGOOSE, TITANS, POTION)
+	Entry(MONGOOSE).light = true; Changed()
+	if not P.LightMode(p) then P.ToggleLight(); WOW.Advance(1) end
+	check(P.LightMode(p), "light mode")
+	ns.Look().onlyDue = false; T.Refresh()
+	check(Others() and Others().name.text:find("1 not in light mode", 1, true), "only the flask counted: " .. tostring(Others() and Others().name.text))
+	check(Row(POTION) and not Row(TITANS), "the potion keeps its line")
+	text = Tooltip(Others())
+	check(text:find(Name(TITANS), 1, true) and not text:find(Name(POTION), 1, true), "nor in the tooltip: " .. text)
+	ns.Look().compact = true; T.ApplyLook(); WOW.Advance(1)
+	check(Others() and Others().time.text:find("1", 1, true) and Row(POTION), "compact: the same count, the potion its icon")
+	ns.Look().compact = false; T.ApplyLook(); WOW.Advance(1)
+	-- forced to Always, only the potion not marked Light, the flask of the mode up:
+	-- nothing grouped keeps the tracker, hidden
+	Preset(MONGOOSE, POTION)
+	Entry(MONGOOSE).light = true; Changed()
+	if not P.LightMode(p) then P.ToggleLight(); WOW.Advance(1) end
+	ns.Look().onlyDue = true
+	WOW.state.auras[ns.Catalog.Get(MONGOOSE).b] = { expirationTime = WOW.now + 3000, duration = 3600 }; Read()
+	check(P.LightMode(p) and not Others() and not f:IsShown(), "always, only a potion outside the mode: hidden")
+	ns.Look().onlyDue = false; T.Refresh()
+	check(f:IsShown() and Row(POTION) and not Others(), "every line: the potion's, no grouped line")
 	check(not chatContains("error in"), "no error caught by SafeCall")
 end
