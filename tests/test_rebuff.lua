@@ -347,15 +347,29 @@ function RUN()
 	local note = ns.Rebuff.callout
 	check(note and note:IsShown() and note.text.text:find("again"), "the note beside the button")
 	check(b.askGlow and b.askGlow:IsShown(), "the button lit")
+	-- one sentence from the question to the answer: the wait is a bar that fills
+	local sentence = note.text.text
+	local function Label() return b.label.text or "" end
+	check(sentence:find("Press again to use", 1, true) and note.bar:IsShown() and note.scripts.OnUpdate, "waiting: the bar, filled by an animation")
+	check(Label():find("again?", 1, true) and Label():find("999999", 1, true), "the button: again?, greyed while it waits")
+	local start = note.bar.width
+	WOW.now = WOW.now + 0.75; note.scripts.OnUpdate(note)
+	check(note.bar.width > start and note.bar.width < 220, "half the wait: half filled")
+	WOW.now = WOW.now - 0.75; note.scripts.OnUpdate(note) -- back to the press
 	-- a key spammed: each press too soon starts the wait again
 	for _ = 1, 5 do
 		WOW.Advance(1)
 		b.scripts.PreClick(b)
 		check(b:GetAttribute("type1") == nil, "spammed: nothing used")
+		eq(note.text.text, sentence, "spammed: the same sentence")
+		check(note.bar:IsShown() and note.bar.width < 20, "spammed: the bar from the start again")
 	end
 	check(ns.Rebuff.Waiting(), "still waiting while spammed")
 	WOW.Advance(2)
 	check(ns.Rebuff.Asking() and not ns.Rebuff.Waiting(), "a pause: ready")
+	eq(note.text.text, sentence, "ready: still the same sentence")
+	check(not note.bar:IsShown() and not note.scripts.OnUpdate, "ready: the bar gone, no animation left")
+	check(Label():find("again?", 1, true) and Label():find("ff9933", 1, true), "the button: again?, lit")
 	b.scripts.PreClick(b)
 	eq(b:GetAttribute("type1"), "macro", "second press after a pause: used")
 	check(not note:IsShown() and not b.askGlow:IsShown(), "used: the note and the light gone")
@@ -443,7 +457,9 @@ function RUN()
 	check(AskedBy(MONGOOSE) and not R.Asking(), "its own question")
 	check(note:IsShown() and note.text.text:find(ns.Catalog.Name(MONGOOSE), 1, true), "the note names it")
 	check(note.point[2] == ShConsumsTracker and not b.askGlow:IsShown(), "beside the tracker, the button not lit")
+	local asked = note.text.text
 	eq(Click(one), nil, "a double click: too soon")
+	check(note.text.text == asked and note.bar:IsShown(), "too soon: the same sentence, the bar again")
 	WOW.Advance(2)
 	eq(Click(two), nil, "another line does not answer")
 	check(AskedBy(TITANS) and not AskedBy(MONGOOSE) and note.text.text:find(ns.Catalog.Name(TITANS), 1, true), "it asks for itself")

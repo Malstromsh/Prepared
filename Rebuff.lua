@@ -626,10 +626,11 @@ function Rebuff.StopAsking()
 end
 
 -- The note beside the button while it asks: why it used nothing, and to
--- press again (or wait a moment, after a key spammed). Not a child of the
+-- press again. One sentence that never changes: the moment to wait (after a
+-- press, a key spammed) is a thin bar under it that fills. Not a child of the
 -- button's frame: with the button hidden, its key asks all the same. Its
 -- parent hides it in combat.
-local CALLOUT_W = 240
+local CALLOUT_W, BAR_H = 240, 3
 local function Callout()
 	if Rebuff.callout then return Rebuff.callout end
 	local b = Rebuff.button
@@ -650,8 +651,14 @@ local function Callout()
 	c.text:SetPoint("TOPLEFT", c.title, "BOTTOMLEFT", 0, -5)
 	c.text:SetWidth(CALLOUT_W - 20)
 	c.text:SetJustifyH("LEFT")
+	-- the wait: its room kept, so the note never changes height
+	c.bar = c:CreateTexture(nil, "ARTWORK")
+	c.bar:SetPoint("TOPLEFT", c.text, "BOTTOMLEFT", 0, -4)
+	c.bar:SetHeight(BAR_H)
+	c.bar:SetColorTexture(1, 0.6, 0.2, 0.9)
+	c.bar:Hide()
 	c.hint = W.Text(c, "GameFontDisableSmall", L["So that a click in town does not waste a flask. Settings: Rebuff button, to turn it off."])
-	c.hint:SetPoint("TOPLEFT", c.text, "BOTTOMLEFT", 0, -6)
+	c.hint:SetPoint("TOPLEFT", c.text, "BOTTOMLEFT", 0, -8 - BAR_H)
 	c.hint:SetWidth(CALLOUT_W - 20)
 	c.hint:SetJustifyH("LEFT")
 	c.close = CreateFrame("Button", nil, c, "UIPanelCloseButton")
@@ -670,6 +677,21 @@ local function Callout()
 	return c
 end
 
+-- The bar of the wait: filled as far as the wait has gone, from Rebuff.readyAt
+-- (a press too soon puts it back to the start). Its OnUpdate only while it
+-- fills: an animation of WAIT seconds.
+local function FillBar(c)
+	local line = Rebuff.askLine
+	if not Rebuff.Waiting(line) then
+		c.bar:Hide()
+		c:SetScript("OnUpdate", nil)
+		return
+	end
+	local done = 1 - (Rebuff.readyAt - GetTime()) / WAIT
+	c.bar:SetWidth(math.max(1, (CALLOUT_W - 20) * math.min(1, math.max(0, done))))
+	c.bar:Show()
+end
+
 -- Shown while asking, on the side of the button with room (the right one
 -- on the left half of the screen). The button hidden: beside the tracker, or
 -- where the button would be. Asked by a line: beside the tracker, the button
@@ -680,15 +702,17 @@ function Rebuff.UpdateCallout(action)
 	local line = Rebuff.askLine
 	local asking = Rebuff.Asking(line) and (line or action and action.kind == "use")
 	if not asking then
-		if Rebuff.callout then Rebuff.callout:Hide() end
+		if Rebuff.callout then Rebuff.callout:Hide(); Rebuff.callout:SetScript("OnUpdate", nil) end
 		if b.askGlow then b.askGlow:Hide() end
 		return
 	end
 	local c = Callout()
 	local name = W.Color("ffd100", ns.Catalog.Name(line and Rebuff.askId or action.id))
-	c.text:SetText((Rebuff.Waiting(line) and L["Wait a moment, then press again to use %s."] or L["Press again to use %s."]):format(name))
+	c.text:SetText(L["Press again to use %s."]:format(name))
+	FillBar(c)
+	if Rebuff.Waiting(line) then c:SetScript("OnUpdate", FillBar) end
 	local h = 9 + (tonumber(c.title:GetStringHeight()) or 12) + 5 + (tonumber(c.text:GetStringHeight()) or 12)
-		+ 6 + (tonumber(c.hint:GetStringHeight()) or 10) + 10
+		+ 8 + BAR_H + (tonumber(c.hint:GetStringHeight()) or 10) + 10
 	c:SetHeight(h)
 	c:ClearAllPoints()
 	local tracker = ns.TrackerUI and ns.TrackerUI.frame
@@ -717,7 +741,7 @@ local function Hold()
 	local now = GetTime()
 	Rebuff.readyAt = now + WAIT
 	Rebuff.askUntil = math.max(Rebuff.askUntil or 0, now + ASK_TIME)
-	C_Timer.After(WAIT + 0.05, Rebuff.Refresh) -- "wait" becomes "again?"
+	C_Timer.After(WAIT + 0.05, Rebuff.Refresh) -- the bar full: stopped
 	Rebuff.Refresh()
 end
 
@@ -1393,7 +1417,7 @@ function Rebuff.Refresh()
 		if b.icon.SetDesaturated then b.icon:SetDesaturated(false) end
 		b.count:SetText(action.row and action.row.bags or "")
 		local label = Rebuff.StateWord(action)
-			or (Rebuff.Waiting() and W.Color("999999", L["wait"])) or (Rebuff.Asking() and W.Color("ff9933", L["again?"])) or ""
+			or (Rebuff.Asking() and W.Color(Rebuff.Waiting() and "999999" or "ff9933", L["again?"])) or ""
 		b.label:SetText(label)
 	elseif why == "casting" then
 		-- the stone being applied, greyed under its cast's swipe
