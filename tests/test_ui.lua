@@ -12,12 +12,11 @@ function RUN()
 	local ns = ShConsums
 	local tracker = ShConsumsTracker
 	check(tracker ~= nil, "tracker created")
-	ns.settings.placement, ns.settings.rebuffPlacement = "sheet", "free" -- this test starts docked
+	ns.settings.rebuffPlacement = "free" -- this test starts with the button free
 	ns.TrackerUI.Place(); ns.Rebuff.Place()
-	eq(tracker:GetParent(), CharacterFrame, "docked to the character sheet")
+	eq(tracker:GetParent(), UIParent, "floating")
 
 	-- a new install: hidden without a preset (a welcome window instead)
-	CharacterFrame:Show()
 	ns.TrackerUI.Refresh()
 	check(not tracker:IsShown(), "new install: no tracker without a preset")
 	-- the tracker's line still opens the window when shown without a preset
@@ -28,7 +27,6 @@ function RUN()
 	first:Click()
 	check(ShConsumsConfig and ShConsumsConfig:IsShown(), "its line opens the window")
 	ShConsumsConfig:Hide()
-	CharacterFrame:Hide()
 
 	-- config window
 	ns.Commands.Run("")
@@ -207,7 +205,6 @@ function RUN()
 	check(active == p and how == "forced", "forced from the header")
 	WOW.Advance(1)
 	check(f.mode.value == "forced" and f.statePill.text.text == "Always", "mode and state show it")
-	CharacterFrame:Show()
 	ns.TrackerUI.Refresh()
 	eq(tracker.title.text, "Raid feral", "tracker title")
 	check(ns.TrackerUI.rows[1].name.text:find("Consumables"), "Consumables header first")
@@ -344,11 +341,7 @@ function RUN()
 	f.tabs[3]:Click()
 	check(f.settingsPage:IsShown() and not f.presetsPage:IsShown(), "settings tab")
 	local o = ns.ConfigUI.options
-	eq(o.placement.text, "Docked", "placement shown")
-	o.placement:Click()
-	WOW.MenuClick("Floating")
-	eq(tracker:GetParent(), UIParent, "floating tracker")
-	eq(o.placement.text, "Floating", "placement updated")
+	check(o.placement == nil and o.side == nil, "no placement for the tracker: always floating")
 	eq(o.roles.text, "My talents", "roles from talents")
 	o.roles:Click()
 	WOW.MenuClick("Caster damage")

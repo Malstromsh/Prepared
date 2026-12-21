@@ -64,7 +64,7 @@ function RUN()
 	WOW.state.bags[TITANS] = 1
 	WOW.sendMail = {}
 
-	ns.settings.placement = "float"; ns.TrackerUI.Place()
+	ns.TrackerUI.Place()
 	local t = ShConsumsTracker
 
 	-- not preparing for anyone: no button, the tracker where it is

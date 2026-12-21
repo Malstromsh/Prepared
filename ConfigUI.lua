@@ -2910,14 +2910,6 @@ local function RolesMenu(owner, root)
 	end
 end
 
-local function PlacementMenu(_, root)
-	local s = ns.settings
-	W.DockRadios(root, function() return s.placement == "sheet" end, function(docked)
-		s.placement = docked and "sheet" or "float"
-		ns.TrackerUI.Place(); ns.TrackerUI.Refresh(); ConfigUI.RefreshSettings()
-	end, L["To the character sheet, shown with it."])
-end
-ConfigUI.PlacementMenu = PlacementMenu -- the tracker's cog too
 function ConfigUI.RebuffPlacementMenu(_, root)
 	W.ExplainEntry(W.DockRadios(root, function() return ns.settings.rebuffPlacement == "tracker" end, function(docked)
 		ns.settings.rebuffPlacement = docked and "tracker" or "free"
@@ -2998,7 +2990,6 @@ function ConfigUI.ShowNextMenu(root, back, stay)
 end
 
 local LOOK_CHOICES = {
-	side = { { "right", L["Right of character sheet"] }, { "left", L["Left of character sheet"] } },
 	rebuffAnchor = { { "below", L["Below the tracker"] }, { "above", L["Above the tracker"] },
 		{ "left", L["Left of the tracker"] }, { "right", L["Right of the tracker"] } },
 	prepLines = { { 10, "10" }, { 15, "15" }, { 20, "20" }, { 0, L["All"] } },
@@ -3053,11 +3044,11 @@ end
 -- it. The key binding and the raid buffs (their tab) are left alone.
 local RESETS = {
 	tracker = {
-		look = { "bg", "prepBg", "border", "borderShown", "scale", "width", "side", "grow", "showTitle", "compact", "prepLines",
+		look = { "bg", "prepBg", "border", "borderShown", "scale", "width", "grow", "showTitle", "compact", "prepLines",
 			"compactSize", "compactGapX", "compactGapY", "compactPerLine", "compactDir",
 			"compactTime", "compactSweep", "compactStock" },
 		options = { look = { "onlyDue", "clickThrough", "hideInCombat", "shopCapitalOnly" },
-			settings = { "placement", "refreshShare", "refreshMin", "trackerLocked", "hideNoPreset" } },
+			settings = { "refreshShare", "refreshMin", "trackerLocked", "hideNoPreset" } },
 		pos = "trackerPos",
 	},
 	rebuff = {
@@ -3433,12 +3424,8 @@ function ConfigUI.CreateSettingsPage(f)
 		W.TipShow()
 	end)
 	o.hideInCombat:HookScript("OnLeave", function() GameTooltip:Hide() end)
-	-- where: docked (its side) or floating (growth, lock)
+	-- where: always floating (growth, lock)
 	s:Sep(L["Position"])
-	o.placement = W.DropButton(s.panel, DROP_W, PlacementMenu)
-	s:Row(L["Placement"], o.placement)
-	o.side = W.DropButton(s.panel, DROP_W, ChoiceMenu("side", LOOK_CHOICES.side))
-	s:Row(L["Side"], o.side)
 	o.grow = W.DropButton(s.panel, DROP_W, function(_, root)
 		for _, c in ipairs({ { "down", L["Down"] }, { "up", L["Up"] } }) do
 			root:CreateRadio(c[2], function() return ns.Look().grow == c[1] end, function()
@@ -3537,10 +3524,10 @@ function ConfigUI.CreateSettingsPage(f)
 	sub.panel:SetHeight(sub.y)
 	o.compactBox, o.trackerPanel = sub.panel, s.panel
 	o.trackerReset = s:Reset(ResetMenu("tracker", L["tracker"],
-		L["Colors, border, scale, width, docked side, growth, title, compact layout, floating position."],
-		L["Its appearance and position, and placement, lock, click through, rebuff threshold, only missing buffs, hiding in combat or without a preset, shopping line. The raid buffs keep their tab's choices."]))
+		L["Colors, border, scale, width, growth, title, compact layout, position."],
+		L["Its appearance and position, and lock, click through, rebuff threshold, only missing buffs, hiding in combat or without a preset, shopping line. The raid buffs keep their tab's choices."]))
 	o.trackerHelp = s:Help(L["The active preset's consumables with their time left, and the raid buffs in a group."],
-		L["Docked to the character sheet (shown with it) or floating anywhere. A missing consumable stays greyed with the count in your bags; click a line to use it out of combat."],
+		L["Anywhere on screen: unlock it to drag it. A missing consumable stays greyed with the count in your bags; click a line to use it out of combat."],
 		L["A buff turns orange when it is about to fade (Rebuff threshold)."])
 	y = s:Done()
 	o.trackerH = s.y + 6 -- without those of the compact layout
@@ -3728,9 +3715,6 @@ function ConfigUI.RefreshSettings()
 	o.lower:SetEnabled(not ns.char.showAll) -- "Show all" includes the lower ranks
 	-- tracker
 	o.trackerShown:SetChecked(not ns.TrackerHidden())
-	o.placement:SetText(W.DockedText(s.placement ~= "float"))
-	o.side:SetText(ChoiceText("side"))
-	o.side:SetEnabled(s.placement == "sheet")
 	for _, lock in ipairs({ o.lock, o.compactLock }) do
 		lock:SetChecked(s.trackerLocked)
 		lock:SetEnabled(not ns.TrackerUI.LockGreyed())
@@ -3740,7 +3724,7 @@ function ConfigUI.RefreshSettings()
 	o.hideInCombat:SetChecked(look.hideInCombat)
 	o.grow:SetText(look.grow == "up" and L["Up"] or L["Down"])
 	-- compact: its own direction, no title, no bottom line
-	o.grow:SetEnabled(s.placement == "float" and not look.compact)
+	o.grow:SetEnabled(not look.compact)
 	o.showTitle:SetEnabled(not look.compact)
 	o.shopCapital:SetEnabled(not look.compact)
 	o.hideNoPreset:SetChecked(s.hideNoPreset)

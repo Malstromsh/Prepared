@@ -7,7 +7,7 @@ function RUN()
 	local ns = ShConsums
 	local P, t = ns.Presets, ShConsumsTracker
 	local Window = ns.TransferUI.Window
-	ns.settings.placement = "float"; ns.TrackerUI.Place()
+	ns.TrackerUI.Place()
 	ns.db.chars["Mule-Bite"] = { faction = ns.char.faction, realm = "Bite", name = "Mule", class = "DRUID", classID = 11, bags = {}, bank = {}, mail = {} }
 	local p = P.New("Raid")
 	P.AddItem(p, 13452).want = 5

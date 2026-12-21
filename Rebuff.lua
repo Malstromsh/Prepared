@@ -111,8 +111,8 @@ function Rebuff.Macro(row)
 	return "/use [@player] item:" .. row.id
 end
 
--- Where a frame is, in UIParent's coordinates (the character sheet may be
--- scaled down): left, top, width, height.
+-- Where a frame is, in UIParent's coordinates (the tracker has its own
+-- scale): left, top, width, height.
 function Rebuff.ScreenRect(frame)
 	local left, top = tonumber(frame:GetLeft()), tonumber(frame:GetTop())
 	if not (left and top) then return nil end
@@ -1300,14 +1300,12 @@ function Rebuff.Align()
 	if align == "start" then return "LEFT" elseif align == "center" then return "" elseif align == "end" then return "RIGHT" end
 	-- automatic: the side the tracker is held by, so it does not move as the
 	-- icons come and go
-	if ns.settings.placement == "float" then return (select(2, ns.TrackerUI.Held())) end
-	return "LEFT"
+	return (select(2, ns.TrackerUI.Held()))
 end
 
--- Free: where the player dragged it. Tracker: under the tracker, docked to
--- the character sheet or floating, placed (not anchored: anchoring a
--- protected frame to the character sheet would make the sheet protected in
--- combat) each time the tracker shows, moves or changes height.
+-- Free: where the player dragged it. Tracker: beside the tracker, placed
+-- (not anchored: anchoring a protected frame to the tracker would make it
+-- protected in combat) each time the tracker shows, moves or changes height.
 function Rebuff.Place()
 	local f = Rebuff.frame
 	if not f or ns.InCombat() or HeldForFight() then return end
@@ -1379,7 +1377,7 @@ function Rebuff.ResetPosition()
 end
 
 -- Shown out of combat when enabled, when there is something to press (or
--- a meal to wait for) and, docked, while the character sheet is open.
+-- a meal to wait for) and, docked, while the tracker shows.
 function Rebuff.UpdateVisibility(action, why)
 	local f = Rebuff.frame
 	if not f or ns.InCombat() or HeldForFight() then return end
@@ -1388,14 +1386,10 @@ function Rebuff.UpdateVisibility(action, why)
 	local show = not ns.ButtonHidden() and (action ~= nil or why == "casting" or why == "eating" or why == "moving" or why == "chili"
 		or ns.ConfigUI.SettingsOpen())
 	-- with the tracker: shown with it; the tracker hidden on purpose, where
-	-- it was beside it (docked: with the character sheet)
-	if show and ns.settings.rebuffPlacement == "tracker" then
-		if ns.TrackerHidden() then
-			if ns.settings.placement == "sheet" then show = CharacterFrame and CharacterFrame:IsVisible() or false end
-		else
-			local tracker = ns.TrackerUI and ns.TrackerUI.frame
-			show = tracker and tracker:IsVisible() or false
-		end
+	-- it was beside it
+	if show and ns.settings.rebuffPlacement == "tracker" and not ns.TrackerHidden() then
+		local tracker = ns.TrackerUI and ns.TrackerUI.frame
+		show = tracker and tracker:IsVisible() or false
 	end
 	f:SetShown(show and true or false)
 end

@@ -57,7 +57,7 @@ function RUN()
 	login()
 	ns = ShConsums
 	ns.settings.rebuffConfirmWorld = false
-	ns.settings.placement = "float"
+	
 	ns.Look().onlyDue = false
 
 	-- a two-handed weapon: the main hand only

@@ -86,7 +86,7 @@ function RUN()
 
 	-- the tracker: the icons alone
 	look.onlyDue, look.compact = false, true
-	ns.settings.placement = "float"; T.Place()
+	T.Place()
 	local p = P.New("Raid")
 	for _, id in ipairs({ MONGOOSE, STEW, TITANS, POTION }) do P.AddItem(p, id).want = 10 end
 	P.Force(p.id)
@@ -199,9 +199,6 @@ function RUN()
 	T.SetLocked(true)
 	check(s.trackerLocked and not mover:IsShown() and ShConsumsRowClicks:IsShown(), "locked: none, the icons clicked")
 	T.SetLocked(false)
-	s.placement = "sheet"; T.SyncMover()
-	check(not mover:IsShown(), "beside the character sheet: none")
-	s.placement = "float"; T.SyncMover()
 	P.SetPreparing(p.id); WOW.Advance(1)
 	check(not mover:IsShown(), "preparing: none")
 	P.SetPreparing(nil); WOW.Advance(1)
@@ -274,7 +271,6 @@ function RUN()
 	f.GetBottom = function() return 400 end
 	T.SetLocked(true); T.Center(false); eq(Pos(), "TOPLEFT BOTTOMLEFT 700 500", "locked: all the same"); T.SetLocked(false)
 	local function Stays(why) local was = Pos(); T.Center(false); T.Center(true); eq(Pos(), was, why); eq(T.CenterGreyed(), why, "why") end
-	s.placement = "sheet"; Stays("Only when floating"); s.placement = "float"
 	WOW.state.combat = true; Stays("Not during a fight"); WOW.state.combat = false
 	P.SetPreparing(p.id); WOW.Advance(1); Stays("Not while preparing"); P.SetPreparing(nil); WOW.Advance(1)
 	UIParent.width, UIParent.height, f.GetScale = uw, uh, nil
@@ -358,7 +354,6 @@ function RUN()
 		return said
 	end
 	eq(Why(), nil, "floating: not greyed")
-	s.placement = "sheet"; eq(Why(), "Only when floating", "docked"); s.placement = "float"
 	ns.char.trackerHidden = true; eq(Why(), "Tracker hidden", "hidden"); ns.char.trackerHidden = nil
 	WOW.state.combat = true; eq(Why(), "Not during a fight", "a fight")
 	WOW.MenuClick("Lock tracker")

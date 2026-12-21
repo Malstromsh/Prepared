@@ -42,7 +42,7 @@ function RUN()
 	o.OnClick(nil, "LeftButton")
 	check(not ShConsumsConfig:IsShown(), "on the presets: closes")
 	-- right-click: the menu, the tracker and the button each on its own
-	ns.settings.placement = "float"; ns.TrackerUI.Place(); ns.TrackerUI.Refresh()
+	ns.TrackerUI.Place(); ns.TrackerUI.Refresh()
 	WOW.chat = {}
 	eq(Menu(), "Prepared " .. ns.VERSION .. ", Settings, -, Tracker, Show next consumable, Lock tracker, Click through tracker, Prepare, -, Hide minimap button", "the menu")
 	eq(WOW.MenuEntry("Prepared").kind, "title", "its title")

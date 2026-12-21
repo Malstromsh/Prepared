@@ -16,7 +16,7 @@ function RUN()
 	local ns = ShConsums
 	local T, P = ns.TrackerUI, ns.Presets
 	ns.Look().onlyDue, ns.Look().shopCapitalOnly = false, false
-	ns.settings.placement = "float"; T.Place()
+	T.Place()
 	local p = P.New("Raid")
 	P.AddItem(p, MONGOOSE).want = 10
 	P.AddItem(p, STEW).want = 10

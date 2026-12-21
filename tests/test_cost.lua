@@ -98,7 +98,7 @@ function RUN()
 	local normal, normalText = Costs(), f.cost.text.text
 	eq(normal, "115000 15000 80000", "normal: the first flask, the elixir, the food")
 	check(not normalText:find(TEAL, 1, true) and not Title():find(TEAL, 1, true), "normal: no teal")
-	ns.settings.placement = "float"; ns.TrackerUI.Place(); ns.TrackerUI.Refresh()
+	ns.TrackerUI.Place(); ns.TrackerUI.Refresh()
 	if not ns.OrderUI.Shown() then ns.OrderUI.Toggle() end
 	WOW.Advance(1)
 	local broker = LibStub("LibDataBroker-1.1").objects.ShConsums

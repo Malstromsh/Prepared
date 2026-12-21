@@ -11,7 +11,7 @@ function RUN()
 	local ns = ShConsums
 	local P, R, T = ns.Presets, ns.Rebuff, ns.TrackerUI
 	ns.Look().onlyDue, ns.Look().rebuffPreview = false, true
-	ns.settings.placement, ns.settings.rebuffConfirmWorld = "float", false
+	ns.settings.rebuffConfirmWorld = false
 	T.Place()
 	local p = P.New("Raid")
 	for _, id in ipairs(ALL) do P.AddItem(p, id) end

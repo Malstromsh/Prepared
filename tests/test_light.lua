@@ -52,7 +52,7 @@ function RUN()
 	ns = ShConsums
 	P, R, T = ns.Presets, ns.Rebuff, ns.TrackerUI
 	ns.settings.rebuffConfirmWorld = false
-	ns.settings.placement = "float"; T.Place()
+	T.Place()
 	ns.Look().onlyDue = false
 	local f = T.frame
 	local button = ShConsumsRebuffButton

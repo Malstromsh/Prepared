@@ -43,7 +43,7 @@ function RUN()
 	check(26 + Width(o.compact.label) + 4 <= o.compactLock.points.LEFT[4], "Disposition compacte before the lock beside it")
 	check(190 + 46 + Width(o.compactLock.label) <= o.trackerPanel:GetWidth(), "the lock inside the panel")
 	-- a row's name before its control
-	for _, k in ipairs({ "bankAlt", "bankPlace", "mailPlace", "roles", "placement", "side", "grow", "warn", "prepLines", "lightKey", "scale", "width",
+	for _, k in ipairs({ "bankAlt", "bankPlace", "mailPlace", "roles", "grow", "warn", "prepLines", "lightKey", "scale", "width",
 		"bg", "prepBg", "border", "showNext", "bindKey", "rebuffPlace", "anchor", "size", "craftPlace", "craftScale", "transferLines", "transferScale" }) do
 		local c, label = o[k], o[k] and o[k].rowLabel
 		if c and label then

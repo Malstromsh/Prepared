@@ -57,7 +57,7 @@ function RUN()
 	login()
 	ns = ShConsums
 	ns.settings.rebuffConfirmWorld = false
-	ns.settings.placement = "float"
+	
 	ns.Look().onlyDue = false
 
 	-- two flasks: the highest first, the other covered once it is on

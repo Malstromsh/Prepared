@@ -206,7 +206,7 @@ function RUN()
 	eq(Icons(), normal, "normal mode: as before")
 	-- the switch on the right: the tracker's, both ways, at once
 	local sw, tr = d.lightBtn, ns.TrackerUI.frame.lightBtn
-	ns.settings.placement = "float"; ns.TrackerUI.Place(); ns.Look().onlyDue = false; ns.TrackerUI.Refresh()
+	ns.TrackerUI.Place(); ns.Look().onlyDue = false; ns.TrackerUI.Refresh()
 	check(sw:IsShown() and sw.icon:IsShown() and not sw.text:IsShown(), "the switch: a feather in normal mode")
 	check(sw.points.LEFT[2] == d and sw.points.LEFT[4] == 8 and sw.points.LEFT[5] == 0, "on the left, centred")
 	check(d.switchLine:IsShown() and d.switchLine.points.LEFT[2] == sw and d.scroll.points.TOPLEFT[4] == 8 + sw:GetWidth() + 13, "then a line, then the icons")

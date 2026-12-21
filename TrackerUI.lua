@@ -3,7 +3,7 @@
 -- A missing one stays in the list, greyed, with the count in the bags; those
 -- with none left in the bags are one line at the bottom, "N out of stock"
 -- (compact: one icon, their number on it).
--- Placement: beside the character sheet (shown with it) or floating.
+-- Floating, anywhere on screen (beside the auction house while preparing there).
 local _, ns = ...
 local L = ns.L -- the client's language (Locales.lua)
 local W = ns.Widgets
@@ -413,14 +413,13 @@ function TrackerUI.Create()
 	end)
 	f.listBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-	-- dragging (floating placement only)
+	-- dragging, unlocked (beside the auction house too: its place there is
+	-- kept, relative to that window)
 	f:SetMovable(true)
 	f:EnableMouse(true)
 	f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", function(self)
-		-- floating, or beside the auction house (its place
-		-- there is kept, relative to that window)
-		if (ns.settings.placement == "float" or TrackerUI.docked) and not ns.settings.trackerLocked then
+		if not ns.settings.trackerLocked then
 			self:StartMoving()
 			self.dragging = true
 			-- the line buttons would stay behind: hidden until the drop
@@ -434,7 +433,7 @@ function TrackerUI.Create()
 		if TrackerUI.docked then TrackerUI.SaveDockOffset() else TrackerUI.SavePosition() end
 		-- a list: where the one of preparing opens too, once compact
 		local pos = ns.settings.trackerPos
-		if pos and ns.settings.placement == "float" and not TrackerUI.docked and not ns.Look().compact then
+		if pos and not TrackerUI.docked and not ns.Look().compact then
 			ns.settings.prepPos = { unpack(pos) }
 		end
 		TrackerUI.Refresh() -- near the bottom of the screen: fewer lines while preparing
@@ -506,7 +505,7 @@ end
 
 function TrackerUI.SyncMover()
 	local f, s = TrackerUI.frame, ns.settings
-	local show = ns.Look().compact and not ns.Look().clickThrough and s.placement == "float" and not s.trackerLocked and not ns.Presets.Preparing()
+	local show = ns.Look().compact and not ns.Look().clickThrough and not s.trackerLocked and not ns.Presets.Preparing()
 		and not TrackerUI.fighting and not ns.InCombat() or false
 	-- over the icons' texts and their use buttons (RowClicks: 10 levels up)
 	if show then f.mover:SetFrameLevel((tonumber(f:GetFrameLevel()) or 1) + 20) end
@@ -518,14 +517,13 @@ end
 -- moment it is unlocked (TrackerUI.unlocked) to the next lock or reload.
 function TrackerUI.ShownToMove()
 	local s = ns.settings
-	return s.placement == "float" and not s.trackerLocked and not ns.Look().clickThrough and (ns.Look().compact or TrackerUI.unlocked)
+	return not s.trackerLocked and not ns.Look().clickThrough and (ns.Look().compact or TrackerUI.unlocked)
 		and not TrackerUI.fighting and not ns.InCombat() and true or false
 end
 
 -- Why its lock is greyed, or nil.
 function TrackerUI.LockGreyed()
-	return ns.settings.placement ~= "float" and L["Only when floating"]
-		or ns.Look().clickThrough and L["Click through tracker is on"] or nil
+	return ns.Look().clickThrough and L["Click through tracker is on"] or nil
 end
 
 -- Click through (option): the mouse ignores the tracker and all there is on it,
@@ -558,30 +556,6 @@ function TrackerUI.SetLocked(locked)
 	TrackerUI.unlocked = not locked
 	TrackerUI.Refresh()
 	ns.ConfigUI.RefreshSettings()
-end
-
--- How far the character sheet's side tabs stick out of its right edge
--- (Forever puts them along that edge), so the docked tracker sits beyond.
-local TABS_FALLBACK = 60
-function TrackerUI.SideTabsWidth()
-	local right = tonumber(CharacterFrame:GetRight())
-	if not right then return TABS_FALLBACK end
-	local width, any = 0, false
-	local tabs = {}
-	for _, tab in ipairs(CharacterFrame.Tabs or {}) do tabs[#tabs + 1] = tab end
-	for i = 1, 12 do
-		local tab = _G["CharacterFrameTab" .. i]
-		if tab then tabs[#tabs + 1] = tab end
-	end
-	for _, tab in ipairs(tabs) do
-		local tabRight = tab.IsShown and tab:IsShown() and tonumber(tab:GetRight())
-		if tabRight then
-			any = true
-			width = math.max(width, tabRight - right)
-		end
-	end
-	if not any then return TABS_FALLBACK end
-	return width
 end
 
 -- The preset's name as a button: a click opens the editor on its Presets
@@ -685,17 +659,16 @@ local function Cog()
 end
 local cogMenu
 function TrackerUI.OpenMenu(cog)
-	cogMenu = cogMenu or W.StaysOpen(TrackerUI.Menu, function() return ns.settings.placement .. tostring(ns.settings.trackerLocked) end, Cog)
+	cogMenu = cogMenu or W.StaysOpen(TrackerUI.Menu, function() return tostring(ns.settings.trackerLocked) end, Cog)
 	W.OpenMenu(cog, cogMenu)
 end
 
 -- Its menu (the cog): what one changes while playing, with the Settings
--- tab's words and values (one setting, two places); the rest there.
+-- tab's words and values (one setting, two places); the rest there. Always
+-- floating: its lock alone where the others have their placement.
 function TrackerUI.Menu(cog, root)
 	local C, s = ns.ConfigUI, ns.settings
 	W.SettingsEntry(root, cog == TrackerUI.frame.mover and "compact" or "tracker")
-	root:CreateTitle(L["Placement"])
-	C.PlacementMenu(cog, root)
 	W.LockEntry(root, L["Lock tracker"], function() return s.trackerLocked and true or false end,
 		function() TrackerUI.SetLocked(not s.trackerLocked) end, TrackerUI.LockGreyed())
 	root:CreateTitle(L["Content"])
@@ -721,7 +694,6 @@ function TrackerUI.Menu(cog, root)
 		L["Back with /prep show, or in Settings (Show tracker on this character)."])
 end
 
--- Docked: child of the character sheet, at its right. Floating: free.
 -- Compact, the ways its grid fills: along the first direction, then the rows or
 -- the columns along the second. "center": rows centered on the tracker's place.
 TrackerUI.DIRECTIONS = {
@@ -742,7 +714,7 @@ end
 -- while preparing has its own, the icons keep theirs. TrackerUI.placed: the one
 -- the frame was placed by last (Place).
 local function PosKey()
-	return ns.settings.placement == "float" and ns.Look().compact and ns.Presets.Preparing() and "prepPos" or "trackerPos"
+	return ns.Look().compact and ns.Presets.Preparing() and "prepPos" or "trackerPos"
 end
 
 -- The floating tracker's place, by the point that stays when its size
@@ -765,7 +737,7 @@ end
 -- still at its other place (preparing just started or stopped).
 function TrackerUI.SavePosition()
 	local f, key = TrackerUI.frame, PosKey()
-	if not f or ns.settings.placement ~= "float" or TrackerUI.docked or TrackerUI.placed ~= key then return end
+	if not f or TrackerUI.docked or TrackerUI.placed ~= key then return end
 	local left, right, top, bottom = f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom()
 	if not (left and right and top and bottom) then return end
 	local point, side, height = TrackerUI.Held()
@@ -795,8 +767,7 @@ function TrackerUI.Center(vertical)
 end
 -- Why its buttons are greyed, or nil. Preparing, it is a list, not its icons.
 function TrackerUI.CenterGreyed()
-	return ns.settings.placement ~= "float" and L["Only when floating"]
-		or ns.InCombat() and L["Not during a fight"]
+	return ns.InCombat() and L["Not during a fight"]
 		or ns.Presets.Preparing() and L["Not while preparing"] or nil
 end
 
@@ -867,8 +838,7 @@ function TrackerUI.SyncStrata()
 	local f = TrackerUI.frame
 	if not f or ns.InCombat() then return end
 	local dock, high = TrackerUI.docked, nil
-	local usual = (dock and dock:GetFrameStrata())
-		or (ns.settings.placement == "sheet" and CharacterFrame and CharacterFrame:GetFrameStrata()) or "MEDIUM"
+	local usual = (dock and dock:GetFrameStrata()) or "MEDIUM"
 	if TrackerUI.auctionOpen and ns.Presets.Preparing() then
 		local over = dock == nil or usual == "BACKGROUND" or usual == "LOW" or usual == "MEDIUM" or usual == "HIGH"
 		high = over and "HIGH" or "DIALOG"
@@ -899,15 +869,6 @@ function TrackerUI.Place()
 		local off = (ns.settings.dockOffsets or {}).auction
 		f:SetPoint("TOPLEFT", dock, "TOPRIGHT", off and off[1] or 4, off and off[2] or 0)
 		TrackerUI.UpdateShown()
-	elseif ns.settings.placement == "sheet" and CharacterFrame then
-		f:SetParent(CharacterFrame)
-		if ns.Look().side == "left" then
-			f:SetPoint("TOPRIGHT", CharacterFrame, "TOPLEFT", -4, -2)
-		else
-			local ok, tabs = pcall(TrackerUI.SideTabsWidth)
-			f:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", (ok and tabs or TABS_FALLBACK) + 4, -2)
-		end
-		TrackerUI.UpdateShown()
 	else
 		f:SetParent(UIParent)
 		local pos = ns.settings[key]
@@ -917,7 +878,7 @@ function TrackerUI.Place()
 		TrackerUI.UpdateShown()
 	end
 	TrackerUI.SyncMover()
-	W.FitBorders() -- its parent, thus its scale, may have changed
+	W.FitBorders() -- its scale may have changed
 	TrackerUI.SyncStrata()
 	if ns.RowClicks and not ns.InCombat() then ns.RowClicks.Update() end
 	if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
@@ -931,7 +892,7 @@ local function Switched(f)
 	TrackerUI.KeepPlace()
 end
 
--- Hidden in combat (option), docked or floating: a buff put back there would
+-- Hidden in combat (option), beside the auction house too: a buff put back there would
 -- not show. Until the auras are read again after it (EndFight). Not while
 -- preparing: its counts in the bags stay right in a fight.
 function TrackerUI.HiddenForFight()
@@ -1894,7 +1855,7 @@ function TrackerUI.Tick()
 	if TrackerUI.HiddenForFight() then return end
 	local now = GetTime()
 	if not TrackerUI.nextChange or now >= TrackerUI.nextChange then return TrackerUI.Refresh() end
-	-- hidden (all buffs up, a closed sheet...): nothing to write until then
+	-- hidden (all buffs up, on this character...): nothing to write until then
 	if not f:IsVisible() then return end
 	if f.recharge and now >= f.recharge[1] + f.recharge[2] then TrackerUI.SetRecharge(0) end
 	local over = false
@@ -1959,9 +1920,6 @@ function Redraw()
 	if (TrackerUI.Dock() or false) ~= (TrackerUI.docked or false) or TrackerUI.placed ~= PosKey() then TrackerUI.Place() end
 	TrackerUI.SyncStrata()
 	local p, how = ns.Presets.Active()
-	-- docked to a closed character sheet: nothing to draw
-	local parent = f:GetParent()
-	if parent and not parent:IsVisible() then return end
 	local look = ns.Look()
 	local prep = ns.Presets.Preparing()
 	if prep then
@@ -2259,7 +2217,7 @@ function TrackerUI.OnLogin()
 	local itemData = ns.Debounce(0.3, TrackerUI.Refresh, "tracker redraw (item data)")
 	ns.On("GET_ITEM_INFO_RECEIVED", function(_, id) if Concerns(tonumber(id)) then itemData() end end)
 	TrackerUI.ApplyLook()
-	-- the tracker can hide in combat, docked too: it is not a protected frame,
+	-- the tracker can hide in combat: it is not a protected frame,
 	-- and nothing protected is anchored to it
 	ns.On("PLAYER_REGEN_DISABLED", TrackerUI.StartFight)
 	ns.On("PLAYER_REGEN_ENABLED", function()
@@ -2280,13 +2238,5 @@ function TrackerUI.OnLogin()
 	-- what is too many, told on its lines there
 	ns.On("MAIL_SHOW", function() C_Timer.After(0, TrackerUI.Refresh) end)
 	ns.On("MAIL_CLOSED", function() TrackerUI.Refresh() end)
-	if CharacterFrame and CharacterFrame.HookScript then
-		CharacterFrame:HookScript("OnShow", function()
-			-- the tabs have their final place once the sheet is laid out
-			C_Timer.After(0, function() if ns.settings.placement == "sheet" then TrackerUI.Place() end end)
-			ns.Tracker.Snapshot()
-			TrackerUI.Refresh()
-		end)
-	end
 end
 ns.RegisterModule(TrackerUI)

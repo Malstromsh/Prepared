@@ -133,7 +133,6 @@ function RUN()
 
 	-- a line of the tracker: its press is two clicks, down then up
 	preset(STEW)
-	CharacterFrame:Show()
 	ns.TrackerUI.Refresh()
 	local rc
 	for i, r in ipairs(ns.TrackerUI.rows) do

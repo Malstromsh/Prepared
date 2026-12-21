@@ -55,7 +55,7 @@ function RUN()
 	ns.char.mail = {}
 
 	-- the tracker
-	ns.settings.placement = "float"; ns.TrackerUI.Place()
+	ns.TrackerUI.Place()
 	ns.TrackerUI.Refresh()
 	local t = ShConsumsTracker
 	check(t.sub.text:find("preparing for Garrosh"), "title: " .. tostring(t.sub.text))

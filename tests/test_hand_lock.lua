@@ -45,7 +45,7 @@ function RUN()
 	login()
 	ns = ShConsums
 	R, b = ns.Rebuff, ShConsumsRebuffButton
-	ns.settings.rebuffConfirmWorld, ns.settings.placement, ns.Look().onlyDue = false, "float", false
+	ns.settings.rebuffConfirmWorld, ns.Look().onlyDue = false, false
 	ns.TrackerUI.Place()
 	UnitCastingInfo = function(unit)
 		if unit == "player" and cast then return "Cast", "", "", WOW.now * 1000, (WOW.now + 3) * 1000, false, "guid", false, cast end

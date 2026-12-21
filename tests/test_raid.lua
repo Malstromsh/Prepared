@@ -122,7 +122,6 @@ function RUN()
 	cfg.blessings = { "might", "kings" }
 
 	-- the tracker shows the section
-	CharacterFrame:Show()
 	ns.TrackerUI.Refresh()
 	local header, wis
 	for i, row in ipairs(ns.TrackerUI.rows) do

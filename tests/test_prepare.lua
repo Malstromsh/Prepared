@@ -14,7 +14,7 @@ function RUN()
 	WOW.state.bags[TITANS] = 2
 	ns.char.bank[MONGOOSE] = 3
 	ns.db.chars["Mule-Bite"] = { faction = ns.char.faction, realm = "Bite", name = "Mule", bags = { [MONGOOSE] = 2 } }
-	ns.settings.placement = "float"; ns.TrackerUI.Place()
+	ns.TrackerUI.Place()
 	ns.Look().onlyDue = true
 
 	-- the Prepare button

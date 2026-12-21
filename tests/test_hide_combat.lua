@@ -62,13 +62,11 @@ function RUN()
 	-- right under the tracker, whatever its height now (a line less: higher)
 	local function Under() local at = frame.point; return at and at[4] == 500 and at[5] == 400 - f:GetHeight() - 4 end
 
-	-- 2. each placement
-	for _, place in ipairs({ "float", "right", "left" }) do
+	-- 2. the tracker (always floating)
+	for _, place in ipairs({ "float" }) do
 		for _, late in ipairs({ true, false }) do
 			local name = place .. (late and ", not locked yet" or "")
 			Buff(elixir, false)
-			ns.settings.placement = place == "float" and "float" or "sheet"
-			if place ~= "float" then look.side = place; CharacterFrame:Show() end
 			T.Place(); ns.Tracker.Snapshot(); T.Refresh(); WOW.Advance(1)
 			check(f:IsVisible() and frame:IsShown(), name .. ": shown before")
 			local at = frame.point
@@ -80,7 +78,6 @@ function RUN()
 			T.Refresh(); T.Place(); T.Tick()
 			ns.Tracker.Changed()
 			WOW.Fire("BAG_UPDATE_DELAYED"); WOW.Fire("GROUP_ROSTER_UPDATE")
-			if place ~= "float" then CharacterFrame:Hide(); CharacterFrame:Show() end
 			WOW.Advance(40)
 			check(not f:IsShown(), name .. ": hidden all along")
 			eq(worked, 0, name .. ": nothing worked out")
@@ -106,15 +103,13 @@ function RUN()
 		end
 	end
 
-	-- the sheet closed as the fight begins, opened in it, closed at its end
-	CharacterFrame:Hide(); WOW.Advance(1)
+	-- the character sheet opened in the fight: nothing changes
 	Begin(); CharacterFrame:Show(); WOW.Advance(1)
 	check(not f:IsVisible(), "the sheet opened in the fight: no tracker")
-	CharacterFrame:Hide(); End(); WOW.Advance(1)
-	CharacterFrame:Show(); WOW.Advance(1)
-	check(f:IsVisible(), "opened after it: there")
-	CharacterFrame:Hide()
-	ns.settings.placement = "float"; T.Place(); T.Refresh(); WOW.Advance(1)
+	End(); WOW.Advance(1)
+	CharacterFrame:Hide(); WOW.Advance(1)
+	check(f:IsVisible(), "after it, the sheet closed: there")
+	T.Place(); T.Refresh(); WOW.Advance(1)
 
 	-- 3. the auras not readable yet: it waits, the button with it
 	local at = frame.point
@@ -169,10 +164,8 @@ function RUN()
 	ns.ConfigUI.OpenSettings()
 	local box = ns.ConfigUI.options.hideInCombat
 	eq(box.label.text, "Hide in combat", "its box")
-	for _, place in ipairs({ "sheet", "float" }) do
-		ns.settings.placement = place; ns.ConfigUI.RefreshSettings()
-		check(box:IsEnabled() and box:GetChecked(), "ticked, for each placement: " .. place)
-	end
+	ns.ConfigUI.RefreshSettings()
+	check(box:IsEnabled() and box:GetChecked(), "ticked")
 	box:SetChecked(false); box:Click()
 	check(not look.hideInCombat, "unticked")
 	ns.ConfigUI.frame:Hide()

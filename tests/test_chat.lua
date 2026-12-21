@@ -67,7 +67,7 @@ function RUN()
 	WOW.GoTo(1453)
 
 	-- the bank: in the tracker, away from the capitals too while it is open
-	ns.settings.placement = "float"; T.Place()
+	T.Place()
 	T.InCapital = function() return false end
 	T.Refresh()
 	eq(T.footerTip, nil, "no shopping line outside a capital")

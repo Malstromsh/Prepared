@@ -7,7 +7,7 @@ function RUN()
 	local P = ns.Presets
 	local p = P.New("Raid")
 	P.AddItem(p, 13452).want = 2
-	ns.settings.placement = "float"; ns.TrackerUI.Place()
+	ns.TrackerUI.Place()
 	WOW.Advance(1)
 	local t = ShConsumsTracker
 	local C = ns.ConfigUI
@@ -15,7 +15,7 @@ function RUN()
 	-- the cog: a menu, not the editor
 	t.gear:Click()
 	check(not (C.frame and C.frame:IsShown()), "the cog does not open the editor")
-	for _, text in ipairs({ "Floating", "Lock tracker", "Only show missing buffs", "Compact layout",
+	for _, text in ipairs({ "Lock tracker", "Only show missing buffs", "Compact layout",
 		"100%", "Settings" }) do
 		check(WOW.MenuEntry(text), "in the tracker's menu: " .. text)
 	end
@@ -54,8 +54,8 @@ function RUN()
 		box.scripts.OnLeave(box)
 		check(not GameTooltip:IsShown(), "hidden on leave")
 	end
-	C.options.placement:Click()
-	check(not WOW.MenuEntry("Floating").tooltip, "Floating: obvious, no tooltip")
+	C.options.grow:Click()
+	check(not WOW.MenuEntry("Down").tooltip, "Down: obvious, no tooltip")
 	C.frame:Hide()
 	t.gear:Click()
 	WOW.MenuClick("Compact layout")
@@ -178,9 +178,12 @@ function RUN()
 		return table.concat(out, ", ")
 	end
 	WOW.bankOpen = true; WOW.Fire("BANKFRAME_OPENED"); WOW.Advance(1); U.Open(); WOW.Advance(1)
-	s.placement, s.rebuffPlacement, s.craftPos, s.transferPos = "float", "free", nil, nil
+	s.rebuffPlacement, s.craftPos, s.transferPos = "free", nil, nil
+	-- the tracker: always floating, its lock alone in the placement's stead
+	t.gear:Click()
+	eq(Order(), "Settings, -, Lock tracker, Content, Lines while preparing, Appearance, Scale, -, Hide on this character", "the tracker's order")
+	check(not Entry("Docked") and not Entry("Floating"), "the tracker: no placement")
 	for _, m in ipairs({
-		{ t.gear, "Settings, -, Placement, Lock tracker, Content, Lines while preparing, Appearance, Scale, -, Hide on this character", "To the character sheet, shown with it." },
 		{ ShConsumsRebuff.header.gear, "Settings, -, Placement, Lock rebuff button, Appearance, Size, Show next consumable", "To the tracker, shown with it." },
 		{ f.gear, "Settings, -, Placement, Scale", "Under the tracker, as wide as it." },
 		{ PreparedTransfer.gear, "Settings, -, Placement, Mail, Lines, Scale", "Beside the bank's window." },
@@ -191,8 +194,8 @@ function RUN()
 		eq(Tip(Entry("Docked")), m[3], "what it is docked to")
 	end
 	-- a lock greyed says why, in the cogs and in the Settings tab
-	s.placement, s.rebuffPlacement = "sheet", "tracker"; C.RefreshSettings()
-	for _, m in ipairs({ { t.gear, "Lock tracker", o.lock }, { ShConsumsRebuff.header.gear, "Lock rebuff button", o.rebuffLock } }) do
+	s.rebuffPlacement = "tracker"; C.RefreshSettings()
+	for _, m in ipairs({ { ShConsumsRebuff.header.gear, "Lock rebuff button", o.rebuffLock } }) do
 		m[1]:Click()
 		local e = Entry(m[2])
 		check(e.disabled and Tip(e) == "Only when floating", m[2] .. ": greyed, and why")
@@ -203,11 +206,11 @@ function RUN()
 		check(m[3].label.text == m[2] and not m[3]:IsEnabled() and said == "Only when floating", "its box too")
 		m[3].scripts.OnLeave(m[3])
 	end
-	s.placement = "float"; C.RefreshSettings()
+	C.RefreshSettings()
 	o.lock.scripts.OnEnter(o.lock)
 	check(not GameTooltip:IsShown(), "not greyed: no tooltip")
 	-- their padlock in the Settings tab: as the box is, pale when greyed
-	s.placement, s.rebuffPlacement, s.trackerLocked, s.rebuffLocked = "float", "free", false, false; C.RefreshSettings()
+	s.rebuffPlacement, s.trackerLocked, s.rebuffLocked = "free", false, false; C.RefreshSettings()
 	for _, box in ipairs({ o.lock, o.rebuffLock }) do
 		check(box.padlock.texture:find("unlock$") and box.padlock.alpha == 1 and box.label.point[2] == box.padlock, box.label.text .. ": open, before its label")
 		box:SetChecked(true); box:Click()
@@ -216,9 +219,9 @@ function RUN()
 		check(box.padlock.texture:find("unlock$"), "unlocked: open")
 	end
 	check(not s.trackerLocked and not s.rebuffLocked, "both unlocked")
-	s.placement, s.rebuffPlacement = "sheet", "tracker"; C.RefreshSettings()
+	s.rebuffPlacement = "tracker"; C.RefreshSettings()
 	check(not o.compactLock:IsShown(), "a list: no second lock")
-	ns.Look().compact = true; s.placement = "float"; C.LookChanged()
+	ns.Look().compact = true; C.LookChanged()
 	check(o.compactLock:IsShown() and o.compactLock.point[2] == o.compact and o.compactLock.label.text == "Lock tracker", "compact: the lock beside its box")
 	o.compactLock:SetChecked(true); o.compactLock:Click()
 	check(s.trackerLocked and o.lock:GetChecked() and o.lock.padlock.texture:find("\\lock$") and not t.mover:IsShown(), "locked from there, the other follows")
@@ -248,9 +251,6 @@ function RUN()
 	eq(Greyed(), "Not while preparing", "preparing")
 	ns.Presets.SetPreparing(nil); WOW.Advance(1)
 	eq(Greyed(), nil, "stopped")
-	s.placement = "sheet"; C.RefreshSettings()
-	eq(Greyed(), "Only when floating", "docked")
-	s.placement = "float"; C.RefreshSettings()
 
 	-- click through: its box, and the minimap button's menu
 	o.clickThrough:SetChecked(true); o.clickThrough:Click()
@@ -263,9 +263,9 @@ function RUN()
 	ns.SetHidden(true); ns.Minimap.OnClick(nil, "RightButton")
 	check(WOW.MenuEntry("Click through tracker").disabled, "tracker hidden: greyed")
 	ns.SetHidden(false)
-	ns.Look().compact, s.placement = false, "sheet"; C.LookChanged()
-	check(not o.compactLock:IsEnabled() and o.lock.padlock.alpha == 0.5 and o.rebuffLock.padlock.desaturated, "docked: greyed")
-	s.placement = "float"; C.RefreshSettings()
+	ns.Look().compact, ns.Look().clickThrough = false, true; C.LookChanged()
+	check(not o.compactLock:IsEnabled() and o.lock.padlock.alpha == 0.5 and o.rebuffLock.padlock.desaturated, "click through, the button docked: greyed")
+	ns.Look().clickThrough = false; C.RefreshSettings()
 
 	-- hidden from the tracker's cog, as the rebuff button from its own
 	t.gear:Click(); WOW.MenuClick("Hide on this character")
@@ -288,10 +288,9 @@ function RUN()
 			end
 		end
 	end
-	s.placement, s.rebuffPlacement, s.trackerLocked = "float", "free", false
+	s.rebuffPlacement, s.trackerLocked = "free", false
 	ns.Look().onlyDue, ns.Look().scale = false, 1
 	ns.TrackerUI.Place(); ns.TrackerUI.Refresh()
-	CharacterFrame:Show()
 	t.gear:Click()
 	for _, text in ipairs({ "110%", "90%", "20" }) do eq(Pick(text), "refresh", text .. ": stays open") end
 	eq(ns.Look().scale, 0.9, "each applied")
@@ -301,12 +300,7 @@ function RUN()
 		local response, again = Pick("Lock tracker")
 		check(response == "close" and again == t.gear and Padlock("Lock tracker") == want, "the tracker's padlock: " .. want)
 	end
-	local response, again = Pick("Docked")
-	check(response == "close" and again == t.gear and Entry("Lock tracker").disabled, "docked: built again, its lock greyed")
-	eq(Pick("Docked"), "refresh", "docked already: nothing to build")
-	Pick("Floating")
-	check(not Entry("Lock tracker").disabled, "floating: its lock back")
-	response, again = Pick("Compact layout")
+	local response, again = Pick("Compact layout")
 	check(response == "close" and again == t.mover, "compact: from the overlay")
 	response, again = Pick("Compact layout")
 	check(response == "close" and again == t.gear, "a list: from its own")
@@ -314,11 +308,6 @@ function RUN()
 	response, again = Pick("Lock tracker")
 	check(response == "close" and again == nil, "the overlay gone: closed")
 	ns.Look().compact = false; ns.TrackerUI.SetLocked(false); ns.TrackerUI.ApplyLook()
-	t.gear:Click()
-	CharacterFrame:Hide()
-	response, again = Pick("Docked")
-	check(response == "close" and again == nil, "docked to a closed sheet: closed with the tracker")
-	s.placement = "float"; ns.TrackerUI.Place()
 	ShConsumsRebuff.header.gear:Click()
 	eq(Pick("48 px"), "refresh", "the rebuff button's size")
 	eq(Padlock("Lock rebuff button"), "unlock", "its padlock open")
@@ -355,8 +344,8 @@ function RUN()
 	-- the Settings tab's lists close, as the game's
 	o.showNext:Click()
 	eq(Pick("Button"), nil, "the same choice there")
-	o.placement:Click()
-	eq(Pick("Floating"), nil, "a list of the Settings tab: the game's way")
+	o.grow:Click()
+	eq(Pick("Down"), nil, "a list of the Settings tab: the game's way")
 	W.OpenMenu, MenuResponse = Open, nil
 
 	-- Settings: at its own section, its heading lit
@@ -368,7 +357,7 @@ function RUN()
 		check(C.frame:IsShown() and C.page == C.PAGE_SETTINGS, "the Settings tab")
 		return o.scroll.vscroll, o.glow and o.glow:IsShown() and o.glow.points.TOPLEFT[2]
 	end
-	s.placement = "float"; ns.Look().compact = false; C.LookChanged()
+	ns.Look().compact = false; C.LookChanged()
 	local CUT = 4 -- above the heading
 	local function Section(gear, key, what)
 		local at, lit = At(gear)

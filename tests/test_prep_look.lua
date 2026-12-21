@@ -9,7 +9,7 @@ function RUN()
 	local p = P.New("Raid")
 	P.AddItem(p, MONGOOSE).want = 20
 	P.Changed()
-	ns.settings.placement = "float"; ns.TrackerUI.Place()
+	ns.TrackerUI.Place()
 	local look = ns.Look()
 	look.showTitle = false
 	look.bg = { 0, 0, 0, 0.75 }

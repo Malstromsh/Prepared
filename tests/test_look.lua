@@ -11,14 +11,13 @@ function RUN()
 	local ns = ShConsums
 	local look = ns.Look()
 	eq(look.width, 214, "defaults")
-	check(ns.settings.placement == "float" and ns.settings.rebuffPlacement == "tracker", "defaults: floating tracker, button with it")
-	-- the rest of this test starts docked, the button free
-	ns.settings.placement, ns.settings.rebuffPlacement = "sheet", "free"
+	check(ns.settings.placement == nil and look.side == nil and ns.settings.rebuffPlacement == "tracker", "defaults: always floating, the button with it")
+	-- the rest of this test starts with the button free
+	ns.settings.rebuffPlacement = "free"
 	ns.TrackerUI.Place(); ns.Rebuff.Place()
 	local p = ns.Presets.New("Raid")
 	for _, id in ipairs({ MONGOOSE, RUM, STEW, DENSE }) do ns.Presets.AddItem(p, id) end
 	ns.Presets.Force(p.id)
-	CharacterFrame:Show()
 	local tracker = ShConsumsTracker
 
 	-- width and scale
@@ -28,12 +27,7 @@ function RUN()
 	eq(tracker.scale, 1.1, "tracker scale")
 	eq(ns.TrackerUI.rows[1]:GetWidth(), 230, "rows follow the width")
 
-	-- docked on the left of the sheet
-	look.side = "left"
-	ns.TrackerUI.Place()
-	eq(tracker.point[1], "TOPRIGHT", "left side: anchored by its right")
-	eq(tracker.point[3], "TOPLEFT", "to the sheet's left")
-	look.side = "right"; ns.TrackerUI.Place()
+	eq(tracker:GetParent(), UIParent, "floating, on its own")
 
 	-- only what needs a refresh
 	WOW.state.auras[17538] = { expirationTime = WOW.now + 3600, duration = 3600 }
@@ -55,8 +49,7 @@ function RUN()
 	look.showRaid = true
 	look.onlyDue = false
 
-	-- floating: held by its top (grows downward) or its bottom
-	ns.settings.placement = "float"
+	-- held by its top (grows downward) or its bottom
 	ns.TrackerUI.Place()
 	tracker.GetLeft = function() return 100 end
 	tracker.GetTop = function() return 500 end
@@ -74,7 +67,6 @@ function RUN()
 	check(not tracker.dragging, "dropped")
 	look.grow = "down"
 	tracker.GetLeft, tracker.GetTop, tracker.GetBottom = nil, nil, nil
-	ns.settings.placement = "sheet"
 	ns.TrackerUI.Place()
 
 	-- no title
@@ -232,14 +224,13 @@ function RUN()
 	ns.Widgets.Confirm = Confirm
 
 	-- a setting that does not apply reads as disabled
-	ns.settings.placement = "float"
+	check(o.placement == nil and o.side == nil, "no placement nor side for the tracker")
+	look.clickThrough = true
 	ns.ConfigUI.RefreshSettings()
-	check(o.side.enabled == false and not o.side.arrow:IsShown(), "docked side disabled when floating")
-	check(o.side.rowLabel.color and o.side.rowLabel.color[1] == 0.5, "its label greyed")
-	ns.settings.placement = "sheet"
+	check(o.lock.label.color[1] == 0.5, "its lock greyed with click through")
+	look.clickThrough = false
 	ns.ConfigUI.RefreshSettings()
-	check(o.side.enabled and o.side.arrow:IsShown() and o.side.rowLabel.color[1] == 1, "enabled again when docked")
-	check(o.lock.label.color[1] == 0.5, "floating-only checkbox greyed when docked")
+	check(o.lock.label.color[1] == 1, "back without it")
 
 	-- the tracker's highlight chosen from the cog on the button's header: at once in the settings
 	eq(o.showNext.text, "Button", "the button")
@@ -327,7 +318,7 @@ function RUN()
 	check(not look.compactSweep and not look.compactStock, "the boxes")
 	ns.ConfigUI.ResetSection("tracker", false)
 	for k, v in pairs(ns.LOOK_DEFAULTS) do if k:find("^compact") then eq(look[k], v, "reset: " .. k) end end
-	check(not o.compactBox:IsShown() and o.grow:IsEnabled() == (ns.settings.placement == "float") and o.showTitle:IsEnabled(), "a list again: hidden")
+	check(not o.compactBox:IsShown() and o.grow:IsEnabled() and o.showTitle:IsEnabled(), "a list again: hidden")
 	local more = o.compactBox.height
 	check(more > 200 and rebuffTop - Top(o.below[1]) == more and high - o.trackerPanel.height == more and all - o.content.height == more, "the sections under them back up")
 	o.width.slider:SetValue(300)

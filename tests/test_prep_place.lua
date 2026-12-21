@@ -5,7 +5,7 @@ local MONGOOSE, STEW = 13452, 250068
 function SETUP()
 	for _, id in ipairs({ MONGOOSE, STEW }) do WOW.state.bags[id] = 5 end
 	-- an account with its tracker as a list
-	ShConsumsDB = { settings = { placement = "float", trackerPos = { "TOPLEFT", "BOTTOMLEFT", 20, 700 } } }
+	ShConsumsDB = { settings = { trackerPos = { "TOPLEFT", "BOTTOMLEFT", 20, 700 } } }
 end
 
 function RUN()

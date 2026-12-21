@@ -14,7 +14,7 @@ function RUN()
 	local T, P = ns.TrackerUI, ns.Presets
 	local look = ns.Look()
 	look.onlyDue = false
-	ns.settings.placement = "float"; T.Place()
+	T.Place()
 	local p = P.New("Raid")
 	for _, id in ipairs({ MONGOOSE, STEW, RUM, DENSE, POTION }) do P.AddItem(p, id).want = 10 end
 	P.Force(p.id)
@@ -115,17 +115,11 @@ function RUN()
 	check(not Line(MONGOOSE) and Out().name.text:find("3 out of stock"), "after it: grouped")
 	check(Line(STEW).right.text:find("x5") and Line(POTION).right.text:find("5/10"), "the counts back")
 
-	-- beside the character sheet, closed when the fight begins: nothing
-	-- grouped from before
-	ns.settings.placement = "sheet"; T.Place()
-	CharacterFrame:Hide()
+	-- a count changed in a fight: redrawn at its end
 	WOW.state.bags[RUM] = 1
 	Combat(true)
-	CharacterFrame:Show(); T.Refresh()
-	check(Line(RUM) and not Out(), "the sheet opened in the fight: every line")
 	Combat(false)
-	check(Line(RUM).right.text:find("x1") and Out().name.text:find("2 out of stock"), "the sheet open at its end: redrawn")
-	ns.settings.placement = "float"; T.Place()
+	check(Line(RUM).right.text:find("x1") and Out().name.text:find("2 out of stock"), "at its end: redrawn")
 
 	-- compact: one icon for them, a bag with their number, after the others
 	look.compact = true; T.ApplyLook()

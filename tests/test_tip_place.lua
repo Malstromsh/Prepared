@@ -12,7 +12,7 @@ function RUN()
 	BankFrame, MailFrame = CreateFrame("Frame", "BankFrame"), CreateFrame("Frame", "MailFrame")
 	login()
 	local ns = ShConsums
-	ns.settings.placement = "float"; ns.TrackerUI.Place()
+	ns.TrackerUI.Place()
 	WOW.slots[0][1] = { MONGOOSE, 20 }
 	WOW.Fire("BAG_UPDATE_DELAYED")
 	local p = ns.Presets.New("Raid")

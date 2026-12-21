@@ -10,7 +10,7 @@ function RUN()
 	local ns = ShConsums
 	local P, T = ns.Presets, ns.TrackerUI
 	ns.Look().onlyDue = false
-	ns.settings.placement = "float"; T.Place()
+	T.Place()
 	local clock = 0
 	debugprofilestop = function() clock = clock + 1 return clock end
 	local function Perf() WOW.chat = {}; ns.Commands.Run("perf"); WOW.Advance(3) end

@@ -15,7 +15,7 @@ function RUN()
 		if c and c.k == "elixir" and #ids < 20 then ids[#ids + 1] = id; P.AddItem(p, id).want = 5 end
 	end
 	eq(#ids, 20, "20 elixirs")
-	ns.settings.placement = "float"; ns.TrackerUI.Place()
+	ns.TrackerUI.Place()
 	ns.Presets.SetPreparing(p.id); WOW.Advance(1)
 	local t = ShConsumsTracker
 	local function Shown()

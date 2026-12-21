@@ -11,7 +11,7 @@ function RUN()
 	local ns = ShConsums
 	local P, T = ns.Presets, ns.TrackerUI
 	ns.settings.rebuffConfirmWorld = false
-	ns.settings.placement = "float"; T.Place()
+	T.Place()
 	local p = P.New("Raid")
 	P.AddItem(p, MONGOOSE).want = 20
 	P.AddItem(p, POWER).want = 20

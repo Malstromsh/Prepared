@@ -16,7 +16,7 @@ function RUN()
 	P.AddItem(p, TITANS).want = 2
 	P.AddItem(p, STEW).want = 10
 	P.Changed()
-	ns.settings.placement = "float"; T.Place()
+	T.Place()
 	ns.Look().onlyDue = false
 	local function Line(id)
 		T.Refresh(); WOW.Advance(1)

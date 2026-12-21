@@ -10,7 +10,7 @@ function RUN()
 	local ns = ShConsums
 	local p = ns.Presets.New("Raid")
 	ns.Presets.AddItem(p, MONGOOSE).want = 5
-	ns.settings.placement = "float"; ns.TrackerUI.Place()
+	ns.TrackerUI.Place()
 	-- the elixir on, an hour left
 	local aura = ns.Catalog.Get(MONGOOSE).b
 	WOW.state.auras[aura] = { expirationTime = WOW.now + 3600, duration = 3600 }

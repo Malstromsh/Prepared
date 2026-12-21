@@ -109,7 +109,7 @@ function RUN()
 	f:Hide()
 
 	-- the tracker: each name stopped before the text on its right
-	ns.settings.placement = "float"; T.Place()
+	T.Place()
 	ns.Look().onlyDue = false
 	local p = P.New("Raid")
 	p.cond = {}

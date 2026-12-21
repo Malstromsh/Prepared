@@ -1,8 +1,8 @@
 -- ShConsums - RowClicks
 -- Clicking a line of the tracker uses its consumable (out of combat). Using
 -- an item takes a secure action button, and a secure button inside the
--- tracker would make the character sheet it is docked to protected in
--- combat. So the clickable buttons live in a separate frame laid over the
+-- tracker would make it protected in combat (no longer hidden nor moved
+-- there). So the clickable buttons live in a separate frame laid over the
 -- tracker's lines (placed, not anchored), hidden in combat by the game.
 -- The item goes when the mouse is released on the line, never when it is
 -- pressed, whatever the game's "on key down" option: a drag, or a press
@@ -151,8 +151,8 @@ function RowClicks.Create()
 end
 
 -- The tracker's layer, just above it: a window over the tracker is over its
--- buttons too. Checked every frame while the tracker shows (a click on the
--- character sheet raises it, and the tracker with it), out of combat.
+-- buttons too. Checked every frame while the tracker shows (its layer
+-- changes beside the auction house), out of combat.
 function RowClicks.SyncLayer()
 	local f, tracker = RowClicks.frame, ns.TrackerUI.frame
 	if not (f and tracker) or ns.InCombat() then return end

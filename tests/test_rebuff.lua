@@ -14,7 +14,7 @@ function RUN()
 	login()
 	ShConsums.Look().onlyDue = false -- every line (the default shows only what needs a refresh)
 	local ns = ShConsums
-	ns.settings.placement, ns.settings.rebuffPlacement = "sheet", "free" -- this test starts docked, the button free
+	ns.settings.rebuffPlacement = "free" -- this test starts with the button free
 	ns.settings.rebuffConfirmWorld = false -- the asking outside instances: tested at the end
 	ns.TrackerUI.Place(); ns.Rebuff.Place()
 	local p = ns.Presets.New("Raid")
@@ -227,14 +227,14 @@ function RUN()
 	ns.settings.rebuffPlacement = "tracker"
 	ShConsumsTracker.GetLeft = function() return 500 end
 	ShConsumsTracker.GetBottom = function() return 300 end
+	ShConsumsTracker:Hide(); ns.Rebuff.Refresh()
+	check(not frame:IsShown(), "tracker hidden: no button")
+	ShConsumsTracker:Show(); WOW.Advance(0.5); ns.Rebuff.Refresh()
+	check(frame:IsShown(), "tracker shown: button too")
+	-- the character sheet has no say in it any more
+	ns.TrackerUI.Place()
 	CharacterFrame:Hide(); ns.Rebuff.Refresh()
-	check(not frame:IsShown(), "docked tracker hidden: no button")
-	CharacterFrame:Show(); WOW.Advance(0.5); ns.Rebuff.Refresh()
-	check(frame:IsShown(), "docked tracker shown: button too")
-	-- floating tracker: the button follows it, sheet or not
-	ns.settings.placement = "float"; ns.TrackerUI.Place()
-	CharacterFrame:Hide(); ns.Rebuff.Refresh()
-	check(frame:IsShown(), "floating tracker: button shown without the sheet")
+	check(frame:IsShown() and ShConsumsTracker:GetParent() == UIParent, "button shown without the sheet")
 	-- dragging the tracker: the button follows every frame
 	local tr = ShConsumsTracker
 	local placed = 0
@@ -245,14 +245,12 @@ function RUN()
 	check(placed >= 2, "placed while dragging")
 	tr.scripts.OnDragStop(tr)
 	ns.Rebuff.Place = place
-	ns.settings.placement = "sheet"; ns.TrackerUI.Place()
 	ns.settings.rebuffPlacement = "free"
 
 	-- /sc alias
 	eq(SLASH_SHCONSUMS3, "/cons", "/cons still works")
 
 	-- clicking a tracker line uses its item
-	CharacterFrame:Show()
 	ns.TrackerUI.Refresh()
 	for i, row in ipairs(ns.TrackerUI.rows) do
 		row.GetLeft = function() return 600 end
@@ -272,15 +270,16 @@ function RUN()
 	local wb = ns.RowClicks.buttons[weaponLine]
 	wb.scripts.PreClick(wb)
 	eq(wb:GetAttribute("macrotext1"), "/use item:12643\n/use 16", "weapon line: on the main hand")
-	CharacterFrame:Hide()
+	ShConsumsTracker:Hide()
 	ns.RowClicks.Update()
 	check(not clicks:IsShown(), "no tracker, no line buttons")
+	ShConsumsTracker:Show()
 
 	-- option: hide the button
 	ns.SetShowNext("tracker")
 	check(not frame:IsShown(), "hidden by the option")
 	-- the tracker hidden, the button shown: where it was beside the tracker
-	ns.settings.placement = "float"; ns.TrackerUI.Place()
+	ns.TrackerUI.Place()
 	ns.settings.rebuffTrackerRect = { 300, 500, 214, 120 }
 	ns.SetHidden(true); ns.SetShowNext("button")
 	ns.settings.rebuffPlacement = "tracker"

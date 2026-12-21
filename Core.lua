@@ -5,7 +5,7 @@
 --   presets   : list of presets, in priority order (see Presets.lua)
 --   nextId    : next preset id
 --   custom    : [itemID] = true, items added by hand that the data file lacks
---   settings  : account-wide options (tracker placement, warning time...)
+--   settings  : account-wide options (rebuff threshold, locks...)
 --   chars     : [name-realm] = per-character state (forced preset, bank
 --               contents, roles shown in the item picker...)
 local ADDON, ns = ...
@@ -53,7 +53,6 @@ ns.DISCORD = "malstrm" -- a user name, not a server
 ns.SCHEMA = 1
 
 ns.DEFAULT_SETTINGS = {
-	placement = "float", -- "float" (anywhere on screen) or "sheet" (beside the character sheet)
 	refreshShare = 12,   -- a buff is due again under 1/12 of its duration (orange, rebuff button)
 	refreshMin = 120,    -- ... and never with less than this many seconds left
 	trackerLocked = false,
@@ -68,10 +67,10 @@ ns.DEFAULT_SETTINGS = {
 -- Appearance of the tracker and the rebuff button (Appearance tab).
 ns.LOOK_DEFAULTS = {
 	bg = { 0, 0, 0, 0.75 }, border = { 0.4, 0.4, 0.4, 0.9 }, borderShown = true,
-	scale = 1, width = 214, side = "right", -- side of the character sheet when docked
+	scale = 1, width = 214,
 	showTitle = true, showRaid = true, onlyDue = true,
 	clickThrough = false,   -- the mouse ignores the tracker: no click, tooltip nor drag (TrackerUI.SyncMouse)
-	hideInCombat = true,    -- docked or floating, not while preparing (auras unreadable in combat)
+	hideInCombat = true,    -- not while preparing (auras unreadable in combat)
 	compact = false,        -- bare icons in a grid (not while preparing), by the settings below
 	compactSize = 34, compactGapX = 2, compactGapY = 2, compactPerLine = 6,
 	compactDir = "rightdown", -- the grid's direction, first then second (TrackerUI.DIRECTIONS)

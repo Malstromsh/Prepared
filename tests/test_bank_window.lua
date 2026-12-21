@@ -15,7 +15,7 @@ function RUN()
 	login(); WOW.Advance(4)
 	local ns = ShConsums
 	local P, U, S, t = ns.Presets, ns.TransferUI, WOW.slots, ShConsumsTracker
-	ns.settings.placement = "float"; ns.TrackerUI.Place()
+	ns.TrackerUI.Place()
 	local raid = { instance = { raid = true } } -- not active in town
 	local a, b = P.New("Raid"), P.New("Week 1")
 	for _, p in ipairs({ a, b }) do p.cond = raid end

@@ -24,7 +24,7 @@ function RUN()
 	eq(#WOW.chat, 0, "without a word")
 	ns.db.chars["Old-Bite"] = nil
 
-	ns.settings.placement = "float"; ns.TrackerUI.Place()
+	ns.TrackerUI.Place()
 	local p = P.New("Raid")
 	p.cond = { instance = { raid = true } }
 	P.AddItem(p, MONGOOSE).want = 20
