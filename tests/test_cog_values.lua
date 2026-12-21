@@ -55,8 +55,21 @@ function RUN()
 		for _, c in ipairs(choices) do widest = math.max(widest, Width(c)) end
 		check(v.point[4] >= Width(label) + GAP + widest, label .. ": room for the widest value, never touching")
 		eq(frame.spacer.width, v.point[4], label .. ": the entry as wide as its column")
+		eq(v.width, widest + 2, label .. ": its value as wide as its widest, whatever the pool left")
+		eq(v.justifyH, "RIGHT", label .. ": right-justified")
+		-- as in the game: the label not fitted yet (no text, 0 wide), a pooled
+		-- font string 3 px wide: the same column, the label left as it is
+		local game = CreateFrame("Button")
+		game.fontString = game:CreateFontString()
+		game.fontString.GetStringWidth = function() return 0 end
+		game.AttachTexture = function(self) self.spacer = self:CreateTexture(); return self.spacer end
+		game.AttachFontString = function(self) self.value = self:CreateFontString(); self.value:SetWidth(3); return self.value end
+		for _, fn in ipairs(d.initializers) do fn(game, d, CreateFrame("Frame")) end
+		eq(game.value.point[4], v.point[4], label .. ": the label unmeasured, the same column")
+		eq(game.value.width, widest + 2, label .. ": the pool's width replaced")
+		eq(game.fontString.text, nil, label .. ": the label's text left to the game")
 		eq(Pick(label, pick), "refresh", label .. ": stays open")
-		eq(v.text, pick, label .. ": the entry follows")
+		eq(game.value.text, pick, label .. ": the entry follows (its latest drawing)")
 		check(applied(), label .. ": applied")
 		open()
 		eq(WOW.MenuValue(label), pick, label .. ": reopened with it")

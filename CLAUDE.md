@@ -154,6 +154,9 @@ reference addons' locales and the game's GlobalStrings).
   the entry's right edge makes its width grow with itself (the menu became
   huge). Anchor from the left (the label's font string) and widen with an
   empty attached texture.
+  In an entry's initializer, its label is not fitted yet (0 wide): measure
+  texts on a font string of your own. A font string from `AttachFontString`
+  comes from a pool with its last width and justification: set both.
 - The mock's `GetStringWidth` counts characters, textures included; tests
   that depend on a width override it.
 - Tests that move items: `WOW.UseBags(sizes)` in SETUP gives real slots, locks

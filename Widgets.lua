@@ -479,6 +479,16 @@ end
 -- again when other entries depend on it, or closed with its owner.
 local VALUE_GAP = 16 -- at least, between a label and its value
 local VALUE_GREY = { 0.6, 0.6, 0.6 }
+-- A text's width in a font, on a font string of its own (never sized: whole).
+local measure
+local function TextWidthIn(font, text)
+	measure = measure or UIParent:CreateFontString(nil, "BACKGROUND")
+	if font and measure.SetFontObject then measure:SetFontObject(font) end
+	measure:SetText(text)
+	local w = measure.GetUnboundedStringWidth and tonumber(measure:GetUnboundedStringWidth())
+	if not w or w <= 0 then w = tonumber(measure:GetStringWidth()) or 0 end
+	return w
+end
 function W.ValueEntry(root, label, fill, short, after)
 	local choices, now = {}, nil
 	local function Short(text) return short and short[text] or text end
@@ -504,21 +514,23 @@ function W.ValueEntry(root, label, fill, short, after)
 				return
 			end
 			value = frame:AttachFontString()
-			if fs.GetFontObject and value.SetFontObject then value:SetFontObject(fs:GetFontObject()) end
+			local font = fs.GetFontObject and fs:GetFontObject() or GameFontHighlight
+			if value.SetFontObject then value:SetFontObject(font) end
 			value:SetTextColor(VALUE_GREY[1], VALUE_GREY[2], VALUE_GREY[3])
-			local shown, column = fs:GetText(), 0
+			-- measured apart: the label's own text is not fitted yet (0 wide)
+			local column, own = 0, 0
 			for _, g in ipairs(group) do
-				fs:SetText(g.label)
 				local widest = 0
-				for _, c in ipairs(g.choices) do
-					value:SetText(c.text)
-					widest = math.max(widest, tonumber(value:GetStringWidth()) or 0)
-				end
-				column = math.max(column, (tonumber(fs:GetStringWidth()) or 0) + VALUE_GAP + widest)
+				for _, c in ipairs(g.choices) do widest = math.max(widest, TextWidthIn(font, c.text)) end
+				if g.choices == choices then own = widest end
+				column = math.max(column, TextWidthIn(font, g.label) + VALUE_GAP + widest)
 			end
 			column = math.ceil(column)
-			fs:SetText(shown)
+			-- a font string of the pool keeps its last width: its own, right-justified
 			value:SetText(now or "")
+			if value.SetWordWrap then value:SetWordWrap(false) end
+			if value.SetJustifyH then value:SetJustifyH("RIGHT") end
+			value:SetWidth(math.ceil(own) + 2)
 			value:ClearAllPoints()
 			value:SetPoint("RIGHT", fs, "LEFT", column, 0)
 			local spacer = frame:AttachTexture()

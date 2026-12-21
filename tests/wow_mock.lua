@@ -220,6 +220,7 @@ local function NewObject(kind, name, parent)
 	end
 	function f:SetHeight(h) self.height = h end
 	function f:SetWidth(w) self.width = w end
+	function f:SetJustifyH(j) self.justifyH = j end
 	function f:GetWidth() return self.width end
 	function f:GetHeight() return self.height end
 	function f:SetTexture(t) self.texture = t end
