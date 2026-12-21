@@ -849,6 +849,22 @@ function TrackerUI.SyncStrata()
 	SyncConfig(dock and f:IsShown() and high or nil)
 end
 
+-- Docked to the character sheet before 0.6.0-beta.14, never floating: beside
+-- where the sheet opens, where it was seen, at its top. Once (Core: ns.fromSheet),
+-- in UIParent's units turned into its own; on screen whatever the resolution
+-- (clamped).
+local SHEET_X, SHEET_Y = 450, -105
+local function FromSheet()
+	ns.fromSheet = nil
+	local scale = tonumber(ns.Look().scale) or 1
+	local height = tonumber(UIParent:GetHeight()) or 768
+	local pos = { "TOPLEFT", "BOTTOMLEFT", SHEET_X / scale, (height + SHEET_Y) / scale }
+	ns.settings.trackerPos = pos
+	-- once drawn: held by the point its layout keeps (compact, growing upward)
+	C_Timer.After(0, TrackerUI.KeepPlace)
+	return pos
+end
+
 function TrackerUI.Place()
 	local f = TrackerUI.frame
 	if not f then return end
@@ -872,6 +888,7 @@ function TrackerUI.Place()
 	else
 		f:SetParent(UIParent)
 		local pos = ns.settings[key]
+		if not pos and key == "trackerPos" and ns.fromSheet then pos = FromSheet() end
 		if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
 		elseif key == "prepPos" then f:SetPoint("RIGHT", UIParent, "RIGHT", 0, 0) -- out of the way
 		else f:SetPoint(ns.Look().compact and TrackerUI.Held() or "CENTER", UIParent, "CENTER", 0, 0) end -- a new install: in sight, to move

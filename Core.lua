@@ -299,6 +299,11 @@ function ns.InitDB()
 		look.compactPerLine = math.max(1, math.min(20, math.floor(((tonumber(look.width) or 214) - 20) / 34)))
 		look.compactDir = look.grow == "up" and "rightup" or "rightdown"
 	end
+	-- the tracker beside the character sheet, gone (0.6.0-beta.14): floating,
+	-- at the place it had floating, else beside where the sheet opens
+	-- (TrackerUI.Place). Once: the key goes with it.
+	if db.settings.placement == "sheet" and not db.settings.trackerPos then ns.fromSheet = true end
+	db.settings.placement, look.side = nil, nil
 	-- the centering, a setting of its own for a time: in the direction now
 	if look.compactCenterX then look.compactDir = (look.compactDir or ""):find("up$") and "centerup" or "centerdown" end
 	look.compactCenterX, look.compactCenterY = nil, nil

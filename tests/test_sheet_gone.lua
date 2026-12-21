@@ -1,0 +1,65 @@
+-- The tracker docked to the character sheet, gone (0.6.0-beta.14): an account
+-- that had it floats from its first load, at a place in sight, its lock kept;
+-- once only. Compact, preparing, reset.
+local MONGOOSE, STEW = 13452, 250068
+
+function SETUP()
+	for _, id in ipairs({ MONGOOSE, STEW }) do WOW.state.bags[id] = 5 end
+	UIParent.width, UIParent.height = 1600, 800
+	-- docked, locked (greyed then), its side on the left, never floating
+	ShConsumsDB = { settings = { placement = "sheet", trackerLocked = true, look = { side = "left" } } }
+end
+
+function RUN()
+	login()
+	local ns = ShConsums
+	local T, P, s = ns.TrackerUI, ns.Presets, ns.settings
+	local f = T.frame
+	local function Text(pos) return pos and table.concat(pos, " ") or "none" end
+	local function At() local a = f.point; return a and ("%s %s %s %s"):format(a[1], a[3], a[4], a[5]) or "none" end
+
+	-- 1. docked before: floating, beside where the sheet opens
+	check(s.placement == nil and ns.Look().side == nil, "the old keys gone")
+	check(s.trackerLocked == true, "its lock as it was")
+	eq(f:GetParent(), UIParent, "floating")
+	eq(Text(s.trackerPos), "TOPLEFT BOTTOMLEFT 450 695", "beside where the sheet was, saved")
+	eq(At(), "TOPLEFT BOTTOMLEFT 450 695", "placed there")
+	check(not ns.fromSheet, "once")
+	local p = P.New("Raid")
+	for _, id in ipairs({ MONGOOSE, STEW }) do P.AddItem(p, id).want = 10 end
+	P.Force(p.id); WOW.Advance(1)
+	ns.Look().onlyDue = false; T.Refresh()
+	check(not CharacterFrame:IsShown() and f:IsShown(), "shown, the sheet closed")
+	check(ShConsumsRebuff:IsShown(), "the rebuff button with it")
+	-- a reload: nothing moves
+	ns.InitDB(); T.Place()
+	eq(Text(s.trackerPos), "TOPLEFT BOTTOMLEFT 450 695", "a reload: the same place")
+	check(s.placement == nil and not ns.fromSheet, "a reload: nothing to migrate")
+
+	-- 2. floating once, then docked: its own place back
+	s.placement, s.trackerPos = "sheet", { "TOPLEFT", "BOTTOMLEFT", 20, 700 }
+	ns.InitDB(); T.Place()
+	eq(Text(s.trackerPos), "TOPLEFT BOTTOMLEFT 20 700", "its floating place kept")
+	eq(At(), "TOPLEFT BOTTOMLEFT 20 700", "placed there")
+	check(s.placement == nil and not ns.fromSheet, "migrated")
+
+	-- 3. compact, larger, unlocked: in sight too, its overlay to move it
+	s.placement, s.trackerPos, s.prepPos, s.trackerLocked = "sheet", nil, nil, false
+	ns.Look().compact, ns.Look().scale = true, 2
+	ns.InitDB(); ns.ConfigUI.LookChanged(); WOW.Advance(1)
+	eq(Text(s.trackerPos), "TOPLEFT BOTTOMLEFT 225 347.5", "in its own units")
+	check(f.mover:IsShown(), "unlocked: the overlay")
+	check(T.LockGreyed() == nil and T.CenterGreyed() == nil, "its lock and centering offered")
+	-- preparing: the list at its own place, then the icons back
+	P.SetPreparing(p.id); WOW.Advance(1)
+	eq(f.point[1] .. " " .. f.point[3], "RIGHT RIGHT", "preparing: the list out of the way")
+	check(f:IsShown() and not f.mover:IsShown(), "preparing: shown, no overlay")
+	P.SetPreparing(nil); WOW.Advance(1)
+	eq(At(), "TOPLEFT BOTTOMLEFT 225 347.5", "the icons back at their place")
+
+	-- 4. reset: the default floating place, nothing of the sheet
+	ns.ConfigUI.ResetSection("tracker", true); WOW.Advance(1)
+	check(s.placement == nil and s.trackerPos == nil and ns.Look().side == nil, "reset: no placement, no place")
+	eq(f:GetParent(), UIParent, "reset: floating")
+	eq(f.point[1] .. " " .. f.point[3], "CENTER CENTER", "reset: in the middle")
+end
