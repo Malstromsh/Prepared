@@ -41,12 +41,13 @@ function RUN()
 	end
 	local function Visit(open) WOW.Bank(open) end
 
-	-- nothing to do with any preset: not opened; by the player, it is
+	-- nothing to do with any preset: shown all the same, with no cross
 	Set(); Visit(true)
-	check(not Shown(), "nothing to do: closed")
+	check(Shown(), "nothing to do: shown with the bank")
+	local f = U.frame
+	check(not f.close:IsShown() and f.min.point[1] == "TOPRIGHT" and f.gear.point[2] == f.min, "no cross: the dash in its place, the cog beside")
 	ns.Commands.Run("bank"); WOW.Advance(0.1)
 	check(Shown(), "/prep bank")
-	local f = U.frame
 	local function Buttons()
 		local out = {}
 		for _, x in ipairs({ f.take, f.extra, f.all }) do if x:IsShown() then out[#out + 1] = x.text end end
@@ -80,14 +81,12 @@ function RUN()
 	check(f.preset.text == "Raid" and Buttons() == "", "that one: nothing to do")
 	Set({ { TITANS, 2 } }); check(f.preset.text == "Raid", "kept")
 	check(P.Preparing() == nil and P.Active() == nil, "neither prepared nor active by it")
-	-- closed by the player: until the next visit
-	f.close:Click(); Set({ { TITANS, 1 } }, { { TITANS, 1 } })
-	check(not Shown(), "closed: stays so")
-	ns.Commands.Run("bank"); WOW.Advance(0.1); check(Shown(), "but for the command")
-	f.close:Click(); Visit(false); Visit(true)
-	check(not Shown(), "the next visit: the preset chosen has nothing to do here")
-	ns.Commands.Run("bank"); WOW.Advance(0.1)
-	eq(f.preset.text, "Raid", "still the one chosen last")
+	-- the next visit: the one chosen last, when it has something to do here
+	Set({ { TITANS, 1 } }, { { TITANS, 1 } }); Visit(false); Visit(true)
+	check(Shown() and f.preset.text == "Week 1", "the next visit: Raid has nothing to do here, Week 1 has")
+	eq(ns.char.transferPick.id, a.id, "Raid still the one chosen last")
+	Set(); Visit(false); Visit(true)
+	check(Shown() and f.preset.text == "Raid", "none has anything: the one chosen last")
 	Set({ { MONGOOSE, 1 } }); Visit(false); WOW.Mail(true)
 	check(Shown() and f.preset.text == "Raid", "at the mailbox too, opened for it")
 	WOW.Mail(false)
@@ -300,7 +299,7 @@ function RUN()
 
 	-- the minimap button's menu: while one is open
 	local o = LibStub("LibDataBroker-1.1").objects.ShConsums
-	WOW.Mail(false); Visit(true); f.close:Click(); o.OnClick(nil, "RightButton")
-	WOW.MenuClick("Bank window"); WOW.Advance(0.1); check(Shown(), "from the minimap button")
+	WOW.Mail(false); Visit(true); f.min:Click(); check(not Shown(), "minimized"); o.OnClick(nil, "RightButton")
+	WOW.MenuClick("Bank window"); WOW.Advance(0.1); check(Shown(), "from the minimap button: expanded")
 	Visit(false); o.OnClick(nil, "RightButton"); eq(WOW.MenuEntry("Bank window"), nil, "closed: no entry")
 end

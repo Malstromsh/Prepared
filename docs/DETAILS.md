@@ -108,11 +108,11 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
     mail, the player sends it, then the next one is filled. Preparing for another character: "Send to <name>", what it
     needs, to it alone.
 
-  Only the buttons with something to do show, none: "Nothing to do here". It opens by itself when the preset prepared or active has
-  something to take here or a surplus (without either, when a preset has anything in the bags or to take here); closed by
-  its cross, it stays so until the next visit. `/prep bank` (or mail) and the minimap button's menu open it too. Hidden in
-  combat, closed with the bank or the mailbox.
-  Its dash minimizes it (and stops the mails being sent, as its cross does): the addon's icon then stands in its place, as
+  Only the buttons with something to do show, none: "Nothing to do here". It shows as long as the bank or the mailbox is
+  open, with no cross: on the preset chosen last if it has something to do here (to take, a surplus, or anything in the
+  bags but while preparing), else the one prepared, else the active one if it has, else the first with something. Hidden
+  in combat, closed with the bank or the mailbox. `/prep bank` (or mail) and the minimap button's menu expand it.
+  Its dash minimizes it (and stops the mails being sent): the addon's icon then stands in its place, as
   a tab on the side of the bank's or the mailbox's window, above its own tabs, clear of the panels beside it; with an
   unknown window, where the Prepared one was. Its tooltip tells what there is to do, a click expands it. Kept, for the
   bank and for the mail apart; the commands and the menu above expand it.

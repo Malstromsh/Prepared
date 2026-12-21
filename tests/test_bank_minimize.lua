@@ -68,15 +68,15 @@ function RUN()
 	eq(Tip(), "Prepared: Mail / 5 to take, 7 extra / Click: expand", "at the mailbox")
 	tab:Click(); Mail(false); Bank(true); check(Icon(), "the bank still is")
 	Bank(false); Set(); Bank(true)
-	check(not Icon() and not Window(), "nothing to do: nothing, as for the window")
+	check(Icon() and not Window(), "nothing to do: the icon all the same")
 	Set({ { TITANS, 3 } }); check(Icon() and not Window(), "something to do: the icon")
 	Set()
 	eq(Tip(), "Prepared: Bank / Nothing to do here / Click: expand", "done: said")
 
-	-- closed by the cross: no icon either before the next visit
-	Set({ { TITANS, 3 } }); tab:Click(); U.frame.close:Click(); Set({ { TITANS, 4 } })
-	check(not Icon() and not Window(), "closed: neither")
-	U.SetMinimized("bank", true); check(not Icon(), "nor minimized")
+	-- no cross: the dash alone hides it
+	Set({ { TITANS, 3 } }); tab:Click()
+	check(Window() and not U.frame.close:IsShown(), "no cross")
+	U.SetMinimized("bank", true); check(Icon() and not Window(), "minimized")
 	-- asked for: the window
 	ns.Commands.Run("bank"); WOW.Advance(0.1)
 	check(Window() and not Icon() and ns.settings.transferMin == nil, "/prep bank expands it")

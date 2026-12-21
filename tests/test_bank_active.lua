@@ -1,6 +1,6 @@
--- The Bank / Mail window and its icon with a preset active (Always, or its
--- conditions met): they open as without one, whatever the tracker shows
--- (TransferUI.lua, DefaultChoice).
+-- The Bank / Mail window and its icon: shown as long as the bank or the mailbox
+-- is, a preset active (Always, or its conditions met) or not, whatever the
+-- tracker shows; the preset it shows (TransferUI.lua, DefaultChoice).
 local MONGOOSE, TITANS = 13452, 13510
 
 function SETUP()
@@ -87,7 +87,7 @@ function RUN()
 	Set({ { MONGOOSE, 15 } }, { { MONGOOSE, 5 } })
 	P.SetPreparing(a.id); WOW.Advance(1)
 	local none = Seen()
-	eq(none, "bank window: true, bank icon: true, mail window: false, mail icon: false", "preparing: to take at the bank alone")
+	eq(none, ALL, "preparing: shown, at the mailbox too")
 	P.Force(a.id); P.Changed(); WOW.Advance(1)
 	eq(Seen(), none, "preparing, Raid active: the same")
 	P.Force(nil); P.SetPreparing(nil); P.Changed(); WOW.Advance(1)
@@ -103,6 +103,23 @@ function RUN()
 	Set({ { TITANS, 2 }, { MONGOOSE, 3 } })
 	WOW.Bank(true); WOW.Advance(1)
 	check(Window() and U.frame.preset.text == "Raid", "Raid has: Raid")
+	WOW.Bank(false); WOW.Advance(1)
+
+	-- the one chosen last with nothing to do here: the active one with something
+	ns.char.transferPick = { id = b.id }
+	Set(nil, { { MONGOOSE, 5 } })
+	WOW.Bank(true); WOW.Advance(1)
+	check(Window() and U.frame.preset.text == "Raid", "Week 1 chosen, nothing of it here: Raid, its elixirs to take")
+	WOW.Bank(false); WOW.Advance(1)
+	-- that one with something: it
+	Set({ { TITANS, 1 } }, { { MONGOOSE, 5 } })
+	WOW.Bank(true); WOW.Advance(1)
+	check(Window() and U.frame.preset.text == "Week 1", "Week 1 has: Week 1")
+	WOW.Bank(false); WOW.Advance(1)
+	-- none with anything: the one chosen, shown all the same
+	Set()
+	WOW.Bank(true); WOW.Advance(1)
+	check(Window() and U.frame.preset.text == "Week 1", "nothing anywhere: Week 1 all the same")
 	WOW.Bank(false); WOW.Advance(1)
 	P.Force(nil)
 end

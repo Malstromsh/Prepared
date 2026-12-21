@@ -910,7 +910,7 @@ ns.AddLocale("frFR", {
 	["Bank and mail"] = "Banque et courrier",
 	["Size, lines and placement (beside its window)."] = "Taille, lignes et emplacement (à côté de sa fenêtre).",
 	["Beside the bank or the mailbox: what a preset lacks to take, what is past its counts to put away."] = "À côté de la banque ou de la boîte aux lettres : ce qui manque à un preset à prendre, ce qui dépasse ses quantités à ranger.",
-	["It opens by itself when there is something to take or too much, or with /prep bank."] = "Elle s'ouvre seule quand il y a à prendre ou un surplus, ou avec /prep bank.",
+	["It shows with the bank or the mailbox, on the preset with something to do here; its dash minimizes it."] = "Elle s'affiche avec la banque ou le courrier, sur le preset qui a quelque chose à faire ici ; son tiret la réduit.",
 	["Lines while preparing"] = "Lignes en préparation",
 	["All"] = "Toutes",
 	["Add its consumables: |T%s:14|t drag them from your bags  ·  |T%s:14|t search by name or stat (\"elixir str\")  ·  |T%s:14|t pick them from the list"] = "Ajouter ses consommables : |T%s:14|t les glisser depuis les sacs  ·  |T%s:14|t chercher par nom ou par stat (\"elixir str\")  ·  |T%s:14|t les choisir dans la liste",

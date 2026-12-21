@@ -3623,7 +3623,7 @@ function ConfigUI.CreateSettingsPage(f)
 	o.transferReset = s:Reset(ResetMenu("transfer", L["Bank and mail"], L["Size, lines and placement (beside its window)."]))
 	o.transferHelp = s:Help(L["Beside the bank or the mailbox: what a preset lacks to take, what is past its counts to put away."],
 		L["Bank alt: the default recipient of the mails, for this character. Without one, you type it yourself."],
-		L["It opens by itself when there is something to take or too much, or with /prep bank."])
+		L["It shows with the bank or the mailbox, on the preset with something to do here; its dash minimizes it."])
 	y = s:Done()
 
 	o.content, o.contentH = content, y - 6 -- no empty space under the last section

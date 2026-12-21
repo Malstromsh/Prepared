@@ -208,7 +208,7 @@ local PREP_HEX = "6fa8ff" -- the tracker's, for a preparation
 local WHITE, GREY = { 1, 1, 1 }, { 0.7, 0.7, 0.7 }
 
 -- One visit of the bank or the mailbox: choice = { p, forKey }, picked (by the
--- player), open (wanted open), closed (by the player: not opened again by itself).
+-- player), active (the active preset when it was chosen).
 local visit = nil
 local function Kind() return ns.Stock.bankOpen and "bank" or ns.Stock.mailOpen and "mail" or nil end
 TransferUI.Kind = Kind
@@ -234,27 +234,21 @@ local function Picked()
 	return { p = p, forKey = forKey }
 end
 
--- That one, else the preset prepared, else the active one, else the first with
--- something to do; and whether there is (opens: asked only when that may open the
--- window). Active or not, the same work: emptying the bags of it counts too,
--- but while preparing. The active one with nothing to do here gives way to the
--- first one with something; the one chosen or prepared stays.
-local function DefaultChoice(kind, opens)
+-- The preset the window shows: the one chosen last if it has something to do
+-- here, else the one prepared, else the active one if it has, else the first
+-- with something, else the one chosen, the active one or the first. Active or
+-- not, the same work: emptying the bags of it counts too, but while preparing.
+local function DefaultChoice(kind)
 	local P = ns.Presets
-	local all = not P.Preparing()
 	local picked = Picked()
-	if picked then return picked, opens and HasWork(kind, picked, all) end
-	if P.Preparing() then
-		local choice = { p = P.Preparing(), forKey = P.PreparingFor() }
-		return choice, opens and HasWork(kind, choice, false)
-	end
+	if picked and HasWork(kind, picked, not P.Preparing()) then return picked end
+	if P.Preparing() then return { p = P.Preparing(), forKey = P.PreparingFor() } end
 	local active = P.Active() and { p = P.Active() }
-	-- (asked open or not: the window then keeps the one it opened on)
-	if active and HasWork(kind, active, true) then return active, opens end
+	if active and HasWork(kind, active, true) then return active end
 	for _, p in ipairs(P.Mine()) do
-		if HasWork(kind, { p = p }, true) then return { p = p }, true end
+		if HasWork(kind, { p = p }, true) then return { p = p } end
 	end
-	return active or (P.Mine()[1] and { p = P.Mine()[1] }) or nil, false
+	return picked or active or (P.Mine()[1] and { p = P.Mine()[1] }) or nil
 end
 
 local function Choose(choice, picked)
@@ -656,15 +650,15 @@ local function Create()
 	TransferUI.frame = f
 	f.overWindow = true -- W.SyncOver
 	f.rows = {}
-	-- closed by the player: not opened again before the next visit
-	f.close:SetScript("OnClick", function()
-		if visit then visit.open, visit.closed = false, true end
-		StopMails()
-		f:Hide()
-	end)
+	-- never closed: shown as long as the bank or the mailbox is, minimized in its
+	-- place by the player
+	f.close:Hide()
+	f.close:SetScript("OnShow", f.close.Hide)
 	f.min = CreateFrame("Button", nil, f)
 	f.min:SetSize(14, 14)
-	f.min:SetPoint("RIGHT", f.gear, "LEFT", -4, 0)
+	f.min:SetPoint("TOPRIGHT", f, "TOPRIGHT", -5, -5)
+	f.gear:ClearAllPoints()
+	f.gear:SetPoint("RIGHT", f.min, "LEFT", -4, 0)
 	f.min.dash = f.min:CreateTexture(nil, "ARTWORK")
 	f.min.dash:SetColorTexture(1, 0.82, 0, 1)
 	f.min.dash:SetSize(10, 2)
@@ -683,7 +677,7 @@ local function Create()
 		W.TipShow()
 	end)
 	f.min:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	f.name:SetPoint("RIGHT", f, "RIGHT", -64, 0) -- before the three buttons
+	f.name:SetPoint("RIGHT", f, "RIGHT", -46, 0) -- before the two buttons
 	f.preset = W.DropButton(f, 120, PresetMenu)
 	f.preset:SetPoint("TOPLEFT", PAD, -PAD - 20)
 	f.preset:SetPoint("RIGHT", f, "RIGHT", -PAD, 0)
@@ -1046,15 +1040,14 @@ function TransferUI.Update()
 	local known = p and ns.Presets.Get(p.id) == p
 	-- the preparation changed: its preset, whatever was chosen
 	local same = known and visit.prep == PrepKey()
-	-- once open, the first preset with something to do stays, done or not
-	local stays = same and (visit.picked or (visit.open and not ns.Presets.Preparing() and not ns.Presets.Active()))
+	-- the preset first shown stays, done or not, until another is active
+	local stays = same and (visit.picked or visit.active == ns.Presets.Active())
 	if not stays then
-		local choice, work = DefaultChoice(kind, not visit.open and not visit.closed)
-		Choose(choice, false)
-		if work and not visit.closed then visit.open = true end
-		visit.prep = PrepKey()
+		Choose(DefaultChoice(kind), false)
+		visit.prep, visit.active = PrepKey(), ns.Presets.Active()
 	end
-	if not (visit.open and visit.choice) then return HideAll() end
+	-- shown as long as the bank or the mailbox is: minimized by the player
+	if not visit.choice then return HideAll() end
 	if Minimized(kind) then
 		if f then f:Hide() end
 		return ShowTab(kind)
@@ -1083,9 +1076,7 @@ function TransferUI.Open()
 	if ns.InCombat() then return end
 	if not Kind() then return ns.Print(L["open the bank or the mailbox first."]) end
 	if #ns.Presets.Mine() == 0 and not ns.Presets.Preparing() then return ns.Print(L["no active preset"]) end
-	TransferUI.Update()
-	visit.open, visit.closed = true, false
-	TransferUI.SetMinimized(visit.kind, false) -- asked for: the window itself
+	TransferUI.SetMinimized(Kind(), false) -- asked for: the window itself
 end
 
 function TransferUI.OnLogin()
@@ -1096,7 +1087,7 @@ function TransferUI.OnLogin()
 	-- each drawing, it would draw without end)
 	local loaded = ns.Debounce(0.3, TransferUI.RequestUpdate, "bank and mail window (item data)")
 	ns.On("GET_ITEM_INFO_RECEIVED", function(_, id, success)
-		if success == false or not (visit and visit.open) then return end
+		if success == false or not (visit and visit.choice) then return end
 		for _, d in ipairs(visit.lines or {}) do if d.id == id then return loaded() end end
 	end)
 	-- the bank's tabs, shown a little after its window
