@@ -236,6 +236,25 @@ function RUN()
 	P.Force(edited.id); WOW.Advance(1)
 	check(tr:IsShown() and tr.text:IsShown(), "active again: the tracker in light mode")
 	check(Tooltip(sw):find("Key: CTRL-L", 1, true) and not Tooltip(sw):find("not this one", 1, true), "the key is for it")
+	-- no active preset: the key switches the one shown in the window
+	local autos = {}
+	for _, q in ipairs(P.Mine()) do autos[q] = q.auto; q.auto = false end
+	P.Force(nil); WOW.Advance(1)
+	check(P.Active() == nil, "nothing active")
+	check(not Tooltip(sw):find("not this one", 1, true), "no active preset: the key is for this one")
+	local was = P.LightMode(edited)
+	WOW.chat = {}; ns.TrackerUI.LightKey(); WOW.Advance(1)
+	check(P.LightMode(edited) ~= was and sw.text:IsShown() == P.LightMode(edited), "the key: the edited preset switched")
+	check(#WOW.chat == 0, "the drawer shows it: nothing said")
+	f.order:Click(); check(not d:IsShown(), "drawer closed")
+	WOW.chat = {}; ns.TrackerUI.LightKey(); WOW.Advance(1)
+	check(P.LightMode(edited) == was and chatContains("(Raid)"), "drawer closed: said with its name")
+	f:Hide()
+	WOW.chat = {}; ns.TrackerUI.LightKey(); WOW.Advance(1)
+	check(P.LightMode(edited) == was and chatContains("no active preset"), "window closed: nothing to switch")
+	C.Show(); f.order:Click(); d = O.drawer; check(d:IsShown(), "back as it was")
+	for q, auto in pairs(autos) do q.auto = auto end
+	P.Force(edited.id); WOW.Advance(1)
 	WOW.bindings["CTRL-L"] = nil
 	sw:Click(); WOW.Advance(1)
 	check(not Icon(MONGOOSE).border:IsShown(), "no border in normal mode")

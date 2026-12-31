@@ -525,7 +525,7 @@ function Presets.DropLightModes()
 end
 
 -- A preset from one mode to the other: the active one (the tracker's header,
--- the key, /prep light), or p (the editor's Order drawer). Never in combat: the tracker's lines would change there
+-- /prep light), or p (the editor's Order drawer, the key: Presets.KeyTarget). Never in combat: the tracker's lines would change there
 -- without the rebuff button.
 -- Returns true once switched, nil when refused.
 function Presets.ToggleLight(p)
@@ -540,6 +540,14 @@ function Presets.ToggleLight(p)
 	ns.char.lightMode[p.id] = on or nil
 	Presets.Changed()
 	return true
+end
+
+-- What the light mode's key switches: the active preset, else the one shown
+-- in the /prep window (nothing would show the switch otherwise).
+function Presets.KeyTarget()
+	local p = Presets.Active()
+	if p then return p end
+	return ns.ConfigUI and ns.ConfigUI.EditedPreset and ns.ConfigUI.EditedPreset() or nil
 end
 
 function Presets.RemoveItem(p, index)

@@ -903,7 +903,7 @@ function W.LightSwitch(parent, height, preset)
 		local key = GetBindingKey and GetBindingKey("SHCONSUMS_LIGHT")
 		GameTooltip:AddLine(key and L["Key: %s"]:format((GetBindingText and GetBindingText(key, "KEY_")) or key)
 			or L["No key: set one in Settings"], 0.7, 0.7, 0.7, true)
-		if key and p ~= P.Active() then GameTooltip:AddLine(L["The key switches the active preset, not this one."], 0.7, 0.7, 0.7, true) end
+		if key and p ~= P.KeyTarget() then GameTooltip:AddLine(L["The key switches the active preset, not this one."], 0.7, 0.7, 0.7, true) end
 		W.TipShow()
 	end)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)

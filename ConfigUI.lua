@@ -2593,6 +2593,13 @@ function ConfigUI.SettingsOpen()
 	return f and f:IsShown() and ConfigUI.page == PAGE_SETTINGS or false
 end
 
+-- The preset shown on the Presets tab, while the window is open (nil else).
+function ConfigUI.EditedPreset()
+	local f = ConfigUI.frame
+	if not (f and f:IsShown() and ConfigUI.page == 1) then return nil end
+	return Selected() or nil
+end
+
 function ConfigUI.SettingsShownChanged()
 	if ConfigUI.settingsWasOpen == ConfigUI.SettingsOpen() then return end
 	ConfigUI.settingsWasOpen = ConfigUI.SettingsOpen()

@@ -644,12 +644,22 @@ end
 
 -- The light mode's key: the new mode is said in the chat when the tracker's
 -- header does not show it (title hidden, compact, preparing, tracker hidden).
+-- Without an active preset, the one shown in the /prep window: said with its
+-- name unless its Order drawer shows it.
 function TrackerUI.LightKey()
-	if not ns.Presets.ToggleLight() then return end
+	local P = ns.Presets
+	local p = P.KeyTarget()
+	if not P.ToggleLight(p) then return end
 	TrackerUI.Refresh() -- now: the switch may hide or show the tracker
+	local mode = P.LightMode(p) and W.Color(P.LIGHT_COLOR, L["Light mode"]) or L["Normal mode"]
+	if p ~= P.Active() then
+		local d = ns.OrderUI and ns.OrderUI.drawer
+		if d and d:IsVisible() and ns.OrderUI.preset == p then return end
+		return ns.Print(mode .. " (" .. p.name .. ")")
+	end
 	local f = TrackerUI.frame
 	if f and ns.Look().showTitle and f.lightBtn:IsVisible() then return end
-	ns.Print(ns.Presets.LightMode(ns.Presets.Active()) and W.Color(ns.Presets.LIGHT_COLOR, L["Light mode"]) or L["Normal mode"])
+	ns.Print(mode)
 end
 
 -- Opened from its cog, or from the overlay that moves it when compact.
