@@ -26,7 +26,7 @@ function RUN()
 	-- back at the default (a reset, the defaults no longer saved): it stays there
 	look.compactSize, look.compactGap, look.compactPerLine = nil, nil, nil
 	ns.InitDB(); ns.InitDB()
-	check(rawget(look, "compactSize") == nil and look.compactSize == 34 and look.compactGap == 2 and look.compactPerLine == 8,
+	check(rawget(look, "compactSize") == nil and look.compactSize == 40 and look.compactGap == 0 and look.compactPerLine == 10,
 		"a reload does not bring the old grid back")
 	-- from beta.14: its size saved at 34, then dropped as a default
 	local db = ShConsumsDB
@@ -36,7 +36,7 @@ function RUN()
 	ShConsumsDB = db; ns.InitDB(); look = ns.Look()
 	ShConsumsDB.settings.look = {}; ns.InitDB()
 	look = ns.Look()
-	check(look.compact == false and look.compactSize == 34 and look.compactGap == 2 and look.compactPerLine == 8 and look.compactTime == "in", "the others: the defaults")
+	check(look.compact == false and look.compactSize == 40 and look.compactGap == 0 and look.compactPerLine == 10 and look.compactTime == "in", "the others: the defaults")
 
 	-- the centering once apart: in the direction
 	local function Migrated(dir, x, y)

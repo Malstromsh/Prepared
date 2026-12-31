@@ -70,7 +70,7 @@ ns.LOOK_DEFAULTS = {
 	clickThrough = false,   -- the mouse ignores the tracker: no click, tooltip nor drag (TrackerUI.SyncMouse)
 	hideInCombat = true,    -- not while preparing (auras unreadable in combat)
 	compact = false,        -- bare icons in a grid (not while preparing), by the settings below
-	compactSize = 34, compactGap = 2, compactPerLine = 8, -- the gap: between the icons, both ways
+	compactSize = 40, compactGap = 0, compactPerLine = 10, -- the gap: between the icons, both ways
 	compactDir = "centerdown", -- the grid's direction, first then second (TrackerUI.DIRECTIONS)
 	compactTime = "in",     -- the time left on the icon, or "under" it
 	compactSweep = true, compactStock = true, -- the time swept over the icon; the count in the bags in its corner
@@ -389,8 +389,10 @@ function ns.InitDB()
 		-- the grid's direction, "rightdown" by default before: kept by whoever
 		-- uses the icons, the new default for the others (never seen it)
 		if not rawget(look, "compact") and rawget(look, "compactDir") == "rightdown" then look.compactDir = nil end
-		-- 6 icons a row before (8 now): the same
-		if not rawget(look, "compact") and rawget(look, "compactPerLine") == 6 then look.compactPerLine = nil end
+		-- 6, then 8 icons a row before (10 now), 34 px (40 now): the same
+		local perLine = rawget(look, "compactPerLine")
+		if not rawget(look, "compact") and (perLine == 6 or perLine == 8) then look.compactPerLine = nil end
+		if not rawget(look, "compact") and rawget(look, "compactSize") == 34 then look.compactSize = nil end
 		-- the list growing downward before (upward now, from above the chat):
 		-- kept by whoever placed it, the new default for a list never moved
 		if rawget(look, "grow") == "down" and not (rawget(s, "listPos") or ns.fromSheet) then look.grow = nil end
@@ -415,13 +417,14 @@ function ns.InitDB()
 	-- wider. The three windows' scales: the /prep window's, else Craft or
 	-- buy's, else Bank / Mail's. The lines: the tracker's, else Bank / Mail's.
 	-- The icons' lock: the tracker's when they are in use. An old default
-	-- written as such (2 px, 15 lines) is no choice: not carried.
+	-- written as such (2 px but for the icons in use, 15 lines) is no choice: not carried.
 	if not db.trimB then
 		db.trimB = true
 		s.refreshMin = nil
 		local gapX, gapY = rawget(look, "compactGapX"), rawget(look, "compactGapY")
 		local gap = (gapX or gapY) and math.max(tonumber(gapX) or 2, tonumber(gapY) or 2)
-		if gap and gap ~= 2 then look.compactGap = gap end
+		-- 2 px, the old default: kept by whoever uses the icons (0 now)
+		if gap and (gap ~= 2 or rawget(look, "compact")) then look.compactGap = gap end
 		look.compactGapX, look.compactGapY = nil, nil
 		local scale = rawget(s, "configScale") or rawget(s, "craftScale") or rawget(s, "transferScale")
 		if scale then s.windowScale = ns.ClampWindowScale(scale) end
