@@ -20,7 +20,7 @@
 - The list and the icons each keep their own place. By default, the list starts above the chat and the icons near the top of the screen.
 - Compact layout: 36 px icons, 10 a row, no spacing by default. If you already use icons, your grid is kept.
 - Right-click the tracker to open its menu. Its cog gains Center on screen, Growth direction (list) and Grid direction (icons).
-- A stronger buff from outside the preset counts: Elixir of the Phalanx covers Elixir of Greater Defense, and any active flask covers the preset's elixirs.
+- A stronger buff from outside the preset counts: Elixir of the Phalanx covers Elixir of Greater Defense, and any active flask covers the preset's flasks.
 - A missing consumable is greyed only when every line is shown.
 - Outside preparation, only consumables that give a buff are listed. Potions, explosives and healthstones show while preparing.
 - The "out of stock" and "not in light mode" lines sit above the raid buffs.
