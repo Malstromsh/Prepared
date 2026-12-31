@@ -275,6 +275,54 @@ function RUN()
 	P.SetPreparing(p.id); WOW.Advance(1); Stays("Not while preparing"); P.SetPreparing(nil); WOW.Advance(1)
 	UIParent.width, UIParent.height, f.GetScale = uw, uh, nil
 
+	-- moved by Prepared, not by the game: from where it is seen (left 100, top
+	-- 500), the cursor's offset kept, on the screen, in its own units
+	UIParent.width, UIParent.height = 1600, 900
+	look.compactDir = "rightdown"
+	local es = 1
+	f.GetEffectiveScale, f.GetScale = function() return es end, function() return es end
+	local function At() return f.point[1] .. " " .. f.point[4] .. " " .. f.point[5] end
+	local function Move(x, y) WOW.cursorX, WOW.cursorY = x, y; f.scripts.OnUpdate(f, 0.01) end
+	for _, c in ipairs({ { "centered horizontally", false }, { "centered vertically", true } }) do
+		T.Center(c[2])
+		s.compactPos = { "TOPLEFT", "BOTTOMLEFT", 100, 500 }; T.Place()
+		WOW.cursorX, WOW.cursorY = 150, 480
+		mover.scripts.OnDragStart(mover)
+		eq(At(), "TOPLEFT 100 500", c[1] .. ", then grabbed: where it is")
+		Move(250, 380); eq(At(), "TOPLEFT 200 400", "follows the cursor")
+		T.Refresh(); T.KeepPlace(); T.SavePosition(); T.Place(); WOW.Advance(1)
+		check(f.dragging, "still dragged"); eq(At(), "TOPLEFT 200 400", "a redraw meanwhile: not placed again")
+		Move(5000, -5000); eq(At(), "TOPLEFT " .. (1600 - f.width) .. " " .. f.height, "kept on the screen, bottom right")
+		Move(-5000, 5000); eq(At(), "TOPLEFT 0 900", "top left")
+		mover.scripts.OnDragStop(mover)
+		check(not f.dragging and s.compactPos[1] == "TOPLEFT" and f.point[2] == UIParent, "dropped: saved by its corner")
+	end
+	-- an anchor past the screen's edge, shown clamped: grabbed where it is seen
+	s.compactPos = { "TOPLEFT", "BOTTOMLEFT", 5000, -300 }; T.Place()
+	WOW.cursorX, WOW.cursorY = 150, 480
+	mover.scripts.OnDragStart(mover)
+	eq(At(), "TOPLEFT 100 500", "past the edge: no jump")
+	Move(160, 470); eq(At(), "TOPLEFT 110 490", "and it follows")
+	mover.scripts.OnDragStop(mover)
+	-- twice as large: the cursor (pixels) in its units
+	es = 1.5
+	WOW.cursorX, WOW.cursorY = 300, 750
+	mover.scripts.OnDragStart(mover)
+	Move(450, 600); eq(At(), "TOPLEFT 200 400", "x1.5: the same offset")
+	Move(5000, 5000); eq(At(), "TOPLEFT " .. (1600 / 1.5 - f.width) .. " 600", "x1.5: the screen in its units")
+	mover.scripts.OnDragStop(mover)
+	es = 1
+	-- the button up without a drop told (the overlay hidden meanwhile): dropped
+	mover.scripts.OnDragStart(mover)
+	WOW.mouseUp = true; Move(150, 480); WOW.mouseUp = nil
+	check(not f.dragging, "released unseen: dropped")
+	Move(400, 400); eq(At(), "TOPLEFT 100 500", "no longer follows")
+	-- hidden while dragged: dropped
+	mover.scripts.OnDragStart(mover)
+	f:Hide(); check(not f.dragging, "hidden: dropped"); f:Show(); T.Refresh()
+	f.GetEffectiveScale, f.GetScale, WOW.cursorX, WOW.cursorY = nil, nil, nil, nil
+	UIParent.width, UIParent.height = uw, uh
+
 	-- against the edges: nothing but the icons, the same place locked or not
 	look.compactDir = "rightdown"
 	local insets

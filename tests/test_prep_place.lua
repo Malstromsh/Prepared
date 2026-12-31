@@ -117,10 +117,9 @@ function RUN()
 	-- stopped in the middle of a drag: the icons at their place all the same
 	Prepare(true)
 	f.scripts.OnDragStart(f)
-	local stops = 0
-	f.StopMovingOrSizing = function() stops = stops + 1 end
+	check(f.dragging, "dragged")
 	Prepare(false)
-	check(stops == 1 and not f.dragging, "the drag ends")
+	check(not f.dragging, "the drag ends")
 	eq(At(), ICONS, "the icons at theirs")
 	Places(ICONS, LIST, "nothing saved")
 

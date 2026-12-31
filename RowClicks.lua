@@ -108,6 +108,8 @@ local function DragStop()
 	local tracker = ns.TrackerUI.frame
 	tracker:GetScript("OnDragStop")(tracker)
 end
+-- The tracker's drag ended without this button's drop (the button up unseen).
+RowClicks.EndDrag = DragStop
 
 -- What a click on a line would do, for its tooltip; nil: it has nothing to use.
 -- { why: what keeps it from it, meal: by the meal or the chili, busy: its hand }

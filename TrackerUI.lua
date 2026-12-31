@@ -425,20 +425,23 @@ function TrackerUI.Create()
 	-- dragging, unlocked (beside the auction house too: its place there is
 	-- kept, relative to that window)
 	f:SetMovable(true)
+	-- moved by Prepared (DragMove), never by the game: no place of its own in
+	-- the game's layout cache (older versions left one)
+	if f.SetUserPlaced then f:SetUserPlaced(false) end
+	if f.SetDontSavePosition then f:SetDontSavePosition(true) end
 	f:EnableMouse(true)
 	f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", function(self)
 		if not TrackerUI.Locked() then
-			self:StartMoving()
-			self.dragging = true
+			TrackerUI.DragStart(self)
 			-- the line buttons would stay behind: hidden until the drop
 			-- (dragged by one of them: they hide themselves)
 			if ns.RowClicks and ns.RowClicks.frame and not ns.RowClicks.dragging and not ns.InCombat() then ns.RowClicks.frame:Hide() end
 		end
 	end)
 	f:SetScript("OnDragStop", function(self)
-		self:StopMovingOrSizing()
-		self.dragging = false
+		if not self.dragging then return end -- locked, or already dropped
+		TrackerUI.EndDrag(self)
 		-- the place of the form shown only (the icons' or the list's)
 		if TrackerUI.docked then TrackerUI.SaveDockOffset() else TrackerUI.SavePosition() end
 		TrackerUI.Refresh() -- near the bottom of the screen: fewer lines while preparing
@@ -448,11 +451,20 @@ function TrackerUI.Create()
 
 	TrackerUI.CreateMover(f)
 
+	-- hidden in the middle of a drag: dropped where it is (no redraw from here)
+	f:HookScript("OnHide", function(self)
+		if not self.dragging then return end
+		TrackerUI.EndDrag(self)
+		if TrackerUI.docked then TrackerUI.SaveDockOffset() else TrackerUI.SavePosition() end
+	end)
 	-- refresh the timers every second while shown
 	local elapsed = 0
 	f:SetScript("OnUpdate", function(self, dt)
-		-- while dragged, the rebuff button placed under it follows every frame
-		if self.dragging and ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
+		if self.dragging then
+			TrackerUI.DragMove(self)
+			-- while dragged, the rebuff button placed under it follows every frame
+			if self.dragging and ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
+		end
 		-- the line buttons and the rebuff button keep to the tracker's layer
 		if ns.RowClicks then ns.RowClicks.SyncLayer() end
 		if ns.Rebuff then ns.Rebuff.SyncLayer() end
@@ -763,7 +775,8 @@ end
 -- still at its other place (preparing just started or stopped).
 function TrackerUI.SavePosition()
 	local f, key = TrackerUI.frame, PosKey()
-	if not f or TrackerUI.docked or TrackerUI.placed ~= key then return end
+	-- dragged: saved once dropped, never re-anchored under the cursor
+	if not f or f.dragging or TrackerUI.docked or TrackerUI.placed ~= key then return end
 	local left, right, top, bottom = f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom()
 	if not (left and right and top and bottom) then return end
 	local point, side, height = TrackerUI.Held()
@@ -773,6 +786,50 @@ function TrackerUI.SavePosition()
 	ns.settings[key] = pos
 	f:ClearAllPoints()
 	f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+end
+
+-- The drag, done here rather than by the game's StartMoving: that one starts
+-- from the anchor, not from what is seen (an anchor past the edge, shown
+-- clamped, made it jump far from the cursor), and it goes on unseen when the
+-- frame that began it hides before the button is up. Held by its top left
+-- corner where it is seen, then each frame the cursor minus where it was
+-- grabbed, kept on the screen; in its own units, as its anchor offsets are.
+function TrackerUI.DragStart(f)
+	f.dragging, f.grabX, f.grabY, f.dragX, f.dragY = true, nil, nil, nil, nil
+	local scale = tonumber(f:GetEffectiveScale()) or 1
+	local x, y = GetCursorPosition()
+	local left, top = tonumber(f:GetLeft()), tonumber(f:GetTop())
+	if not (left and top and tonumber(x) and tonumber(y) and scale > 0) then return end
+	f.grabX, f.grabY = x / scale - left, y / scale - top
+	f:ClearAllPoints()
+	f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+end
+function TrackerUI.DragMove(f)
+	if not f.grabX then return end
+	-- the button up without a drop told (the overlay or a line hidden meanwhile)
+	if not IsMouseButtonDown("LeftButton") then
+		local stop = f:GetScript("OnDragStop")
+		if stop then stop(f) end
+		return
+	end
+	local scale, own = tonumber(f:GetEffectiveScale()) or 1, tonumber(f:GetScale()) or 1
+	local x, y = GetCursorPosition()
+	if not (tonumber(x) and tonumber(y) and scale > 0 and own > 0) then return end
+	local left, top = x / scale - f.grabX, y / scale - f.grabY
+	local screenW, screenH = (tonumber(UIParent:GetWidth()) or 0) / own, (tonumber(UIParent:GetHeight()) or 0) / own
+	local w, h = tonumber(f:GetWidth()) or 0, tonumber(f:GetHeight()) or 0
+	if screenW > 0 then left = math.max(0, math.min(left, screenW - w)) end
+	if screenH > 0 then top = math.min(screenH, math.max(top, h)) end
+	if left == f.dragX and top == f.dragY then return end
+	f.dragX, f.dragY = left, top
+	f:ClearAllPoints()
+	f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+end
+-- Ends it where it is, nothing saved (OnDragStop saves); the lines' buttons
+-- back if it began on one of them.
+function TrackerUI.EndDrag(f)
+	f.dragging, f.grabX, f.grabY, f.dragX, f.dragY = false, nil, nil, nil, nil
+	if ns.RowClicks and ns.RowClicks.dragging and ns.RowClicks.EndDrag then ns.RowClicks.EndDrag() end
 end
 
 -- Compact, in the middle of the screen, on one axis: the other does not move.
@@ -896,15 +953,20 @@ function TrackerUI.Place()
 	local f = TrackerUI.frame
 	if not f then return end
 	local key = PosKey()
+	local dock = TrackerUI.Dock()
+	if f.dragging then
+		-- under the cursor: left alone, unless it goes elsewhere (the icons'
+		-- place to the list's or back, beside the auction house or no
+		-- longer), where the drag ends, nothing saved
+		if TrackerUI.placed == key and (dock or false) == (TrackerUI.docked or false) then return end
+		TrackerUI.EndDrag(f)
+	end
 	if TrackerUI.placed and TrackerUI.placed ~= key then
-		-- from the icons' place to the list's, or back: a drag under way ends
-		-- there; once drawn, what follows it is placed again (Switched)
-		if f.dragging then f:StopMovingOrSizing(); f.dragging = false end
+		-- once drawn, what follows it is placed again (Switched)
 		f.switched, f.lastHeight = true, nil
 	end
 	TrackerUI.placed = key
 	f:ClearAllPoints()
-	local dock = TrackerUI.Dock()
 	TrackerUI.docked = dock
 	if dock then
 		f:SetParent(UIParent)

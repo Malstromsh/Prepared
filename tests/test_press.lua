@@ -139,33 +139,34 @@ function RUN()
 	end
 
 	-- dragged by a line: the tracker moves, nothing used
-	local clicks, moving, stopped = ns.RowClicks.frame, 0, 0
-	f.StartMoving = function() moving = moving + 1 end
-	f.StopMovingOrSizing = function() stopped = stopped + 1 end
+	local clicks, saved = ns.RowClicks.frame, 0
+	local save = T.SavePosition
+	T.SavePosition = function(...) saved = saved + 1; return save(...) end
 	real.scripts.PreClick(real, "LeftButton", true)
 	real.scripts.OnDragStart(real)
-	check(f.dragging and moving == 1, "the list dragged")
+	check(f.dragging, "the list dragged")
 	check(clicks:IsShown() and clicks.alpha == 0, "the buttons unseen, not hidden")
 	ns.RowClicks.Update()
 	check(clicks:IsShown() and clicks.alpha == 0, "a redraw meanwhile: the same")
 	real.scripts.OnDragStop(real)
-	check(not f.dragging and stopped == 1 and clicks.alpha == 1 and clicks:IsShown(), "dropped")
+	check(not f.dragging and saved == 1 and clicks.alpha == 1 and clicks:IsShown(), "dropped")
 	real.scripts.PreClick(real, "LeftButton", false)
 	eq(real:GetAttribute("type1"), nil, "its release uses nothing")
 	-- a fight in the middle of it: hidden by the game, the drag ends
 	real.scripts.OnDragStart(real)
 	WOW.state.combat = true
 	clicks.scripts.OnHide(clicks)
-	check(not f.dragging and stopped == 2 and not ns.RowClicks.dragging and clicks.alpha == 1, "a fight: dropped")
+	check(not f.dragging and saved == 2 and not ns.RowClicks.dragging and clicks.alpha == 1, "a fight: dropped")
 	WOW.state.combat = false
 	T.Refresh()
 	-- locked: not moved, nothing used
 	ns.settings.trackerLocked = true
 	real.scripts.PreClick(real, "LeftButton", true)
 	real.scripts.OnDragStart(real); real.scripts.OnDragStop(real)
-	check(not f.dragging and moving == 2 and stopped == 2 and clicks.alpha == 1, "locked: stays")
+	check(not f.dragging and saved == 2 and clicks.alpha == 1, "locked: stays")
 	real.scripts.PreClick(real, "LeftButton", false)
 	eq(real:GetAttribute("type1"), nil, "locked, dragged: nothing used")
+	T.SavePosition = save
 	real.scripts.PreClick(real, "LeftButton", true)
 	real.scripts.PreClick(real, "LeftButton", false)
 	eq(real:GetAttribute("type1"), "macro", "the next press: used")
