@@ -383,7 +383,7 @@ function RUN()
 	ns.TrackerUI.Refresh()
 	check(tracker:IsShown(), "a preset again: shown")
 	o.hideNoPreset:SetChecked(false); o.hideNoPreset:Click()
-	check(ns.settings.hideNoPreset == nil, "option off")
+	check(ns.settings.hideNoPreset == false, "option off")
 
 	-- vertical resize, right-click on the grip: default height
 	-- at 110%: no jump at the press, then the height follows the pointer

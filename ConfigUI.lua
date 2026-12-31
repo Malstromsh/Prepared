@@ -3076,21 +3076,18 @@ local RESETS = {
 	transfer = { look = {}, settings = { "transferScale", "transferLines", "transferMin" }, options = {}, pos = "transferPos" },
 }
 local RESET_ORDER = { "tracker", "rebuff", "craft", "transfer" }
-local function DefaultOf(v)
-	if type(v) == "table" then return { v[1], v[2], v[3], v[4] } end
-	return v
-end
+-- nil: back to the default (Core: read, never written)
 function ConfigUI.ResetSection(which, all)
 	local r = RESETS[which]
 	local look, settings = ns.Look(), ns.settings
-	for _, k in ipairs(r.look) do look[k] = DefaultOf(ns.LOOK_DEFAULTS[k]) end
-	for _, k in ipairs(r.settings or {}) do settings[k] = DefaultOf(ns.DEFAULT_SETTINGS[k]) end
+	for _, k in ipairs(r.look) do look[k] = nil end
+	for _, k in ipairs(r.settings or {}) do settings[k] = nil end
 	settings[r.pos] = nil
 	-- the tracker's other places: the list's and beside the auction house
 	if which == "tracker" then settings.dockOffsets, settings.listPos = nil, nil end
 	if all then
-		for _, k in ipairs(r.options.look or {}) do look[k] = DefaultOf(ns.LOOK_DEFAULTS[k]) end
-		for _, k in ipairs(r.options.settings or {}) do settings[k] = DefaultOf(ns.DEFAULT_SETTINGS[k]) end
+		for _, k in ipairs(r.options.look or {}) do look[k] = nil end
+		for _, k in ipairs(r.options.settings or {}) do settings[k] = nil end
 		-- shown again on this character
 		if which == "tracker" then ns.char.trackerHidden = nil
 		elseif which == "rebuff" then ns.char.showNext, ns.char.showNextLast, ns.char.showNextBefore = nil, nil, nil end
@@ -3426,7 +3423,7 @@ function ConfigUI.CreateSettingsPage(f)
 		ns.SetHidden(not checked)
 	end))
 	o.hideNoPreset = s:Check(W.Check(s.panel, L["Hide tracker and rebuff button without an active preset"], function(checked)
-		ns.settings.hideNoPreset = checked or nil
+		ns.settings.hideNoPreset = checked -- on by default: off saved as false
 		ns.TrackerUI.Refresh()
 		ns.Rebuff.Refresh()
 		ConfigUI.RefreshSettings()

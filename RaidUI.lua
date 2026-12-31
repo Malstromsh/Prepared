@@ -93,7 +93,7 @@ function ConfigUI.ResetRaid(which)
 	local cfg = ns.RaidBuffs.Settings()
 	local defaults = ns.RaidBuffs.Defaults(ns.ClassInfo())
 	if which == "tracker" then
-		ns.Look().showRaid = ns.LOOK_DEFAULTS.showRaid
+		ns.Look().showRaid = nil -- its default
 		ns.settings.raidNoPreset, ns.settings.raidSolo = nil, nil
 	elseif which == "buffs" then
 		cfg.off = defaults.off

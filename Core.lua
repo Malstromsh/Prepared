@@ -260,11 +260,28 @@ function ns.ClassInfo()
 	return file, id
 end
 
+-- The defaults are read, never written (0.6.0-beta.15): what is saved is what
+-- the player chose, so a default changed in a later version reaches everyone
+-- who never touched it. A table default (a color) is read as it is: whoever
+-- changes one sets a new table, never one of its values.
 local function Defaults(target, defaults)
+	setmetatable(target, { __index = defaults })
+end
+ns.Defaults = Defaults
+-- Before that, each default was written at the first login: once per account,
+-- the values saved equal to today's default go (taken for untouched), the
+-- others stay.
+local function SameValue(a, b)
+	if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+	for i = 1, math.max(#a, #b) do if a[i] ~= b[i] then return false end end
+	return true
+end
+local function DropDefaults(target, defaults)
 	for k, v in pairs(defaults) do
-		if target[k] == nil then target[k] = v end
+		if SameValue(rawget(target, k), v) then target[k] = nil end
 	end
 end
+ns.DropDefaults = DropDefaults
 
 -- Before "Show next consumable": the button hidden or not (by character, for
 -- all of them in older versions) and the tracker's highlight (for all). All the
@@ -293,15 +310,14 @@ function ns.InitDB()
 	db.settings = db.settings or {}
 	local s = db.settings
 	-- a lock by form (0.6.0-beta.15): the icons start with the one they shared
-	if s.compactLocked == nil then s.compactLocked = s.trackerLocked end
-	Defaults(db.settings, ns.DEFAULT_SETTINGS)
+	if rawget(s, "compactLocked") == nil then s.compactLocked = rawget(s, "trackerLocked") end
 	db.settings.look = db.settings.look or {}
 	-- the compact layout before its own settings (0.6.0-beta.12): the same grid
 	local look = db.settings.look
-	if look.compact and look.compactSize == nil then
+	if rawget(look, "compact") and rawget(look, "compactSize") == nil then
 		look.compactSize, look.compactGapX, look.compactGapY, look.compactTime = 24, 10, 2, "under"
-		look.compactPerLine = math.max(1, math.min(20, math.floor(((tonumber(look.width) or 214) - 20) / 34)))
-		look.compactDir = look.grow == "up" and "rightup" or "rightdown"
+		look.compactPerLine = math.max(1, math.min(20, math.floor(((tonumber(rawget(look, "width")) or 214) - 20) / 34)))
+		look.compactDir = rawget(look, "grow") == "up" and "rightup" or "rightdown"
 	end
 	-- the tracker beside the character sheet, gone (0.6.0-beta.14): floating,
 	-- at the place it had floating, else beside where the sheet opens
@@ -309,14 +325,13 @@ function ns.InitDB()
 	if s.placement == "sheet" and not (s.trackerPos or s.compactPos or s.listPos) then ns.fromSheet = true end
 	db.settings.placement, look.side = nil, nil
 	-- the centering, a setting of its own for a time: in the direction now
-	if look.compactCenterX then look.compactDir = (look.compactDir or ""):find("up$") and "centerup" or "centerdown" end
+	if look.compactCenterX then look.compactDir = (rawget(look, "compactDir") or ""):find("up$") and "centerup" or "centerdown" end
 	look.compactCenterX, look.compactCenterY = nil, nil
-	Defaults(db.settings.look, ns.LOOK_DEFAULTS)
 	-- one place for the icons, one for the list (0.6.0-beta.15): the shared
 	-- one goes to the form in use; compact, the list's place while preparing
 	-- becomes the list's (a list: it was a copy). Once: the old keys go.
 	if s.trackerPos or s.prepPos then
-		if look.compact then s.compactPos, s.listPos = s.trackerPos, s.prepPos
+		if rawget(look, "compact") then s.compactPos, s.listPos = s.trackerPos, s.prepPos
 		else s.listPos = s.trackerPos end
 		s.trackerPos, s.prepPos = nil, nil
 	end
@@ -327,6 +342,14 @@ function ns.InitDB()
 		db.settings.look.hideInCombat = true
 	end
 	if db.settings.rebuffPlacement == "sheet" then db.settings.rebuffPlacement = "tracker" end -- 0.4 name
+	-- the defaults no longer written: once, the ones written before go
+	if not db.defaultsDropped then
+		db.defaultsDropped = true
+		DropDefaults(s, ns.DEFAULT_SETTINGS)
+		DropDefaults(look, ns.LOOK_DEFAULTS)
+	end
+	Defaults(s, ns.DEFAULT_SETTINGS)
+	Defaults(look, ns.LOOK_DEFAULTS)
 	db.chars = db.chars or {}
 	ns.keyOverride = OwnKey(db, UnitGUID and UnitGUID("player"))
 	local key = ns.CharKey()
