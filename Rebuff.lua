@@ -1189,11 +1189,11 @@ function Rebuff.Menu(cog, root)
 		s.rebuffLocked = not s.rebuffLocked
 		C.RefreshSettings()
 	end, Rebuff.LockGreyed())
-	-- docked only; the alignment's words follow the side: the menu built again
+	-- docked only; a side moves the button from under the menu: closed
 	local floating = s.rebuffPlacement ~= "tracker" and L["Only when docked"] or nil
 	W.GreyEntry(W.ValueEntry(root, L["Side of the tracker"], function(menu)
 		C.ChoiceMenu("rebuffAnchor", C.LOOK_CHOICES.rebuffAnchor)(cog, menu)
-	end, SIDE_SHORT, function() return W.ReopenMenu(cog, cogMenu, true) end), L["Side of the tracker"], floating)
+	end, SIDE_SHORT, function() return MenuResponse and MenuResponse.CloseAll or nil end), L["Side of the tracker"], floating)
 	W.GreyEntry(W.ValueEntry(root, L["Alignment"], function(menu) C.AlignMenu(cog, menu) end), L["Alignment"], floating)
 	root:CreateTitle(L["Appearance"])
 	-- unticked, this menu goes with its cog: how to get it back
@@ -1221,7 +1221,7 @@ function Rebuff.Menu(cog, root)
 	end, nil, function() if ns.ButtonHidden() then return MenuResponse and MenuResponse.CloseAll or nil end end)
 end
 
-cogMenu = W.StaysOpen(Rebuff.Menu, function() return ns.settings.rebuffPlacement .. tostring(ns.settings.rebuffLocked) .. ns.Look().rebuffAnchor end, nil, true)
+cogMenu = W.StaysOpen(Rebuff.Menu, function() return tostring(ns.settings.rebuffLocked) end, true)
 function Rebuff.OpenMenu(cog) W.OpenMenu(cog, cogMenu, nil, true) end
 
 -------------------------------------------------------------------------------

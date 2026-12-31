@@ -51,18 +51,16 @@ end
 -- An entry greyed in combat. (Its action checks again: a fight may start with the menu open.)
 local function NotInCombat(entry, label) W.GreyEntry(entry, label, ns.InCombat() and L["Not during a fight"] or nil) end
 
--- The right-click's menu: the tracker, what shows the next consumable (the
--- Settings tab's choices), the tracker's lock and click through, the active preset's light mode, Prepare, the Bank or Mail window.
+-- The right-click's menu, in groups: the tracker (shown, its lock, click
+-- through); the active preset's light mode and what shows the next consumable
+-- (the Settings tab's choices); Prepare and the Bank or Mail window.
 function Minimap.Menu(_, root)
 	local P = ns.Presets
 	local p = P.Active()
 	root:CreateTitle(ns.DISPLAY_NAME .. " " .. ns.VERSION)
 	W.SettingsEntry(root)
-	root:CreateCheckbox(L["Tracker"], function() return not ns.TrackerHidden() end,
+	root:CreateCheckbox(L["Show tracker"], function() return not ns.TrackerHidden() end,
 		function() ns.SetHidden(not ns.TrackerHidden()) end)
-	local next = root:CreateButton(L["Show next consumable"])
-	ns.ConfigUI.ShowNextMenu(next, nil, true)
-	NotInCombat(next, L["Show next consumable"])
 	-- to move it without the settings: the form shown
 	W.LockEntry(root, L["Lock tracker"], ns.TrackerUI.Locked, function()
 		if not ns.InCombat() then ns.TrackerUI.SetLocked(not ns.TrackerUI.Locked()) end
@@ -73,18 +71,24 @@ function Minimap.Menu(_, root)
 		function() ns.TrackerUI.SetClickThrough(not ns.Look().clickThrough) end)
 	if ns.TrackerHidden() then W.GreyEntry(through, L["Click through tracker"], L["Tracker hidden"])
 	else W.ExplainEntry(through, L["Click through tracker"], ns.TrackerUI.CLICK_THROUGH_TEXT) end
+	root:CreateDivider()
 	if P.HasLight(p) then
 		NotInCombat(root:CreateCheckbox(L["Light mode"], function() return P.LightMode(p) end, function()
 			if not ns.InCombat() and P.HasLight(p) then P.ToggleLight(p) end
 		end), L["Light mode"])
 	end
+	local next = root:CreateButton(L["Show next consumable"])
+	ns.ConfigUI.ShowNextMenu(next, nil, true)
+	NotInCombat(next, L["Show next consumable"])
+	root:CreateDivider()
 	-- any preset: none is active in town after a raid
-	if P.Preparing() then root:CreateButton(L["Stop preparing"], function() P.SetPreparing(nil) end)
-	elseif #P.Mine() > 0 then ns.ConfigUI.PrepareMenu(root) end
+	local actions = false
+	if P.Preparing() then root:CreateButton(L["Stop preparing"], function() P.SetPreparing(nil) end); actions = true
+	elseif #P.Mine() > 0 then ns.ConfigUI.PrepareMenu(root); actions = true end
 	-- at the open bank or mailbox: its window
 	local kind = ns.TransferUI.Kind()
-	if kind then root:CreateButton(kind == "bank" and L["Bank window"] or L["Mail window"], function() ns.TransferUI.Open() end) end
-	root:CreateDivider()
+	if kind then root:CreateButton(kind == "bank" and L["Bank window"] or L["Mail window"], function() ns.TransferUI.Open() end); actions = true end
+	if actions then root:CreateDivider() end
 	-- already hidden: the menu opened from a broker bar or the addon compartment
 	if ns.settings.minimap.hide then
 		root:CreateButton(L["Show minimap button"], function() Minimap.SetShown(true) end)
@@ -100,7 +104,7 @@ function Minimap.Menu(_, root)
 end
 
 -- Its lock depends on the tracker's box, and its padlock on itself.
-local menu = W.StaysOpen(Minimap.Menu, function() return tostring(ns.TrackerHidden()) .. tostring(ns.TrackerUI.Locked()) .. tostring(ns.Look().clickThrough) end, nil, true)
+local menu = W.StaysOpen(Minimap.Menu, function() return tostring(ns.TrackerHidden()) .. tostring(ns.TrackerUI.Locked()) .. tostring(ns.Look().clickThrough) end, true)
 function Minimap.OpenMenu(owner) return W.OpenMenu(owner, menu, nil, true) end
 
 -- The broker's text, and the icon greyed while the tracker is hidden.

@@ -682,10 +682,6 @@ function TrackerUI.LightKey()
 end
 
 -- Opened from its cog, or from the overlay that moves it when compact.
-local function Cog()
-	local f = TrackerUI.frame
-	return f.gear:IsVisible() and f.gear or f.mover
-end
 local cogMenu
 -- No cog on screen (compact locked, title hidden): a point of its own at the
 -- cursor, which no refresh of the tracker hides, so the menu built again after a
@@ -710,7 +706,7 @@ function TrackerUI.RightClick()
 	TrackerUI.OpenMenu(at)
 end
 function TrackerUI.OpenMenu(cog)
-	cogMenu = cogMenu or W.StaysOpen(TrackerUI.Menu, function() return tostring(TrackerUI.Locked()) end, Cog, true)
+	cogMenu = cogMenu or W.StaysOpen(TrackerUI.Menu, function() return tostring(TrackerUI.Locked()) end, true)
 	W.OpenMenu(cog, cogMenu, nil, true)
 end
 
@@ -730,11 +726,13 @@ function TrackerUI.Menu(cog, root)
 			C.LookChanged()
 		end), L["Only show missing buffs"], L["Also those about to fade. Hidden when everything is up."])
 	W.ValueEntry(root, L["Lines while preparing"], function(menu) C.ChoiceMenu("prepLines", C.LOOK_CHOICES.prepLines)(cog, menu) end)
-	root:CreateDivider()
+	root:CreateTitle(L["Appearance"])
+	-- the other form moves what the menu hangs from: closed, never opened elsewhere
 	W.ExplainEntry(root:CreateCheckbox(L["Compact layout"], function() return ns.Look().compact and true or false end,
 		function()
 			ns.Look().compact = not ns.Look().compact
 			C.LookChanged()
+			return MenuResponse and MenuResponse.CloseAll or nil
 		end), L["Compact layout"], L["Icons only, without frame or names. A list while preparing."])
 	-- compact: its icons centered on the screen, as in the Settings tab
 	if ns.Look().compact then

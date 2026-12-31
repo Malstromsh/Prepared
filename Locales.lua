@@ -285,6 +285,7 @@ ns.AddLocale("frFR", {
 	["Appearance"] = "Apparence",
 	["Reload UI"] = "Recharger l'interface",
 	["Show minimap button"] = "Afficher le bouton de la minicarte",
+	["Show tracker"] = "Afficher le tracker",
 	["Show all consumables (no filter)"] = "Afficher tous les consommables (sans filtre)",
 	["Appearance: the classic one, or EllesmereUI's for its users."] = "Apparence : l'apparence classique, ou celle d'EllesmereUI pour ses utilisateurs.",
 	["Minimap button: also in button bags and broker bars (Titan Panel, ChocolateBar...)."] = "Bouton de la minicarte : aussi dans les collecteurs de boutons et les barres d'infos (Titan Panel, ChocolateBar...).",

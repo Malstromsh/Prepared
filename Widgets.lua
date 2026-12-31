@@ -274,8 +274,10 @@ function W.DockedText(docked, window)
 end
 function W.DockRadios(root, docked, set, to, window)
 	local text = W.DockedText(true, window)
-	W.ExplainEntry(root:CreateRadio(text, function() return docked() end, function() set(true) end), text, to)
-	return root:CreateRadio(W.DockedText(false, window), function() return not docked() end, function() set(false) end)
+	-- the element moves away from under its menu: closed
+	local function Set(on) set(on); return MenuResponse and MenuResponse.CloseAll or nil end
+	W.ExplainEntry(root:CreateRadio(text, function() return docked() end, function() return Set(true) end), text, to)
+	return root:CreateRadio(W.DockedText(false, window), function() return not docked() end, function() return Set(false) end)
 end
 -- A lock's box, with a padlock open or closed as it is (the menu is built again by
 -- a click: the lock is in its W.StaysOpen's shape). why: greyed, its reason.
@@ -678,11 +680,12 @@ end
 
 -- A menu of settings (the cogs', the minimap button's) that stays open when one
 -- of its own boxes or choices is clicked; its buttons and submenus close it (but a
--- submenu's entry that answers MenuResponse.Refresh itself).
+-- submenu's entry that answers MenuResponse.Refresh itself). A choice that moves
+-- what the menu hangs from (compact, docked, a side) answers CloseAll itself:
+-- the menu is not opened again elsewhere. Its owner hidden by the change: closed.
 -- shape(): what its entries depend on (a lock greyed when docked): when a click
--- changes it, the menu is built again. other(): another button to hold it, the
--- menu's own hidden by the change (the tracker's cog, compact); none: it closes.
-function W.StaysOpen(generator, shape, other, inward)
+-- changes it, the menu is built again.
+function W.StaysOpen(generator, shape, inward)
 	local function Seen(f) return f == nil or not f.IsVisible or f:IsVisible() end
 	local function Build(owner, root)
 		-- the game's menu, its own methods left as they are
@@ -695,13 +698,10 @@ function W.StaysOpen(generator, shape, other, inward)
 			menu[name] = function(_, text, selected, set, ...)
 				return root[name](root, text, selected, function(...)
 					local before = shape and shape()
-					set(...)
-					local at = owner
-					if not Seen(at) then
-						at = other and other()
-						if not (at and Seen(at)) then return MenuResponse and MenuResponse.CloseAll or nil end
-					end
-					if at ~= owner or (shape and shape() ~= before) then return W.ReopenMenu(at, Build, inward) end
+					local response = set(...)
+					if response ~= nil then return response end
+					if not Seen(owner) then return MenuResponse and MenuResponse.CloseAll or nil end
+					if shape and shape() ~= before then return W.ReopenMenu(owner, Build, inward) end
 					return MenuResponse and MenuResponse.Refresh or nil
 				end, ...)
 			end
@@ -1269,7 +1269,7 @@ function W.SideWindow(name, width, pad, menu, dragged)
 	f.gear:SetSize(14, 14)
 	f.gear:SetPoint("RIGHT", f.close, "LEFT", -2, 0)
 	f.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
-	menu = W.StaysOpen(menu, nil, nil, true)
+	menu = W.StaysOpen(menu, nil, true)
 	f.gear:SetScript("OnClick", function(self) W.OpenMenu(self, menu, nil, true) end)
 	f.gear:SetScript("OnEnter", function(self)
 		W.TipOpen(self)

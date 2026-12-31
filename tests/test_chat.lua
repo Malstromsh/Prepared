@@ -83,7 +83,7 @@ function RUN()
 
 	-- hidden and shown, by the minimap button or the commands
 	Quiet("the minimap button's menu", function()
-		ns.Minimap.OnClick(nil, "RightButton"); WOW.MenuClick("Tracker"); WOW.MenuClick("Tracker highlight")
+		ns.Minimap.OnClick(nil, "RightButton"); WOW.MenuClick("Show tracker"); WOW.MenuClick("Tracker highlight")
 	end)
 	check(ns.TrackerHidden() and ns.ButtonHidden(), "both hidden")
 	Quiet("/prep show", Run("show"))
