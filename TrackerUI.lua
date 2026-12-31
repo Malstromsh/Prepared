@@ -739,9 +739,15 @@ function TrackerUI.Menu(cog, root)
 		end), L["Compact layout"], L["Icons only; a list while preparing."])
 	-- compact: its grid direction, its icons centered on the screen, as in the Settings tab
 	if ns.Look().compact then
-		W.ValueEntry(root, L["Grid direction"], function(menu)
-			C.ChoiceMenu("compactDir", C.LOOK_CHOICES.compactDir)(cog, menu)
-		end)
+		-- no value beside it: its words too long for the menu, the radio shows it
+		local grid = root:CreateButton(L["Grid direction"])
+		for _, c in ipairs(C.LOOK_CHOICES.compactDir) do
+			grid:CreateRadio(c[2], function() return ns.Look().compactDir == c[1] end, function()
+				ns.Look().compactDir = c[1]
+				C.LookChanged()
+				return MenuResponse and MenuResponse.Refresh or nil -- stays open
+			end)
+		end
 		local center = root:CreateButton(L["Center on screen"])
 		center:CreateButton(L["Horizontal"], function() TrackerUI.Center(false) end)
 		center:CreateButton(L["Vertical"], function() TrackerUI.Center(true) end)

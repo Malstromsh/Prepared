@@ -92,7 +92,13 @@ function RUN()
 	look.compact = true; ns.ConfigUI.LookChanged()
 	local dirs = {}
 	for _, c in ipairs(ns.ConfigUI.LOOK_CHOICES.compactDir) do dirs[#dirs + 1] = c[2] end
-	Check(Tracker, "Grid direction", "Centered Horizontal, then Down", dirs, "Right, then Up", function() return look.compactDir == "rightup" end)
+	-- its words too long for a value beside it: the radio alone shows it
+	Tracker()
+	eq(Entry("Grid direction").kind, "button", "grid direction: one entry")
+	eq(Radios("Grid direction"), table.concat(dirs, " "), "grid direction: its choices in its submenu")
+	eq(WOW.DrawEntry("Grid direction").value, nil, "grid direction: no value beside it")
+	eq(Pick("Grid direction", "Right, then Up"), "refresh", "grid direction: stays open")
+	eq(look.compactDir, "rightup", "grid direction: applied")
 	check(not Entry("Growth direction"), "compact: no growth direction")
 	check(Index("Grid direction") == Index("Compact layout") + 1, "the grid direction under Compact layout")
 	look.compact, look.compactDir = false, nil; ns.ConfigUI.LookChanged()
