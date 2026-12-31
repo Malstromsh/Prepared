@@ -163,6 +163,7 @@ function RUN()
 	local function Type(b, text) b:SetText(text); b.scripts.OnTextChanged(b, true) end
 	box:SetFocus(); box.scripts.OnEditFocusGained(box)
 	check(o.bankAltList:IsShown() and o.bankAltList.at == 0 and o.bankAltList.count == 2 and o.bankAltList.rows[2].pick == "Mule", "focused: the account's and the favorites, none lit")
+	eq(o.bankAltList:GetFrameStrata(), "FULLSCREEN_DIALOG", "over the window's border and tabs")
 	box.scripts.OnEnterPressed(box); eq(ns.char.bankAlt, "Mule-Bite", "Enter without typing: kept")
 	box:SetFocus(); Type(box, ""); box.scripts.OnEnterPressed(box)
 	check(S.BankAlt() == nil and box:GetText() == "", "emptied: none")
@@ -190,11 +191,25 @@ function RUN()
 	check(S.Favorite("Friend Far") and add:GetText() == "" and o.favorites.rows[1].name.text == "Friend Far", "added, listed, the box emptied")
 	eq(o.content:GetHeight() - h, 22, "its line: the page taller")
 	S.AddFavorite("Zed"); ns.ConfigUI.RefreshSettings(); eq(o.content:GetHeight() - h, 42, "one more line")
+	-- in its class's color, from the guild's roster, remembered when it is gone
+	local guildOf = { IsInGuild, GetNumGuildMembers, GetGuildRosterInfo, RAID_CLASS_COLORS }
+	IsInGuild = function() return true end
+	GetNumGuildMembers = function() return 1 end
+	GetGuildRosterInfo = function() return "Zed-Bite", nil, nil, nil, nil, nil, nil, nil, nil, nil, "MAGE" end
+	RAID_CLASS_COLORS = { MAGE = { colorStr = "ff3fc7eb" } }
+	WOW.Fire("GUILD_ROSTER_UPDATE"); ns.ConfigUI.RefreshSettings()
+	eq(o.favorites.rows[2].name.text, "|cff3fc7ebZed|r", "a mage of the guild: its color")
+	IsInGuild = nil; WOW.Fire("GUILD_ROSTER_UPDATE"); ns.ConfigUI.RefreshSettings()
+	eq(o.favorites.rows[2].name.text, "|cff3fc7ebZed|r", "out of the roster: remembered")
+	eq(o.favorites.rows[1].name.text, "Friend Far", "unknown: no color")
+	IsInGuild, GetNumGuildMembers, GetGuildRosterInfo, RAID_CLASS_COLORS = unpack(guildOf, 1, 4)
+	WOW.Fire("GUILD_ROSTER_UPDATE")
 	-- a menu's Add a favorite: the Settings there, lit, the box focused; no popup
 	ShConsumsConfig:Hide(); add:ClearFocus(); WOW.popup = nil
 	U.frame.gear:Click(); WOW.MenuClick("Add a favorite")
 	check(ShConsumsConfig:IsShown() and add:HasFocus() and o.glow:IsShown() and WOW.popup == nil, "opened at the favorites")
 	S.RemoveFavorite("Friend Far"); S.RemoveFavorite("Zed"); S.SetBankAlt("Mule-Bite"); ns.ConfigUI.RefreshSettings()
+	check(not (ns.db.mailFavoriteClass[GetRealmName()] or {}).Zed, "removed: its class forgotten")
 	eq(o.content:GetHeight(), h, "the page as before")
 	ShConsumsConfig:Hide()
 	ns.db.chars["Mule-Bite"].fullName = "Mule Hurlenfer"

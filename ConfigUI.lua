@@ -3525,7 +3525,9 @@ function ConfigUI.FitFavorites()
 		local row = o.favorites.rows[i] or (list[i] and FavoriteRow(o.favorites, i))
 		if row then
 			row.favorite = list[i]
-			row.name:SetText(list[i] or "")
+			-- in its class's color when known (the guild's roster)
+			local color = list[i] and RAID_CLASS_COLORS and RAID_CLASS_COLORS[ns.Stock.FavoriteClass(list[i]) or ""]
+			row.name:SetText(color and color.colorStr and ("|c" .. color.colorStr .. list[i] .. "|r") or list[i] or "")
 			row:SetShown(list[i] ~= nil)
 		end
 	end

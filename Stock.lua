@@ -209,6 +209,8 @@ end
 function Stock.RemoveFavorite(name)
 	local list = Stock.Favorites()
 	for i = #list, 1, -1 do if list[i] == name then table.remove(list, i) end end
+	local classes = ns.db.mailFavoriteClass and ns.db.mailFavoriteClass[GetRealmName and GetRealmName() or ""]
+	if classes then classes[name] = nil end
 	Stock.Changed()
 end
 
@@ -228,6 +230,25 @@ function Stock.Guild()
 		end
 	end
 	return guild
+end
+
+-- A favorite's class (its file name, "MAGE"), for its color: the guild's roster
+-- says it, remembered (db.mailFavoriteClass) for when it does not; nil: unknown.
+function Stock.FavoriteClass(name)
+	local realm = GetRealmName and GetRealmName() or ""
+	local known = ns.db.mailFavoriteClass and ns.db.mailFavoriteClass[realm]
+	local wanted = Stock.Fold(name)
+	for _, m in ipairs(Stock.Guild()) do
+		if m.class and Stock.Fold(m.name) == wanted then
+			if not (known and known[name] == m.class) then
+				ns.db.mailFavoriteClass = ns.db.mailFavoriteClass or {}
+				ns.db.mailFavoriteClass[realm] = ns.db.mailFavoriteClass[realm] or {}
+				ns.db.mailFavoriteClass[realm][name] = m.class
+			end
+			return m.class
+		end
+	end
+	return known and known[name]
 end
 
 -- The names that what is typed may begin: the account's characters, the favorites,
@@ -255,7 +276,7 @@ function Stock.Suggest(text, most, kinds, all)
 	kinds = kinds or { char = true, favorite = true, guild = true }
 	-- the account's and the favorites read as known even when not listed
 	for _, o in ipairs(Stock.OtherChars()) do chars[#chars + 1] = { name = Stock.FullName(o.key) or o.name, class = o.char.class } end
-	for _, name in ipairs(Stock.Favorites()) do favorites[#favorites + 1] = { name = name } end
+	for _, name in ipairs(Stock.Favorites()) do favorites[#favorites + 1] = { name = name, class = Stock.FavoriteClass(name) } end
 	if kinds.guild then
 		for _, m in ipairs(Stock.Guild()) do members[#members + 1] = { name = m.name, class = m.class } end
 	end

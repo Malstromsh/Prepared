@@ -1072,6 +1072,8 @@ function W.SuggestBox(box, o)
 		local list, unlit = o.list(typed)
 		-- written in full already: nothing to complete
 		if #list == 0 or (#list == 1 and list[1].name == typed and not unlit) then return s:Hide() end
+		-- over the window's own border and tabs, which it may pass (under the tooltips)
+		s:SetFrameStrata("FULLSCREEN_DIALOG")
 		s:SetFrameLevel((tonumber(parent:GetFrameLevel()) or 1) + 30)
 		for i, row in ipairs(s.rows) do
 			local c = list[i]
