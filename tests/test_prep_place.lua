@@ -74,7 +74,10 @@ function RUN()
 
 	-- compact, its icons moved: the list still opens where it was as a list
 	Compact(true)
-	eq(At(), "TOPLEFT CENTER 0 0", "compact, no place yet: in the middle")
+	eq(At(), "TOP BOTTOM 0 280", "compact, no place yet: centered, above the action bars")
+	-- held by its first icon's corner from here (the grid's other direction)
+	ns.Look().compactDir = "rightdown"; T.Place()
+	eq(At(), "TOPLEFT BOTTOM 0 280", "another direction: held by its own point")
 	Places("none", "TOPLEFT BOTTOMLEFT 40 600", "nothing saved by the switch")
 	Drag(800, 450)
 	local ICONS, LIST = "TOPLEFT BOTTOMLEFT 800 450", "TOPLEFT BOTTOMLEFT 40 600"
@@ -173,7 +176,7 @@ function RUN()
 	-- no place known: the right edge, centered
 	s.listPos = nil
 	Prepare(true)
-	eq(At(), "RIGHT RIGHT 0 0", "by default: the middle of the right edge")
+	eq(At(), "TOPRIGHT TOPRIGHT -110 -240", "by default: the top right, off the edge")
 	eq(Text(s.listPos), "none", "not saved until it is dragged")
 	Prepare(false)
 	eq(At(), ICONS, "back")

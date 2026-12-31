@@ -350,7 +350,7 @@ function RUN()
 		P.SetPreparing(p.id); WOW.Advance(1)
 		s.compactPos, s.listPos = pos, nil; T.Place()
 		local function There(what) check(f.point[1] == pos[1] and f.point[4] == pos[3] and f.point[5] == pos[4], what) end
-		check(f.point[1] == "RIGHT" and f.point[3] == "RIGHT", "preparing: the list at its own place")
+		check(f.point[1] == "TOPRIGHT" and f.point[3] == "TOPRIGHT", "preparing: the list at its own place")
 		P.SetPreparing(nil); WOW.Advance(1)
 		check(mover:IsShown(), "stopped: the overlay"); There("stopped: the same place")
 		T.SetLocked(true)

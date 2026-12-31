@@ -975,6 +975,24 @@ local function FromSheet()
 	return pos
 end
 
+-- Never moved: where it starts, held by the point its layout keeps (it grows
+-- from there, as once dragged). In its own units, as its anchor offsets are.
+-- The list at the top right, below the minimap and the buffs, left of the
+-- game's right action bars; the icons centered, above the bottom action bars
+-- (with room for the rebuff button under them).
+TrackerUI.LIST_X, TrackerUI.LIST_Y, TrackerUI.LIST_UP = -110, -240, 300
+TrackerUI.ICONS_Y = 280
+function TrackerUI.PlaceDefault(f, key)
+	local point, side, height = TrackerUI.Held()
+	if key == "listPos" then
+		-- growing upward: its bottom where a list of LIST_UP would end
+		local y = height == "BOTTOM" and TrackerUI.LIST_Y - TrackerUI.LIST_UP or TrackerUI.LIST_Y
+		f:SetPoint(height .. "RIGHT", UIParent, "TOPRIGHT", TrackerUI.LIST_X, y)
+	else
+		f:SetPoint(point, UIParent, "BOTTOM", 0, TrackerUI.ICONS_Y)
+	end
+end
+
 function TrackerUI.Place()
 	local f = TrackerUI.frame
 	if not f then return end
@@ -1005,8 +1023,7 @@ function TrackerUI.Place()
 		local pos = ns.settings[key]
 		if not pos and ns.fromSheet and key == SheetKey() then pos = FromSheet() end
 		if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
-		elseif key == "listPos" then f:SetPoint("RIGHT", UIParent, "RIGHT", 0, 0) -- a list: on a side, out of the way
-		else f:SetPoint(TrackerUI.Held(), UIParent, "CENTER", 0, 0) end -- the icons: in sight, to move
+		else TrackerUI.PlaceDefault(f, key) end
 		TrackerUI.UpdateShown()
 	end
 	TrackerUI.SyncMover()

@@ -74,7 +74,7 @@ ns.LOOK_DEFAULTS = {
 	hideInCombat = true,    -- not while preparing (auras unreadable in combat)
 	compact = false,        -- bare icons in a grid (not while preparing), by the settings below
 	compactSize = 34, compactGapX = 2, compactGapY = 2, compactPerLine = 6,
-	compactDir = "rightdown", -- the grid's direction, first then second (TrackerUI.DIRECTIONS)
+	compactDir = "centerdown", -- the grid's direction, first then second (TrackerUI.DIRECTIONS)
 	compactTime = "in",     -- the time left on the icon, or "under" it
 	compactSweep = true, compactStock = true, -- the time swept over the icon; the count in the bags in its corner
 	grow = "down",          -- floating tracker: the edge that stays when its height changes
@@ -345,6 +345,9 @@ function ns.InitDB()
 	-- the defaults no longer written: once, the ones written before go
 	if not db.defaultsDropped then
 		db.defaultsDropped = true
+		-- the grid's direction, "rightdown" by default before: kept by whoever
+		-- uses the icons, the new default for the others (never seen it)
+		if not rawget(look, "compact") and rawget(look, "compactDir") == "rightdown" then look.compactDir = nil end
 		DropDefaults(s, ns.DEFAULT_SETTINGS)
 		DropDefaults(look, ns.LOOK_DEFAULTS)
 	end
