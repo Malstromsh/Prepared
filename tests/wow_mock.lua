@@ -284,7 +284,7 @@ function ClearCursor() WOW.cursorItem = nil end
 
 -- Menu API: records the generated menu so tests can click its entries.
 MenuUtil = { CreateContextMenu = function(owner, generator)
-	local root = { entries = {} }
+	local root = { entries = {}, owner = owner }
 	local function Describe(target, parentText)
 		local function add(kind, text, isSelected, setSelected, data)
 			local e = { kind = kind, text = text, isSelected = isSelected, setSelected = setSelected, data = data, parent = parentText }

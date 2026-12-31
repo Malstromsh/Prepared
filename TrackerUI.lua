@@ -687,10 +687,27 @@ local function Cog()
 	return f.gear:IsVisible() and f.gear or f.mover
 end
 local cogMenu
--- A right-click on it, a line or an icon: the cog's menu, there.
-function TrackerUI.RightClick(owner)
+-- No cog on screen (compact locked, title hidden): a point of its own at the
+-- cursor, which no refresh of the tracker hides, so the menu built again after a
+-- change in it stays there.
+local cursorAnchor
+local function CursorAnchor()
+	cursorAnchor = cursorAnchor or CreateFrame("Frame", nil, UIParent)
+	local x, y = GetCursorPosition()
+	local scale = tonumber(UIParent:GetEffectiveScale()) or 1
+	cursorAnchor:SetSize(1, 1)
+	cursorAnchor:ClearAllPoints()
+	cursorAnchor:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x / scale, y / scale)
+	cursorAnchor:Show()
+	return cursorAnchor
+end
+-- A right-click on it, a line or an icon: the cog's menu, where the cog opens
+-- it (its cog, the overlay when compact), else at the cursor.
+function TrackerUI.RightClick()
 	GameTooltip:Hide()
-	TrackerUI.OpenMenu(owner)
+	local f = TrackerUI.frame
+	local at = (f.gear:IsVisible() and f.gear) or (f.mover:IsVisible() and f.mover) or CursorAnchor()
+	TrackerUI.OpenMenu(at)
 end
 function TrackerUI.OpenMenu(cog)
 	cogMenu = cogMenu or W.StaysOpen(TrackerUI.Menu, function() return tostring(TrackerUI.Locked()) end, Cog, true)
