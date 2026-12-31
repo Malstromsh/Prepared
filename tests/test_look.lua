@@ -332,7 +332,8 @@ function RUN()
 	ns.settings.rebuffDockList = "left:start"
 	ns.ConfigUI.RefreshSettings()
 	local rp = o.rebuffPreview
-	check(rp.tracker:IsShown() and rp.tracker.point[4] == rp.box.width + 4 and rp.box.point[4] == 0, "stand-in tracker right of the button")
+	local ex = ns.Rebuff.PreviewExtra()
+	check(rp.tracker:IsShown() and rp.tracker.point[4] == ex + rp.box.width + 4 and rp.box.point[4] == ex, "stand-in tracker right of the button, its upcoming icon outward")
 	ns.settings.rebuffDockList = "free"
 	ns.ConfigUI.RefreshSettings()
 	check(not rp.tracker:IsShown(), "free: no stand-in tracker")

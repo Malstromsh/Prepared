@@ -222,8 +222,15 @@ function RUN()
 	-- 10. kept on the screen by what is seen: the button, its margin past the edge
 	local insets
 	frame.SetClampRectInsets = function(_, ...) insets = { ... } end
+	-- the upcoming icon's side reaches past the frame: kept on the screen too
+	local function Seen()
+		local ex = R.PreviewExtra()
+		local l, r = 4, -4
+		if frame.previewSide == "left" then l = -ex else r = ex end
+		return insets and insets[1] == l and insets[2] == r and insets[3] == -4 and insets[4] == 4
+	end
 	R.Place()
-	check(insets and insets[1] == 4 and insets[2] == -4 and insets[3] == -4 and insets[4] == 4, "a list: its margin may go past the edge")
+	check(Seen(), "a list: its margin may go past the edge")
 	look.compact = true; ns.ConfigUI.LookChanged(); WOW.Advance(0.1)
 	T.SetLocked(true)
 	-- compact against the top left corner: the places in line with its icons
@@ -232,7 +239,7 @@ function RUN()
 	Tracker(0, 800, 200, 100)
 	x, y = At()
 	check(x == -4 and y == 696 and R.shownSide == "below", "compact at the left edge: under its start, in line, not flipped")
-	check(insets[1] == 4 and insets[2] == -4 and insets[3] == -4 and insets[4] == 4, "compact: the same")
+	check(Seen(), "compact: the same")
 	s.rebuffDockCompact = "right:start"
 	Tracker(1400, 800, 200, 100)
 	check(R.shownSide == "left", "compact at the right edge: no room on the right, the left")
@@ -272,5 +279,47 @@ function RUN()
 	T.DragMove(tracker)
 	check(tracker.point[4] == -T.RIM and tracker.point[5] == 800 + T.RIM, "top left: the rim past both edges")
 	tracker.grabX = nil; WOW.mouseUp = true
+
+	-- 13. the upcoming icon beside the button, by its place: the button placed
+	-- as if there were none (the frame is the button's alone)
+	look.rebuffPreview = true; R.ApplyLook()
+	eq(frame.width, b:GetWidth() + 8, "the frame: the button and its margin, the icon outside")
+	local pv = frame.preview
+	local function Icon(dock, wantSide, what)
+		s.rebuffDockList = dock
+		Tracker(700, 500, 200, 100)
+		local anchored = wantSide == "left" and pv.point[1] == "BOTTOMRIGHT" and pv.point[3] == "BOTTOMLEFT"
+			or wantSide == "right" and pv.point[1] == "BOTTOMLEFT" and pv.point[3] == "BOTTOMRIGHT"
+		check(frame.previewSide == wantSide and pv.point[2] == b and anchored, what)
+	end
+	Icon("below:end", "left", "under its right end: the icon toward the middle")
+	eq(frame.point[4] + frame.width, 900, "and the button against its right end")
+	Icon("below:start", "right", "under its start: on the right")
+	Icon("above:middle", "right", "above its middle: on the right")
+	Icon("left:middle", "left", "on its left: outward")
+	eq(frame.point[4], 696 - frame.width, "the button 4 px from it")
+	Icon("right:start", "right", "on its right: outward")
+	-- a flip: by the side shown
+	s.rebuffDockList = "left:start"
+	Tracker(0, 500, 200, 100)
+	check(R.shownSide == "right" and frame.previewSide == "right", "no room on the left: on the right, the icon outward there")
+	-- floating against the screen's right edge: on the left
+	s.rebuffDockList, s.rebuffPosList = "free", { "TOPLEFT", "BOTTOMLEFT", 1600 - frame.width, 400 }
+	frame.GetRight = function() return 1600 end
+	R.Place()
+	eq(frame.previewSide, "left", "floating at the right edge: on the left")
+	frame.GetRight = function() return 900 end
+	R.Place()
+	eq(frame.previewSide, "right", "floating elsewhere: on the right")
+	frame.GetRight = nil
+	-- a place kept only with room for the icon too
+	s.rebuffDockList = "below:end"
+	Tracker(1400, 500, 200, 100)
+	check(R.OnScreen(1600 - frame.width, 400, frame.width, frame.height, "left"), "the icon on the left: fits")
+	check(not R.OnScreen(1600 - frame.width, 400, frame.width, frame.height, "right"), "on the right: past the edge")
+	look.rebuffPreview = false; R.ApplyLook()
+	check(R.OnScreen(1600 - frame.width, 400, frame.width, frame.height, "right"), "no icon: the button alone")
+	look.rebuffPreview = true; R.ApplyLook()
+	s.rebuffDockList = nil
 	check(not chatContains("error in"), "no error")
 end

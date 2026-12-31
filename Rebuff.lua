@@ -1166,6 +1166,24 @@ function Rebuff.ShownToMove()
 		and not ns.Presets.Preparing() and not ns.InCombat() and true or false
 end
 
+-- The upcoming icon: how far it reaches past the frame's edge on its side
+-- (0 when not shown), half the button's size, 4 px from it.
+function Rebuff.PreviewExtra(look)
+	look = look or ns.Look()
+	if not look.rebuffPreview then return 0 end
+	return math.floor((tonumber(look.rebuffSize) or SIZE) * 0.5) + 4 - MARGIN
+end
+
+-- The upcoming icon beside the button, on side ("left" or "right"): outside
+-- the frame, which stays the button's alone, so that the button is placed as
+-- if there were none (Rebuff.Place picks the side).
+function Rebuff.PlacePreview(f, b, side)
+	f.previewSide = side == "left" and "left" or "right"
+	f.preview:ClearAllPoints()
+	if f.previewSide == "left" then f.preview:SetPoint("BOTTOMRIGHT", b, "BOTTOMLEFT", -4, 0)
+	else f.preview:SetPoint("BOTTOMLEFT", b, "BOTTOMRIGHT", 4, 0) end
+end
+
 -- Size and preview from the Settings tab (out of combat: the frame is
 -- protected).
 -- Sizes and places the parts of a rebuff frame (the real one or the
@@ -1173,14 +1191,12 @@ end
 local function Arrange(f, b, look)
 	local size = tonumber(look.rebuffSize) or SIZE
 	local small = math.floor(size * 0.5)
-	local preview = look.rebuffPreview
-	f:SetSize(size + 2 * MARGIN + (preview and (small + 4) or 0), size + 2 * MARGIN)
+	f:SetSize(size + 2 * MARGIN, size + 2 * MARGIN)
 	b:SetSize(size, size)
 	b:ClearAllPoints()
 	b:SetPoint("TOPLEFT", f, "TOPLEFT", MARGIN, -MARGIN)
 	f.preview:SetSize(small, small)
-	f.preview:ClearAllPoints()
-	f.preview:SetPoint("BOTTOMLEFT", b, "BOTTOMRIGHT", 4, 0)
+	Rebuff.PlacePreview(f, b, f.previewSide)
 end
 
 function Rebuff.ApplyLook()
@@ -1327,10 +1343,16 @@ function Rebuff.DrawPreview(pv, room)
 	f:SetAlpha((ns.ButtonHidden() or docked and ns.TrackerHidden()) and 0.35 or 1)
 	f:ClearAllPoints()
 	t:ClearAllPoints()
+	-- the upcoming icon on its side for that place (Rebuff.Place), past the box
+	local pside = docked and Rebuff.PreviewSide(side, at) or "right"
+	Rebuff.PlacePreview(f, pv.button, pside)
+	local extra = Rebuff.PreviewExtra(look)
+	local exl, exr = pside == "left" and extra or 0, pside == "right" and extra or 0
 	local w, h = f:GetWidth(), f:GetHeight()
 	if not docked then
 		t:Hide()
-		f:SetPoint("TOPLEFT", pv, "TOPLEFT", 0, 0)
+		f:SetPoint("TOPLEFT", pv, "TOPLEFT", exl, 0)
+		w = w + extra
 	else
 		t:Show()
 		local fw, fh, tw, th = w, h, t:GetWidth(), t:GetHeight()
@@ -1345,10 +1367,10 @@ function Rebuff.DrawPreview(pv, room)
 			y = side == "above" and -fh - 4 or th + 4
 		end
 		-- both inside the preview, whichever is the further left or up
-		local left, top = math.min(0, x), math.min(0, y)
+		local left, top = math.min(0, x - exl), math.min(0, y)
 		t:SetPoint("TOPLEFT", pv, "TOPLEFT", -left, top)
 		f:SetPoint("TOPLEFT", pv, "TOPLEFT", x - left, top - y)
-		w, h = math.max(tw, x + fw) - left, math.max(th, y + fh) - top
+		w, h = math.max(tw, x + fw + exr) - left, math.max(th, y + fh) - top
 	end
 	local scale = math.min(1, room / math.max(w, h))
 	pv:SetScale(scale)
@@ -1415,10 +1437,28 @@ end
 -- What is seen of the frame (fw x fh at x, y) inside the screen (its size
 -- unknown: yes): the button and the upcoming icon, not its margin around them
 -- (compact, in line with icons against the edge, the margin is past it).
-function Rebuff.OnScreen(x, y, fw, fh)
+-- With the upcoming icon on pside, past the frame on that side.
+function Rebuff.OnScreen(x, y, fw, fh, pside)
 	local w, h = tonumber(UIParent:GetWidth()), tonumber(UIParent:GetHeight())
 	if not (w and h) then return true end
-	return x + MARGIN >= 0 and y - fh + MARGIN >= 0 and x + fw - MARGIN <= w and y - MARGIN <= h
+	local extra = Rebuff.PreviewExtra()
+	local low = pside == "left" and extra > 0 and x - extra or x + MARGIN
+	local high = pside == "right" and extra > 0 and x + fw + extra or x + fw - MARGIN
+	return low >= 0 and y - fh + MARGIN >= 0 and high <= w and y - MARGIN <= h
+end
+-- The upcoming icon's side for a place: above or below the tracker, toward its
+-- middle at its right end, else on the right; beside it, outward, never
+-- between the button and the tracker.
+function Rebuff.PreviewSide(side, at)
+	if side == "left" then return "left" elseif side == "right" then return "right" end
+	return at == "end" and "left" or "right"
+end
+-- Kept on the screen by what is seen: the button, the icon on its side.
+local function Clamp(f, pside)
+	local extra = Rebuff.PreviewExtra()
+	local l = pside == "left" and extra > 0 and -extra or MARGIN
+	local r = pside == "right" and extra > 0 and extra or -MARGIN
+	f:SetClampRectInsets(l, r, -MARGIN, MARGIN)
 end
 
 -- Before 0.6.0-beta.15: a docked button moved along its side or by an offset
@@ -1449,8 +1489,6 @@ function Rebuff.Place()
 	local f = Rebuff.frame
 	if not f or ns.InCombat() or HeldForFight() or f.moving then return end
 	f:ClearAllPoints()
-	-- kept on the screen by what is seen, its margin past the edge if need be
-	f:SetClampRectInsets(MARGIN, -MARGIN, -MARGIN, MARGIN)
 	Rebuff.shownSide = nil
 	local tracker = ns.TrackerUI and ns.TrackerUI.frame
 	if Rebuff.Docked() and tracker then
@@ -1465,11 +1503,16 @@ function Rebuff.Place()
 			local side, at = Rebuff.Dock()
 			local fw, fh = tonumber(f:GetWidth()) or 0, tonumber(f:GetHeight()) or 0
 			local x, y = Rebuff.SlotRect(side, at, left, top, width, height, fw, fh, compact)
-			if not Rebuff.OnScreen(x, y, fw, fh) then
-				local ox, oy = Rebuff.SlotRect(OPPOSITE[side], at, left, top, width, height, fw, fh, compact)
-				if Rebuff.OnScreen(ox, oy, fw, fh) then side, x, y = OPPOSITE[side], ox, oy end
+			local pside = Rebuff.PreviewSide(side, at)
+			if not Rebuff.OnScreen(x, y, fw, fh, pside) then
+				local other = OPPOSITE[side]
+				local ox, oy = Rebuff.SlotRect(other, at, left, top, width, height, fw, fh, compact)
+				local oside = Rebuff.PreviewSide(other, at)
+				if Rebuff.OnScreen(ox, oy, fw, fh, oside) then side, x, y, pside = other, ox, oy, oside end
 			end
 			Rebuff.shownSide = side
+			Rebuff.PlacePreview(f, Rebuff.button, pside)
+			Clamp(f, pside)
 			f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
 			return
 		end
@@ -1478,6 +1521,11 @@ function Rebuff.Place()
 	Rebuff.SyncLayer()
 	local pos = ns.settings["rebuffPos" .. FormKey()]
 	if pos and pos[1] then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else f:SetPoint("CENTER", UIParent, "CENTER", 0, 120) end
+	-- floating: the icon on the right, on the left when the right has no room
+	local right, w = tonumber(f:GetRight()), tonumber(UIParent:GetWidth())
+	local pside = right and w and right + Rebuff.PreviewExtra() > w and "left" or "right"
+	Rebuff.PlacePreview(f, Rebuff.button, pside)
+	Clamp(f, pside)
 end
 
 -- The tracker's layer (TrackerUI.SyncStrata): MEDIUM, under the game's
@@ -1539,7 +1587,7 @@ function Rebuff.Slots()
 	for _, side in ipairs(Rebuff.SLOT_ORDER) do
 		for _, at in ipairs(Rebuff.AT_ORDER) do
 			local x, y = Rebuff.SlotRect(side, at, left, top, width, height, fw, fh, tracker.lookCompact)
-			if Rebuff.OnScreen(x, y, fw, fh) then out[#out + 1] = { side = side, at = at, x = x, y = y } end
+			if Rebuff.OnScreen(x, y, fw, fh, Rebuff.PreviewSide(side, at)) then out[#out + 1] = { side = side, at = at, x = x, y = y } end
 		end
 	end
 	return out
