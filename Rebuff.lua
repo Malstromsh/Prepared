@@ -34,10 +34,10 @@
 -- never in combat: the button is a secure action button whose macro is set
 -- right before each press (PreClick). It sits in a small frame hidden in
 -- combat by a secure state handler and out of combat when there is nothing to
--- do. It can follow the tracker instead of standing free. A right-click opens
--- its menu; floating and unlocked, an overlay over it is dragged to move it (as
--- the compact tracker's). By the mouse, it uses an item only when released
--- over it, never after a drag; by its key, as the game's "on key down" says.
+-- do. Docked next to the tracker (one of 12 places), or floating; unlocked, a
+-- drag of it docks it (dropped near a place) or places it. A right-click opens
+-- its menu. By the mouse, it uses an item only when released over it, never
+-- after a drag nor unlocked; by its key, as the game's "on key down" says.
 local _, ns = ...
 local L = ns.L -- the client's language (Locales.lua)
 local W = ns.Widgets
@@ -840,8 +840,10 @@ end
 
 DoPreClick = function(self, button, down)
 	if ns.InCombat() then return end
-	-- the right button opens its menu (PostClick): it never uses nor asks
-	if not Rebuff.Acting(self, down) or (button and button ~= "LeftButton") then
+	-- the right button opens its menu (PostClick): it never uses nor asks.
+	-- Unlocked, the mouse moves it and uses nothing (its key still uses).
+	if not Rebuff.Acting(self, down) or (button and button ~= "LeftButton")
+		or (self.mouse and not ns.settings.rebuffLocked) then
 		self.action = nil
 		self:SetAttribute("type1", nil)
 		return
@@ -1035,7 +1037,7 @@ end
 
 function Rebuff.Create()
 	if Rebuff.frame then return Rebuff.frame end
-	-- container: the button, the next one's icon, the overlay that moves it.
+	-- container: the button, the next one's icon.
 	-- Hidden in combat by the game, docked or floating, whatever Hide in combat
 	-- says (its parent's visibility driver: a state snippet hiding it did not
 	-- on Forever): it would use nothing there (DoPreClick). Shown or hidden by
@@ -1081,20 +1083,16 @@ function Rebuff.Create()
 			if not ns.InCombat() then self:SetAttribute("useOnKeyDown", nil) end
 		end)
 	end)
-	-- a drag uses nothing; docked, it moves the tracker, as a drag on its lines
-	-- (floating and unlocked, the overlay is dragged instead)
+	-- a drag uses nothing; unlocked, it moves the button: docked next to the
+	-- tracker, or placed (Rebuff.StartDrag)
 	b:RegisterForDrag("LeftButton")
 	b:SetScript("OnDragStart", function(self)
 		self.dragged = true
-		local tracker = ns.TrackerUI and ns.TrackerUI.frame
-		if ns.InCombat() or ns.settings.rebuffPlacement ~= "tracker" or not tracker then return end
+		if ns.InCombat() or ns.settings.rebuffLocked then return end
 		GameTooltip:Hide()
-		tracker:GetScript("OnDragStart")(tracker)
+		Rebuff.StartDrag()
 	end)
-	b:SetScript("OnDragStop", function()
-		local tracker = ns.TrackerUI and ns.TrackerUI.frame
-		if tracker and tracker.dragging then tracker:GetScript("OnDragStop")(tracker) end
-	end)
+	b:SetScript("OnDragStop", function() Rebuff.StopDrag() end)
 	-- the consumable after this one, smaller, beside it
 	f.preview = f:CreateTexture(nil, "ARTWORK")
 	f.preview:SetTexCoord(0.07, 0.93, 0.07, 0.93)
@@ -1123,76 +1121,29 @@ function Rebuff.Create()
 			if ns.Presets.LightMode(p) then GameTooltip:AddLine(W.Color(ns.Presets.LIGHT_COLOR, L["Light mode"])) end
 			UpcomingLines(p)
 		end
+		-- unlocked: what a drag does, and why a click uses nothing (nothing shows it)
+		if not ns.settings.rebuffLocked then
+			if GameTooltip:NumLines() == 0 then GameTooltip:SetText(L["Rebuff button"]) end
+			GameTooltip:AddLine(L["Unlocked: drag it to dock or place it. Lock it to use it."], 1, 0.82, 0, true)
+		end
 		if GameTooltip:NumLines() == 0 then return GameTooltip:Hide() end -- nothing due: its label says it
 		GameTooltip:AddLine(L["Right-click: menu"], 0.5, 0.5, 0.5) -- nothing shows it
 		W.TipShow()
+		Rebuff.DockTip()
 	end)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-	Rebuff.CreateMover(f)
 	Rebuff.ApplyLook()
 	return f
 end
 
--- Floating and unlocked, a veil over it, exactly as large as its frame, is
--- dragged to move it, as the compact tracker's (TrackerUI.CreateMover). It
--- takes its clicks: a right-click, its menu. Out of combat only.
-function Rebuff.CreateMover(f)
-	local m = CreateFrame("Button", nil, f)
-	f.mover = m
-	m:SetAllPoints(f)
-	local veil = m:CreateTexture(nil, "BACKGROUND")
-	veil:SetAllPoints()
-	veil:SetColorTexture(0.1, 0.7, 0.25, 0.5)
-	m.text = W.Text(m, "GameFontHighlightSmall", L["Rebuff"])
-	m.text:SetPoint("CENTER")
-	m:EnableMouse(true)
-	m:RegisterForClicks("RightButtonUp")
-	m:RegisterForDrag("LeftButton")
-	m:SetScript("OnClick", function(self) GameTooltip:Hide(); Rebuff.OpenMenu(self) end)
-	m:SetScript("OnDragStart", function()
-		if ns.InCombat() then return end
-		GameTooltip:Hide()
-		f.moving = true
-		f:StartMoving()
-	end)
-	m:SetScript("OnDragStop", function()
-		if not f.moving then return end
-		f.moving = nil
-		f:StopMovingOrSizing()
-		local point, _, rel, x, y = f:GetPoint(1)
-		ns.settings.rebuffPos = { point, rel, x, y }
-	end)
-	m:SetScript("OnEnter", function(self)
-		W.TipOpen(self)
-		GameTooltip:SetText(L["Rebuff button"])
-		GameTooltip:AddLine(L["Drag: move it"], 1, 1, 1)
-		GameTooltip:AddLine(L["Right-click: menu"], 1, 1, 1)
-		GameTooltip:AddLine(L["Lock rebuff button, in this menu, to hide this overlay and click the button."], 0.7, 0.7, 0.7, true)
-		W.TipShow()
-	end)
-	m:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	m:Hide()
-end
-
--- Unlocked to be moved: floating, not locked, the button not hidden, not
--- preparing (nothing to use then), out of combat. As the compact tracker's.
+-- Unlocked to be moved: shown even with nothing to press, from the moment it
+-- is unlocked (Rebuff.unlocked) to the next lock or reload, as the tracker's
+-- list; never while preparing (nothing to use then) nor in combat. Docked, with
+-- the tracker only (UpdateVisibility).
 function Rebuff.ShownToMove()
-	return ns.settings.rebuffPlacement ~= "tracker" and not ns.settings.rebuffLocked and not ns.ButtonHidden()
+	return not ns.settings.rebuffLocked and Rebuff.unlocked and not ns.ButtonHidden()
 		and not ns.Presets.Preparing() and not ns.InCombat() and true or false
-end
-
-function Rebuff.SyncMover()
-	local f = Rebuff.frame
-	if not (f and f.mover) or ns.InCombat() then return end
-	local show = Rebuff.ShownToMove()
-	-- over the button, its texts and its next one's icon
-	if show then
-		f.mover:SetFrameLevel((tonumber(f:GetFrameLevel()) or 1) + 20)
-		-- its name when it fits (the size, the font)
-		f.mover.text:SetShown((tonumber(f.mover.text:GetStringWidth()) or 0) <= (tonumber(f:GetWidth()) or 0) - 4)
-	end
-	if f.mover:IsShown() ~= show then f.mover:SetShown(show) end
 end
 
 -- Size and preview from the Settings tab (out of combat: the frame is
@@ -1220,39 +1171,45 @@ function Rebuff.ApplyLook()
 	Rebuff.Refresh()
 end
 
--- Locked or not: its menu and the Settings tab.
+-- Locked or not: its menu and the Settings tab. Unlocked, a drag moves it and
+-- a click uses nothing (its key still does); locked by default.
 function Rebuff.SetLocked(locked)
 	ns.settings.rebuffLocked = locked and true or false
-	Rebuff.Refresh() -- the overlay, and shown or not with it
+	Rebuff.unlocked = not locked or nil
+	Rebuff.Refresh() -- shown or not to be moved
 	ns.ConfigUI.RefreshSettings()
+	if not locked then C_Timer.After(0, Rebuff.DockTip) end -- once its menu is closed
+end
+
+-- The first time it is unlocked, or hovered unlocked: how to move it. Once per
+-- account, out of combat.
+function Rebuff.DockTip()
+	local b, s = Rebuff.button, ns.settings
+	if s.dockTipSeen or s.rebuffLocked or ns.InCombat() or not (b and b:IsVisible()) or not ns.Tips then return end
+	ns.Tips.Show(UIParent, { { target = b, side = "above",
+		text = L["Drag it next to the tracker to dock it, or anywhere to place it."] } },
+		function() s.dockTipSeen = true end)
+	Rebuff.tipShown = true
 end
 
 -- Its menu (a right-click on it), as the tracker's: the Settings tab's
 -- words and values. What shows the next consumable is in Settings only: a
 -- curious click here would take the button away.
 local SIZES = { 32, 40, 48, 56, 64 }
--- Why its lock is greyed, or nil.
-function Rebuff.LockGreyed()
-	return ns.settings.rebuffPlacement == "tracker" and L["Only when floating"] or nil
-end
--- The side in its submenu and its entry: the side alone, the entry says of what.
-local SIDE_SHORT = { [L["Below the tracker"]] = L["Below"], [L["Above the tracker"]] = L["Above"],
-	[L["Left of the tracker"]] = L["Left"], [L["Right of the tracker"]] = L["Right"] }
 local cogMenu
 function Rebuff.Menu(cog, root)
 	local C, s = ns.ConfigUI, ns.settings
 	W.SettingsEntry(root, "rebuff")
-	root:CreateTitle(L["Placement"])
-	C.RebuffPlacementMenu(cog, root)
 	W.LockEntry(root, L["Lock rebuff button"], function() return s.rebuffLocked and true or false end, function()
 		Rebuff.SetLocked(not s.rebuffLocked)
-	end, Rebuff.LockGreyed())
-	-- docked only; a side moves the button from under the menu: closed
-	local floating = s.rebuffPlacement ~= "tracker" and L["Only when docked"] or nil
-	W.GreyEntry(W.ValueEntry(root, L["Side of the tracker"], function(menu)
-		C.ChoiceMenu("rebuffAnchor", C.LOOK_CHOICES.rebuffAnchor)(cog, menu)
-	end, SIDE_SHORT, function() return MenuResponse and MenuResponse.CloseAll or nil end), L["Side of the tracker"], floating)
-	W.GreyEntry(W.ValueEntry(root, L["Alignment"], function(menu) C.AlignMenu(cog, menu) end), L["Alignment"], floating)
+	end)
+	-- floating: the way back to the tracker; the button moves from under the menu: closed
+	if not Rebuff.Docked() then
+		root:CreateButton(L["Dock to tracker"], function()
+			Rebuff.DockBack()
+			return MenuResponse and MenuResponse.CloseAll or nil
+		end)
+	end
 	root:CreateTitle(L["Appearance"])
 	W.ExplainEntry(root:CreateCheckbox(L["Show upcoming"], function() return ns.Look().rebuffPreview and true or false end,
 		function()
@@ -1270,10 +1227,10 @@ end
 -- Its menu beside the button, never over what it changes: past the tracker
 -- too when docked to it.
 function Rebuff.MenuBeside()
-	local tracker = ns.settings.rebuffPlacement == "tracker" and ns.TrackerUI and ns.TrackerUI.frame
+	local tracker = Rebuff.Docked() and ns.TrackerUI and ns.TrackerUI.frame
 	return Rebuff.frame, tracker or nil
 end
-cogMenu = W.StaysOpen(Rebuff.Menu, function() return tostring(ns.settings.rebuffLocked) end, true, Rebuff.MenuBeside)
+cogMenu = W.StaysOpen(Rebuff.Menu, function() return tostring(ns.settings.rebuffLocked) .. tostring(Rebuff.Docked()) end, true, Rebuff.MenuBeside)
 function Rebuff.OpenMenu(cog) W.OpenMenu(cog, cogMenu, nil, true, Rebuff.MenuBeside) end
 
 -------------------------------------------------------------------------------
@@ -1321,19 +1278,20 @@ function Rebuff.DrawPreview(pv, room)
 	Arrange(f, pv.button, look)
 	f.preview:SetShown(look.rebuffPreview and true or false)
 	f.previewBorder:SetShown(look.rebuffPreview and true or false)
-	local docked = ns.settings.rebuffPlacement == "tracker"
+	local side, at = Rebuff.Dock()
+	local docked = side ~= nil
 	f:SetAlpha((ns.ButtonHidden() or docked and ns.TrackerHidden()) and 0.35 or 1)
 	f:ClearAllPoints()
 	t:ClearAllPoints()
 	local w, h = f:GetWidth(), f:GetHeight()
-	if ns.settings.rebuffPlacement ~= "tracker" then
+	if not docked then
 		t:Hide()
 		f:SetPoint("TOPLEFT", pv, "TOPLEFT", 0, 0)
 	else
 		t:Show()
 		local fw, fh, tw, th = w, h, t:GetWidth(), t:GetHeight()
 		-- the button's top left corner from the stand-in's, y downwards
-		local side, edge = look.rebuffAnchor, Rebuff.Align()
+		local edge = Rebuff.EdgeOf(side, at)
 		local x, y
 		if side == "left" or side == "right" then
 			x = side == "left" and -fw - 4 or tw + 4
@@ -1342,7 +1300,6 @@ function Rebuff.DrawPreview(pv, room)
 			x = edge == "LEFT" and 0 or edge == "RIGHT" and tw - fw or (tw - fw) / 2
 			y = side == "above" and -fh - 4 or th + 4
 		end
-		x, y = x + (tonumber(look.rebuffOffsetX) or 0), y - (tonumber(look.rebuffOffsetY) or 0)
 		-- both inside the preview, whichever is the further left or up
 		local left, top = math.min(0, x), math.min(0, y)
 		t:SetPoint("TOPLEFT", pv, "TOPLEFT", -left, top)
@@ -1355,77 +1312,126 @@ function Rebuff.DrawPreview(pv, room)
 	return h * scale
 end
 
+-------------------------------------------------------------------------------
+-- Where it sits: docked next to the tracker, at one of 12 places (4 sides, 3
+-- along each: its start, middle, end), or floating where it was dropped. One
+-- choice for each form of the tracker (its list, its compact icons), as their
+-- places: settings.rebuffDockList / rebuffDockCompact, "<side>:<at>" or
+-- "free"; rebuffPosList / rebuffPosCompact, the floating places.
+-------------------------------------------------------------------------------
+local SIDES = { below = true, above = true, left = true, right = true }
+local ATS = { start = true, middle = true, ["end"] = true }
+local OPPOSITE = { below = "above", above = "below", left = "right", right = "left" }
+Rebuff.SLOT_ORDER = { "below", "above", "left", "right" }
+Rebuff.AT_ORDER = { "start", "middle", "end" }
+-- along a side, the edge it shares with the tracker: the tracker's left, its
+-- middle or its right above or below it; its top, middle or bottom beside it
+local EDGE = { across = { start = "LEFT", middle = "", ["end"] = "RIGHT" },
+	beside = { start = "TOP", middle = "", ["end"] = "BOTTOM" } }
+
+local function FormKey() return ns.TrackerUI and ns.TrackerUI.Form and ns.TrackerUI.Form() == "compact" and "Compact" or "List" end
+Rebuff.FormKey = FormKey
+-- The side and the place along it for the form shown, or nil: floating.
+function Rebuff.Dock()
+	local side, at = tostring(ns.settings["rebuffDock" .. FormKey()] or ""):match("^(%a+):(%a+)$")
+	if side and SIDES[side] and ATS[at] then return side, at end
+end
+-- Docked (its old docked place still to turn into a floating one: docked).
+function Rebuff.Docked() return ns.settings.rebuffDockPending ~= nil or Rebuff.Dock() ~= nil end
+
 -- With a tracker hidden for a fight: the button is left as it is, where it
 -- is, from the very start of the fight (combat not yet locked) until the
 -- tracker is back.
 local function HeldForFight()
-	return ns.settings.rebuffPlacement == "tracker" and ns.TrackerUI and ns.TrackerUI.HiddenForFight() or false
+	return Rebuff.Docked() and ns.TrackerUI and ns.TrackerUI.HiddenForFight() or false
 end
 
--- With the tracker, the edge it shares with it: "LEFT", "" (the middle) or
--- "RIGHT" above or below it, "TOP", "" or "BOTTOM" beside it.
-function Rebuff.Align()
-	local look = ns.Look()
-	local align = look.rebuffAlign
-	if look.rebuffAnchor == "left" or look.rebuffAnchor == "right" then
-		return align == "center" and "" or align == "end" and "BOTTOM" or "TOP"
+-- The button's frame (fw x fh) next to the tracker's rect (screen, y upwards):
+-- on side, by edge (EDGE), moved by ox, oy; compact, the button itself in line
+-- with the icons, its frame's margin past them. Returns its left and top.
+local function DockedRect(side, edge, left, top, width, height, fw, fh, compact, ox, oy)
+	local x, y
+	if side == "left" or side == "right" then
+		x = side == "left" and left - 4 - fw or left + width + 4
+		y = edge == "TOP" and top or edge == "BOTTOM" and top - height + fh or top - height / 2 + fh / 2
+		if compact and edge == "TOP" then y = y + MARGIN elseif compact and edge == "BOTTOM" then y = y - MARGIN end
+	else
+		x = edge == "LEFT" and left or edge == "RIGHT" and left + width - fw or left + width / 2 - fw / 2
+		y = side == "above" and top + 4 + fh or top - height - 4
+		if compact and edge == "LEFT" then x = x - MARGIN elseif compact and edge == "RIGHT" then x = x + MARGIN end
 	end
-	if align == "start" then return "LEFT" elseif align == "center" then return "" elseif align == "end" then return "RIGHT" end
-	-- automatic: the side the tracker is held by, so it does not move as the
-	-- icons come and go
-	return (select(2, ns.TrackerUI.Held()))
+	return x + (ox or 0), y + (oy or 0)
+end
+local function EdgeOf(side, at) return EDGE[(side == "left" or side == "right") and "beside" or "across"][at] end
+Rebuff.EdgeOf = EdgeOf
+-- One of the 12 places: the frame's left and top on the screen.
+function Rebuff.SlotRect(side, at, left, top, width, height, fw, fh, compact)
+	return DockedRect(side, EdgeOf(side, at), left, top, width, height, fw, fh, compact)
+end
+-- Inside the screen (its size unknown: yes).
+function Rebuff.OnScreen(x, y, fw, fh)
+	local w, h = tonumber(UIParent:GetWidth()), tonumber(UIParent:GetHeight())
+	if not (w and h) then return true end
+	return x >= 0 and y - fh >= 0 and x + fw <= w and y <= h
 end
 
--- Free: where the player dragged it. Tracker: beside the tracker, placed
--- (not anchored: anchoring a protected frame to the tracker would make it
--- protected in combat) each time the tracker shows, moves or changes height.
+-- Before 0.6.0-beta.15: a docked button moved along its side or by an offset
+-- becomes floating at the same place, from the first time the tracker shows
+-- (settings.rebuffDockPending: its side, alignment, offsets; Core.InitDB).
+local function PlacePending(f, left, top, width, height, compact)
+	local s = ns.settings
+	local side, align, ox, oy = unpack(s.rebuffDockPending)
+	if not SIDES[side] then side = "below" end
+	local edge
+	if side == "left" or side == "right" then
+		edge = align == "center" and "" or align == "end" and "BOTTOM" or "TOP"
+	elseif align == "start" then edge = "LEFT" elseif align == "center" then edge = "" elseif align == "end" then edge = "RIGHT"
+	else edge = (select(2, ns.TrackerUI.Held())) end
+	local x, y = DockedRect(side, edge, left, top, width, height, tonumber(f:GetWidth()) or 0, tonumber(f:GetHeight()) or 0,
+		compact, tonumber(ox) or 0, tonumber(oy) or 0)
+	s.rebuffPosList, s.rebuffPosCompact = { "TOPLEFT", "BOTTOMLEFT", x, y }, { "TOPLEFT", "BOTTOMLEFT", x, y }
+	s.rebuffDockList, s.rebuffDockCompact, s.rebuffDockPending = "free", "free", nil
+	f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
+end
+
+-- Docked: next to the tracker, placed (not anchored: anchoring a protected
+-- frame to the tracker would make it protected in combat) each time the
+-- tracker shows, moves or changes size. The side chosen without room for it:
+-- the opposite one, at the same place along it, the choice kept; neither: the
+-- chosen one, kept on the screen. Floating: where it was dropped.
 function Rebuff.Place()
 	local f = Rebuff.frame
-	if not f or ns.InCombat() or HeldForFight() then return end
+	if not f or ns.InCombat() or HeldForFight() or f.moving then return end
 	f:ClearAllPoints()
 	f:SetClampRectInsets(0, 0, 0, 0)
+	Rebuff.shownSide = nil
 	local tracker = ns.TrackerUI and ns.TrackerUI.frame
-	if ns.settings.rebuffPlacement == "tracker" and tracker then
+	if Rebuff.Docked() and tracker then
 		-- the tracker hidden: so is the button (UpdateVisibility), placed
 		-- again as the tracker shows
 		local left, top, width, height
 		if tracker:IsVisible() then left, top, width, height = Rebuff.ScreenRect(tracker) end
 		if left then
 			Rebuff.SyncLayer()
-			-- the side of the tracker it sits on, and where along it
-			local side, edge = ns.Look().rebuffAnchor, Rebuff.Align()
-			local beside = side == "left" or side == "right"
-			local x, y
-			if beside then
-				x = side == "left" and left - 4 or left + width + 4
-				y = edge == "TOP" and top or edge == "BOTTOM" and top - height or top - height / 2
-			else
-				x = edge == "LEFT" and left or edge == "RIGHT" and left + width or left + width / 2
-				y = side == "above" and top + 4 or top - height - 4
+			local compact = tracker.lookCompact
+			if ns.settings.rebuffDockPending then return PlacePending(f, left, top, width, height, compact) end
+			local side, at = Rebuff.Dock()
+			local fw, fh = tonumber(f:GetWidth()) or 0, tonumber(f:GetHeight()) or 0
+			local x, y = Rebuff.SlotRect(side, at, left, top, width, height, fw, fh, compact)
+			if not Rebuff.OnScreen(x, y, fw, fh) then
+				local ox, oy = Rebuff.SlotRect(OPPOSITE[side], at, left, top, width, height, fw, fh, compact)
+				if Rebuff.OnScreen(ox, oy, fw, fh) then side, x, y = OPPOSITE[side], ox, oy end
 			end
-			-- compact, the tracker is as large as its icons: the button itself in
-			-- line with them, its frame's margin past them (and past the screen's
-			-- edge, where they can be)
-			if tracker.lookCompact then
-				f:SetClampRectInsets(MARGIN, -MARGIN, -MARGIN, edge == "BOTTOM" and MARGIN or 0)
-				if edge == "TOP" then y = y + MARGIN
-				elseif edge == "BOTTOM" then y = y - MARGIN
-				elseif edge == "LEFT" then x = x - MARGIN
-				elseif edge == "RIGHT" then x = x + MARGIN end
-			end
-			-- moved from there by the player
-			x, y = x + (tonumber(ns.Look().rebuffOffsetX) or 0), y + (tonumber(ns.Look().rebuffOffsetY) or 0)
-			local point
-			if beside then point = edge .. (side == "left" and "RIGHT" or "LEFT")
-			else point = (side == "above" and "BOTTOM" or "TOP") .. edge end
-			f:SetPoint(point, UIParent, "BOTTOMLEFT", x, y)
+			Rebuff.shownSide = side
+			if compact then f:SetClampRectInsets(MARGIN, -MARGIN, -MARGIN, EdgeOf(side, at) == "BOTTOM" and MARGIN or 0) end
+			f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
 			return
 		end
 	end
 	-- free: the tracker's layer (Rebuff.SyncLayer), under the game's windows
 	Rebuff.SyncLayer()
-	local pos = ns.settings.rebuffPos
-	if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else f:SetPoint("CENTER", UIParent, "CENTER", 0, 120) end
+	local pos = ns.settings["rebuffPos" .. FormKey()]
+	if pos and pos[1] then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else f:SetPoint("CENTER", UIParent, "CENTER", 0, 120) end
 end
 
 -- The tracker's layer (TrackerUI.SyncStrata): MEDIUM, under the game's
@@ -1437,14 +1443,157 @@ function Rebuff.SyncLayer()
 	if not f or ns.InCombat() then return end
 	local strata = tracker and tracker:GetFrameStrata() or "MEDIUM"
 	if f:GetFrameStrata() ~= strata then f:SetFrameStrata(strata) end
-	if not tracker or ns.settings.rebuffPlacement ~= "tracker" then return end
+	if not tracker or not Rebuff.Docked() then return end
 	local level = (tonumber(tracker:GetFrameLevel()) or 1) + 10
 	if f:GetFrameLevel() ~= level then f:SetFrameLevel(level) end
 end
 
+-- Docked again, the form shown, at its default place (Dock to tracker).
+function Rebuff.DockBack()
+	ns.settings["rebuffDock" .. FormKey()] = nil
+	Rebuff.Place(); Rebuff.Refresh()
+	if ns.ConfigUI.RefreshSettings then ns.ConfigUI.RefreshSettings() end
+end
+-- Both forms docked at their default place (/prep reset, the section's Reset).
 function Rebuff.ResetPosition()
-	ns.settings.rebuffPos = nil
+	local s = ns.settings
+	s.rebuffDockList, s.rebuffDockCompact, s.rebuffPosList, s.rebuffPosCompact, s.rebuffDockPending = nil, nil, nil, nil, nil
 	Rebuff.Place()
+end
+
+-------------------------------------------------------------------------------
+-- The drag (unlocked, out of combat): the 12 places shown pale around the
+-- tracker, those that keep it on the screen; the nearest to the cursor lit,
+-- within reach; dropped there, docked; elsewhere, floating where it is. Its
+-- work each frame only while dragged.
+-------------------------------------------------------------------------------
+local ghosts
+local function Ghosts()
+	if ghosts then return ghosts end
+	ghosts = CreateFrame("Frame", nil, UIParent)
+	Rebuff.ghosts = ghosts
+	ghosts:SetAllPoints(UIParent)
+	ghosts:EnableMouse(false)
+	ghosts.list = {}
+	for i = 1, 12 do
+		local t = ghosts:CreateTexture(nil, "OVERLAY")
+		t:Hide()
+		ghosts.list[i] = t
+	end
+	ghosts:Hide()
+	return ghosts
+end
+local function Light(t, on)
+	if on then t:SetColorTexture(0.25, 0.85, 0.35, 0.6) else t:SetColorTexture(1, 1, 1, 0.18) end
+end
+
+-- The places offered: those of the form shown that fit the screen.
+function Rebuff.Slots()
+	local f, tracker = Rebuff.frame, ns.TrackerUI and ns.TrackerUI.frame
+	local out = {}
+	if not (f and tracker and tracker:IsVisible()) then return out end
+	local left, top, width, height = Rebuff.ScreenRect(tracker)
+	if not left then return out end
+	local fw, fh = tonumber(f:GetWidth()) or 0, tonumber(f:GetHeight()) or 0
+	for _, side in ipairs(Rebuff.SLOT_ORDER) do
+		for _, at in ipairs(Rebuff.AT_ORDER) do
+			local x, y = Rebuff.SlotRect(side, at, left, top, width, height, fw, fh, tracker.lookCompact)
+			if Rebuff.OnScreen(x, y, fw, fh) then out[#out + 1] = { side = side, at = at, x = x, y = y } end
+		end
+	end
+	return out
+end
+
+-- The place nearest to (cx, cy), screen coordinates, within reach, or nil.
+function Rebuff.Nearest(slots, cx, cy)
+	local b = Rebuff.button
+	local size = tonumber(b and b:GetWidth()) or SIZE
+	local reach, best, bestD = math.max(48, 1.5 * size), nil, nil
+	for _, slot in ipairs(slots) do
+		-- the button's middle at that place
+		local mx, my = slot.x + MARGIN + size / 2, slot.y - MARGIN - size / 2
+		local d = math.sqrt((mx - cx) ^ 2 + (my - cy) ^ 2)
+		if d <= reach and (not bestD or d < bestD) then best, bestD = slot, d end
+	end
+	return best
+end
+
+local function Cursor()
+	local x, y = GetCursorPosition()
+	local scale = tonumber(UIParent:GetEffectiveScale()) or 1
+	return (tonumber(x) or 0) / scale, (tonumber(y) or 0) / scale
+end
+
+function Rebuff.StartDrag()
+	local f, b = Rebuff.frame, Rebuff.button
+	if not f or f.moving or ns.InCombat() or ns.settings.rebuffLocked then return end
+	if ns.Tips and Rebuff.tipShown then ns.Tips.Hide() end
+	local g = Ghosts()
+	local slots = Rebuff.Slots()
+	Rebuff.slots, Rebuff.lit = slots, nil
+	local size = tonumber(b:GetWidth()) or SIZE
+	for i, t in ipairs(g.list) do
+		local slot = slots[i]
+		t:SetShown(slot ~= nil)
+		if slot then
+			t:ClearAllPoints()
+			t:SetSize(size, size)
+			t:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", slot.x + MARGIN, slot.y - MARGIN)
+			Light(t, false)
+			slot.ghost = t
+		end
+	end
+	g:SetFrameStrata(f:GetFrameStrata() or "MEDIUM")
+	g:Show()
+	f.moving = true
+	f:StartMoving()
+	g:SetScript("OnUpdate", function()
+		local lit = Rebuff.Nearest(slots, Cursor())
+		if lit == Rebuff.lit then return end
+		if Rebuff.lit then Light(Rebuff.lit.ghost, false) end
+		if lit then Light(lit.ghost, true) end
+		Rebuff.lit = lit
+	end)
+end
+
+local function EndDrag()
+	local f = Rebuff.frame
+	f.moving = nil
+	f:StopMovingOrSizing()
+	if ghosts then
+		ghosts:SetScript("OnUpdate", nil)
+		for _, t in ipairs(ghosts.list) do t:Hide() end
+		ghosts:Hide()
+	end
+	local lit = Rebuff.lit
+	Rebuff.slots, Rebuff.lit = nil, nil
+	return lit
+end
+
+-- Dropped: docked at the place lit, else floating where it is.
+function Rebuff.StopDrag()
+	local f = Rebuff.frame
+	if not (f and f.moving) then return end
+	local lit = EndDrag()
+	local key, s = FormKey(), ns.settings
+	if lit then
+		s["rebuffDock" .. key] = lit.side .. ":" .. lit.at
+	else
+		s["rebuffDock" .. key] = "free"
+		local left, top = tonumber(f:GetLeft()), tonumber(f:GetTop())
+		if left and top then s["rebuffPos" .. key] = { "TOPLEFT", "BOTTOMLEFT", left, top } end
+	end
+	s.rebuffDockPending = nil
+	Rebuff.Place()
+	Rebuff.Refresh()
+	if ns.ConfigUI.RefreshSettings then ns.ConfigUI.RefreshSettings() end
+end
+
+-- A fight begins while it is dragged: nothing kept, back at its place after it.
+function Rebuff.CancelDrag()
+	local f = Rebuff.frame
+	if not (f and f.moving) then return end
+	EndDrag()
 end
 
 -- Shown out of combat when enabled, when there is something to press (or
@@ -1460,12 +1609,11 @@ function Rebuff.UpdateVisibility(action, why)
 	local show = not ns.ButtonHidden() and (action ~= nil or why == "casting" or why == "eating" or why == "moving" or why == "chili"
 		or ns.ConfigUI.SettingsOpen() or Rebuff.ShownToMove())
 	-- with the tracker: shown with it, hidden with it
-	if show and ns.settings.rebuffPlacement == "tracker" then
+	if show and Rebuff.Docked() then
 		local tracker = ns.TrackerUI and ns.TrackerUI.frame
 		show = not ns.TrackerHidden() and tracker and tracker:IsVisible() or false
 	end
 	f:SetShown(show and true or false)
-	Rebuff.SyncMover()
 end
 
 function Rebuff.Refresh()
@@ -1601,6 +1749,11 @@ function Rebuff.OnLogin()
 	ns.Presets.Listen(refresh)
 	ns.Stock.Listen(refresh)
 	ns.On("PLAYER_REGEN_ENABLED", soon)
+	-- told just before it counts as one: the drag stopped, the bubble closed
+	ns.On("PLAYER_REGEN_DISABLED", function()
+		Rebuff.CancelDrag()
+		if Rebuff.tipShown and ns.Tips then ns.Tips.Hide(); Rebuff.tipShown = nil end
+	end)
 	-- the tracker may have grown in combat (a buff due): its place again;
 	-- first hidden if nothing is due anymore, never seen elsewhere
 	ns.On("PLAYER_REGEN_ENABLED", function()

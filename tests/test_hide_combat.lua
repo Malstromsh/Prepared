@@ -37,8 +37,8 @@ function RUN()
 	P.Force(p.id)
 	f.GetLeft = function() return 500 end
 	f.GetTop = function() return 400 end
-	ns.settings.rebuffPlacement = "tracker"
-	ns.settings.rebuffPos = { "CENTER", "CENTER", 7, 7 } -- its free place: never there
+	ns.settings.rebuffDockList = nil -- docked
+	ns.settings.rebuffPosList = { "CENTER", "CENTER", 7, 7 } -- its free place: never there
 	local elixir = ns.Catalog.Get(MONGOOSE).b
 	local function Buff(id, on) S.auras[id] = on and { expirationTime = GetTime() + 3600, duration = 3600 } or nil end
 
@@ -186,15 +186,15 @@ function RUN()
 	-- 8. the rebuff button in combat: hidden by its container, docked or
 	-- floating, the option on or off; a press there sets nothing
 	local holder = ShConsumsRebuffHolder
-	for _, placement in ipairs({ "tracker", "free" }) do
+	for _, placement in ipairs({ "below:start", "free" }) do
 		for _, hide in ipairs({ true, false }) do
-			ns.settings.rebuffPlacement, look.hideInCombat = placement, hide
+			ns.settings.rebuffDockList, look.hideInCombat = placement, hide
 			ns.Rebuff.Place(); T.Refresh(); WOW.Advance(1)
 			local what = placement .. (hide and ", Hide in combat" or ", shown in combat")
 			check(frame:GetParent() == holder and holder.stateDriver == "[combat] hide; show", what .. ": in the container the game hides in combat")
 		end
 	end
-	ns.settings.rebuffPlacement, look.hideInCombat = "tracker", true
+	ns.settings.rebuffDockList, look.hideInCombat = nil, true
 	local button = ShConsumsRebuffButton
 	button:SetAttribute("type1", nil)
 	S.combat = true

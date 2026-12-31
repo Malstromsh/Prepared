@@ -12,7 +12,7 @@ function RUN()
 	local ns = ShConsums
 	local tracker = ShConsumsTracker
 	check(tracker ~= nil, "tracker created")
-	ns.settings.rebuffPlacement = "free" -- this test starts with the button free
+	ns.settings.rebuffDockList = "free" -- this test starts with the button free
 	ns.TrackerUI.Place(); ns.Rebuff.Place()
 	eq(tracker:GetParent(), UIParent, "floating")
 

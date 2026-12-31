@@ -1,0 +1,202 @@
+-- The rebuff button docked by a drag: 12 places around the tracker (4 sides,
+-- 3 along each), those that keep it on the screen; the nearest lit, dropped
+-- there; far from them, floating where it is dropped. No room on its side: the
+-- opposite one, the choice kept. A place for each form (list, compact). Dock
+-- to tracker, the way back. Locked by default: unlocked, the mouse moves it and
+-- uses nothing, its key still uses; a help bubble the first time.
+local RUM, STEW = 21151, 250068
+
+function SETUP()
+	for _, id in ipairs({ RUM, STEW }) do WOW.state.bags[id] = 5 end
+	UIParent.width, UIParent.height = 1600, 800
+	ShConsumsDB = { settings = { betaSeen = true, tipsSeen = true, rebuffConfirmWorld = false } }
+end
+
+function RUN()
+	login()
+	local ns = ShConsums
+	local R, T, P, s = ns.Rebuff, ns.TrackerUI, ns.Presets, ns.settings
+	local look = ns.Look()
+	local tracker, frame, b = ShConsumsTracker, ShConsumsRebuff, ShConsumsRebuffButton
+	look.onlyDue = false
+	local p = P.New("Raid")
+	for _, id in ipairs({ RUM, STEW }) do P.AddItem(p, id).want = 5 end
+	P.Force(p.id); WOW.Advance(1)
+	GetCVarBool = function() return false end
+
+	-- the tracker's rect, set by hand (left, top, width, height)
+	local function Tracker(left, top, width, height)
+		tracker.GetLeft, tracker.GetTop = function() return left end, function() return top end
+		tracker.GetWidth, tracker.GetHeight = function() return width end, function() return height end
+		R.Place()
+	end
+	local fw, fh = frame.width, frame.height
+	local function At() return frame.point[4], frame.point[5] end
+
+	-- 1. locked by default, docked under the list's start
+	check(s.rebuffLocked == true and rawget(s, "rebuffLocked") == nil, "a new account: locked, nothing saved")
+	check(R.Dock() == "below" and select(2, R.Dock()) == "start", "docked under the list's start by default")
+	Tracker(700, 500, 200, 100)
+	local x, y = At()
+	check(frame.point[1] == "TOPLEFT" and x == 700 and y == 396, "under it, at its left")
+
+	-- 2. no room on its side: the opposite one, the choice kept; back with the room
+	local function Case(where, dock, left, top, w, h, wantX, wantY, shown)
+		s.rebuffDockList = dock
+		Tracker(left, top, w, h)
+		local ax, ay = At()
+		check(ax == wantX and ay == wantY and R.shownSide == shown and s.rebuffDockList == dock,
+			where .. ", " .. dock .. ": " .. tostring(ax) .. " " .. tostring(ay) .. " on " .. tostring(R.shownSide))
+	end
+	Case("bottom left corner", "below:start", 0, 100, 200, 100, 0, 104 + fh, "above")
+	Case("bottom left corner", "left:middle", 0, 100, 200, 100, 204, 50 + fh / 2, "right")
+	Case("top right corner", "above:end", 1400, 800, 200, 100, 1600 - fw, 696, "below")
+	Case("top right corner", "right:start", 1400, 800, 200, 100, 1396 - fw, 800, "left")
+	Case("top left corner", "left:start", 0, 800, 200, 100, 204, 800, "right")
+	Case("bottom right corner", "right:end", 1400, 100, 200, 100, 1396 - fw, fh, "left")
+	-- the room back: its own side again
+	Case("moved up", "below:start", 0, 500, 200, 100, 0, 396, "below")
+	-- neither side: the chosen one (the game keeps it on the screen)
+	Case("as tall as the screen", "below:middle", 0, 800, 1600, 800, 800 - fw / 2, -4, "below")
+	s.rebuffDockList = nil
+	Tracker(700, 500, 200, 100)
+
+	-- 3. unlocked: the mouse uses nothing, the key does; locked, both do
+	local function Mouse()
+		WOW.mouseUp = nil
+		b.scripts.OnMouseDown(b, "LeftButton")
+		b.scripts.PreClick(b, "LeftButton", true); b.scripts.PostClick(b, "LeftButton", true)
+		WOW.mouseUp = true
+		b.scripts.PreClick(b, "LeftButton", false)
+		local macro = b:GetAttribute("type1") and b:GetAttribute("macrotext1")
+		b.scripts.PostClick(b, "LeftButton", false)
+		b.scripts.OnMouseUp(b, "LeftButton"); WOW.Advance(0.1)
+		return macro
+	end
+	local function Key()
+		WOW.mouseUp = true
+		b.scripts.PreClick(b, "LeftButton", true); b.scripts.PostClick(b, "LeftButton", true)
+		b.scripts.PreClick(b, "LeftButton", false)
+		local macro = b:GetAttribute("type1") and b:GetAttribute("macrotext1")
+		b.scripts.PostClick(b, "LeftButton", false)
+		return macro
+	end
+	local RUM_MACRO = "/use [@player] item:" .. RUM
+	-- each press afresh: no lock left from the one before
+	local function Fresh() R.mealLock, R.lastId, R.lastAt = nil, nil, nil; WOW.Advance(10) end
+	eq(Mouse(), RUM_MACRO, "locked: a click uses")
+	Fresh()
+	eq(Key(), RUM_MACRO, "locked: its key uses")
+	Fresh()
+	-- the help bubble, once, the first time it is unlocked
+	local tips, show = {}, ns.Tips.Show
+	ns.Tips.Show = function(parent, list, onDone) tips[#tips + 1] = { parent = parent, list = list, done = onDone } end
+	R.SetLocked(false); WOW.Advance(0.1)
+	check(#tips == 1 and tips[1].list[1].target == b and tips[1].list[1].text:find("^Drag it next to the tracker"), "unlocked: the bubble, on the button")
+	tips[1].done()
+	check(s.dockTipSeen, "seen")
+	R.SetLocked(true); R.SetLocked(false); WOW.Advance(0.1)
+	b.scripts.OnEnter(b); b.scripts.OnLeave(b)
+	eq(#tips, 1, "once per account")
+	ns.Tips.Show = show
+	-- its tooltip says it
+	local said, add = {}, GameTooltip.AddLine
+	GameTooltip.AddLine = function(self, l, ...) said[#said + 1] = l; return add(self, l, ...) end
+	b.scripts.OnEnter(b); b.scripts.OnLeave(b)
+	GameTooltip.AddLine = add
+	check(table.concat(said, "\n"):find("Unlocked: drag it to dock or place it. Lock it to use it.", 1, true), "its tooltip: unlocked, lock it to use it")
+	eq(Mouse(), nil, "unlocked: a click uses nothing")
+	Fresh()
+	eq(Key(), RUM_MACRO, "unlocked: its key still uses")
+	Fresh()
+
+	-- 4. the drag: the places that fit, the nearest lit, docked there
+	check(not (R.ghosts and R.ghosts.scripts.OnUpdate), "nothing each frame before a drag")
+	local function Cursor(slot)
+		local size = b:GetWidth()
+		WOW.cursorX, WOW.cursorY = slot.x + 4 + size / 2 + 3, slot.y - 4 - size / 2 - 2
+	end
+	b.scripts.OnDragStart(b)
+	check(frame.moving and #R.slots == 12, "the tracker in the middle: 12 places")
+	local shown = 0
+	for _, t in ipairs(R.ghosts.list) do if t:IsShown() then shown = shown + 1 end end
+	check(R.ghosts:IsShown() and shown == 12, "each shown, pale")
+	local target
+	for _, slot in ipairs(R.slots) do if slot.side == "right" and slot.at == "middle" then target = slot end end
+	Cursor(target)
+	R.ghosts.scripts.OnUpdate(R.ghosts)
+	check(R.lit == target and target.ghost.colorTexture[2] > 0.5, "the nearest lit")
+	b.scripts.OnDragStop(b)
+	check(s.rebuffDockList == "right:middle" and not frame.moving and not R.ghosts:IsShown(), "dropped: docked there")
+	check(R.ghosts.scripts.OnUpdate == nil, "nothing each frame after it")
+	x, y = At()
+	check(x == 904 and y == 450 + fh / 2, "placed there")
+	-- dropped far: floating where it is
+	b.scripts.OnDragStart(b)
+	WOW.cursorX, WOW.cursorY = 100, 700
+	R.ghosts.scripts.OnUpdate(R.ghosts)
+	check(R.lit == nil, "far: none lit")
+	frame.GetLeft, frame.GetTop = function() return 80 end, function() return 720 end
+	b.scripts.OnDragStop(b)
+	frame.GetLeft, frame.GetTop = nil, nil
+	local free = s.rebuffPosList
+	check(s.rebuffDockList == "free" and free and free[3] == 80 and free[4] == 720 and not R.Docked(), "far: floating there")
+	x, y = At()
+	check(x == 80 and y == 720, "placed there")
+	-- the tracker in a corner: those off the screen not offered
+	Tracker(0, 800, 200, 100)
+	b.scripts.OnDragStart(b)
+	local off = false
+	for _, slot in ipairs(R.slots) do
+		if slot.side == "above" or slot.side == "left" then off = true end
+		if not R.OnScreen(slot.x, slot.y, fw, fh) then off = true end
+	end
+	check(#R.slots == 6 and not off, "top left corner: below and right only, 6 places")
+	shown = 0
+	for _, t in ipairs(R.ghosts.list) do if t:IsShown() then shown = shown + 1 end end
+	eq(shown, 6, "as many shown")
+	-- a fight begins: the drag stopped, nothing kept
+	WOW.state.combat = true; WOW.Fire("PLAYER_REGEN_DISABLED")
+	check(not frame.moving and not R.ghosts:IsShown() and R.ghosts.scripts.OnUpdate == nil and s.rebuffDockList == "free", "a fight: the drag stopped, nothing kept")
+	WOW.state.combat = false; WOW.Fire("PLAYER_REGEN_ENABLED"); WOW.Advance(1)
+	Tracker(700, 500, 200, 100)
+
+	-- 5. Dock to tracker: its menu, floating only
+	b.scripts.OnMouseUp(b, "LeftButton"); WOW.Advance(0.1) -- the drag's release
+	WOW.lastMenu = nil
+	b.scripts.PostClick(b, "RightButton", false)
+	WOW.MenuClick("Dock to tracker")
+	check(R.Docked() and s.rebuffDockList == "below:start", "Dock to tracker: its default place")
+	b.scripts.PostClick(b, "RightButton", false)
+	check(WOW.MenuEntry("Dock to tracker") == nil, "docked: not offered")
+
+	-- 6. a place for each form
+	s.rebuffDockList = "left:end"
+	look.compact = true; ns.ConfigUI.LookChanged(); WOW.Advance(0.1)
+	eq(T.Form(), "compact", "compact")
+	check(R.Dock() == "below" and select(2, R.Dock()) == "middle", "compact: its own place, under the middle")
+	b.scripts.OnDragStart(b)
+	WOW.cursorX, WOW.cursorY = 1500, 100
+	frame.GetLeft, frame.GetTop = function() return 1450 end, function() return 150 end
+	R.ghosts.scripts.OnUpdate(R.ghosts)
+	b.scripts.OnDragStop(b)
+	frame.GetLeft, frame.GetTop = nil, nil
+	check(s.rebuffDockCompact == "free" and s.rebuffPosCompact[3] == 1450 and s.rebuffDockList == "left:end", "compact: floating, the list's place kept")
+	look.compact = false; ns.ConfigUI.LookChanged(); WOW.Advance(0.1)
+	check(T.Form() == "list" and R.Dock() == "left" and select(2, R.Dock()) == "end", "a list again: its own place")
+
+	-- 7. locked: no drag
+	R.SetLocked(true)
+	b.scripts.OnDragStart(b)
+	check(not frame.moving and not R.ghosts:IsShown(), "locked: not moved")
+	b.scripts.OnDragStop(b)
+
+	-- 8. an unlocked button kept unlocked
+	local db = ShConsumsDB
+	ShConsumsDB = { settings = { rebuffLocked = false }, defaultsDropped = true }; ns.InitDB()
+	eq(ns.settings.rebuffLocked, false, "unlocked by the player: kept")
+	ShConsumsDB = { settings = {} }; ns.InitDB()
+	eq(ns.settings.rebuffLocked, true, "nothing saved: locked")
+	ShConsumsDB = db; ns.InitDB()
+	check(not chatContains("error in"), "no error")
+end

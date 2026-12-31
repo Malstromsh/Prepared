@@ -2945,13 +2945,6 @@ end
 -------------------------------------------------------------------------------
 -- Options page (second tab): three sections in panels
 -------------------------------------------------------------------------------
-function ConfigUI.RebuffPlacementMenu(_, root)
-	W.ExplainEntry(W.DockRadios(root, function() return ns.settings.rebuffPlacement == "tracker" end, function(docked)
-		ns.settings.rebuffPlacement = docked and "tracker" or "free"
-		ns.Rebuff.Place(); ns.Rebuff.Refresh(); ConfigUI.RefreshSettings()
-	end, L["To the tracker, shown with it."]), L["Floating"], L["Unlocked, drag the overlay over it."])
-end
-
 -- The rebuff threshold: a share of a buff's duration (settings.refreshShare,
 -- 12: 1/12), said per hour of buff; never under 2 min (Tracker.RefreshAt).
 local SHARES = {
@@ -3050,8 +3043,6 @@ function ConfigUI.ShowNextMenu(root)
 end
 
 local LOOK_CHOICES = {
-	rebuffAnchor = { { "below", L["Below the tracker"] }, { "above", L["Above the tracker"] },
-		{ "left", L["Left of the tracker"] }, { "right", L["Right of the tracker"] } },
 	prepLines = { { 10, "10" }, { 15, "15" }, { 20, "20" }, { 0, L["All"] } },
 	compactDir = { { "rightdown", L["Right, then Down"] }, { "rightup", L["Right, then Up"] },
 		{ "leftdown", L["Left, then Down"] }, { "leftup", L["Left, then Up"] },
@@ -3081,28 +3072,6 @@ function ConfigUI.LinesMenu(_, root)
 end
 function ConfigUI.LinesText() return ChoiceText("prepLines") end
 
--- Where the docked rebuff button sits along its side of the tracker, in the
--- words of that side (Rebuff.Align): the Settings tab, the button's cog.
-local ALIGN_ACROSS = { { "auto", L["Auto"] }, { "start", L["Left"] }, { "center", L["Center"] }, { "end", L["Right"] } }
-local ALIGN_BESIDE = { { "auto", L["Auto"] }, { "start", L["Top"] }, { "center", L["Center"] }, { "end", L["Bottom"] } }
-local function AlignChoices()
-	local side = ns.Look().rebuffAnchor
-	return (side == "left" or side == "right") and ALIGN_BESIDE or ALIGN_ACROSS
-end
-function ConfigUI.AlignMenu(_, root)
-	for _, c in ipairs(AlignChoices()) do
-		local entry = root:CreateRadio(c[2], function() return ns.Look().rebuffAlign == c[1] end,
-			function() ns.Look().rebuffAlign = c[1]; LookChanged() end)
-		if c[1] == "auto" then
-			W.ExplainEntry(entry, c[2], L["Where its icons start; beside it, the top."])
-		end
-	end
-end
-local function AlignText()
-	for _, c in ipairs(AlignChoices()) do if ns.Look().rebuffAlign == c[1] then return c[2] end end
-	return L["Auto"]
-end
-
 -- Builds a section: a heading, then a panel whose rows are stacked by
 -- Row/Check/Add; Done sizes the panel and returns the y under it.
 -- labels on the left, controls from 190 to 390
@@ -3125,9 +3094,9 @@ local RESETS = {
 		pos = { "compactPos" },
 	},
 	rebuff = {
-		look = { "rebuffSize", "rebuffAnchor", "rebuffAlign", "rebuffOffsetX", "rebuffOffsetY", "rebuffPreview" },
-		options = { settings = { "rebuffPlacement", "rebuffLocked", "rebuffConfirmWorld" } },
-		pos = { "rebuffPos" },
+		look = { "rebuffSize", "rebuffPreview" },
+		options = { settings = { "rebuffLocked", "rebuffConfirmWorld" } },
+		pos = { "rebuffDockList", "rebuffDockCompact", "rebuffPosList", "rebuffPosCompact", "rebuffDockPending" },
 	},
 	-- Craft or buy and the Bank / Mail window: their scale and places only
 	windows = { look = {}, settings = { "windowScale", "transferMin" }, options = {}, pos = { "craftPos", "transferPos" } },
@@ -3587,29 +3556,17 @@ function ConfigUI.CreateSettingsPage(f)
 	o.rebuffConfirm = s:Check(W.ExplainBox(W.Check(s.panel, L["Confirm first use outside instances"], function(checked)
 		ns.settings.rebuffConfirmWorld = checked
 	end), L["Confirm first use outside instances"], L["The first press only asks."]))
+	-- where: a drag of it, unlocked (docked next to the tracker, or placed)
 	s:Sep(L["Position"])
-	o.rebuffPlace = W.DropButton(s.panel, DROP_W, ConfigUI.RebuffPlacementMenu)
-	s:Row(L["Placement"], o.rebuffPlace)
-	o.anchor = W.DropButton(s.panel, DROP_W, ChoiceMenu("rebuffAnchor", LOOK_CHOICES.rebuffAnchor))
-	s:Row(L["Side of the tracker"], o.anchor)
-	o.align = W.DropButton(s.panel, DROP_W, ConfigUI.AlignMenu)
-	s:Row(L["Alignment"], o.align)
-	o.offsetX = LookSlider(s.panel, "rebuffOffsetX", -200, 200, 1, function(v) return string.format("%d px", v) end)
-	s:Row(L["Horizontal offset"], o.offsetX)
-	o.offsetY = LookSlider(s.panel, "rebuffOffsetY", -200, 200, 1, function(v) return string.format("%d px", v) end)
-	s:Row(L["Vertical offset"], o.offsetY)
 	o.rebuffLock = s:Check(W.LockBox(s.panel, L["Lock rebuff button"], function(checked)
 		ns.Rebuff.SetLocked(checked)
-	end, function() return ns.Rebuff.LockGreyed() or ns.ButtonHidden() and L["Rebuff button hidden"] or nil end))
-	o.rebuffResetPos = W.Button(s.panel, L["Reset position"], 120, 22)
-	o.rebuffResetPos:SetPoint("LEFT", o.rebuffLock, "LEFT", CONTROL_X + DROP_W - 120 - 8, 0)
-	o.rebuffResetPos:SetScript("OnClick", function() ns.Rebuff.ResetPosition() end)
+	end, function() return ns.ButtonHidden() and L["Rebuff button hidden"] or nil end))
 	s:Sep(L["Appearance"])
 	o.size = LookSlider(s.panel, "rebuffSize", 24, 80, 2, function(v) return string.format("%d px", math.floor(v + 0.5)) end)
 	s:Row(L["Size"], o.size)
 	o.preview = s:Check(W.ExplainBox(Look(s.panel, L["Show upcoming"], "rebuffPreview"), L["Show upcoming"], ConfigUI.UPCOMING_TEXT))
 	o.rebuffReset = s:Reset(ResetMenu("rebuff", L["rebuff button"],
-		L["Size, side of the tracker, alignment, offsets, upcoming consumable icon, floating position."],
+		L["Size, upcoming consumable icon, where it is docked or placed."],
 		L["Its appearance and position, and what shows the next consumable, asking outside instances, placement and lock. The key stays bound."]))
 	o.rebuffHelp = s:Help(L["One button, or its key: each press puts one buff back up, out of combat."],
 		L["Its order: the arrow at the bottom of the Presets tab."])
@@ -3744,18 +3701,10 @@ function ConfigUI.RefreshSettings()
 	for _, k in ipairs({ "compactSweep", "compactStock" }) do o[k]:SetChecked(look[k]) end
 	o.prepLines:SetText(ConfigUI.LinesText())
 	-- rebuff button
-	local tracker = s.rebuffPlacement == "tracker"
 	for _, c in ipairs(SHOW_NEXT) do if c[1] == ns.ShowNext() then o.showNext:SetText(c[2]) end end
-	o.rebuffPlace:SetText(W.DockedText(tracker))
-	o.anchor:SetText(ChoiceText("rebuffAnchor"))
-	o.align:SetText(AlignText())
-	o.offsetX:Refresh()
-	o.offsetY:Refresh()
-	for _, k in ipairs({ "anchor", "align", "offsetX", "offsetY" }) do o[k]:SetEnabled(tracker) end
 	o.rebuffConfirm:SetChecked(s.rebuffConfirmWorld ~= false)
 	o.rebuffLock:SetChecked(s.rebuffLocked)
-	o.rebuffLock:SetEnabled(not ns.ButtonHidden() and not tracker)
-	o.rebuffResetPos:SetEnabled(not tracker)
+	o.rebuffLock:SetEnabled(not ns.ButtonHidden())
 	o.size:Refresh()
 	o.preview:SetChecked(look.rebuffPreview)
 	o.bindKey:Refresh()

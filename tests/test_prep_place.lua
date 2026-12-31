@@ -129,7 +129,7 @@ function RUN()
 
 	-- the rebuff button docked to it follows the switch, even at the same height
 	local placed, Place = 0, ns.Rebuff.Place
-	s.rebuffPlacement = "tracker"
+	s.rebuffDockList = nil -- docked
 	ns.Rebuff.Place = function() if f.lookPrep then placed = placed + 1 end end
 	Prepare(true)
 	check(placed > 0, "the rebuff button placed once the list is drawn")

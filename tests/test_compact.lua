@@ -1,6 +1,7 @@
 -- The compact layout: bare icons in a grid, its directions and alignments, the
 -- time, the sweep and the count on them, a list while preparing, the clicks.
 local MONGOOSE, STEW, TITANS, SHARP, POTION = 13452, 250068, 13510, 12404, 13444
+local MARGIN_REBUFF = 4 -- the rebuff button's frame around it
 local worn = { [16] = 1, [17] = 1 }
 
 function SETUP()
@@ -374,29 +375,29 @@ function RUN()
 	eq(insets, nil, "no margin asked for around the icons")
 	look.compactDir = "centerdown"
 
-	-- the rebuff button on that side
-	s.rebuffPlacement = "tracker"
+	-- the rebuff button docked to the icons (its compact place, its own)
 	f.width, f.height = 200, 100
 	local at = ShConsumsRebuff
-	look.rebuffAnchor = "below"; ns.Rebuff.Place()
-	check(at.point[1] == "TOP" and at.point[4] == 200 and at.point[5] == 396, "centered: under its middle")
-	look.compactDir = "downleft"
+	local fw, fh = at.width, at.height
+	eq(s.rebuffDockCompact, "below:start", "migrated: where the old Auto put it, the grid starting on the left")
+	s.rebuffDockCompact = nil
+	eq(s.rebuffDockCompact, "below:middle", "compact: under the middle by default")
 	ns.Rebuff.Place()
-	check(at.point[1] == "TOPRIGHT" and at.point[4] == 304, "towards the left: at its right, the button in line with the icons")
-	look.rebuffAnchor = "above"; ns.Rebuff.Place()
-	check(at.point[1] == "BOTTOMRIGHT" and at.point[5] == 504, "above: right over it")
+	check(at.point[1] == "TOPLEFT" and at.point[4] == 200 - fw / 2 and at.point[5] == 396, "centered: under its middle")
+	s.rebuffDockCompact = "below:end"; ns.Rebuff.Place()
+	eq(at.point[4] + fw, 304, "at its end: the button in line with the icons, its frame's margin past them")
+	s.rebuffDockCompact = "above:end"; ns.Rebuff.Place()
+	eq(at.point[5] - fh, 504, "above: right over it")
 	-- the button itself in line with the icons, not its frame
-	look.compactDir, look.rebuffAnchor = "rightdown", "below"; ns.Rebuff.Place()
-	check(at.point[1] == "TOPLEFT" and at.point[4] + ShConsumsRebuffButton.point[4] == 100, "below: its left edge, the icons'")
-	look.rebuffAnchor = "right"; ns.Rebuff.ApplyLook()
-	check(at.point[5] + ShConsumsRebuffButton.point[5] == 500, "beside: its top, the icons'")
-	look.rebuffAlign = "end"; ns.Rebuff.Place()
-	check(at.point[1] == "BOTTOMLEFT" and at.point[5] + 4 == 400, "its bottom, the icons'")
-	look.rebuffAnchor = "below"; ns.Rebuff.Place()
-	check(at.point[1] == "TOPRIGHT" and at.point[4] == 304, "the alignment chosen, whatever the grid's direction")
-	look.rebuffAlign = "auto"
+	s.rebuffDockCompact = "below:start"; ns.Rebuff.Place()
+	eq(at.point[4] + ShConsumsRebuffButton.point[4], 100, "below: its left edge, the icons'")
+	s.rebuffDockCompact = "right:start"; ns.Rebuff.ApplyLook()
+	eq(at.point[5] + ShConsumsRebuffButton.point[5], 500, "beside: its top, the icons'")
+	s.rebuffDockCompact = "right:end"; ns.Rebuff.Place()
+	eq(at.point[5] - at.height + MARGIN_REBUFF, 400, "its bottom, the icons'")
+	s.rebuffDockCompact = nil
 	ns.Rebuff.ApplyLook()
-	look.rebuffAnchor, look.compactDir = "below", "rightdown"
+	look.compactDir = "rightdown"
 
 	-- nothing missing (a preset in Auto: forced, those out of stock keep it):
 	-- unlocked, still there to be moved; locked, hidden

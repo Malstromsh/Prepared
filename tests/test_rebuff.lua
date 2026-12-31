@@ -15,7 +15,7 @@ function RUN()
 	login()
 	ShConsums.Look().onlyDue = false -- every line (the default shows only what needs a refresh)
 	local ns = ShConsums
-	ns.settings.rebuffPlacement = "free" -- this test starts with the button free
+	ns.settings.rebuffDockList = "free" -- this test starts with the button free
 	ns.settings.rebuffLocked = true -- and locked: shown only with something to press
 	ns.settings.rebuffConfirmWorld = false -- the asking outside instances: tested at the end
 	ns.TrackerUI.Place(); ns.Rebuff.Place()
@@ -215,7 +215,7 @@ function RUN()
 	button.scripts.PostClick(button, "RightButton", true)
 	WOW.lastMenu = nil
 	Menu()
-	for _, text in ipairs({ "Docked", "Floating", "Lock rebuff button", "Show upcoming", "40 px", "Settings" }) do
+	for _, text in ipairs({ "Dock to tracker", "Lock rebuff button", "Show upcoming", "40 px", "Settings" }) do
 		check(WOW.MenuEntry(text), "in its menu: " .. text)
 	end
 	check(not WOW.MenuEntry("Show next consumable"), "what shows the next one: in Settings only")
@@ -226,22 +226,20 @@ function RUN()
 	check(not frame:IsShown() and ns.ButtonHidden(), "turned off (Key only)")
 	ns.Commands.Run("button")
 	check(not ns.ButtonHidden() and frame:IsShown(), "/cons button brings it back")
-	-- floating, unlocked: the overlay over it moves it, its right-click the menu
-	local mover = frame.mover
-	ns.settings.rebuffLocked = false; ns.Rebuff.Refresh()
-	check(mover:IsShown() and mover:GetFrameLevel() > button:GetFrameLevel(), "unlocked: the overlay over the button")
-	mover.scripts.OnDragStart(mover); mover.scripts.OnDragStop(mover)
-	check(ns.settings.rebuffPos ~= nil, "dragged by its overlay")
-	WOW.lastMenu = nil
-	mover:Click("RightButton")
-	check(WOW.MenuEntry("Lock rebuff button"), "its right-click: the menu")
-	ns.Rebuff.SetLocked(true)
-	check(not mover:IsShown() and ns.settings.rebuffLocked, "locked: no overlay")
+	-- floating, unlocked: the button itself dragged (no overlay), dropped far
+	-- from the tracker: where it is; its right-click still the menu
+	check(frame.mover == nil, "no overlay")
 	ns.Rebuff.SetLocked(false)
-	check(mover:IsShown(), "unlocked again")
-	ns.SetShowNext("tracker")
-	check(not mover:IsShown(), "the button hidden: no overlay")
-	ns.SetShowNext("button")
+	frame.GetLeft, frame.GetTop = function() return 1200 end, function() return 300 end
+	WOW.cursorX, WOW.cursorY = 1220, 280
+	button.scripts.OnDragStart(button); button.scripts.OnDragStop(button)
+	local free = ns.settings.rebuffPosList
+	check(free and free[3] == 1200 and free[4] == 300 and ns.settings.rebuffDockList == "free", "dragged, dropped far: floating there")
+	frame.GetLeft, frame.GetTop = nil, nil
+	button.scripts.OnMouseUp(button, "LeftButton"); WOW.Advance(0.1)
+	WOW.lastMenu = nil
+	Menu()
+	check(WOW.MenuEntry("Lock rebuff button"), "its right-click: the menu")
 	-- unlocked, nothing to press: shown all the same, to be moved
 	local next = ns.Rebuff.Next
 	ns.Rebuff.Next = function() return nil end
@@ -252,20 +250,19 @@ function RUN()
 	ns.Rebuff.Next = next
 	ns.Rebuff.Refresh()
 	-- locked, floating: a drag on the button moves nothing and uses nothing
-	local pos = ns.settings.rebuffPos
+	local pos = ns.settings.rebuffPosList
 	button.scripts.OnMouseDown(button, "LeftButton")
 	button.scripts.PreClick(button, "LeftButton", true)
 	button.scripts.OnDragStart(button); button.scripts.OnDragStop(button)
 	button.scripts.PreClick(button, "LeftButton", false)
-	check(button:GetAttribute("type1") == nil and ns.settings.rebuffPos == pos, "locked, dragged: nothing used, nothing moved")
+	check(button:GetAttribute("type1") == nil and ns.settings.rebuffPosList == pos and not frame.moving, "locked, dragged: nothing used, nothing moved")
 	button.scripts.PostClick(button, "LeftButton", false)
 	button.scripts.OnMouseUp(button, "LeftButton"); WOW.Advance(0.1)
-	ns.Rebuff.SetLocked(false)
 	ns.Commands.Run("reset")
-	check(ns.settings.rebuffPos == nil, "/cons reset")
+	check(ns.settings.rebuffPosList == nil and ns.Rebuff.Docked(), "/cons reset: docked again")
 
 	-- under the tracker: shown with it
-	ns.settings.rebuffPlacement = "tracker"
+	ns.settings.rebuffDockList = nil
 	ShConsumsTracker.GetLeft = function() return 500 end
 	ShConsumsTracker.GetBottom = function() return 300 end
 	ShConsumsTracker:Hide(); ns.Rebuff.Refresh()
@@ -286,18 +283,19 @@ function RUN()
 	check(placed >= 2, "placed while dragging")
 	tr.scripts.OnDragStop(tr)
 	ns.Rebuff.Place = place
-	check(not frame.mover:IsShown(), "docked: no overlay")
-	-- docked: a drag on the button moves the tracker, as one on its lines
+	-- docked, unlocked: a drag on the button moves it, never the tracker
 	ns.settings.trackerLocked = false
+	ns.Rebuff.SetLocked(false)
 	button.scripts.OnMouseDown(button, "LeftButton")
 	button.scripts.OnDragStart(button)
-	check(tr.dragging, "docked: the tracker dragged by the button")
+	check(not tr.dragging and frame.moving, "docked: the button dragged, not the tracker")
 	button.scripts.OnDragStop(button)
-	check(not tr.dragging, "dropped")
+	check(not frame.moving, "dropped")
 	button.scripts.PreClick(button, "LeftButton", false)
 	eq(button:GetAttribute("type1"), nil, "its release uses nothing")
 	button.scripts.OnMouseUp(button, "LeftButton"); WOW.Advance(0.1)
-	ns.settings.rebuffPlacement = "free"
+	ns.Rebuff.SetLocked(true)
+	ns.settings.rebuffDockList = "free"
 
 	-- /sc alias
 	eq(SLASH_SHCONSUMS3, "/cons", "/cons still works")
@@ -334,7 +332,7 @@ function RUN()
 	-- and comes back with it; floating, it stays
 	ns.TrackerUI.Place()
 	ns.SetShowNext("button")
-	ns.settings.rebuffPlacement = "tracker"
+	ns.settings.rebuffDockList = nil
 	ns.Rebuff.Place(); ns.Rebuff.Refresh()
 	check(frame:IsShown() and ShConsumsTracker:IsShown(), "docked, shown with the tracker")
 	ns.SetHidden(true)
@@ -346,11 +344,11 @@ function RUN()
 	ns.SetHidden(false)
 	local pt = frame.point
 	check(frame:IsShown() and pt and pt[2] == UIParent, "the tracker back: the button back, placed beside it")
-	ns.settings.rebuffPlacement = "free"
+	ns.settings.rebuffDockList = "free"
 	ns.SetHidden(true)
 	check(frame:IsShown() and not ShConsumsTracker:IsShown(), "floating: shown without the tracker")
 	ns.SetHidden(false)
-	ns.settings.rebuffPlacement = "tracker"
+	ns.settings.rebuffDockList = nil
 	ns.settings.rebuffTrackerRect = { 300, 500, 214, 120 }
 	ns.InitDB()
 	eq(ns.settings.rebuffTrackerRect, nil, "the hidden tracker's old place forgotten")

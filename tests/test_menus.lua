@@ -186,15 +186,18 @@ function RUN()
 		return table.concat(out, ", ")
 	end
 	WOW.bankOpen = true; WOW.Fire("BANKFRAME_OPENED"); WOW.Advance(1); U.Open(); WOW.Advance(1)
-	s.rebuffPlacement, s.craftPos, s.transferPos = "free", nil, nil
+	s.rebuffDockList, s.craftPos, s.transferPos = "free", nil, nil
 	-- the tracker: always floating, its lock alone in the placement's stead
 	t.gear:Click()
 	eq(Order(), "Settings, -, Lock tracker, -, Appearance, -, Hide on this character", "the tracker's order: the content, then its Appearance")
 	check(not Entry("Docked") and not Entry("Floating"), "the tracker: no placement")
 	-- the rebuff button's menu: a right-click on it
 	local rb = { Click = function() ShConsumsRebuffButton.scripts.PostClick(ShConsumsRebuffButton, "RightButton", false) end }
+	-- floating: its lock, then the way back to the tracker; docked by a drag only
+	rb:Click()
+	eq(Order(), "Settings, -, Lock rebuff button, Appearance", "the rebuff button's order")
+	check(Entry("Dock to tracker") and not Entry("Docked") and not Entry("Floating"), "floating: Dock to tracker, no placement")
 	for _, m in ipairs({
-		{ rb, "Settings, -, Placement, Lock rebuff button, Appearance", "To the tracker, shown with it." },
 		{ f.gear, "Settings, -, Placement, -", "Under the tracker, as wide as it." },
 		{ PreparedTransfer.gear, "Settings, -, Placement, -, -", "Beside the bank's or the mailbox's window." },
 	}) do
@@ -203,24 +206,15 @@ function RUN()
 		check(Entry("Docked") and Entry("Floating"), "the same two words")
 		eq(Tip(Entry("Docked")), m[3], "what it is docked to")
 	end
-	-- a lock greyed says why, in the cogs and in the Settings tab
-	s.rebuffPlacement = "tracker"; C.RefreshSettings()
-	for _, m in ipairs({ { rb, "Lock rebuff button", o.rebuffLock } }) do
-		m[1]:Click()
-		local e = Entry(m[2])
-		check(e.disabled and Tip(e) == "Only when floating", m[2] .. ": greyed, and why")
-		local said, add = nil, GameTooltip.AddLine
-		GameTooltip.AddLine = function(_, l) said = l end
-		m[3].scripts.OnEnter(m[3])
-		GameTooltip.AddLine = add
-		check(m[3].label.text == m[2] and not m[3]:IsEnabled() and said == "Only when floating", "its box too")
-		m[3].scripts.OnLeave(m[3])
-	end
+	-- docked: its lock offered too (a drag moves it docked or not), no Dock to tracker
+	s.rebuffDockList = nil; C.RefreshSettings()
+	rb:Click()
+	check(not Entry("Lock rebuff button").disabled and not Entry("Dock to tracker") and o.rebuffLock:IsEnabled(), "docked: its lock offered")
 	C.RefreshSettings()
 	o.lock.scripts.OnEnter(o.lock)
 	check(not GameTooltip:IsShown(), "not greyed: no tooltip")
 	-- their padlock in the Settings tab: as the box is, pale when greyed
-	s.rebuffPlacement, s.trackerLocked, s.rebuffLocked = "free", false, false; C.RefreshSettings()
+	s.rebuffDockList, s.trackerLocked, s.rebuffLocked = "free", false, false; C.RefreshSettings()
 	for _, box in ipairs({ o.lock, o.rebuffLock }) do
 		check(box.padlock.texture:find("unlock$") and box.padlock.alpha == 1 and box.label.point[2] == box.padlock, box.label.text .. ": open, before its label")
 		box:SetChecked(true); box:Click()
@@ -229,7 +223,7 @@ function RUN()
 		check(box.padlock.texture:find("unlock$"), "unlocked: open")
 	end
 	check(not s.trackerLocked and not s.rebuffLocked, "both unlocked")
-	s.rebuffPlacement = "tracker"; C.RefreshSettings()
+	s.rebuffDockList = nil; C.RefreshSettings()
 	ns.Look().compact = true; C.LookChanged()
 	check(o.compactLock == nil, "compact: no second lock")
 	o.lock:SetChecked(true); o.lock:Click()
@@ -273,7 +267,8 @@ function RUN()
 	check(WOW.MenuEntry("Click through tracker").disabled, "tracker hidden: greyed")
 	ns.SetHidden(false)
 	ns.Look().compact, ns.Look().clickThrough = false, true; C.LookChanged()
-	check(not o.lock:IsEnabled() and o.lock.padlock.alpha == 0.5 and o.rebuffLock.padlock.desaturated, "click through, the button docked: greyed")
+	check(not o.lock:IsEnabled() and o.lock.padlock.alpha == 0.5, "click through: the tracker's lock greyed")
+	check(o.rebuffLock:IsEnabled() and not o.rebuffLock.padlock.desaturated, "the button docked: its lock offered (a drag moves it)")
 	ns.Look().clickThrough = false; C.RefreshSettings()
 
 	-- hidden from the tracker's cog; its tooltip, the minimap button's and the
@@ -313,7 +308,7 @@ function RUN()
 			end
 		end
 	end
-	s.rebuffPlacement, s.trackerLocked = "free", false
+	s.rebuffDockList, s.trackerLocked = "free", false
 	ns.Look().onlyDue, ns.Look().scale = false, 1
 	ns.TrackerUI.Place(); ns.TrackerUI.Refresh()
 	t.gear:Click()
@@ -340,27 +335,13 @@ function RUN()
 	eq(Padlock("Lock rebuff button"), "unlock", "its padlock open")
 	Pick("Lock rebuff button"); eq(Padlock("Lock rebuff button"), "lock", "closed")
 	Pick("Lock rebuff button")
-	check(not Entry("Show header"), "no header: its menu by a right-click, the overlay moves it")
+	check(not Entry("Show header"), "no header: its menu by a right-click, a drag moves it")
 	check(Tip(Entry("Show upcoming")):find("small icon", 1, true), "upcoming: the small icon in its tooltip")
-	local function Under(parent, text) for _, e in ipairs(WOW.lastMenu.entries) do if e.parent == parent and e.text == text then return e end end end
-	local side, align = Entry("Side of the tracker"), Entry("Alignment")
-	check(WOW.MenuValue("Side of the tracker") == "Below" and WOW.MenuValue("Alignment") == "Auto", "their values")
-	check(side and side.disabled and Tip(side) == "Only when docked", "floating: the side greyed, and why")
-	check(align and align.disabled and Tip(align) == "Only when docked", "the alignment too")
-	response, again = Pick("Docked")
-	check(response == "close" and again == nil, "docked: the button moves, its menu closed")
+	check(not Entry("Side of the tracker") and not Entry("Alignment"), "no side nor alignment: a drag")
+	response, again = Pick("Dock to tracker")
+	check(response == "close" and again == nil and ns.Rebuff.Docked(), "Dock to tracker: docked, the button moves, its menu closed")
 	rb:Click()
-	check(not Entry("Side of the tracker").disabled, "docked: its side offered")
-	check(not Entry("Alignment").disabled and Under("Alignment", "Right") and not Under("Alignment", "Bottom") and Tip(Under("Alignment", "Auto")), "its alignment too, its tooltip kept")
-	response, again = Pick("Left")
-	check(response == "close" and again == nil, "a side: the button moves, its menu closed")
-	rb:Click()
-	check(WOW.MenuValue("Side of the tracker") == "Left" and Under("Alignment", "Bottom") and not Under("Alignment", "Right"), "in the words of the side")
-	local bottom = Under("Alignment", "Bottom")
-	eq(bottom.setSelected(bottom.data), "refresh", "stays open"); eq(ns.Look().rebuffAlign, "end", "applied")
-	rb:Click(); eq(WOW.MenuValue("Alignment"), "Bottom", "its value in the entry once reopened")
-	local auto = Under("Alignment", "Auto"); auto.setSelected(auto.data); Pick("Below"); WOW.Advance(0.1)
-	rb:Click()
+	check(not Entry("Dock to tracker"), "docked: no Dock to tracker")
 	check(not Entry("Show next consumable") and not Entry("Key only (tracker outline)"), "what shows the next one: in Settings only")
 	PreparedTransfer.gear:Click()
 	eq(Pick("110%"), "refresh", "the Bank window's")

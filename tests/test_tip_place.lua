@@ -90,7 +90,7 @@ function RUN()
 
 	-- the rebuff button
 	local R = ns.Rebuff.frame
-	Beside(R, ns.Rebuff.button, "the rebuff button"); Beside(R, R.mover, "its overlay")
+	Beside(R, ns.Rebuff.button, "the rebuff button")
 	GameTooltip.NumLines = function() return 0 end
 	None(ns.Rebuff.button, "nothing to say")
 	GameTooltip.NumLines = nil

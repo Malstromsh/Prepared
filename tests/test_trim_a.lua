@@ -56,7 +56,7 @@ function RUN()
 	T.Place(); R.Place(); Refresh()
 	check(ns.Presets.Active() == nil, "no preset")
 	check(not tracker:IsShown() and not button:IsShown(), "docked: neither the tracker nor the button")
-	s.rebuffPlacement, s.rebuffLocked = "free", true
+	s.rebuffDockList, s.rebuffLocked = "free", true
 	R.Place(); Refresh()
 	check(not tracker:IsShown() and not button:IsShown(), "floating, locked: neither")
 	-- in a group, Show without active preset: the raid buffs, never the button
@@ -69,7 +69,7 @@ function RUN()
 	s.raidNoPreset = true; Refresh()
 	check(tracker:IsShown() and RaidLines() > 0, "Show without active preset: the raid buffs")
 	check(not button:IsShown(), "floating: the button still hidden")
-	s.rebuffPlacement = "tracker"
+	s.rebuffDockList = nil
 	R.Place(); Refresh()
 	check(tracker:IsShown() and not button:IsShown(), "docked: the button still hidden")
 	s.raidNoPreset = nil; Refresh()

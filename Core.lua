@@ -55,8 +55,10 @@ ns.SCHEMA = 1
 ns.DEFAULT_SETTINGS = {
 	refreshShare = 12,   -- a buff is due again under 1/12 of its duration (orange, rebuff button), 2 min at least
 	trackerLocked = false, -- the list's and the compact icons'
-	rebuffLocked = false,
-	rebuffPlacement = "tracker", -- "tracker" (follows the tracker) or "free" (dragged by its overlay, unlocked)
+	rebuffLocked = true,         -- unlocked: a drag docks or places it, a click uses nothing (its key does)
+	-- docked by form of the tracker, "<side>:<at>" (Rebuff.Dock), or "free":
+	-- floating at rebuffPosList / rebuffPosCompact
+	rebuffDockList = "below:start", rebuffDockCompact = "below:middle",
 	rebuffConfirmWorld = true,   -- outside an instance, the first press of the rebuff button asks
 }
 
@@ -74,9 +76,7 @@ ns.LOOK_DEFAULTS = {
 	compactSweep = true, compactStock = true, -- the time swept over the icon; the count in the bags in its corner
 	grow = "up",            -- floating tracker: the edge that stays when its height changes
 	prepLines = 15,         -- preparing (the tracker, the Bank / Mail window): lines shown at most, the rest scrolled (0: all)
-	rebuffSize = 40, rebuffAnchor = "below", rebuffPreview = true,
-	rebuffAlign = "auto",   -- along that side of the tracker: "start" (left or top), "center", "end" (Rebuff.Align)
-	rebuffOffsetX = 0, rebuffOffsetY = 0, -- moved from there: to the right, upwards
+	rebuffSize = 40, rebuffPreview = true,
 }
 -- Preparing, no background chosen: darker than the usual default, to read it
 -- beside the auction house.
@@ -290,6 +290,38 @@ local function DropDefaults(target, defaults)
 end
 ns.DropDefaults = DropDefaults
 
+-- The rebuff button's old placement (Placement, Side of the tracker, Alignment,
+-- offsets) into its docks by form. Floating: floating at the same place.
+-- Docked at Auto, no offset: its side, where Auto put it (the edge the tracker
+-- is held by: a list by its left, the compact icons by their grid's
+-- direction; beside it, the top). Moved along it or by an offset: floating at
+-- the same place on the screen, once the tracker shows (Rebuff.Place).
+function ns.MigrateDock(s, look)
+	local placement = rawget(s, "rebuffPlacement")
+	local side = rawget(look, "rebuffAnchor") or "below"
+	local align = rawget(look, "rebuffAlign") or "auto"
+	local ox, oy = tonumber(rawget(look, "rebuffOffsetX")) or 0, tonumber(rawget(look, "rebuffOffsetY")) or 0
+	if placement == "free" then
+		s.rebuffDockList, s.rebuffDockCompact = "free", "free"
+		local pos = rawget(s, "rebuffPos")
+		if type(pos) == "table" then s.rebuffPosList, s.rebuffPosCompact = { unpack(pos) }, { unpack(pos) } end
+	elseif align ~= "auto" or ox ~= 0 or oy ~= 0 then
+		s.rebuffDockPending = { side, align, ox, oy }
+	else
+		local list, compact = "start", "start"
+		if side == "below" or side == "above" then
+			local dirs = ns.TrackerUI and ns.TrackerUI.DIRECTIONS or {}
+			local d = dirs[rawget(look, "compactDir") or ns.LOOK_DEFAULTS.compactDir] or { "right", "down" }
+			compact = d[1] == "center" and "middle" or (d[1] == "left" or d[2] == "left") and "end" or "start"
+		end
+		list, compact = side .. ":" .. list, side .. ":" .. compact
+		if list ~= ns.DEFAULT_SETTINGS.rebuffDockList and rawget(s, "rebuffDockList") == nil then s.rebuffDockList = list end
+		if compact ~= ns.DEFAULT_SETTINGS.rebuffDockCompact and rawget(s, "rebuffDockCompact") == nil then s.rebuffDockCompact = compact end
+	end
+	s.rebuffPlacement, s.rebuffPos = nil, nil
+	look.rebuffAnchor, look.rebuffAlign, look.rebuffOffsetX, look.rebuffOffsetY = nil, nil, nil, nil
+end
+
 -- Before "Show next consumable": the button hidden or not (by character, for
 -- all of them in older versions) and the tracker's highlight (for all). All the
 -- characters at once, the old settings then gone.
@@ -350,7 +382,6 @@ function ns.InitDB()
 		db.hideInCombatMigrated = true
 		db.settings.look.hideInCombat = true
 	end
-	if db.settings.rebuffPlacement == "sheet" then db.settings.rebuffPlacement = "tracker" end -- 0.4 name
 	look.rebuffHeader = nil -- no header (0.6.0-beta.15): a right-click opens its menu, the overlay moves it
 	-- the defaults no longer written: once, the ones written before go
 	if not db.defaultsDropped then
@@ -363,6 +394,8 @@ function ns.InitDB()
 		-- the list growing downward before (upward now, from above the chat):
 		-- kept by whoever placed it, the new default for a list never moved
 		if rawget(look, "grow") == "down" and not (rawget(s, "listPos") or ns.fromSheet) then look.grow = nil end
+		-- the rebuff button unlocked by default before (locked now): no choice
+		if rawget(s, "rebuffLocked") == false then s.rebuffLocked = nil end
 		DropDefaults(s, ns.DEFAULT_SETTINGS)
 		DropDefaults(look, ns.LOOK_DEFAULTS)
 	end
@@ -398,6 +431,12 @@ function ns.InitDB()
 		s.transferLines = nil
 		if rawget(look, "compact") and rawget(s, "compactLocked") ~= nil then s.trackerLocked = s.compactLocked end
 		s.compactLocked = nil
+	end
+	-- the rebuff button docked by a drag (0.6.0-beta.15): once, its old
+	-- placement, side, alignment and offsets into a place for each form
+	if not db.dockMigrated then
+		db.dockMigrated = true
+		ns.MigrateDock(s, look)
 	end
 	Defaults(s, ns.DEFAULT_SETTINGS)
 	Defaults(look, ns.LOOK_DEFAULTS)

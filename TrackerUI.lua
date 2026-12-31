@@ -444,7 +444,7 @@ function TrackerUI.Create()
 		if TrackerUI.docked then TrackerUI.SaveDockOffset() else TrackerUI.SavePosition() end
 		TrackerUI.Refresh() -- near the bottom of the screen: fewer lines while preparing
 		if ns.RowClicks then ns.RowClicks.Update() end
-		if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
+		if ns.Rebuff and ns.Rebuff.Docked() then ns.Rebuff.Place() end
 	end)
 
 	TrackerUI.CreateMover(f)
@@ -461,7 +461,7 @@ function TrackerUI.Create()
 		if self.dragging then
 			TrackerUI.DragMove(self)
 			-- while dragged, the rebuff button placed under it follows every frame
-			if self.dragging and ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
+			if self.dragging and ns.Rebuff and ns.Rebuff.Docked() then ns.Rebuff.Place() end
 		end
 		-- the line buttons and the rebuff button keep to the tracker's layer
 		if ns.RowClicks then ns.RowClicks.SyncLayer() end
@@ -708,7 +708,7 @@ end
 -- Its menu beside it, never over what it changes: past the rebuff button
 -- too when docked to it.
 function TrackerUI.MenuBeside()
-	local docked = ns.settings.rebuffPlacement == "tracker" and ns.Rebuff and ns.Rebuff.frame
+	local docked = ns.Rebuff and ns.Rebuff.Docked() and ns.Rebuff.frame
 	return TrackerUI.frame, docked or nil
 end
 
@@ -776,6 +776,8 @@ end
 local function PosKey()
 	return ns.Look().compact and not ns.Presets.Preparing() and "compactPos" or "listPos"
 end
+-- The form shown: "compact" (its icons) or "list" (preparing compact too).
+function TrackerUI.Form() return PosKey() == "compactPos" and "compact" or "list" end
 -- Its lock: one for both forms (each keeps its own place).
 function TrackerUI.Locked() return ns.settings.trackerLocked and true or false end
 
@@ -1030,7 +1032,7 @@ function TrackerUI.Place()
 	W.FitBorders() -- its scale may have changed
 	TrackerUI.SyncStrata()
 	if ns.RowClicks and not ns.InCombat() then ns.RowClicks.Update() end
-	if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
+	if ns.Rebuff and ns.Rebuff.Docked() then ns.Rebuff.Place() end
 end
 
 -- Drawn at its other place: held by today's point there, should the setting that
@@ -1065,7 +1067,7 @@ function TrackerUI.UpdateShown(p)
 	if want ~= (f:IsShown() and true or false) then
 		f:SetShown(want)
 		-- the rebuff button docked to it: placed again from its new state
-		if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
+		if ns.Rebuff and ns.Rebuff.Docked() then ns.Rebuff.Place() end
 	end
 	return want
 end
@@ -2150,7 +2152,7 @@ function Redraw()
 	-- the rebuff button docked to the tracker follows its size
 	if h ~= f.lastHeight or f:GetWidth() ~= f.lastWidth then
 		f.lastHeight, f.lastWidth = h, f:GetWidth()
-		if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
+		if ns.Rebuff and ns.Rebuff.Docked() then ns.Rebuff.Place() end
 	end
 end
 
@@ -2278,7 +2280,7 @@ function TrackerUI.DrawPreparing(f, p, look)
 	if ns.RowClicks then ns.RowClicks.Update() end
 	if h ~= f.lastHeight then
 		f.lastHeight = h
-		if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
+		if ns.Rebuff and ns.Rebuff.Docked() then ns.Rebuff.Place() end
 	end
 end
 

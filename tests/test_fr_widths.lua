@@ -37,12 +37,9 @@ function RUN()
 		local room = panel:GetWidth() - cb.points.TOPLEFT[4] - 26
 		check(Width(cb.label) <= room, k .. " fits: " .. cb.label.text .. " (" .. Width(cb.label) .. " of " .. room .. ")")
 	end
-	-- the box beside the Reset position button stops before it
-	local gap = o.rebuffResetPos.points.LEFT[4] - 26 - 4
-	check(Width(o.rebuffLock.label) + 20 <= gap, "Verrouiller la position before its button (" .. Width(o.rebuffLock.label) .. " of " .. gap .. ")")
 	-- a row's name before its control
 	for _, k in ipairs({ "bankAlt", "transferPlace", "grow", "warn", "prepLines", "lightKey", "scale", "width",
-		"bg", "border", "showNext", "bindKey", "rebuffPlace", "anchor", "size", "craftPlace", "compactSize", "compactGap", "compactPerLine" }) do
+		"bg", "border", "showNext", "bindKey", "size", "craftPlace", "compactSize", "compactGap", "compactPerLine" }) do
 		local c, label = o[k], o[k] and o[k].rowLabel
 		if c and label then
 			check(12 + Width(label) + 4 <= c.points.TOPLEFT[4], k .. ": " .. label.text .. " before its control")

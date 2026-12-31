@@ -6,9 +6,10 @@
 function SETUP()
 	ShConsumsDB = { settings = {
 		-- as an older version wrote them: the defaults...
-		trackerLocked = false, rebuffConfirmWorld = true, rebuffPlacement = "tracker",
+		trackerLocked = false, rebuffConfirmWorld = true, rebuffDockList = "below:start",
+		rebuffLocked = false, -- the button's old default (unlocked), locked now: no choice
 		-- ...and choices
-		refreshShare = 6, rebuffLocked = true,
+		refreshShare = 6, rebuffDockCompact = "left:end",
 		look = {
 			bg = { 0, 0, 0, 0.75 }, border = { 0.4, 0.4, 0.4, 0.9 }, scale = 1, onlyDue = true, compactSize = 34,
 			width = 260, compactSweep = false, compactDir = "leftup",
@@ -22,14 +23,15 @@ function RUN()
 	local s, look = ns.settings, ns.Look()
 
 	-- 1. the old defaults gone, the choices kept
-	for _, k in ipairs({ "trackerLocked", "rebuffConfirmWorld", "rebuffPlacement" }) do
+	for _, k in ipairs({ "trackerLocked", "rebuffConfirmWorld", "rebuffDockList", "rebuffLocked" }) do
 		eq(rawget(s, k), nil, "setting equal to the default, dropped: " .. k)
 	end
 	for _, k in ipairs({ "bg", "border", "scale", "onlyDue", "compactSize" }) do
 		eq(rawget(look, k), nil, "look equal to the default, dropped: " .. k)
 	end
 	eq(rawget(s, "refreshShare"), 6, "a chosen setting kept")
-	eq(rawget(s, "rebuffLocked"), true, "a chosen true kept")
+	eq(rawget(s, "rebuffDockCompact"), "left:end", "a chosen place kept")
+	eq(s.rebuffLocked, true, "the rebuff button: locked by default")
 	eq(rawget(look, "width"), 260, "a chosen look kept")
 	eq(rawget(look, "compactSweep"), false, "a chosen box off kept")
 	eq(rawget(look, "compactDir"), "leftup", "a chosen direction kept")

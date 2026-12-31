@@ -90,23 +90,12 @@ function RUN()
 	eq(Radios("Scale"), "80% 90% 100% 105% 110% 120%", "and among the choices")
 	look.scale = 1; ns.ConfigUI.LookChanged()
 
-	ns.settings.rebuffPlacement = "tracker"
 	local function Button() ShConsumsRebuffButton.scripts.PostClick(ShConsumsRebuffButton, "RightButton", false) end
 	Check(Button, "Size", "40 px", { "32 px", "40 px", "48 px", "56 px", "64 px" }, "56 px", function() return look.rebuffSize == 56 end)
-	Check(Button, "Alignment", "Auto", { "Auto", "Left", "Center", "Right" }, "Center", function() return look.rebuffAlign == "center" end)
-	-- the side: its words without the tracker, in the submenu and the entry;
-	-- the button moves from under the menu: closed (the alignment's words follow)
 	Button()
-	eq(Radios("Side of the tracker"), "Below Above Left Right", "the side alone in its submenu")
-	eq(WOW.MenuValue("Side of the tracker"), "Below", "and in its entry")
-	eq(Pick("Side of the tracker", "Left"), "close", "a side: the menu closed")
-	WOW.Advance(0.1)
-	Button()
-	check(look.rebuffAnchor == "left" and WOW.MenuValue("Side of the tracker") == "Left", "applied, its value")
-	eq(Radios("Alignment"), "Auto Top Center Bottom", "the alignment in the side's words")
-	look.rebuffAnchor, look.rebuffAlign = "below", "auto"
-	check(Entry("Appearance").kind == "title" and Entry("Placement").kind == "title" and not Entry("Show next consumable"),
-		"the rebuff button: its titles over several entries kept, what shows the next one in Settings only")
+	check(Entry("Appearance").kind == "title" and not Entry("Placement") and not Entry("Side of the tracker")
+		and not Entry("Alignment") and not Entry("Show next consumable"),
+		"the rebuff button: Appearance over several entries, no placement (a drag), what shows the next one in Settings only")
 
 	local id
 	for k in pairs(ns.RECIPES) do id = k; break end
