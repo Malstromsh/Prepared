@@ -79,8 +79,26 @@ function RUN()
 	Check(Tracker, "Lines while preparing", "15", { "10", "15", "20", "All" }, "All", function() return look.prepLines == 0 end)
 	Check(Tracker, "Scale", "100%", { "80%", "90%", "100%", "110%", "120%" }, "110%", function() return look.scale == 1.1 end)
 	check(not Entry("Content") and Entry("Appearance").kind == "title", "the tracker: Appearance over compact and scale, no title over one entry")
+	-- the list's growth, under the lock; compact, its grid direction instead
+	Check(Tracker, "Growth direction", "Up", { "Down", "Up" }, "Down", function() return look.grow == "down" end)
+	local function Index(text)
+		-- the lock's label after its padlock
+		for i, e in ipairs(WOW.lastMenu.entries) do if type(e.text) == "string" and e.text:sub(-#text) == text and not e.parent then return i end end
+	end
+	check(Index("Growth direction") == Index("Lock tracker") + 1, "the growth just under the lock")
+	check(not Entry("Grid direction"), "a list: no grid direction")
+	Pick("Growth direction", "Up")
+	check(look.grow == "up", "back upwards")
+	look.compact = true; ns.ConfigUI.LookChanged()
+	local dirs = {}
+	for _, c in ipairs(ns.ConfigUI.LOOK_CHOICES.compactDir) do dirs[#dirs + 1] = c[2] end
+	Check(Tracker, "Grid direction", "Centered Horizontal, then Down", dirs, "Right, then Up", function() return look.compactDir == "rightup" end)
+	check(not Entry("Growth direction"), "compact: no growth direction")
+	check(Index("Grid direction") == Index("Compact layout") + 1, "the grid direction under Compact layout")
+	look.compact, look.compactDir = false, nil; ns.ConfigUI.LookChanged()
 	Tracker()
-	local column = math.max(Width("Lines while preparing") + GAP + Width("All"), Width("Scale") + GAP + Width("120%"))
+	local column = math.max(Width("Lines while preparing") + GAP + Width("All"), Width("Scale") + GAP + Width("120%"),
+		Width("Growth direction") + GAP + Width("Down"))
 	eq(WOW.DrawEntry("Lines while preparing").value.point[4], column, "one column: the longest label, a gap, the widest value")
 	eq(WOW.DrawEntry("Scale").value.point[4], column, "the same for each entry of the menu")
 	-- a scale set by the slider: its value, among the choices

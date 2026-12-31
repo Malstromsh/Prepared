@@ -3072,6 +3072,17 @@ function ConfigUI.LinesMenu(_, root)
 end
 function ConfigUI.LinesText() return ChoiceText("prepLines") end
 
+-- Growth direction of the list (the Settings tab, the tracker's cog).
+function ConfigUI.GrowMenu(_, root)
+	for _, c in ipairs({ { "down", L["Down"] }, { "up", L["Up"] } }) do
+		root:CreateRadio(c[2], function() return ns.Look().grow == c[1] end, function()
+			ns.Look().grow = c[1]
+			ns.TrackerUI.SavePosition() -- same place on screen, held by the other edge
+			ConfigUI.RefreshSettings()
+		end)
+	end
+end
+
 -- Builds a section: a heading, then a panel whose rows are stacked by
 -- Row/Check/Add; Done sizes the panel and returns the y under it.
 -- labels on the left, controls from 190 to 390
@@ -3448,15 +3459,7 @@ function ConfigUI.CreateSettingsPage(f)
 	o.hideInCombat:HookScript("OnLeave", function() GameTooltip:Hide() end)
 	-- where: always floating (growth, lock)
 	s:Sep(L["Position"])
-	o.grow = W.DropButton(s.panel, DROP_W, function(_, root)
-		for _, c in ipairs({ { "down", L["Down"] }, { "up", L["Up"] } }) do
-			root:CreateRadio(c[2], function() return ns.Look().grow == c[1] end, function()
-				ns.Look().grow = c[1]
-				ns.TrackerUI.SavePosition() -- same place on screen, held by the other edge
-				ConfigUI.RefreshSettings()
-			end)
-		end
-	end)
+	o.grow = W.DropButton(s.panel, DROP_W, ConfigUI.GrowMenu)
 	s:Row(L["Growth direction"], o.grow)
 	o.lock = s:Check(W.LockBox(s.panel, L["Lock tracker"], function(checked) ns.TrackerUI.SetLocked(checked) end, ns.TrackerUI.LockGreyed))
 	o.clickThrough = s:Check(W.ExplainBox(W.Check(s.panel, L["Click through tracker"], function(checked) ns.TrackerUI.SetClickThrough(checked) end),

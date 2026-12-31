@@ -292,10 +292,15 @@ function RUN()
 	for i, e in ipairs(CogMenu().entries) do if e.text then where[e.text] = where[e.text] or i end end
 	check(where["Center on screen"] and where["Center on screen"] < where["Horizontal"]
 		and where["Vertical"] < where["Scale"] and where["Compact layout"] < where["Center on screen"], "the cog: after Compact layout, before Scale")
+	-- by its exact text: the grid direction's choices hold "Horizontal" too
+	local function Click(text)
+		for _, e in ipairs(WOW.lastMenu.entries) do if e.text == text and e.setSelected then return e.setSelected(e.data) end end
+		error("no entry " .. text)
+	end
 	s.compactPos = { "TOPLEFT", "BOTTOMLEFT", 100, 500 }; T.Place()
-	WOW.MenuClick("Horizontal"); eq(Pos(), "TOPLEFT BOTTOMLEFT 700 500", "the cog: horizontally")
+	Click("Horizontal"); eq(Pos(), "TOPLEFT BOTTOMLEFT 700 500", "the cog: horizontally")
 	s.compactPos = { "TOPLEFT", "BOTTOMLEFT", 100, 500 }; T.Place()
-	CogMenu(); WOW.MenuClick("Vertical"); eq(Pos(), "TOPLEFT BOTTOMLEFT 100 500", "the cog: vertically (already)")
+	CogMenu(); Click("Vertical"); eq(Pos(), "TOPLEFT BOTTOMLEFT 100 500", "the cog: vertically (already)")
 	WOW.state.combat = true
 	local e, said = CogMenu() and WOW.MenuEntry("Center on screen"), nil
 	e.tooltip({ SetText = function() end, AddLine = function(_, t) said = t end })

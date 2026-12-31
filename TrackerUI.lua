@@ -718,6 +718,10 @@ function TrackerUI.Menu(cog, root)
 	W.SettingsEntry(root, cog ~= f.gear and f.lookCompact and "compact" or "tracker")
 	W.LockEntry(root, L["Lock tracker"], TrackerUI.Locked,
 		function() TrackerUI.SetLocked(not TrackerUI.Locked()) end, TrackerUI.LockGreyed())
+	-- the list's growth; compact, its grid direction instead (under Appearance)
+	if not ns.Look().compact then
+		W.ValueEntry(root, L["Growth direction"], function(menu) C.GrowMenu(cog, menu) end)
+	end
 	root:CreateDivider()
 	W.ExplainEntry(root:CreateCheckbox(L["Only show missing buffs"], function() return ns.Look().onlyDue and true or false end,
 		function()
@@ -733,8 +737,11 @@ function TrackerUI.Menu(cog, root)
 			C.LookChanged()
 			return MenuResponse and MenuResponse.CloseAll or nil
 		end), L["Compact layout"], L["Icons only; a list while preparing."])
-	-- compact: its icons centered on the screen, as in the Settings tab
+	-- compact: its grid direction, its icons centered on the screen, as in the Settings tab
 	if ns.Look().compact then
+		W.ValueEntry(root, L["Grid direction"], function(menu)
+			C.ChoiceMenu("compactDir", C.LOOK_CHOICES.compactDir)(cog, menu)
+		end)
 		local center = root:CreateButton(L["Center on screen"])
 		center:CreateButton(L["Horizontal"], function() TrackerUI.Center(false) end)
 		center:CreateButton(L["Vertical"], function() TrackerUI.Center(true) end)
