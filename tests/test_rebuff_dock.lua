@@ -125,7 +125,11 @@ function RUN()
 	for _, slot in ipairs(R.slots) do if slot.side == "right" and slot.at == "middle" then target = slot end end
 	Cursor(target)
 	R.ghosts.scripts.OnUpdate(R.ghosts)
-	check(R.lit == target and target.ghost.colorTexture[2] > 0.5, "the nearest lit")
+	check(R.lit == target and target.ghost.alpha == 1, "the nearest lit")
+	local pale = 0
+	for _, slot in ipairs(R.slots) do if slot ~= target and slot.ghost.alpha < 1 then pale = pale + 1 end end
+	eq(pale, 11, "the others pale")
+	check(target.ghost.veil.colorTexture[2] == ns.Widgets.MOVE_FILL[2] and target.ghost.pixelEdge, "the green of what moves, its edge")
 	b.scripts.OnDragStop(b)
 	check(s.rebuffDockList == "right:middle" and not frame.moving and not R.ghosts:IsShown(), "dropped: docked there")
 	check(R.ghosts.scripts.OnUpdate == nil, "nothing each frame after it")
@@ -191,7 +195,22 @@ function RUN()
 	check(not frame.moving and not R.ghosts:IsShown(), "locked: not moved")
 	b.scripts.OnDragStop(b)
 
-	-- 8. an unlocked button kept unlocked
+	-- 8. how it looks unlocked: a green veil and edge, an open padlock, its
+	-- icon greyed; locked, none of it (set by its lock only, never each frame)
+	local mark = b.lockMark
+	check(not mark:IsShown() and not b.icon.desaturated, "locked: no veil, the icon in colour")
+	R.SetLocked(false)
+	check(mark:IsShown() and mark.padlock.texture:find("unlock$") and b.icon.desaturated, "unlocked: the veil, an open padlock, the icon greyed")
+	check(mark.veil.colorTexture[1] == ns.Widgets.MOVE_FILL[1] and mark.pixelEdge and mark.mouse ~= true, "the green veil and edge, the mouse left to the button")
+	R.Refresh()
+	check(b.icon.desaturated, "refreshed: still greyed")
+	check(ShConsumsTracker.mover.veil.colorTexture[2] == mark.veil.colorTexture[2] and ShConsumsTracker.mover.pixelEdge,
+		"the compact tracker's overlay: the same veil and edge")
+	R.SetLocked(true)
+	check(not mark:IsShown() and not b.icon.desaturated, "locked again: none of it")
+	check(not mark:GetScript("OnUpdate"), "nothing each frame")
+
+	-- 9. an unlocked button kept unlocked
 	local db = ShConsumsDB
 	ShConsumsDB = { settings = { rebuffLocked = false }, defaultsDropped = true }; ns.InitDB()
 	eq(ns.settings.rebuffLocked, false, "unlocked by the player: kept")

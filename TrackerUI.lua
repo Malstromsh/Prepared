@@ -490,12 +490,9 @@ end
 -- way). It takes no room: locked or not, the icons are at the same place. It
 -- takes their clicks. Floating only, not preparing, not in a fight.
 function TrackerUI.CreateMover(f)
-	local m = CreateFrame("Button", nil, f)
+	-- the green veil and edge of what moves (W.MoveVeil), the rebuff button's too
+	local m = W.MoveVeil(f, "Button")
 	f.mover = m
-	m:SetAllPoints(f)
-	local veil = m:CreateTexture(nil, "BACKGROUND")
-	veil:SetAllPoints()
-	veil:SetColorTexture(0.1, 0.7, 0.25, 0.5)
 	m.text = W.Text(m, "GameFontHighlightSmall", L["Tracker"])
 	m.text:SetPoint("CENTER")
 	m:EnableMouse(true)

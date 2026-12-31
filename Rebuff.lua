@@ -1132,9 +1132,28 @@ function Rebuff.Create()
 		Rebuff.DockTip()
 	end)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- unlocked: the green veil and edge of what moves, an open padlock in its
+	-- corner (Rebuff.SyncLockMark); the mouse left to the button (its drag)
+	local mark = W.MoveVeil(b)
+	b.lockMark = mark
+	mark:SetFrameLevel((tonumber(b:GetFrameLevel()) or 1) + 5)
+	mark.padlock = mark:CreateTexture(nil, "OVERLAY")
+	mark.padlock:SetSize(14, 14)
+	mark.padlock:SetPoint("TOPRIGHT", mark, "TOPRIGHT", -1, -1)
+	mark.padlock:SetTexture(W.Padlock(false))
 
 	Rebuff.ApplyLook()
 	return f
+end
+
+-- Unlocked: its mark shown, its icon greyed (Refresh keeps it so). From its
+-- lock's changes and its look's only (SetLocked, ApplyLook), never each frame.
+function Rebuff.SyncLockMark()
+	local b = Rebuff.button
+	if not (b and b.lockMark) then return end
+	local unlocked = not ns.settings.rebuffLocked
+	b.lockMark:SetShown(unlocked)
+	if unlocked and b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
 end
 
 -- Unlocked to be moved: shown even with nothing to press, from the moment it
@@ -1169,6 +1188,7 @@ function Rebuff.ApplyLook()
 	Arrange(f, b, ns.Look())
 	Rebuff.Place()
 	Rebuff.Refresh()
+	Rebuff.SyncLockMark()
 end
 
 -- Locked or not: its menu and the Settings tab. Unlocked, a drag moves it and
@@ -1177,6 +1197,7 @@ function Rebuff.SetLocked(locked)
 	ns.settings.rebuffLocked = locked and true or false
 	Rebuff.unlocked = not locked or nil
 	Rebuff.Refresh() -- shown or not to be moved
+	Rebuff.SyncLockMark()
 	ns.ConfigUI.RefreshSettings()
 	if not locked then C_Timer.After(0, Rebuff.DockTip) end -- once its menu is closed
 end
@@ -1475,17 +1496,12 @@ local function Ghosts()
 	ghosts:SetAllPoints(UIParent)
 	ghosts:EnableMouse(false)
 	ghosts.list = {}
-	for i = 1, 12 do
-		local t = ghosts:CreateTexture(nil, "OVERLAY")
-		t:Hide()
-		ghosts.list[i] = t
-	end
+	for i = 1, 12 do ghosts.list[i] = W.MoveVeil(ghosts) end
 	ghosts:Hide()
 	return ghosts
 end
-local function Light(t, on)
-	if on then t:SetColorTexture(0.25, 0.85, 0.35, 0.6) else t:SetColorTexture(1, 1, 1, 0.18) end
-end
+-- the green of what moves (W.MoveVeil): pale, lit at full
+local function Light(t, on) t:SetAlpha(on and 1 or 0.35) end
 
 -- The places offered: those of the form shown that fit the screen.
 function Rebuff.Slots()
@@ -1669,6 +1685,8 @@ function Rebuff.Refresh()
 		b.count:SetText("")
 		b.label:SetText(W.Color("999999", why == "preparing" and L["preparing"] or L["nothing to rebuff"]))
 	end
+	-- unlocked: greyed whatever it shows (its mark, Rebuff.SyncLockMark)
+	if not ns.settings.rebuffLocked and b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
 	-- the one after; the chili greyed while it waits for a meal
 	local greyed = not action and late and late ~= held
 	local afterId = ns.Look().rebuffPreview and (greyed and late.id or Rebuff.AfterNext(action, plan, ownMeal))

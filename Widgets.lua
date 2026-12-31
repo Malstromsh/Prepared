@@ -285,6 +285,7 @@ end
 local function Padlock(locked) -- tools/gen_media.py
 	return "Interface\\AddOns\\Prepared\\Media\\" .. (locked and "lock" or "unlock")
 end
+W.Padlock = Padlock
 function W.LockEntry(root, label, locked, toggle, why)
 	local icon = "|T" .. Padlock(locked()) .. ":16:16:0:0|t "
 	W.GreyEntry(root:CreateCheckbox(icon .. label, locked, toggle), label, why)
@@ -414,6 +415,23 @@ function W.PixelBorder(frame, r, g, b, a, points)
 	FitBorder(frame)
 	frame:HookScript("OnShow", FitBorder)
 	borders[#borders + 1] = frame
+end
+
+-- What can be moved, unlocked: a translucent green veil, a green edge, over
+-- parent (the compact tracker's overlay, the rebuff button, the places it can
+-- dock to). Returns a frame of its own, as large as parent, hidden; the mouse
+-- left to what is under it unless the caller takes it.
+W.MOVE_FILL, W.MOVE_EDGE = { 0.1, 0.7, 0.25, 0.4 }, { 0.25, 0.95, 0.4, 1 }
+function W.MoveVeil(parent, frameType)
+	local v = CreateFrame(frameType or "Frame", nil, parent)
+	v:SetAllPoints(parent)
+	v:EnableMouse(false)
+	v.veil = v:CreateTexture(nil, "BACKGROUND")
+	v.veil:SetAllPoints()
+	v.veil:SetColorTexture(unpack(W.MOVE_FILL))
+	W.PixelBorder(v, unpack(W.MOVE_EDGE))
+	v:Hide()
+	return v
 end
 
 -- After a scale changed (a window's, the tracker's, the game's).
