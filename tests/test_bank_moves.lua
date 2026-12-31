@@ -150,13 +150,52 @@ function RUN()
 	-- one by default: this character's own setting, in Settings and the cog
 	ns.ConfigUI.OpenSettings()
 	local o = ns.ConfigUI.options
-	eq(o.bankAlt.text, "None", "none chosen")
+	eq(o.bankAlt:GetText() .. "|" .. tostring(o.bankAlt.hint:IsShown()) .. "|" .. o.bankAlt.hint.text, "|true|None", "none chosen: the box empty, None in grey")
 	check(o.bankAlt:GetParent() == o.transferPlace:GetParent() and o.bankAlt:GetParent() ~= o.minimap:GetParent(), "in the Craft or buy, bank and mail section")
 	U.frame.gear:Click()
 	eq(WOW.MenuEntry("Mule").parent, "Bank alt: None", "the cog: a menu of its own, the choice in its name")
 	WOW.MenuClick("Mule"); WOW.Advance(0.1)
 	check(ns.Stock.BankAlt() == "Mule-Bite" and ns.char.bankAlt == "Mule-Bite" and o.bankAlt.text == "Mule", "chosen, for this character")
 	ns.ConfigUI.ResetAll(true); eq(ns.char.bankAlt, "Mule-Bite", "kept by Reset all")
+
+	-- typed in the Settings: the names suggested
+	local box, S = o.bankAlt, ns.Stock
+	local function Type(b, text) b:SetText(text); b.scripts.OnTextChanged(b, true) end
+	box:SetFocus(); box.scripts.OnEditFocusGained(box)
+	check(o.bankAltList:IsShown() and o.bankAltList.at == 0 and o.bankAltList.count == 2 and o.bankAltList.rows[2].pick == "Mule", "focused: the account's and the favorites, none lit")
+	box.scripts.OnEnterPressed(box); eq(ns.char.bankAlt, "Mule-Bite", "Enter without typing: kept")
+	box:SetFocus(); Type(box, ""); box.scripts.OnEnterPressed(box)
+	check(S.BankAlt() == nil and box:GetText() == "", "emptied: none")
+	box:SetFocus(); Type(box, "mu"); check(o.bankAltList:IsShown() and o.bankAltList.at == 1, "typed: suggested, the first lit")
+	box.scripts.OnEnterPressed(box); eq(ns.char.bankAlt, "Mule-Bite", "Enter: the lit one")
+	box:SetFocus(); Type(box, "Alt Elsewhere"); box.scripts.OnEditFocusLost(box)
+	check(S.BankAlt() == nil and S.BankAltName() == "Alt Elsewhere" and S.Favorite("alt elsewhere") == "Alt Elsewhere", "another account's: a favorite, the bank alt")
+	check(o.favorites.rows[1]:IsShown() and o.favorites.rows[1].name.text == "Alt Elsewhere", "listed under")
+	box:SetFocus(); Type(box, ns.char.name); box.scripts.OnEnterPressed(box)
+	check(box:GetText() == "Alt Elsewhere" and chatContains("the character you are playing"), "oneself: refused, put back")
+	box:SetFocus(); Type(box, "mu"); box.scripts.OnEscapePressed(box)
+	check(not o.bankAltList:IsShown() and box:GetText() == "mu", "Escape: the list first")
+	box.scripts.OnEscapePressed(box); eq(box:GetText(), "Alt Elsewhere", "then the name put back")
+	-- the cross: the favorite gone, and the bank alt with it
+	o.favorites.rows[1].remove:Click()
+	check(#S.Favorites() == 0 and S.BankAltName() == nil and box:GetText() == "" and not o.favorites.rows[1]:IsShown(), "the cross: removed, none then")
+
+	-- the favorites added there: the guild's suggested, never the account's
+	local add = o.favoriteAdd
+	add:SetFocus(); Type(add, "Mule"); check(not o.favoriteList:IsShown(), "the account's: not suggested")
+	add.scripts.OnEnterPressed(add)
+	check(#S.Favorites() == 0 and add:GetText() == "Mule" and chatContains("One of your characters"), "the account's: not a favorite")
+	local h = o.content:GetHeight()
+	Type(add, "Friend Far"); add.scripts.OnEnterPressed(add)
+	check(S.Favorite("Friend Far") and add:GetText() == "" and o.favorites.rows[1].name.text == "Friend Far", "added, listed, the box emptied")
+	eq(o.content:GetHeight() - h, 22, "its line: the page taller")
+	S.AddFavorite("Zed"); ns.ConfigUI.RefreshSettings(); eq(o.content:GetHeight() - h, 42, "one more line")
+	-- a menu's Add a favorite: the Settings there, lit, the box focused; no popup
+	ShConsumsConfig:Hide(); add:ClearFocus(); WOW.popup = nil
+	U.frame.gear:Click(); WOW.MenuClick("Add a favorite")
+	check(ShConsumsConfig:IsShown() and add:HasFocus() and o.glow:IsShown() and WOW.popup == nil, "opened at the favorites")
+	S.RemoveFavorite("Friend Far"); S.RemoveFavorite("Zed"); S.SetBankAlt("Mule-Bite"); ns.ConfigUI.RefreshSettings()
+	eq(o.content:GetHeight(), h, "the page as before")
 	ShConsumsConfig:Hide()
 	ns.db.chars["Mule-Bite"].fullName = "Mule Hurlenfer"
 	Set({ { MONGOOSE, 23 - 3 }, { TITANS, 3 } })

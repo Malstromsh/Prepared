@@ -233,16 +233,17 @@ end
 -- The names that what is typed may begin: the account's characters, the favorites,
 -- then the guild, { name, class, from = "char", "favorite" or "guild" }; in each the
 -- names it begins, then those with a word it begins (a surname). most: how many.
-function Stock.Suggest(text, most)
+-- kinds: those kept ({ char = true, ... }; nil: all); all: nothing typed lists them all.
+function Stock.Suggest(text, most, kinds, all)
 	local wanted, out, seen = Stock.Fold(Trim(text)), {}, {}
-	if wanted == "" then return out end
+	if wanted == "" and not all then return out end
 	seen[Stock.Fold(ns.char.fullName or ns.char.name)] = true
 	local function Add(list, from)
 		local rest = {}
 		table.sort(list, function(a, b) return a.name < b.name end)
 		for _, c in ipairs(list) do
 			local fold = Stock.Fold(c.name)
-			local at = not seen[fold] and (" " .. fold):find(" " .. wanted, 1, true)
+			local at = not seen[fold] and (wanted == "" and 1 or (" " .. fold):find(" " .. wanted, 1, true))
 			if at then
 				seen[fold], c.from = true, from
 				if at == 1 then out[#out + 1] = c else rest[#rest + 1] = c end
@@ -251,10 +252,15 @@ function Stock.Suggest(text, most)
 		for _, c in ipairs(rest) do out[#out + 1] = c end
 	end
 	local chars, favorites, members = {}, {}, {}
+	kinds = kinds or { char = true, favorite = true, guild = true }
+	-- the account's and the favorites read as known even when not listed
 	for _, o in ipairs(Stock.OtherChars()) do chars[#chars + 1] = { name = Stock.FullName(o.key) or o.name, class = o.char.class } end
 	for _, name in ipairs(Stock.Favorites()) do favorites[#favorites + 1] = { name = name } end
-	for _, m in ipairs(Stock.Guild()) do members[#members + 1] = { name = m.name, class = m.class } end
+	if kinds.guild then
+		for _, m in ipairs(Stock.Guild()) do members[#members + 1] = { name = m.name, class = m.class } end
+	end
 	Add(chars, "char"); Add(favorites, "favorite"); Add(members, "guild")
+	for i = #out, 1, -1 do if not kinds[out[i].from] then table.remove(out, i) end end
 	for i = #out, most + 1, -1 do out[i] = nil end
 	return out
 end

@@ -1009,6 +1009,123 @@ function W.Prompt(text, default, onAccept)
 	StaticPopup_Show("SHCONSUMS_PROMPT", nil, nil, { default = default, onAccept = onAccept })
 end
 
+-- Names suggested under a box as it is typed in (the Send summary, the Settings'
+-- bank alt and favorites): a click, or the arrows then Enter or Tab. The box's
+-- scripts become its own. o.list(text): { { name, class, from } } (Stock.Suggest);
+-- o.pick(name): one chosen; o.parent: the list's parent (outside a scroll frame,
+-- which would cut it); o.right: the frame its right edge follows (else the box's);
+-- o.changed(box): typed by the player, false: no list; o.enter(box): Enter or Tab
+-- without a list (default: the focus left); o.escape(box): Escape without a list;
+-- o.gained(box), o.left(box): the focus taken, lost (not for the list); o.focusList:
+-- the list as soon as the box is focused (with what it holds). o.list may return
+-- a second value, true: none lit (Enter keeps what is typed).
+-- Returns the list's frame (Hide, Refresh).
+local SUGGEST, SUGGEST_H = 8, 18
+function W.SuggestBox(box, o)
+	local FROM = { char = L["character"], favorite = L["favorite"], guild = L["guild"] }
+	local parent = o.parent or box:GetParent()
+	local s = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+	if s.SetBackdrop then
+		s:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
+		s:SetBackdropColor(0.05, 0.05, 0.05, 0.98)
+	end
+	W.PixelBorder(s, 0.4, 0.4, 0.4, 1)
+	s:SetPoint("TOPLEFT", box, "BOTTOMLEFT", -6, 0)
+	if o.right then s:SetPoint("RIGHT", o.right, "RIGHT", -10, 0) else s:SetPoint("RIGHT", box, "RIGHT", 0, 0) end
+	s:EnableMouse(true) -- not through it, to what it covers
+	s.rows = {}
+	local function Highlight(at)
+		s.at = at
+		for i, row in ipairs(s.rows) do row.on:SetShown(i == at) end
+	end
+	local function Pick(name)
+		s:Hide()
+		box:SetText(name)
+		box:ClearFocus()
+		o.pick(name)
+	end
+	for i = 1, SUGGEST do
+		local row = CreateFrame("Button", nil, s)
+		s.rows[i] = row
+		row:SetHeight(SUGGEST_H)
+		row:SetPoint("TOPLEFT", s, "TOPLEFT", 2, -2 - (i - 1) * SUGGEST_H)
+		row:SetPoint("RIGHT", s, "RIGHT", -2, 0)
+		row.on = row:CreateTexture(nil, "BACKGROUND")
+		row.on:SetAllPoints(row)
+		row.on:SetColorTexture(1, 0.82, 0, 0.2)
+		row.from = W.Text(row, "GameFontDisableSmall")
+		row.from:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+		row.name = W.Text(row, "GameFontHighlightSmall")
+		row.name:SetPoint("LEFT", row, "LEFT", 4, 0)
+		row.name:SetPoint("RIGHT", row.from, "LEFT", -6, 0)
+		row.name:SetJustifyH("LEFT")
+		if row.name.SetWordWrap then row.name:SetWordWrap(false) end
+		row:SetScript("OnEnter", function() Highlight(i) end)
+		-- as it is pressed: a click ends after the box lost the focus
+		row:SetScript("OnMouseDown", function(self, button)
+			if button == "LeftButton" then Pick(self.pick) end
+		end)
+	end
+	s:Hide()
+	function s.Refresh()
+		local typed = box:GetText()
+		local list, unlit = o.list(typed)
+		-- written in full already: nothing to complete
+		if #list == 0 or (#list == 1 and list[1].name == typed and not unlit) then return s:Hide() end
+		s:SetFrameLevel((tonumber(parent:GetFrameLevel()) or 1) + 30)
+		for i, row in ipairs(s.rows) do
+			local c = list[i]
+			row:SetShown(c ~= nil)
+			if c then
+				local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[c.class or ""]
+				row.pick = c.name
+				row.name:SetText(color and color.colorStr and ("|c" .. color.colorStr .. c.name .. "|r") or c.name)
+				row.from:SetText(FROM[c.from])
+			end
+		end
+		s.count = math.min(#list, SUGGEST)
+		s:SetHeight(s.count * SUGGEST_H + 4)
+		s:Show()
+		Highlight(unlit and 0 or 1)
+	end
+	box:SetScript("OnTextChanged", function(self, user)
+		if not user then return end
+		if o.changed and o.changed(self) == false then return s:Hide() end
+		s.Refresh()
+	end)
+	-- Enter, Tab: the one lit; without any, the box is left (or o.enter)
+	local function Validate(self)
+		if s:IsShown() and s.at > 0 then return Pick(s.rows[s.at].pick) end
+		s:Hide()
+		if o.enter then o.enter(self) else self:ClearFocus() end
+	end
+	box:SetScript("OnEnterPressed", Validate)
+	box:SetScript("OnTabPressed", Validate)
+	if box.SetAltArrowKeyMode then box:SetAltArrowKeyMode(false) end -- the arrows without Alt
+	box:SetScript("OnArrowPressed", function(_, key)
+		local step = key == "DOWN" and 1 or key == "UP" and -1
+		if not (step and s:IsShown()) then return end
+		if s.at == 0 then return Highlight(step == 1 and 1 or s.count) end
+		Highlight((s.at - 1 + step) % s.count + 1)
+	end)
+	box:SetScript("OnEscapePressed", function(self)
+		if s:IsShown() then return s:Hide() end
+		if o.escape then o.escape(self) end
+		self:ClearFocus()
+	end)
+	box:SetScript("OnEditFocusGained", function(self)
+		if o.gained then o.gained(self) end
+		if o.focusList then s.Refresh() end
+	end)
+	-- the mouse pressed on a name takes the focus first: the list stays for it
+	box:SetScript("OnEditFocusLost", function(self)
+		if s:IsShown() and s:IsMouseOver() == true then return end
+		s:Hide()
+		if o.left then o.left(self) end
+	end)
+	return s
+end
+
 -- The light mode's switch (the tracker's header, the editor's Order drawer):
 -- a grey feather, or the "Light" label once on, as the editor's pill, a thin
 -- border and no background. preset() gives the preset it switches. Draw() as

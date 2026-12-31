@@ -3355,7 +3355,7 @@ local function KeyBinder(parent, command, width, title, about)
 	return b
 end
 
--- The bank alt's choices (here, and the Mail window's cog).
+-- The bank alt's choices (the Mail window's cog; typed in the Settings).
 function ConfigUI.BankAltText()
 	return ns.Stock.BankAltName() or L["None"]
 end
@@ -3376,7 +3376,162 @@ function ConfigUI.BankAltMenu(root)
 	for _, c in ipairs(ns.Stock.OtherChars()) do Choice(ConfigUI.CharName(c, true), c.key) end
 	-- the characters of another account
 	for _, name in ipairs(S.Favorites()) do Choice(name, nil, name) end
-	ns.SendUI.FavoriteTools(root, function(name) Set(nil, name) end)
+	root:CreateDivider()
+	ns.SendUI.FavoriteTools(root)
+end
+
+-- A name typed as the bank alt (the Settings' box): one of the account's, a
+-- favorite, else a new favorite (another account's character); nothing: none.
+-- false: refused (the character played), said in the chat.
+function ConfigUI.TypeBankAlt(text)
+	local S = ns.Stock
+	local r = S.Recipient(text)
+	if not r then S.SetBankAlt(nil)
+	elseif r.own then ns.Print(L["This is the character you are playing."]); return false
+	elseif r.key then S.SetBankAlt(r.key)
+	else S.SetBankAlt(nil, S.Favorite(r.name) or S.AddFavorite(r.name)) end
+	ConfigUI.RefreshSettings()
+	return true
+end
+
+-- A name typed as a favorite: not one of the account's.
+function ConfigUI.TypeFavorite(text)
+	local S = ns.Stock
+	local r = S.Recipient(text)
+	if not r then return false end
+	if r.own then ns.Print(L["This is the character you are playing."]); return false end
+	if r.key then ns.Print(L["One of your characters: %s"]:format(r.name)); return false end
+	S.AddFavorite(r.name)
+	ConfigUI.RefreshSettings()
+	return true
+end
+
+-- The Settings' favorites, from a menu's Add a favorite: scrolled to, lit, typed in.
+function ConfigUI.OpenFavorites()
+	ConfigUI.OpenSettings("windows", "favoriteAdd")
+	ConfigUI.options.favoriteAdd:SetFocus()
+end
+
+-- A box a name is typed in, with what it is for in its tooltip and, empty,
+-- hint in grey.
+local FAVORITE_H = 20
+local function NameBox(parent, title, about, hint)
+	local box = ns.Skin.Track("editbox", CreateFrame("EditBox", nil, parent, "InputBoxTemplate"))
+	box:SetSize(DROP_W - 6, 20)
+	box:SetAutoFocus(false)
+	box:SetMaxLetters(60)
+	if box.SetFontObject then box:SetFontObject("GameFontHighlightSmall") end
+	box.hint = W.Text(box, "GameFontDisableSmall", hint)
+	box.hint:SetPoint("LEFT", box, "LEFT", 0, 0)
+	function box:Hint() self.hint:SetShown(self:GetText() == "" and not self:HasFocus()) end
+	box:SetScript("OnEnter", function(self)
+		W.TipOpen(self)
+		GameTooltip:SetText(title)
+		GameTooltip:AddLine(about, 1, 1, 1, true)
+		W.TipShow()
+	end)
+	box:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	return box
+end
+
+-- The Mail group of the Settings: the bank alt and the favorites, typed in, the
+-- names suggested (W.SuggestBox, in page: the scroll frame would cut it); the
+-- favorites listed under, each with its cross.
+function ConfigUI.CreateMailNames(s, page, o)
+	local S = ns.Stock
+	local function Current() return S.BankAltName() or "" end
+	-- the name kept, else put back
+	local function Commit(box)
+		if S.Fold(box:GetText():gsub("^%s+", ""):gsub("%s+$", "")) ~= S.Fold(Current()) then ConfigUI.TypeBankAlt(box:GetText()) end
+		box:SetText(Current())
+		box:Hint()
+	end
+	o.bankAlt = NameBox(s.panel, L["Bank alt"],
+		L["Where the mails go by default: one of your characters, or another account's, which becomes a favorite."], L["None"])
+	s:Row(L["Bank alt"], o.bankAlt, CONTROL_X + 6) -- its border sticks out on the left
+	o.bankAltList = W.SuggestBox(o.bankAlt, {
+		parent = page,
+		-- as it was: all the account's and the favorites, none lit
+		list = function(text)
+			if text == Current() or not text:match("%S") then return S.Suggest("", 8, { char = true, favorite = true }, true), true end
+			return S.Suggest(text, 8)
+		end,
+		focusList = true,
+		pick = function() Commit(o.bankAlt) end,
+		gained = function(self) self:HighlightText(); self:Hint() end,
+		enter = function(self) Commit(self); self:ClearFocus() end,
+		escape = function(self) self:SetText(Current()) end,
+		left = Commit,
+	})
+
+	local function Add(box, text)
+		if ConfigUI.TypeFavorite(text) then box:SetText("") end
+		box:Hint()
+	end
+	o.favoriteAdd = NameBox(s.panel, L["Favorites"],
+		L["A character of another account, a friend: mails go to it without a warning."], L["Add a favorite"])
+	s:Row(L["Favorites"], o.favoriteAdd, CONTROL_X + 6)
+	o.favoriteList = W.SuggestBox(o.favoriteAdd, {
+		parent = page,
+		-- the account's and the favorites are known already
+		list = function(text) return S.Suggest(text, 8, { guild = true }) end,
+		pick = function(name) Add(o.favoriteAdd, name) end,
+		gained = function(self) self:Hint() end,
+		enter = function(self) Add(self, self:GetText()) end,
+		escape = function(self) self:SetText("") end,
+		left = function(self) self:Hint() end,
+	})
+	-- the favorites, under: their lines added to the section's height (FitFavorites)
+	o.favorites = CreateFrame("Frame", nil, s.panel)
+	o.favorites:SetPoint("TOPLEFT", s.panel, "TOPLEFT", CONTROL_X, -s.y + 4)
+	o.favorites:SetSize(DROP_W, 1)
+	o.favorites.rows = {}
+end
+
+-- One line for each favorite, its cross removes it.
+local function FavoriteRow(holder, i)
+	local row = CreateFrame("Frame", nil, holder)
+	row:SetSize(DROP_W, FAVORITE_H)
+	row:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -(i - 1) * FAVORITE_H)
+	row.name = W.Text(row, "GameFontHighlightSmall")
+	row.name:SetPoint("LEFT", row, "LEFT", 2, 0)
+	row.name:SetPoint("RIGHT", row, "RIGHT", -24, 0)
+	row.name:SetJustifyH("LEFT")
+	if row.name.SetWordWrap then row.name:SetWordWrap(false) end
+	row.remove = ns.Skin.Track("close", CreateFrame("Button", nil, row, "UIPanelCloseButton"))
+	row.remove:SetSize(20, 20)
+	row.remove:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+	row.remove:SetScript("OnClick", function()
+		ns.Stock.RemoveFavorite(row.favorite)
+		GameTooltip:Hide()
+		ConfigUI.RefreshSettings()
+	end)
+	row.remove:SetScript("OnEnter", function(self)
+		W.TipOpen(self)
+		GameTooltip:SetText(L["Remove"])
+		if ns.Stock.BankAltName() == row.favorite then GameTooltip:AddLine(L["Bank alt: None after this."], 1, 1, 1, true) end
+		W.TipShow()
+	end)
+	row.remove:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	holder.rows[i] = row
+	return row
+end
+
+function ConfigUI.FitFavorites()
+	local o = ConfigUI.options
+	if not (o and o.favorites) then return end
+	local list = ns.Stock.Favorites()
+	for i = 1, math.max(#list, #o.favorites.rows) do
+		local row = o.favorites.rows[i] or (list[i] and FavoriteRow(o.favorites, i))
+		if row then
+			row.favorite = list[i]
+			row.name:SetText(list[i] or "")
+			row:SetShown(list[i] ~= nil)
+		end
+	end
+	o.favoritesMore = #list > 0 and #list * FAVORITE_H + 2 or 0
+	o.windowsPanel:SetHeight(o.windowsPanelH + o.favoritesMore)
+	o.content:SetHeight(o.contentH + (o.compactMore or 0) + o.favoritesMore)
 end
 
 function ConfigUI.CreateSettingsPage(f)
@@ -3588,8 +3743,7 @@ function ConfigUI.CreateSettingsPage(f)
 	o.transferPlace = W.DropButton(s.panel, DROP_W, function(_, root) ns.TransferUI.PlacementMenu(root) end)
 	s:Row(L["Bank and mail"], o.transferPlace)
 	s:Sep(L["Mail"])
-	o.bankAlt = W.DropButton(s.panel, DROP_W, function(_, root) ConfigUI.BankAltMenu(root) end)
-	s:Row(L["Bank alt"], o.bankAlt)
+	ConfigUI.CreateMailNames(s, page, o)
 	o.windowsReset = s:Reset(ResetMenu("windows", L["Craft or buy, bank and mail"],
 		L["Window scale and placement (under the tracker, beside the bank and the mailbox)."]))
 	o.windowsHelp = s:Help(L["Craft or buy: what each consumable costs, from a tracker line at the AH."],
@@ -3598,7 +3752,9 @@ function ConfigUI.CreateSettingsPage(f)
 	y = s:Done()
 
 	o.content, o.contentH = content, y - 6 -- no empty space under the last section
+	o.windowsPanel, o.windowsPanelH = s.panel, s.y + 6
 	content:SetHeight(o.contentH)
+	ConfigUI.FitFavorites()
 	ConfigUI.CreateDrawer(f, page, o)
 	return page
 end
@@ -3614,6 +3770,12 @@ function ConfigUI.SyncCenter(fight)
 	o.centerH.rowLabel:SetTextColor(shade, shade, shade)
 end
 
+-- The page as tall as its sections: the compact layout's settings and the
+-- favorites' lines added.
+local function FitContent(o)
+	o.content:SetHeight(o.contentH + (o.compactMore or 0) + (o.favoritesMore or 0))
+end
+
 -- The compact layout's settings shown or hidden: the tracker's section as tall
 -- as needed, those under it moved along.
 function ConfigUI.FitCompact()
@@ -3624,7 +3786,8 @@ function ConfigUI.FitCompact()
 	o.compactBox:SetShown(on)
 	o.trackerPanel:SetHeight(o.trackerH + more)
 	for _, s in ipairs(o.below) do s.heading:SetPoint("TOPLEFT", o.content, "TOPLEFT", 10, -s.top - more) end
-	o.content:SetHeight(o.contentH + more)
+	o.compactMore = more
+	FitContent(o)
 end
 
 -- The previews, in a drawer beside the window's right edge (shown with the
@@ -3676,7 +3839,9 @@ function ConfigUI.RefreshSettings()
 	if not o then return end
 	local s, look = ns.settings, ns.Look()
 	o.minimap:SetChecked(not (ns.settings.minimap and ns.settings.minimap.hide))
-	o.bankAlt:SetText(ConfigUI.BankAltText())
+	if not o.bankAlt:HasFocus() then o.bankAlt:SetText(ns.Stock.BankAltName() or ""); o.bankAlt:Hint() end
+	o.favoriteAdd:Hint()
+	ConfigUI.FitFavorites()
 	-- tracker
 	o.trackerShown:SetChecked(not ns.TrackerHidden())
 	o.lock:SetChecked(s.trackerLocked)

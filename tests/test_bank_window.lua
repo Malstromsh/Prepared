@@ -166,7 +166,7 @@ function RUN()
 	f.gear:Click()
 	local order = {}
 	for _, e in ipairs(WOW.lastMenu.entries) do if e.kind == "title" or e.kind == "divider" or IsSettings(e) then order[#order + 1] = e.text and (e.text:gsub("^|T.-|t ", "")) or "-" end end
-	eq(table.concat(order, ", "), "Settings, -, Placement, -, -", "the cog: the common order")
+	eq(table.concat(order, ", "), "Settings, -, Placement, -, -, -", "the cog: the common order (a line before Add a favorite, in Bank alt)")
 	check(WOW.MenuEntry("Bank alt: None") and WOW.MenuEntry("Floating").isSelected(), "the cog: the bank alt, the place")
 	WOW.MenuClick("Docked"); check(f.point[2] == BankFrame, "beside it again")
 	Visit(false)
