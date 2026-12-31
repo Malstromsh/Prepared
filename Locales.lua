@@ -293,6 +293,7 @@ ns.AddLocale("frFR", {
 	["Placement"] = "Emplacement",
 	["Growth direction"] = "Sens d'agrandissement",
 	["Lock tracker"] = "Verrouiller le tracker",
+	["Lock icons"] = "Verrouiller les icônes",
 	["Click through tracker"] = "Cliquer à travers le tracker",
 	["Click through tracker is on"] = "« Cliquer à travers le tracker » est activé",
 	["The mouse ignores the tracker: no click, no tooltip, no drag, while preparing too. To turn it off: here, or in the minimap button's menu."] = "La souris ignore le tracker : ni clic, ni infobulle, ni déplacement, en préparation aussi. Pour le désactiver : ici, ou dans le menu du bouton de la minicarte.",

@@ -20,7 +20,7 @@ function RUN()
 
 	-- 1. docked before: floating, beside where the sheet opens
 	check(s.placement == nil and ns.Look().side == nil, "the old keys gone")
-	check(s.trackerLocked == true, "its lock as it was")
+	check(s.trackerLocked == true and s.compactLocked == true, "its lock as it was, the icons' too")
 	eq(f:GetParent(), UIParent, "floating")
 	eq(Text(s.listPos), "TOPLEFT BOTTOMLEFT 450 695", "beside where the sheet was, saved")
 	eq(At(), "TOPLEFT BOTTOMLEFT 450 695", "placed there")
@@ -44,7 +44,7 @@ function RUN()
 	check(s.placement == nil and not ns.fromSheet, "migrated")
 
 	-- 3. compact, larger, unlocked: in sight too, its overlay to move it
-	s.placement, s.listPos, s.compactPos, s.trackerLocked = "sheet", nil, nil, false
+	s.placement, s.listPos, s.compactPos, s.trackerLocked, s.compactLocked = "sheet", nil, nil, false, false
 	ns.Look().compact, ns.Look().scale = true, 2
 	ns.InitDB(); ns.ConfigUI.LookChanged(); WOW.Advance(1)
 	eq(Text(s.compactPos), "TOPLEFT BOTTOMLEFT 225 347.5", "in its own units")

@@ -63,10 +63,9 @@ function Minimap.Menu(_, root)
 	local next = root:CreateButton(L["Show next consumable"])
 	ns.ConfigUI.ShowNextMenu(next, nil, true)
 	NotInCombat(next, L["Show next consumable"])
-	-- to move it without the settings
-	local s = ns.settings
-	W.LockEntry(root, L["Lock tracker"], function() return s.trackerLocked and true or false end, function()
-		if not ns.InCombat() then ns.TrackerUI.SetLocked(not s.trackerLocked) end
+	-- to move it without the settings: the form shown
+	W.LockEntry(root, L["Lock tracker"], ns.TrackerUI.Locked, function()
+		if not ns.InCombat() then ns.TrackerUI.SetLocked(not ns.TrackerUI.Locked()) end
 	end, ns.InCombat() and L["Not during a fight"] or ns.TrackerUI.LockGreyed()
 		or ns.TrackerHidden() and L["Tracker hidden"] or nil)
 	-- in a fight too: nothing protected changes then
@@ -101,7 +100,7 @@ function Minimap.Menu(_, root)
 end
 
 -- Its lock depends on the tracker's box, and its padlock on itself.
-local menu = W.StaysOpen(Minimap.Menu, function() return tostring(ns.TrackerHidden()) .. tostring(ns.settings.trackerLocked) .. tostring(ns.Look().clickThrough) end, nil, true)
+local menu = W.StaysOpen(Minimap.Menu, function() return tostring(ns.TrackerHidden()) .. tostring(ns.TrackerUI.Locked()) .. tostring(ns.Look().clickThrough) end, nil, true)
 function Minimap.OpenMenu(owner) return W.OpenMenu(owner, menu, nil, true) end
 
 -- The broker's text, and the icon greyed while the tracker is hidden.

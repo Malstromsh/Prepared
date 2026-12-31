@@ -228,11 +228,15 @@ function RUN()
 	s.rebuffPlacement = "tracker"; C.RefreshSettings()
 	check(not o.compactLock:IsShown(), "a list: no second lock")
 	ns.Look().compact = true; C.LookChanged()
-	check(o.compactLock:IsShown() and o.compactLock.point[2] == o.compact and o.compactLock.label.text == "Lock tracker", "compact: the lock beside its box")
+	check(o.compactLock:IsShown() and o.compactLock.point[2] == o.compact and o.compactLock.label.text == "Lock icons", "compact: the icons' lock beside its box")
 	o.compactLock:SetChecked(true); o.compactLock:Click()
-	check(s.trackerLocked and o.lock:GetChecked() and o.lock.padlock.texture:find("\\lock$") and not t.mover:IsShown(), "locked from there, the other follows")
+	check(s.compactLocked and not s.trackerLocked and o.compactLock.padlock.texture:find("\\lock$") and not t.mover:IsShown(), "the icons locked")
+	check(not o.lock:GetChecked() and o.lock.padlock.texture:find("unlock$"), "the list's lock apart")
+	o.lock:SetChecked(true); o.lock:Click()
+	check(s.trackerLocked and s.compactLocked and not t.mover:IsShown(), "the list locked: the icons as they were")
 	o.lock:SetChecked(false); o.lock:Click()
-	check(not s.trackerLocked and not o.compactLock:GetChecked() and t.mover:IsShown(), "unlocked from the other")
+	o.compactLock:SetChecked(false); o.compactLock:Click()
+	check(not s.trackerLocked and not s.compactLocked and t.mover:IsShown(), "both unlocked, each from its box")
 	-- the buttons that center it: greyed, and why
 	local called, Center = {}, ns.TrackerUI.Center
 	ns.TrackerUI.Center = function(vertical) called[#called + 1] = tostring(vertical) end

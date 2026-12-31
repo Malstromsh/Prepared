@@ -3056,7 +3056,7 @@ local RESETS = {
 			"compactSize", "compactGapX", "compactGapY", "compactPerLine", "compactDir",
 			"compactTime", "compactSweep", "compactStock" },
 		options = { look = { "onlyDue", "clickThrough", "hideInCombat", "shopCapitalOnly" },
-			settings = { "refreshShare", "refreshMin", "trackerLocked", "hideNoPreset" } },
+			settings = { "refreshShare", "refreshMin", "trackerLocked", "compactLocked", "hideNoPreset" } },
 		pos = "compactPos",
 	},
 	rebuff = {
@@ -3444,7 +3444,7 @@ function ConfigUI.CreateSettingsPage(f)
 		end
 	end)
 	s:Row(L["Growth direction"], o.grow)
-	o.lock = s:Check(W.LockBox(s.panel, L["Lock tracker"], function(checked) ns.TrackerUI.SetLocked(checked) end, ns.TrackerUI.LockGreyed))
+	o.lock = s:Check(W.LockBox(s.panel, L["Lock tracker"], function(checked) ns.TrackerUI.SetLocked(checked, "trackerLocked") end, ns.TrackerUI.LockGreyed))
 	o.clickThrough = s:Check(W.ExplainBox(W.Check(s.panel, L["Click through tracker"], function(checked) ns.TrackerUI.SetClickThrough(checked) end),
 		L["Click through tracker"], ns.TrackerUI.CLICK_THROUGH_TEXT))
 	-- what it lists
@@ -3492,8 +3492,9 @@ function ConfigUI.CreateSettingsPage(f)
 	o.sections.compact = { top = s.top + PANEL_TOP + s.y, heading = s:Sep(L["Compact layout"]) }
 	o.compact = s:Check(W.ExplainBox(Look(s.panel, L["Compact layout"], "compact"),
 		L["Compact layout"], L["Icons only, without frame or names. A list while preparing."]))
-	-- the tracker's lock here too, beside it: compact, its overlay takes the clicks
-	o.compactLock = W.LockBox(s.panel, L["Lock tracker"], function(checked) ns.TrackerUI.SetLocked(checked) end, ns.TrackerUI.LockGreyed)
+	-- the icons' own lock, beside it (the list keeps its own): unlocked, their
+	-- overlay takes the clicks
+	o.compactLock = W.LockBox(s.panel, L["Lock icons"], function(checked) ns.TrackerUI.SetLocked(checked, "compactLocked") end, ns.TrackerUI.LockGreyed)
 	o.compactLock:SetPoint("LEFT", o.compact, "LEFT", CONTROL_X - 8, 0)
 	local sub = s:Sub()
 	local function Pixels(v) return string.format("%d px", v) end
@@ -3722,8 +3723,8 @@ function ConfigUI.RefreshSettings()
 	o.lower:SetEnabled(not ns.char.showAll) -- "Show all" includes the lower ranks
 	-- tracker
 	o.trackerShown:SetChecked(not ns.TrackerHidden())
-	for _, lock in ipairs({ o.lock, o.compactLock }) do
-		lock:SetChecked(s.trackerLocked)
+	for lock, key in pairs({ [o.lock] = "trackerLocked", [o.compactLock] = "compactLocked" }) do
+		lock:SetChecked(s[key])
 		lock:SetEnabled(not ns.TrackerUI.LockGreyed())
 	end
 	o.clickThrough:SetChecked(look.clickThrough)

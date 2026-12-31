@@ -130,7 +130,7 @@ reference addons' locales and the game's GlobalStrings).
 | docked / floating (Placement of the rebuff button, Craft or buy, the Bank and Mail windows, the same two words everywhere; to what it is docked: the entry's tooltip; the tracker is always floating) | Docked / Floating | Ancré / Flottant (a window: Ancrée / Flottante) |
 | where along the tracker's side the docked button sits | alignment (Auto, Left / Top, Center, Right / Bottom) | alignement (Auto, Gauche / Haut, Centre, Droite / Bas) |
 | moved from there, in pixels | horizontal offset, vertical offset | décalage horizontal, décalage vertical |
-| lock (with its padlock: `W.LockEntry` in a menu, `W.LockBox` in the Settings tab) | lock ("Lock tracker", "Lock rebuff button") | verrouiller |
+| lock (with its padlock: `W.LockEntry` in a menu, `W.LockBox` in the Settings tab) | lock ("Lock tracker", "Lock rebuff button"; compact, its own: "Lock icons") | verrouiller ("Verrouiller les icônes") |
 | the mouse ignores the tracker | click through ("Click through tracker") | cliquer à travers ("Cliquer à travers le tracker") |
 | slider in percent | scale | échelle |
 | slider in pixels | size | taille |

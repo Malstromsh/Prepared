@@ -55,7 +55,8 @@ ns.SCHEMA = 1
 ns.DEFAULT_SETTINGS = {
 	refreshShare = 12,   -- a buff is due again under 1/12 of its duration (orange, rebuff button)
 	refreshMin = 120,    -- ... and never with less than this many seconds left
-	trackerLocked = false,
+	trackerLocked = false, -- the list's lock (while preparing compact too)
+	compactLocked = false, -- the compact icons' own
 	rebuffLocked = false,
 	rebuffPlacement = "tracker", -- "tracker" (follows the tracker) or "free" (dragged by its header)
 	rebuffConfirmWorld = true,   -- outside an instance, the first press of the rebuff button asks
@@ -290,6 +291,9 @@ function ns.InitDB()
 	db.nextId = db.nextId or 1
 	db.custom = db.custom or {}
 	db.settings = db.settings or {}
+	local s = db.settings
+	-- a lock by form (0.6.0-beta.15): the icons start with the one they shared
+	if s.compactLocked == nil then s.compactLocked = s.trackerLocked end
 	Defaults(db.settings, ns.DEFAULT_SETTINGS)
 	db.settings.look = db.settings.look or {}
 	-- the compact layout before its own settings (0.6.0-beta.12): the same grid
@@ -302,7 +306,6 @@ function ns.InitDB()
 	-- the tracker beside the character sheet, gone (0.6.0-beta.14): floating,
 	-- at the place it had floating, else beside where the sheet opens
 	-- (TrackerUI.Place). Once: the key goes with it.
-	local s = db.settings
 	if s.placement == "sheet" and not (s.trackerPos or s.compactPos or s.listPos) then ns.fromSheet = true end
 	db.settings.placement, look.side = nil, nil
 	-- the centering, a setting of its own for a time: in the direction now

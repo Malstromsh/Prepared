@@ -419,7 +419,7 @@ function TrackerUI.Create()
 	f:EnableMouse(true)
 	f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", function(self)
-		if not ns.settings.trackerLocked then
+		if not TrackerUI.Locked() then
 			self:StartMoving()
 			self.dragging = true
 			-- the line buttons would stay behind: hidden until the drop
@@ -500,8 +500,8 @@ function TrackerUI.CreateMover(f)
 end
 
 function TrackerUI.SyncMover()
-	local f, s = TrackerUI.frame, ns.settings
-	local show = ns.Look().compact and not ns.Look().clickThrough and not s.trackerLocked and not ns.Presets.Preparing()
+	local f = TrackerUI.frame
+	local show = ns.Look().compact and not ns.Look().clickThrough and not TrackerUI.Locked() and not ns.Presets.Preparing()
 		and not TrackerUI.fighting and not ns.InCombat() or false
 	-- over the icons' texts and their use buttons (RowClicks: 10 levels up)
 	if show then f.mover:SetFrameLevel((tonumber(f:GetFrameLevel()) or 1) + 20) end
@@ -512,8 +512,7 @@ end
 -- compact layout, as long as it is; the list, unlocked by default, only from the
 -- moment it is unlocked (TrackerUI.unlocked) to the next lock or reload.
 function TrackerUI.ShownToMove()
-	local s = ns.settings
-	return not s.trackerLocked and not ns.Look().clickThrough and (ns.Look().compact or TrackerUI.unlocked)
+	return not TrackerUI.Locked() and not ns.Look().clickThrough and (ns.Look().compact or TrackerUI.unlocked)
 		and not TrackerUI.fighting and not ns.InCombat() and true or false
 end
 
@@ -546,10 +545,12 @@ function TrackerUI.SetClickThrough(on)
 	TrackerUI.SyncMouse() -- hidden, it was not drawn
 end
 
--- Locked or not: the settings, its cog and the minimap button's menu.
-function TrackerUI.SetLocked(locked)
-	ns.settings.trackerLocked = locked
-	TrackerUI.unlocked = not locked
+-- Locked or not: the settings (key: the list's or the icons' box), its cog and
+-- the minimap button's menu (the form shown).
+function TrackerUI.SetLocked(locked, key)
+	key = key or TrackerUI.LockKey()
+	ns.settings[key] = locked
+	if key == "trackerLocked" then TrackerUI.unlocked = not locked end
 	TrackerUI.Refresh()
 	ns.ConfigUI.RefreshSettings()
 end
@@ -665,7 +666,7 @@ local function Cog()
 end
 local cogMenu
 function TrackerUI.OpenMenu(cog)
-	cogMenu = cogMenu or W.StaysOpen(TrackerUI.Menu, function() return tostring(ns.settings.trackerLocked) end, Cog, true)
+	cogMenu = cogMenu or W.StaysOpen(TrackerUI.Menu, function() return tostring(TrackerUI.Locked()) end, Cog, true)
 	W.OpenMenu(cog, cogMenu, nil, true)
 end
 
@@ -673,10 +674,10 @@ end
 -- tab's words and values (one setting, two places); the rest there. Always
 -- floating: its lock alone where the others have their placement.
 function TrackerUI.Menu(cog, root)
-	local C, s = ns.ConfigUI, ns.settings
+	local C = ns.ConfigUI
 	W.SettingsEntry(root, cog == TrackerUI.frame.mover and "compact" or "tracker")
-	W.LockEntry(root, L["Lock tracker"], function() return s.trackerLocked and true or false end,
-		function() TrackerUI.SetLocked(not s.trackerLocked) end, TrackerUI.LockGreyed())
+	W.LockEntry(root, L["Lock tracker"], TrackerUI.Locked,
+		function() TrackerUI.SetLocked(not TrackerUI.Locked()) end, TrackerUI.LockGreyed())
 	root:CreateDivider()
 	W.ExplainEntry(root:CreateCheckbox(L["Only show missing buffs"], function() return ns.Look().onlyDue and true or false end,
 		function()
@@ -723,6 +724,9 @@ end
 local function PosKey()
 	return ns.Look().compact and not ns.Presets.Preparing() and "compactPos" or "listPos"
 end
+-- Its lock, one by form as its place: the icons' or the list's.
+function TrackerUI.LockKey() return PosKey() == "compactPos" and "compactLocked" or "trackerLocked" end
+function TrackerUI.Locked() return ns.settings[TrackerUI.LockKey()] and true or false end
 
 -- The floating tracker's place, by the point that stays when its size
 -- changes: a list that grows downward, its top; upward, its bottom; compact, the
