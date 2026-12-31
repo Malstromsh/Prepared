@@ -3996,7 +3996,9 @@ function ConfigUI.OpenPresets(id)
 end
 -- The Settings tab, from a window's cog (Settings).
 -- A heading lit for a moment: the last sections cannot come up to the top.
-local function Light(o, heading)
+-- right: the band goes as far as its right edge (a box and its label), held
+-- longer (an option looked for).
+local function Light(o, heading, right)
 	local glow = o.glow
 	if not glow then
 		glow = CreateFrame("Frame", nil, o.content)
@@ -4008,20 +4010,28 @@ local function Light(o, heading)
 		glow.fade = glow:CreateAnimationGroup()
 		local alpha = glow.fade:CreateAnimation("Alpha")
 		alpha:SetFromAlpha(1); alpha:SetToAlpha(0)
-		alpha:SetStartDelay(0.4); alpha:SetDuration(1.2)
+		alpha:SetDuration(1.2)
+		glow.alpha = alpha
 		glow.fade:SetScript("OnFinished", function() glow:Hide() end)
 	end
+	glow.alpha:SetStartDelay(right and 1.5 or 0.4)
 	glow:ClearAllPoints()
 	glow:SetPoint("TOPLEFT", heading, "TOPLEFT", -4, 3)
-	glow:SetPoint("BOTTOMRIGHT", heading, "BOTTOMRIGHT", 4, -3)
+	if right then
+		glow:SetPoint("BOTTOM", heading, "BOTTOM", 0, -3)
+		glow:SetPoint("RIGHT", right, "RIGHT", 4, 0)
+	else
+		glow:SetPoint("BOTTOMRIGHT", heading, "BOTTOMRIGHT", 4, -3)
+	end
 	glow:Show()
 	glow.fade:Stop()
 	glow.fade:Play()
 end
 
 -- The Settings tab, scrolled to a section ("tracker", "compact", "rebuff",
--- "craft", "transfer"), or to its top.
-function ConfigUI.OpenSettings(section)
+-- "craft", "transfer"), or to its top. option: a box of that section (a key of
+-- ConfigUI.options), lit with its label instead of the heading.
+function ConfigUI.OpenSettings(section, option)
 	ConfigUI.Create():Show()
 	ConfigUI.SelectPage(PAGE_SETTINGS)
 	local o = ConfigUI.options
@@ -4039,7 +4049,9 @@ function ConfigUI.OpenSettings(section)
 	if o.scroll.UpdateScrollChildRect then o.scroll:UpdateScrollChildRect() end
 	Set()
 	C_Timer.After(0, Set)
-	if s then Light(o, s.heading) elseif o.glow then o.glow:Hide() end
+	local box = option and o[option]
+	if box then Light(o, box, box.label or box)
+	elseif s then Light(o, s.heading) elseif o.glow then o.glow:Hide() end
 end
 function ConfigUI.Toggle()
 	local f = ConfigUI.Create()

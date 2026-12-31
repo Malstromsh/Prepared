@@ -382,6 +382,19 @@ function RUN()
 	check(note:IsShown(), "asked again")
 	note.close.scripts.OnClick(note.close)
 	check(not ns.Rebuff.Asking() and not note:IsShown(), "its X: no more asking")
+	-- why, in general words, and a link to the setting, lit there
+	check(note.hint.text:find("consumable", 1, true) and not note.hint.text:find("flask", 1, true), "the hint: any consumable")
+	b.scripts.PreClick(b)
+	check(note:IsShown() and note.off:IsShown() and note.off:GetWidth() > 0, "the link to the setting")
+	note.off.scripts.OnClick(note.off)
+	check(not ns.Rebuff.Asking() and not note:IsShown(), "the link: no more asking")
+	local o = ns.ConfigUI.options
+	check(ns.ConfigUI.frame and ns.ConfigUI.frame:IsShown(), "the link: the window open")
+	check(o.glow and o.glow:IsShown(), "the link: the option lit")
+	local pts = o.glow.points or {}
+	check(pts.TOPLEFT and pts.TOPLEFT[2] == o.rebuffConfirm and pts.RIGHT and pts.RIGHT[2] == o.rebuffConfirm.label,
+		"the link: on the box of the setting and its label")
+	ns.ConfigUI.frame:Hide()
 	ns.Rebuff.trustedUntil = GetTime() + 60
 	b.scripts.PreClick(b)
 	eq(b:GetAttribute("type1"), "macro", "then no asking for a while")
