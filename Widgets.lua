@@ -1350,7 +1350,9 @@ end
 -- TrackerUI.PaintLike for its colors.
 -------------------------------------------------------------------------------
 -- menu: the cog's. dragged(f): once dropped. pad: its inner margin.
-function W.SideWindow(name, width, pad, menu, dragged)
+-- around(): the frames its menu must not cover either (what it is docked to),
+-- returned as a list; the menu opens beside the window (W.OpenMenu's beside).
+function W.SideWindow(name, width, pad, menu, dragged, around)
 	local f = W.TipWindow(CreateFrame("Frame", name, UIParent, "BackdropTemplate"))
 	ns.Skin.Track("frame", f)
 	if f.SetBackdrop then
@@ -1399,8 +1401,10 @@ function W.SideWindow(name, width, pad, menu, dragged)
 	f.gear:SetSize(14, 14)
 	f.gear:SetPoint("RIGHT", f.close, "LEFT", -2, 0)
 	f.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
-	menu = W.StaysOpen(menu, nil, true)
+	-- beside the window, never over it nor over what it is docked to
+	local function Beside() return f, unpack(around and around() or {}) end
+	menu = W.StaysOpen(menu, nil, true, Beside)
 	-- no tooltip: a cog needs no name, its menu starts with Settings
-	f.gear:SetScript("OnClick", function(self) W.OpenMenu(self, menu, nil, true) end)
+	f.gear:SetScript("OnClick", function(self) W.OpenMenu(self, menu, nil, true, Beside) end)
 	return f
 end

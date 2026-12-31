@@ -622,6 +622,9 @@ local function Create()
 		ns.settings.craftPos = { self:GetLeft(), self:GetTop() }
 		CraftUI.Place()
 		if ns.ConfigUI.RefreshSettings then ns.ConfigUI.RefreshSettings() end
+	end, function()
+		-- docked: its menu past the tracker above it too
+		return { CraftUI.Docked() and ns.TrackerUI.frame or nil }
 	end)
 	CraftUI.frame = f
 	table.insert(UISpecialFrames, "PreparedCraftOrBuy")

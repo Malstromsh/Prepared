@@ -138,18 +138,18 @@ function RUN()
 		end,
 	}
 	-- the tracker's and the rebuff button's beside them (what they change), on
-	-- the left without room on the right; the windows' under their cog
+	-- the left without room on the right; the windows' beside them too
 	UIParent.GetRight = function() return 1920 end
 	local rb = { Click = function() ShConsumsRebuffButton.scripts.PostClick(ShConsumsRebuffButton, "RightButton", false) end }
 	for _, m in ipairs({ { t.gear, "Scale", t }, { rb, "Size", ShConsumsRebuff },
-		{ PreparedCraftOrBuy.gear, "Window scale" }, { PreparedTransfer.gear, "Window scale" } }) do
-		local cog, at = m[1], m[3] or m[1]
+		{ PreparedCraftOrBuy.gear, "Window scale", PreparedCraftOrBuy }, { PreparedTransfer.gear, "Window scale", PreparedTransfer } }) do
+		local cog, at = m[1], m[3]
 		at.GetCenter, at.GetEffectiveScale = function() return 1800, 1000 end, function() return 1 end
 		at.GetRight = function() return 1900 end
 		ns.Widgets.OpenMenu(CreateFrame("Button"), function() end, true) -- whatever was open, closed
 		cog:Click()
 		check(anchor[1] == "TOPRIGHT" and anchor[2] == at, m[2] .. ": the menu to the left")
-		eq(anchor[3], m[3] and "TOPLEFT" or "BOTTOMRIGHT", m[2] .. ": beside its window, or under its cog")
+		eq(anchor[3], "TOPLEFT", m[2] .. ": beside its window")
 		local f, desc = WOW.DrawEntry(m[2])
 		check(f.value.point[2] == f.fontString, m[2] .. ": its value moved with the label")
 		local first = desc.children[1]

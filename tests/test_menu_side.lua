@@ -211,4 +211,38 @@ function RUN()
 	ns.Widgets.OpenMenu(At(0, 0), function() end, true) -- whatever was open, closed
 	ns.TrackerUI.RightClick()
 	check(anchor[2] == t and anchor[1] == "TOPLEFT" and anchor[3] == "TOPRIGHT", "right-click: beside the tracker, not at the cursor")
+
+	-- Craft or buy's cog: beside its window, as the tracker's, never over it
+	local id
+	for k in pairs(ns.RECIPES) do id = k; break end
+	ns.CraftUI.Open(id)
+	local craft = ns.CraftUI.frame
+	local function Place(f, x, left, right)
+		f.GetCenter, f.GetEffectiveScale = function() return x, 900 end, function() return 1 end
+		f.GetLeft, f.GetRight = function() return left end, function() return right end
+		f.GetTop, f.GetBottom = function() return 1000 end, function() return 800 end
+	end
+	local function Cog(f, main, x, label)
+		menuWidth = 200
+		ns.Widgets.OpenMenu(At(0, 0), function() end, true) -- whatever was open, closed
+		f.gear:Click()
+		eq(anchor[1] .. " " .. anchor[3] .. " " .. anchor[4], main .. " " .. x, label .. ": the menu")
+		check(anchor[2] == f, label .. ": anchored to the window")
+	end
+	Place(craft, 200, 100, 300)
+	Cog(craft, "TOPLEFT TOPRIGHT", 2, "Craft or buy, room on the right")
+	Place(craft, 1700, 1600, 1800)
+	Cog(craft, "TOPRIGHT TOPLEFT", -2, "Craft or buy, no room on the right")
+
+	-- the Bank window docked to the game's bank on its left: its menu past it
+	BankFrame = CreateFrame("Frame", "BankFrame"); BankFrame:Show()
+	WOW.bankOpen = true; WOW.Fire("BANKFRAME_OPENED"); WOW.Advance(1); ns.TransferUI.Open(); WOW.Advance(1)
+	local bank, host = ns.TransferUI.frame, ns.TransferUI.Window("bank")
+	check(host ~= nil and ns.TransferUI.Docked(), "the Bank window docked to the game's")
+	if host then
+		Place(host, 1500, 1350, 1650)
+		host.IsVisible = function() return true end
+		Place(bank, 1750, 1655, 1850)
+		Cog(bank, "TOPRIGHT TOPLEFT", -307, "Bank, no room on the right: past the game's bank")
+	end
 end

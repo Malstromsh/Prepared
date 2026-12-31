@@ -631,7 +631,11 @@ local function WhileShown(f, every, fn)
 end
 
 local function Create()
-	local f = W.SideWindow("PreparedTransfer", MIN_WIDTH, PAD, CogMenu, function() TransferUI.KeepPlace() end)
+	local f = W.SideWindow("PreparedTransfer", MIN_WIDTH, PAD, CogMenu, function() TransferUI.KeepPlace() end, function()
+		-- docked: its menu never over the game's bank or mailbox
+		local kind = Kind()
+		return { kind and TransferUI.Docked() and TransferUI.Window(kind) or nil }
+	end)
 	TransferUI.frame = f
 	f.overWindow = true -- W.SyncOver
 	f.rows = {}
