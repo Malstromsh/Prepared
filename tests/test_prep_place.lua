@@ -1,5 +1,7 @@
--- Compact, the list shown while preparing has its own place: dragged and kept
--- apart from the icons', its default one, the auction house's unchanged.
+-- One place for the icons, one for the list (the list shown while preparing
+-- compact too): each form back at its own when switched, a drag writes the
+-- shown one's only; the migration of the shared place, the defaults, the reset,
+-- the auction house's unchanged.
 local MONGOOSE, STEW = 13452, 250068
 
 function SETUP()
@@ -22,8 +24,8 @@ function RUN()
 	local function Text(pos) return pos and table.concat(pos, " ") or "none" end
 	local function At() local a = f.point; return ("%s %s %s %s"):format(a[1], a[3], a[4], a[5]) end
 	local function Places(icons, list, what)
-		eq(Text(s.trackerPos), icons, what .. ": the tracker's place")
-		eq(Text(s.prepPos), list, what .. ": the list's")
+		eq(Text(s.compactPos), icons, what .. ": the icons' place")
+		eq(Text(s.listPos), list, what .. ": the list's")
 	end
 	local function Prepare(on) P.SetPreparing(on and p.id or nil); WOW.Advance(0.01) end
 	-- the frame's edges as the game would give them, where it is dropped
@@ -42,29 +44,38 @@ function RUN()
 	local function Migrated(settings)
 		local db = ShConsumsDB
 		ShConsumsDB = { settings = settings }; ns.InitDB()
-		local got = Text(ns.settings.prepPos)
+		local n = ns.settings
+		local got = Text(n.compactPos) .. " / " .. Text(n.listPos)
+		check(n.trackerPos == nil and n.prepPos == nil, "the old keys gone")
 		ShConsumsDB = db; ns.InitDB()
 		return got
 	end
 
-	-- older versions: the list's place when it is known
-	Places(OLD, OLD, "a list: copied")
-	check(s.prepPos ~= s.trackerPos, "a copy")
-	eq(Migrated({ trackerPos = { "TOP", "BOTTOMLEFT", 5, 6 }, look = { compact = true, compactSize = 30 } }), "none", "already compact: not known")
-	eq(Migrated({ trackerPos = { "TOP", "BOTTOMLEFT", 5, 6 }, prepPos = { "TOP", "BOTTOMLEFT", 1, 2 } }), "TOP BOTTOMLEFT 1 2", "its own kept")
-	eq(Migrated({}), "none", "a new install")
+	-- older versions: the shared place to the form in use, the list's while
+	-- preparing compact to the list
+	Places("none", OLD, "a list: the list's")
+	check(s.trackerPos == nil and s.prepPos == nil, "the old keys gone")
+	local A, B = { "TOP", "BOTTOMLEFT", 5, 6 }, { "TOP", "BOTTOMLEFT", 1, 2 }
+	local COMPACT = { compact = true, compactSize = 30 }
+	eq(Migrated({ trackerPos = A, look = COMPACT }), "TOP BOTTOMLEFT 5 6 / none", "compact: the icons'")
+	eq(Migrated({ trackerPos = A, prepPos = B, look = COMPACT }), "TOP BOTTOMLEFT 5 6 / TOP BOTTOMLEFT 1 2", "compact: the list's kept")
+	eq(Migrated({ trackerPos = A, prepPos = B }), "none / TOP BOTTOMLEFT 5 6", "a list: its place (the other one a copy)")
+	eq(Migrated({ compactPos = B, listPos = A }), "TOP BOTTOMLEFT 1 2 / TOP BOTTOMLEFT 5 6", "migrated: as they are")
+	eq(Migrated({}), "none / none", "a new install")
 	s, look = ns.settings, ns.Look()
 
 	-- a list: a single place, preparing too
 	Prepare(true)
 	eq(At(), OLD, "a list, preparing: where it was")
 	Drag(40, 600)
-	Places("TOPLEFT BOTTOMLEFT 40 600", "TOPLEFT BOTTOMLEFT 40 600", "dragged while preparing")
+	Places("none", "TOPLEFT BOTTOMLEFT 40 600", "dragged while preparing")
 	Prepare(false)
 	eq(At(), "TOPLEFT BOTTOMLEFT 40 600", "stopped: the same place")
 
 	-- compact, its icons moved: the list still opens where it was as a list
 	Compact(true)
+	eq(At(), "TOPLEFT CENTER 0 0", "compact, no place yet: in the middle")
+	Places("none", "TOPLEFT BOTTOMLEFT 40 600", "nothing saved by the switch")
 	Drag(800, 450)
 	local ICONS, LIST = "TOPLEFT BOTTOMLEFT 800 450", "TOPLEFT BOTTOMLEFT 40 600"
 	Places(ICONS, LIST, "the icons dragged")
@@ -86,7 +97,7 @@ function RUN()
 	UIParent.width, UIParent.height = 1600, 900
 	T.Center(false)
 	Places("TOPLEFT BOTTOMLEFT 700 450", LIST, "centered, the icons alone")
-	s.trackerPos = { "TOPLEFT", "BOTTOMLEFT", 800, 450 }; T.Place()
+	s.compactPos = { "TOPLEFT", "BOTTOMLEFT", 800, 450 }; T.Place()
 	-- locked: not dragged
 	Prepare(true)
 	T.SetLocked(true); f.scripts.OnDragStart(f)
@@ -139,29 +150,37 @@ function RUN()
 	eq(At(), ICONS, "stopped there: the icons at theirs")
 	AuctionHouseFrame:Hide(); WOW.Fire("AUCTION_HOUSE_CLOSED"); WOW.Advance(0.1)
 
-	-- a list again, then compact: the list's place is never the icons'
+	-- a list again, then compact: each at its own place, a drag writes the
+	-- shown one's only
 	Edges(800, 450, 200, 100)
 	Compact(false)
-	eq(At(), ICONS, "a list: the tracker's one place")
+	eq(At(), LIST, "a list: the list's place")
+	Places(ICONS, LIST, "nothing saved by the switch")
+	Drag(300, 300)
+	LIST = "TOPLEFT BOTTOMLEFT 300 300"
+	Places(ICONS, LIST, "the list dragged: its place alone")
 	Compact(true)
+	eq(At(), ICONS, "compact again: the icons'")
 	Places(ICONS, LIST, "there and back")
+	Prepare(true); eq(At(), LIST, "preparing: where the list was dragged"); Prepare(false)
 
-	-- switched while preparing
+	-- switched while preparing: the list both ways
 	Prepare(true)
-	Compact(false); eq(At(), ICONS, "a list while preparing: its one place")
-	Compact(true); eq(At(), LIST, "compact again: the list's")
+	Compact(false); eq(At(), LIST, "a list while preparing")
+	Compact(true); eq(At(), LIST, "compact while preparing: the list too")
+	Places(ICONS, LIST, "nothing saved")
 	Prepare(false)
 
 	-- no place known: the right edge, centered
-	s.prepPos = nil
+	s.listPos = nil
 	Prepare(true)
 	eq(At(), "RIGHT RIGHT 0 0", "by default: the middle of the right edge")
-	eq(Text(s.prepPos), "none", "not saved until it is dragged")
+	eq(Text(s.listPos), "none", "not saved until it is dragged")
 	Prepare(false)
 	eq(At(), ICONS, "back")
 
 	-- reset: both
-	s.prepPos = { "TOPLEFT", "BOTTOMLEFT", 1, 2 }
+	s.listPos = { "TOPLEFT", "BOTTOMLEFT", 1, 2 }
 	ns.ConfigUI.ResetSection("tracker")
 	Places("none", "none", "reset")
 end

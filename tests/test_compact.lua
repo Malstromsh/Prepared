@@ -236,7 +236,7 @@ function RUN()
 
 	-- dragged by it, saved by the point it is held by
 	f.GetLeft, f.GetRight, f.GetTop, f.GetBottom = function() return 100 end, function() return 300 end, function() return 500 end, function() return 400 end
-	local function Pos() return table.concat(s.trackerPos, " ") end
+	local function Pos() return table.concat(s.compactPos, " ") end
 	mover.scripts.OnDragStart(mover)
 	check(f.dragging, "dragged by it")
 	mover.scripts.OnDragStop(mover)
@@ -249,7 +249,7 @@ function RUN()
 		look.compactDir = c[1]
 		ns.ConfigUI.LookChanged()
 		eq(Pos(), c[2], c[1] .. ": the same place, held by its own point")
-		check(f.point[1] == s.trackerPos[1], "anchored by it")
+		check(f.point[1] == s.compactPos[1], "anchored by it")
 	end
 
 	-- centered on the screen, one axis at a time, whatever point holds it
@@ -262,7 +262,7 @@ function RUN()
 		{ "rightdown", 2, "TOPLEFT BOTTOMLEFT 300 500", "TOPLEFT BOTTOMLEFT 100 275" } }) do
 		look.compactDir, scale = c[1], c[2]
 		T.Center(false); eq(Pos(), c[3], c[1] .. " x" .. c[2] .. ": horizontally")
-		check(f.point[1] == s.trackerPos[1] and f.point[4] == s.trackerPos[3], "placed there")
+		check(f.point[1] == s.compactPos[1] and f.point[4] == s.compactPos[3], "placed there")
 		T.Center(true); eq(Pos(), c[4], c[1] .. " x" .. c[2] .. ": vertically")
 	end
 	f.GetBottom = function() return 300 end -- 300 to 500: its middle under the screen's
@@ -282,7 +282,7 @@ function RUN()
 	P.SetPreparing(p.id); WOW.Advance(1)
 	for _, pos in ipairs({ { "TOPLEFT", "BOTTOMLEFT", 0, 800 }, { "TOPLEFT", "BOTTOMLEFT", 900, 30 } }) do
 		P.SetPreparing(p.id); WOW.Advance(1)
-		s.trackerPos, s.prepPos = pos, nil; T.Place()
+		s.compactPos, s.listPos = pos, nil; T.Place()
 		local function There(what) check(f.point[1] == pos[1] and f.point[4] == pos[3] and f.point[5] == pos[4], what) end
 		check(f.point[1] == "RIGHT" and f.point[3] == "RIGHT", "preparing: the list at its own place")
 		P.SetPreparing(nil); WOW.Advance(1)

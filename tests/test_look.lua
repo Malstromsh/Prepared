@@ -55,10 +55,10 @@ function RUN()
 	tracker.GetTop = function() return 500 end
 	tracker.GetBottom = function() return 380 end
 	ns.TrackerUI.SavePosition()
-	check(ns.settings.trackerPos[1] == "TOPLEFT" and ns.settings.trackerPos[4] == 500, "grows downward: the top stays")
+	check(ns.settings.listPos[1] == "TOPLEFT" and ns.settings.listPos[4] == 500, "grows downward: the top stays")
 	look.grow = "up"
 	ns.TrackerUI.SavePosition()
-	check(ns.settings.trackerPos[1] == "BOTTOMLEFT" and ns.settings.trackerPos[4] == 380, "grows upward: the bottom stays")
+	check(ns.settings.listPos[1] == "BOTTOMLEFT" and ns.settings.listPos[4] == 380, "grows upward: the bottom stays")
 	-- a drag on a section header moves the tracker
 	ns.TrackerUI.Refresh()
 	tracker.rows[1].scripts.OnDragStart(tracker.rows[1])

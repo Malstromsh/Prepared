@@ -3057,7 +3057,7 @@ local RESETS = {
 			"compactTime", "compactSweep", "compactStock" },
 		options = { look = { "onlyDue", "clickThrough", "hideInCombat", "shopCapitalOnly" },
 			settings = { "refreshShare", "refreshMin", "trackerLocked", "hideNoPreset" } },
-		pos = "trackerPos",
+		pos = "compactPos",
 	},
 	rebuff = {
 		look = { "rebuffSize", "rebuffAnchor", "rebuffAlign", "rebuffOffsetX", "rebuffOffsetY", "rebuffHeader", "rebuffPreview" },
@@ -3079,8 +3079,8 @@ function ConfigUI.ResetSection(which, all)
 	for _, k in ipairs(r.look) do look[k] = DefaultOf(ns.LOOK_DEFAULTS[k]) end
 	for _, k in ipairs(r.settings or {}) do settings[k] = DefaultOf(ns.DEFAULT_SETTINGS[k]) end
 	settings[r.pos] = nil
-	-- the tracker's places beside the auction house and, compact, while preparing too
-	if which == "tracker" then settings.dockOffsets, settings.prepPos = nil, nil end
+	-- the tracker's other places: the list's and beside the auction house
+	if which == "tracker" then settings.dockOffsets, settings.listPos = nil, nil end
 	if all then
 		for _, k in ipairs(r.options.look or {}) do look[k] = DefaultOf(ns.LOOK_DEFAULTS[k]) end
 		for _, k in ipairs(r.options.settings or {}) do settings[k] = DefaultOf(ns.DEFAULT_SETTINGS[k]) end

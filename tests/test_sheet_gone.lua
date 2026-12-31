@@ -22,7 +22,7 @@ function RUN()
 	check(s.placement == nil and ns.Look().side == nil, "the old keys gone")
 	check(s.trackerLocked == true, "its lock as it was")
 	eq(f:GetParent(), UIParent, "floating")
-	eq(Text(s.trackerPos), "TOPLEFT BOTTOMLEFT 450 695", "beside where the sheet was, saved")
+	eq(Text(s.listPos), "TOPLEFT BOTTOMLEFT 450 695", "beside where the sheet was, saved")
 	eq(At(), "TOPLEFT BOTTOMLEFT 450 695", "placed there")
 	check(not ns.fromSheet, "once")
 	local p = P.New("Raid")
@@ -33,21 +33,22 @@ function RUN()
 	check(ShConsumsRebuff:IsShown(), "the rebuff button with it")
 	-- a reload: nothing moves
 	ns.InitDB(); T.Place()
-	eq(Text(s.trackerPos), "TOPLEFT BOTTOMLEFT 450 695", "a reload: the same place")
+	eq(Text(s.listPos), "TOPLEFT BOTTOMLEFT 450 695", "a reload: the same place")
 	check(s.placement == nil and not ns.fromSheet, "a reload: nothing to migrate")
 
-	-- 2. floating once, then docked: its own place back
+	-- 2. floating once, then docked: its own place back (an older version's key)
 	s.placement, s.trackerPos = "sheet", { "TOPLEFT", "BOTTOMLEFT", 20, 700 }
 	ns.InitDB(); T.Place()
-	eq(Text(s.trackerPos), "TOPLEFT BOTTOMLEFT 20 700", "its floating place kept")
+	eq(Text(s.listPos), "TOPLEFT BOTTOMLEFT 20 700", "its floating place kept")
 	eq(At(), "TOPLEFT BOTTOMLEFT 20 700", "placed there")
 	check(s.placement == nil and not ns.fromSheet, "migrated")
 
 	-- 3. compact, larger, unlocked: in sight too, its overlay to move it
-	s.placement, s.trackerPos, s.prepPos, s.trackerLocked = "sheet", nil, nil, false
+	s.placement, s.listPos, s.compactPos, s.trackerLocked = "sheet", nil, nil, false
 	ns.Look().compact, ns.Look().scale = true, 2
 	ns.InitDB(); ns.ConfigUI.LookChanged(); WOW.Advance(1)
-	eq(Text(s.trackerPos), "TOPLEFT BOTTOMLEFT 225 347.5", "in its own units")
+	eq(Text(s.compactPos), "TOPLEFT BOTTOMLEFT 225 347.5", "in its own units")
+	eq(Text(s.listPos), "none", "the list's not known")
 	check(f.mover:IsShown(), "unlocked: the overlay")
 	check(T.LockGreyed() == nil and T.CenterGreyed() == nil, "its lock and centering offered")
 	-- preparing: the list at its own place, then the icons back
@@ -59,7 +60,7 @@ function RUN()
 
 	-- 4. reset: the default floating place, nothing of the sheet
 	ns.ConfigUI.ResetSection("tracker", true); WOW.Advance(1)
-	check(s.placement == nil and s.trackerPos == nil and ns.Look().side == nil, "reset: no placement, no place")
+	check(s.placement == nil and s.compactPos == nil and s.listPos == nil and ns.Look().side == nil, "reset: no placement, no place")
 	eq(f:GetParent(), UIParent, "reset: floating")
-	eq(f.point[1] .. " " .. f.point[3], "CENTER CENTER", "reset: in the middle")
+	eq(f.point[1] .. " " .. f.point[3], "RIGHT RIGHT", "reset: a list, on the right edge")
 end

@@ -302,16 +302,20 @@ function ns.InitDB()
 	-- the tracker beside the character sheet, gone (0.6.0-beta.14): floating,
 	-- at the place it had floating, else beside where the sheet opens
 	-- (TrackerUI.Place). Once: the key goes with it.
-	if db.settings.placement == "sheet" and not db.settings.trackerPos then ns.fromSheet = true end
+	local s = db.settings
+	if s.placement == "sheet" and not (s.trackerPos or s.compactPos or s.listPos) then ns.fromSheet = true end
 	db.settings.placement, look.side = nil, nil
 	-- the centering, a setting of its own for a time: in the direction now
 	if look.compactCenterX then look.compactDir = (look.compactDir or ""):find("up$") and "centerup" or "centerdown" end
 	look.compactCenterX, look.compactCenterY = nil, nil
 	Defaults(db.settings.look, ns.LOOK_DEFAULTS)
-	-- compact, the list shown while preparing has its own place: the list's, as
-	-- long as it is known (already compact: it is not, the default one)
-	if not look.compact and db.settings.trackerPos and not db.settings.prepPos then
-		db.settings.prepPos = { unpack(db.settings.trackerPos) }
+	-- one place for the icons, one for the list (0.6.0-beta.15): the shared
+	-- one goes to the form in use; compact, the list's place while preparing
+	-- becomes the list's (a list: it was a copy). Once: the old keys go.
+	if s.trackerPos or s.prepPos then
+		if look.compact then s.compactPos, s.listPos = s.trackerPos, s.prepPos
+		else s.listPos = s.trackerPos end
+		s.trackerPos, s.prepPos = nil, nil
 	end
 	-- once per account: hiding in combat, off by default before, is now on.
 	-- The old default was saved as a choice is: on for everyone.

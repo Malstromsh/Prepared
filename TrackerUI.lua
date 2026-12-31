@@ -430,12 +430,8 @@ function TrackerUI.Create()
 	f:SetScript("OnDragStop", function(self)
 		self:StopMovingOrSizing()
 		self.dragging = false
+		-- the place of the form shown only (the icons' or the list's)
 		if TrackerUI.docked then TrackerUI.SaveDockOffset() else TrackerUI.SavePosition() end
-		-- a list: where the one of preparing opens too, once compact
-		local pos = ns.settings.trackerPos
-		if pos and not TrackerUI.docked and not ns.Look().compact then
-			ns.settings.prepPos = { unpack(pos) }
-		end
 		TrackerUI.Refresh() -- near the bottom of the screen: fewer lines while preparing
 		if ns.RowClicks then ns.RowClicks.Update() end
 		if ns.Rebuff and ns.settings.rebuffPlacement == "tracker" then ns.Rebuff.Place() end
@@ -720,11 +716,12 @@ function TrackerUI.ByColumn(look)
 	return first == "down" or first == "up"
 end
 
--- The setting that holds the floating tracker's place: compact, the list shown
--- while preparing has its own, the icons keep theirs. TrackerUI.placed: the one
--- the frame was placed by last (Place).
+-- The setting that holds the floating tracker's place, one by form: its icons
+-- (compact, often mid-screen) and the list (put away on a side), the list shown
+-- while preparing compact too: the same window. TrackerUI.placed: the one the
+-- frame was placed by last (Place).
 local function PosKey()
-	return ns.Look().compact and ns.Presets.Preparing() and "prepPos" or "trackerPos"
+	return ns.Look().compact and not ns.Presets.Preparing() and "compactPos" or "listPos"
 end
 
 -- The floating tracker's place, by the point that stays when its size
@@ -735,7 +732,7 @@ end
 function TrackerUI.Held()
 	local look = ns.Look()
 	local side, height = "LEFT", look.grow == "up" and "BOTTOM" or "TOP"
-	if look.compact and PosKey() ~= "prepPos" then
+	if PosKey() == "compactPos" then
 		local first, second = TrackerUI.Direction(look)
 		side = first == "center" and "" or (first == "left" or second == "left") and "RIGHT" or "LEFT"
 		height = (first == "up" or second == "up") and "BOTTOM" or "TOP"
@@ -769,7 +766,7 @@ function TrackerUI.Center(vertical)
 	local screen = tonumber(vertical and UIParent:GetHeight() or not vertical and UIParent:GetWidth())
 	if not (low and high and screen) then return end
 	TrackerUI.SavePosition()
-	local pos = ns.settings.trackerPos
+	local pos = ns.settings.compactPos
 	if not pos then return end
 	local i = vertical and 4 or 3
 	pos[i] = pos[i] + screen / 2 / (tonumber(f:GetScale()) or 1) - (low + high) / 2
@@ -864,12 +861,13 @@ end
 -- in UIParent's units turned into its own; on screen whatever the resolution
 -- (clamped).
 local SHEET_X, SHEET_Y = 450, -105
+local function SheetKey() return ns.Look().compact and "compactPos" or "listPos" end
 local function FromSheet()
 	ns.fromSheet = nil
 	local scale = tonumber(ns.Look().scale) or 1
 	local height = tonumber(UIParent:GetHeight()) or 768
 	local pos = { "TOPLEFT", "BOTTOMLEFT", SHEET_X / scale, (height + SHEET_Y) / scale }
-	ns.settings.trackerPos = pos
+	ns.settings[SheetKey()] = pos
 	-- once drawn: held by the point its layout keeps (compact, growing upward)
 	C_Timer.After(0, TrackerUI.KeepPlace)
 	return pos
@@ -898,10 +896,10 @@ function TrackerUI.Place()
 	else
 		f:SetParent(UIParent)
 		local pos = ns.settings[key]
-		if not pos and key == "trackerPos" and ns.fromSheet then pos = FromSheet() end
+		if not pos and ns.fromSheet and key == SheetKey() then pos = FromSheet() end
 		if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
-		elseif key == "prepPos" then f:SetPoint("RIGHT", UIParent, "RIGHT", 0, 0) -- out of the way
-		else f:SetPoint(ns.Look().compact and TrackerUI.Held() or "CENTER", UIParent, "CENTER", 0, 0) end -- a new install: in sight, to move
+		elseif key == "listPos" then f:SetPoint("RIGHT", UIParent, "RIGHT", 0, 0) -- a list: on a side, out of the way
+		else f:SetPoint(TrackerUI.Held(), UIParent, "CENTER", 0, 0) end -- the icons: in sight, to move
 		TrackerUI.UpdateShown()
 	end
 	TrackerUI.SyncMover()
