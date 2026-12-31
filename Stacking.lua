@@ -29,6 +29,18 @@ function Stacking.CountsWithElixirs(c)
 	return c ~= nil and c.st ~= nil and (c.k == "elixir" or c.k == "scroll" or c.cwe == true)
 end
 
+-- True when o gives at least as much as c of each stat c gives (percents
+-- alike): an active o leaves c nothing to add, the game refuses c over it
+-- ("A more powerful spell is already active"). True when c has no stats.
+function Stacking.AtLeastAsStrong(o, c)
+	if not (c and c.st) then return true end
+	local ost = o and o.st or {}
+	for label, v in pairs(c.st) do
+		if v > 0 and (ost[label] or -math.huge) < v then return false end
+	end
+	return true
+end
+
 -- Its stats in its own order (the stats text's), with their amounts and
 -- whether they are percents.
 function Stacking.Parts(c)

@@ -225,14 +225,19 @@ function RUN()
 
 	-- tracking
 	local now = WOW.now
-	WOW.state.auras[1250986] = { expirationTime = now + 3000 } -- Grizzly covers Mongoose
+	WOW.state.auras[1250986] = { expirationTime = now + 3000 } -- Grizzly, not in the preset: no Agility, it does not cover Mongoose
 	WOW.state.auras[999] = { expirationTime = now + 800, icon = 136000, name = "Well Fed" }
 	WOW.state.weapon.mh = { left = 1200 * 1000, id = 1703 }
 	WOW.state.weapon.oh = { left = 1200 * 1000, id = 9999 }
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
 	local rows = ns.Tracker.Rows(default)
-	eq(rows[1].state, "active", "elixir covered by same group")
-	eq(rows[1].via, GRIZZLY, "covered by grizzly")
+	eq(rows[1].state, "missing", "a weaker elixir of its group, not in the preset: due")
+	eq(rows[1].via, nil, "not covered by Grizzly")
+	WOW.state.auras[1250986] = nil
+	WOW.state.auras[17538] = { expirationTime = now + 3000 } -- Mongoose itself
+	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
+	rows = ns.Tracker.Rows(default)
+	eq(rows[1].state, "active", "elixir on")
 	eq(rows[2].state, "active", "food via Well Fed")
 	eq(rows[3].state, "active", "weightstone on main hand")
 	eq(rows[4].state, "other", "off hand has another enchant")
@@ -242,23 +247,23 @@ function RUN()
 	eq(rows[2].state, "missing", "food expired")
 
 	-- due again under a share of the buff's duration (1/12)
-	WOW.state.auras[1250986] = { expirationTime = WOW.now + 100, duration = 900 } -- 15 min buff, 1:40 left
+	WOW.state.auras[17538] = { expirationTime = WOW.now + 100, duration = 900 } -- 15 min buff, 1:40 left
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
 	ns.settings.refreshMin = 0
 	eq(ns.Tracker.Rows(default)[1].state, "active", "15 min buff: not due with 1:40 left")
 	WOW.Advance(40)
 	eq(ns.Tracker.Rows(default)[1].state, "low", "15 min buff: due under 1:15")
 	ns.settings.refreshMin = 120
-	WOW.state.auras[1250986] = { expirationTime = WOW.now + 110, duration = 900 }
+	WOW.state.auras[17538] = { expirationTime = WOW.now + 110, duration = 900 }
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
 	eq(ns.Tracker.Rows(default)[1].state, "low", "15 min buff: due under the 2 min minimum")
-	WOW.state.auras[1250986] = { expirationTime = WOW.now + 250, duration = 3600 }
+	WOW.state.auras[17538] = { expirationTime = WOW.now + 250, duration = 3600 }
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
 	eq(ns.Tracker.Rows(default)[1].state, "low", "1 h buff: due under 5 min")
 	ns.settings.refreshShare = 20
 	eq(ns.Tracker.Rows(default)[1].state, "active", "1/20: not yet with 4 min left")
 	ns.settings.refreshShare = 12
-	WOW.state.auras[1250986] = { expirationTime = WOW.now + 3000 }
+	WOW.state.auras[17538] = { expirationTime = WOW.now + 3000 }
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
 
 	-- combat: no reading, the last one counts down

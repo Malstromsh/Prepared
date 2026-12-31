@@ -229,7 +229,7 @@ function RUN()
 	check(ns.char.preparing == nil and ns.TrackerUI.footerAction == "prepare", "stopped at the same place")
 	WOW.GoTo(1427)
 
-	WOW.state.auras[17538] = { expirationTime = WOW.now + 600 }
+	WOW.state.auras[ns.Catalog.Get(p.items[1].id).b] = { expirationTime = WOW.now + 600 } -- the first line's own buff
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1.5)
 	check(r1.right.text:find("9:5%d"), "time left shown: " .. tostring(r1.right.text))
 

@@ -324,7 +324,8 @@ local function EnchantFrom(entries, e, enchantID)
 end
 
 -- Buff spells worth reading for a preset: each item's and those of the items
--- it does not stack with (another elixir of the group counts as done).
+-- it does not stack with (Tracker.Row says which of them cover it): its
+-- group's, and those of other groups at least as strong (Catalog.Rivals).
 local function SpellsOf(p)
 	local spells = {}
 	for _, e in ipairs(ns.Presets.Enabled(p)) do
@@ -333,6 +334,7 @@ local function SpellsOf(p)
 		for _, o in ipairs(ns.Catalog.GroupMembers(c)) do
 			if o.b then spells[o.b] = true end
 		end
+		for _, o in ipairs(ns.Catalog.Rivals(c)) do spells[o.b] = true end
 	end
 	return spells
 end
@@ -438,8 +440,10 @@ end
 --             "unknown" (no buff known for the item)
 --   unfit   : why ("weapon" or "empty": EnchantRefused)
 --   expires : absolute end time, 0 = no end, nil = unknown
---   via     : item whose buff covers this one (same exclusive group, or the
---             preset's other enchant for that hand)
+--   via     : item whose buff covers this one (same exclusive group: any
+--             flask, the preset's, or one at least as strong; another group's that
+--             does not stack with it, at least as strong: Catalog.Rivals;
+--             or the preset's other enchant for that hand)
 -- entries: the preset's (Tracker.Entries; the active one's by default).
 function Tracker.Row(e, now, entries)
 	now = now or Now()
@@ -465,8 +469,28 @@ function Tracker.Row(e, now, entries)
 	elseif c and c.b then
 		rec = Alive(snap.auras[c.b], now)
 		if not rec then
+			-- another of its group: a flask, the preset's or not (one already
+			-- drunk is not wasted); the preset's whatever its strength (one of
+			-- an "or" group); else one at least as strong (a weaker one is
+			-- replaced by it)
+			local inPreset
 			for _, o in ipairs(ns.Catalog.GroupMembers(c)) do
-				local r = o.b and Alive(snap.auras[o.b], now)
+				local r = o.b and o ~= c and Alive(snap.auras[o.b], now)
+				if r and c.k ~= "flask" and not ns.Stacking.AtLeastAsStrong(o, c) then
+					if inPreset == nil then
+						inPreset = {}
+						for _, x in ipairs(entries or Tracker.Entries(ns.Presets.Active())) do inPreset[x.id] = true end
+					end
+					if not inPreset[o.id] then r = nil end
+				end
+				if r then rec, row.via = r, o.id break end
+			end
+		end
+		if not rec then
+			-- one of another group that does not stack with it, at least as
+			-- strong: Elixir of the Phalanx for Elixir of Greater Defense
+			for _, o in ipairs(ns.Catalog.Rivals(c)) do
+				local r = Alive(snap.auras[o.b], now)
 				if r then rec, row.via = r, o.id break end
 			end
 		end

@@ -48,6 +48,7 @@ Catalog.byId = byId
 local sameBuff -- Catalog.SameBuff's foods by what they give, built when asked
 local searchIndex -- Catalog.Search's words of each consumable, built when asked
 local groups, flaskGroups = {}, {} -- Catalog.GroupMembers' lists, by exclusive group
+local rivals = {} -- Catalog.Rivals' lists, by item id
 
 -- Where a consumable stands among the others: its item level when it requires
 -- no level (lvl 1: usable from the start, as the Jujus are), else that level.
@@ -59,6 +60,7 @@ end
 function Catalog.Build()
 	sameBuff, searchIndex = nil, nil
 	groups, flaskGroups = {}, {}
+	rivals = {}
 	wipe(byId)
 	wipe(byName)
 	for _, c in ipairs(ns.CONSUMABLES or {}) do
@@ -842,6 +844,29 @@ function Catalog.GroupMembers(c)
 		end
 		lists[key] = out
 	end
+	return out
+end
+
+-- The consumables of other groups that cover c when their buff is on: both
+-- count with the elixirs (Stacking rule 2: one stat counts only the
+-- strongest amount) and the other gives at least as much of each stat of c
+-- (Elixir of the Phalanx for Elixir of Greater Defense). Worked out once for
+-- each consumable, kept until the catalog is built again. Shared: read only.
+function Catalog.Rivals(c)
+	if not c then return NONE end
+	local out = rivals[c.id]
+	if out then return out end
+	out = {}
+	local S = ns.Stacking
+	if c.st and S.CountsWithElixirs(c) then
+		for _, o in pairs(byId) do
+			if o ~= c and o.b and not Catalog.SameGroup(o, c) and S.CountsWithElixirs(o) and S.AtLeastAsStrong(o, c) then
+				out[#out + 1] = o
+			end
+		end
+		table.sort(out, function(a, b) return a.id < b.id end)
+	end
+	rivals[c.id] = out
 	return out
 end
 
