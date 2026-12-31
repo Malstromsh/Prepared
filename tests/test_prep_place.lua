@@ -7,7 +7,8 @@ local MONGOOSE, STEW = 13452, 250068
 function SETUP()
 	for _, id in ipairs({ MONGOOSE, STEW }) do WOW.state.bags[id] = 5 end
 	-- an account with its tracker as a list
-	ShConsumsDB = { settings = { trackerPos = { "TOPLEFT", "BOTTOMLEFT", 20, 700 } } }
+	-- as an older version wrote it: its growth too (downward by default then)
+	ShConsumsDB = { settings = { trackerPos = { "TOPLEFT", "BOTTOMLEFT", 20, 700 }, look = { grow = "down" } } }
 end
 
 function RUN()
@@ -176,7 +177,8 @@ function RUN()
 	-- no place known: the right edge, centered
 	s.listPos = nil
 	Prepare(true)
-	eq(At(), "TOPRIGHT TOPRIGHT -110 -240", "by default: the top right, off the edge")
+	-- this account grows downward (kept from before): its top where a list would end
+	eq(At(), "TOPLEFT BOTTOMLEFT 30 630", "by default: on the left, above the chat")
 	eq(Text(s.listPos), "none", "not saved until it is dragged")
 	Prepare(false)
 	eq(At(), ICONS, "back")

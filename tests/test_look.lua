@@ -50,6 +50,7 @@ function RUN()
 	look.onlyDue = false
 
 	-- held by its top (grows downward) or its bottom
+	look.grow = "down"
 	ns.TrackerUI.Place()
 	tracker.GetLeft = function() return 100 end
 	tracker.GetTop = function() return 500 end

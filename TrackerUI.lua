@@ -977,18 +977,18 @@ end
 
 -- Never moved: where it starts, held by the point its layout keeps (it grows
 -- from there, as once dragged). In its own units, as its anchor offsets are.
--- The list at the top right, below the minimap and the buffs, left of the
--- game's right action bars; the icons centered in the upper part of the
+-- The list on the left, a little above the chat (left room for a taller chat
+-- or a chat addon), growing upward; the icons centered in the upper part of the
 -- screen, below the game's error messages (the bottom is often the player's:
 -- action bars, cooldown and spell bars).
-TrackerUI.LIST_X, TrackerUI.LIST_Y, TrackerUI.LIST_UP = -110, -240, 300
+TrackerUI.LIST_X, TrackerUI.LIST_Y, TrackerUI.LIST_H = 30, 330, 300
 TrackerUI.ICONS_Y = -190
 function TrackerUI.PlaceDefault(f, key)
 	local point, side, height = TrackerUI.Held()
 	if key == "listPos" then
-		-- growing upward: its bottom where a list of LIST_UP would end
-		local y = height == "BOTTOM" and TrackerUI.LIST_Y - TrackerUI.LIST_UP or TrackerUI.LIST_Y
-		f:SetPoint(height .. "RIGHT", UIParent, "TOPRIGHT", TrackerUI.LIST_X, y)
+		-- its bottom there; growing downward: its top where a list of LIST_H would end
+		local y = height == "TOP" and TrackerUI.LIST_Y + TrackerUI.LIST_H or TrackerUI.LIST_Y
+		f:SetPoint(height .. "LEFT", UIParent, "BOTTOMLEFT", TrackerUI.LIST_X, y)
 	else
 		f:SetPoint(point, UIParent, "TOP", 0, TrackerUI.ICONS_Y)
 	end

@@ -7,7 +7,7 @@ function SETUP()
 	for _, id in ipairs({ MONGOOSE, STEW }) do WOW.state.bags[id] = 5 end
 	UIParent.width, UIParent.height = 1600, 800
 	-- docked, locked (greyed then), its side on the left, never floating
-	ShConsumsDB = { settings = { placement = "sheet", trackerLocked = true, look = { side = "left" } } }
+	ShConsumsDB = { settings = { placement = "sheet", trackerLocked = true, look = { side = "left", grow = "down" } } }
 end
 
 function RUN()
@@ -53,7 +53,7 @@ function RUN()
 	check(T.LockGreyed() == nil and T.CenterGreyed() == nil, "its lock and centering offered")
 	-- preparing: the list at its own place, then the icons back
 	P.SetPreparing(p.id); WOW.Advance(1)
-	eq(f.point[1] .. " " .. f.point[3], "TOPRIGHT TOPRIGHT", "preparing: the list out of the way")
+	eq(f.point[1] .. " " .. f.point[3], "TOPLEFT BOTTOMLEFT", "preparing: the list on the left, by its top (it grows downward)")
 	check(f:IsShown() and not f.mover:IsShown(), "preparing: shown, no overlay")
 	P.SetPreparing(nil); WOW.Advance(1)
 	eq(At(), "TOPLEFT BOTTOMLEFT 225 347.5", "the icons back at their place")
@@ -62,5 +62,5 @@ function RUN()
 	ns.ConfigUI.ResetSection("tracker", true); WOW.Advance(1)
 	check(s.placement == nil and s.compactPos == nil and s.listPos == nil and ns.Look().side == nil, "reset: no placement, no place")
 	eq(f:GetParent(), UIParent, "reset: floating")
-	eq(f.point[1] .. " " .. f.point[3], "TOPRIGHT TOPRIGHT", "reset: a list, at the top right")
+	eq(f.point[1] .. " " .. f.point[3], "BOTTOMLEFT BOTTOMLEFT", "reset: a list above the chat, growing upward")
 end

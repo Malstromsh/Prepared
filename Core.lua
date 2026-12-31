@@ -73,11 +73,11 @@ ns.LOOK_DEFAULTS = {
 	clickThrough = false,   -- the mouse ignores the tracker: no click, tooltip nor drag (TrackerUI.SyncMouse)
 	hideInCombat = true,    -- not while preparing (auras unreadable in combat)
 	compact = false,        -- bare icons in a grid (not while preparing), by the settings below
-	compactSize = 34, compactGapX = 2, compactGapY = 2, compactPerLine = 6,
+	compactSize = 34, compactGapX = 2, compactGapY = 2, compactPerLine = 8,
 	compactDir = "centerdown", -- the grid's direction, first then second (TrackerUI.DIRECTIONS)
 	compactTime = "in",     -- the time left on the icon, or "under" it
 	compactSweep = true, compactStock = true, -- the time swept over the icon; the count in the bags in its corner
-	grow = "down",          -- floating tracker: the edge that stays when its height changes
+	grow = "up",            -- floating tracker: the edge that stays when its height changes
 	shopCapitalOnly = true, -- the shopping line only in capital cities
 	prepLines = 15,         -- preparing: lines shown at most, the rest scrolled (0: all)
 	rebuffSize = 40, rebuffAnchor = "below", rebuffHeader = true, rebuffPreview = true,
@@ -348,6 +348,11 @@ function ns.InitDB()
 		-- the grid's direction, "rightdown" by default before: kept by whoever
 		-- uses the icons, the new default for the others (never seen it)
 		if not rawget(look, "compact") and rawget(look, "compactDir") == "rightdown" then look.compactDir = nil end
+		-- 6 icons a row before (8 now): the same
+		if not rawget(look, "compact") and rawget(look, "compactPerLine") == 6 then look.compactPerLine = nil end
+		-- the list growing downward before (upward now, from above the chat):
+		-- kept by whoever placed it, the new default for a list never moved
+		if rawget(look, "grow") == "down" and not (rawget(s, "listPos") or ns.fromSheet) then look.grow = nil end
 		DropDefaults(s, ns.DEFAULT_SETTINGS)
 		DropDefaults(look, ns.LOOK_DEFAULTS)
 	end
