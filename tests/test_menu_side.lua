@@ -142,9 +142,11 @@ function RUN()
 		eq(Submenu("Prepare"), main:match("^%u+RIGHT ") and LEFT or RIGHT, label .. ": its submenus on its side")
 	end
 	Beside(Box(200, 900, 100, 300), {}, "TOPLEFT TOPRIGHT", 2, "room on the right")
-	Beside(Box(1600, 900, 1500, 1700), {}, "TOPLEFT TOPRIGHT", 2, "on the right half, room enough")
+	-- room for the menu and its submenus (120 kept before one is measured)
+	Beside(Box(1400, 900, 1300, 1500), {}, "TOPLEFT TOPRIGHT", 2, "on the right half, room enough")
 	Beside(Box(1700, 900, 1600, 1800), {}, "TOPRIGHT TOPLEFT", -2, "no room on the right")
-	Beside(Box(1700, 900, 1600, 1800), {}, "TOPLEFT TOPRIGHT", 2, "a narrower menu fits", 100)
+	Beside(Box(1550, 900, 1450, 1650), {}, "TOPRIGHT TOPLEFT", -2, "room for the menu, not its submenus")
+	Beside(Box(1550, 900, 1450, 1650), {}, "TOPLEFT TOPRIGHT", 2, "a narrower menu fits", 100)
 	Beside(Box(200, 200, 100, 300), {}, "BOTTOMLEFT BOTTOMRIGHT", 2, "bottom: level with its bottom")
 	Beside(Box(1700, 200, 1600, 1800), {}, "BOTTOMRIGHT BOTTOMLEFT", -2, "bottom, no room")
 	-- a docked button sticking out: the menu past it, or on the other side
@@ -162,6 +164,30 @@ function RUN()
 	ns.Widgets.OpenMenu(cog, ns.Minimap.Menu, true, true, function() return window end)
 	eq(opened, 1, "its width known: opened once")
 	eq(anchor[1], "TOPRIGHT", "its width known: on the left")
+	-- its submenus measured once shown: the widest kept for the next time
+	local function ShowSubmenus(width)
+		for _, entry in ipairs(root.children) do
+			if entry:HasElements() then
+				local first, menu = entry.children[1], CreateFrame("Frame")
+				menu.width, menu.GetEffectiveScale = width, function() return 1 end
+				for _, fn in ipairs(first.initializers or {}) do fn(CreateFrame("Button"), first, menu) end
+			end
+		end
+		WOW.Advance(0.1)
+	end
+	local narrow, wide, ample = At(0, 0), At(0, 0), Box(1550, 900, 1450, 1650)
+	menuWidth = 200
+	ns.Widgets.OpenMenu(narrow, ns.Minimap.Menu, true, true, function() return ample end)
+	eq(anchor[1], "TOPRIGHT", "a submenu not measured: room kept")
+	ns.Widgets.OpenMenu(wide, ns.Minimap.Menu, true, true, function() return Box(200, 900, 100, 300) end)
+	ShowSubmenus(300)
+	ns.Widgets.OpenMenu(wide, ns.Minimap.Menu, true, true, function() return Box(1400, 900, 1300, 1500) end)
+	eq(anchor[1], "TOPRIGHT", "a wide submenu seen: on the left where a narrow one fits")
+	ns.Widgets.OpenMenu(narrow, ns.Minimap.Menu, true, true, function() return Box(200, 900, 100, 300) end)
+	ShowSubmenus(50)
+	ns.Widgets.OpenMenu(narrow, ns.Minimap.Menu, true, true, function() return ample end)
+	eq(anchor[1], "TOPLEFT", "narrow submenus seen: room for them on the right")
+
 	-- not measured yet when opened: placed again on the next frame
 	local fresh = At(0, 0)
 	menuWidth = 0

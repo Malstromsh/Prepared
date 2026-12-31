@@ -641,13 +641,41 @@ end
 -- The width of the last menu opened by an owner beside its frame, in screen
 -- pixels: where the next one fits is known before it opens.
 local besideWidth = setmetatable({}, { __mode = "k" })
+-- Its widest submenu seen, the same way; until one is measured, room kept
+-- for a list of values (10 / 15 / 20 / All, a scale, Button / Both).
+local besideSub = setmetatable({}, { __mode = "k" })
+local SUB_RESERVE = 120
 
--- A menu w wide (screen pixels) fits to the right of frame, past the others.
-local function FitsRight(frame, others, w)
+-- A menu w wide (screen pixels) and its submenus fit to the right of frame,
+-- past the others.
+local function FitsRight(owner, frame, others, w)
 	local s, us = tonumber(frame:GetEffectiveScale()) or 1, tonumber(UIParent:GetEffectiveScale()) or 1
 	local right, screen = tonumber(frame:GetRight()), tonumber(UIParent:GetRight())
 	if not (right and screen and w) then return true end
-	return right * s + (Overhang(frame, others, false) + 2) * us + w <= screen * us
+	local sub = besideSub[owner] or SUB_RESERVE * us
+	return right * s + (Overhang(frame, others, false) + 2) * us + w + sub <= screen * us
+end
+
+-- Each submenu of root, once shown, measured (next frame: the game lays it
+-- out first) into besideSub[owner].
+local function MeasureSubmenus(owner, root)
+	if not root.EnumerateElementDescriptions then return end
+	for _, entry in root:EnumerateElementDescriptions() do
+		if entry:HasElements() then
+			for _, first in entry:EnumerateElementDescriptions() do
+				first:AddInitializer(function(_, _, menu)
+					if not (menu and C_Timer) then return end
+					C_Timer.After(0, function()
+						local w = menu.GetWidth and tonumber(menu:GetWidth())
+						if not (w and w > 0) then return end
+						w = w * (tonumber(menu:GetEffectiveScale()) or 1)
+						besideSub[owner] = math.max(besideSub[owner] or 0, w)
+					end)
+				end)
+				break
+			end
+		end
+	end
 end
 
 -- force: open even if this button's menu was just closed (a reopen).
@@ -683,7 +711,7 @@ function W.OpenMenu(owner, generator, force, inward, beside)
 	if inward and frame then
 		for i = 2, #frames do others[#others + 1] = frames[i] end
 		local w = owner and besideWidth[owner]
-		toLeft = w ~= nil and not FitsRight(frame, others, w)
+		toLeft = w ~= nil and not FitsRight(owner, frame, others, w)
 		local _, bottom = ScreenSide(frame)
 		local edge = bottom and "BOTTOM" or "TOP"
 		point, relative, to = edge .. (toLeft and "RIGHT" or "LEFT"), edge .. (toLeft and "LEFT" or "RIGHT"), frame
@@ -697,6 +725,10 @@ function W.OpenMenu(owner, generator, force, inward, beside)
 	end
 	if toLeft then
 		generator = function(o, root) fill(o, root); SubmenusToLeft(root) end
+	elseif frame and owner then
+		-- on the right, the game's submenus: their width kept for the next time
+		-- (one flipped now stays so, nothing reopened under the mouse)
+		generator = function(o, root) fill(o, root); MeasureSubmenus(owner, root) end
 	end
 	-- beside, opened on the right: its width kept; past the screen's edge,
 	-- opened again on the left (at once when measured now, else next frame)
@@ -704,7 +736,7 @@ function W.OpenMenu(owner, generator, force, inward, beside)
 		local w = menu and menu.GetWidth and tonumber(menu:GetWidth())
 		if not (w and w > 0) then return false end
 		besideWidth[owner] = w * (tonumber(menu:GetEffectiveScale()) or 1)
-		if not FitsRight(frame, others, besideWidth[owner]) then W.OpenMenu(owner, fill, true, inward, beside) end
+		if not FitsRight(owner, frame, others, besideWidth[owner]) then W.OpenMenu(owner, fill, true, inward, beside) end
 		return true
 	end
 	local function Opened(menu)
