@@ -32,7 +32,7 @@ function RUN()
 	-- short labels, their explanation in a tooltip; the Settings tab's boxes
 	-- say the same
 	local EXPLAINED = { ["Only show missing buffs"] = "Also those about to fade. Hidden when everything is up.",
-		["Compact layout"] = "Icons only, without frame or names. A list while preparing." }
+		["Compact layout"] = "Icons only; a list while preparing." }
 	local function Explained(where, text)
 		for _, e in ipairs(WOW.lastMenu.entries) do
 			if e.text == text then
@@ -326,7 +326,7 @@ function RUN()
 	Pick("Lock rebuff button"); eq(Padlock("Lock rebuff button"), "lock", "closed")
 	Pick("Lock rebuff button")
 	local HEADER = "Show header"
-	check(Entry(HEADER).isSelected() and Tip(Entry(HEADER)):find("drag it", 1, true) and Tip(Entry(HEADER)):find("Settings", 1, true), "its header's box: what it is, how to get it back")
+	check(Entry(HEADER).isSelected() and Tip(Entry(HEADER)):find("right-drag", 1, true) and Tip(Entry(HEADER)):find("Settings", 1, true), "its header's box: how to move without it, where its menu goes")
 	check(Tip(Entry("Show upcoming")):find("small icon", 1, true), "upcoming: the small icon in its tooltip")
 	local header = ShConsumsRebuff.header
 	response, again = Pick(HEADER)

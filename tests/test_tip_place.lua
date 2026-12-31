@@ -63,6 +63,13 @@ function RUN()
 	for what, b in pairs({ ["an (i)"] = o.rebuffHelp, ["a box"] = o.compact, ["Hide in combat"] = o.hideInCombat,
 		["Show title"] = o.showTitle, ["a key"] = o.bindKey, ["Show when solo"] = r.solo }) do Beside(f, b, what) end
 	check(#o.rebuffHelp.lines <= 3 and #o.craftHelp.lines <= 3 and #o.transferHelp.lines <= 3, "three sentences at most")
+	-- short enough to be read: a line each, two for a setting
+	for _, b in ipairs({ o.generalHelp, o.trackerHelp, o.rebuffHelp, o.craftHelp, o.transferHelp }) do
+		for _, line in ipairs(b.lines) do check(#line <= 90, "a short line in an (i): " .. line) end
+	end
+	for _, text in ipairs({ C.UPCOMING_TEXT, C.HEADER_TEXT, ns.TrackerUI.CLICK_THROUGH_TEXT }) do
+		check(#text <= 90, "a setting's tooltip in one short line: " .. text)
+	end
 	C.SelectPage(2)
 	Beside(f, r.blessings[1], "a blessing")
 	eq(GameTooltip.text, "Drag: reorder.", "what does not show: the drag")

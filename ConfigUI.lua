@@ -2284,9 +2284,9 @@ function ConfigUI.Create()
 		{ key = "auto", label = L["Auto"], color = { 0.4, 0.87, 0.4 },
 			tooltip = { L["Auto"], L["Activates by itself where its conditions match."] } },
 		{ key = "off", label = L["Never"], color = { 1, 1, 1 },
-			tooltip = { L["Never"], L["Never activates by itself. It can still be forced by hand: Always, or /prep force."] } },
+			tooltip = { L["Never"], L["Forced by hand only: Always, or /prep force."] } },
 		{ key = "forced", label = L["Always"], color = { 1, 0.6, 0.2 },
-			tooltip = { L["Always"], L["Used everywhere, whatever the conditions, until you pick Auto or Never."] } },
+			tooltip = { L["Always"], L["Everywhere, whatever its conditions."] } },
 	}, 174, 22, function(key) ConfigUI.SetMode(key) end)
 
 	-- row 1: the presets (dropdown), its state, the link button; row 2: its
@@ -3014,9 +3014,9 @@ end
 -- button's menu. back: where the button is gone with its menu, how to get it back.
 -- stay: in a submenu, which W.StaysOpen does not reach: the menu stays open.
 local SHOW_NEXT = { { "button", L["Button"] }, { "tracker", L["Tracker highlight"] }, { "both", L["Both"] } }
-local OUTLINE_TEXT = L["Outlines what the rebuff key uses next. A pale outline means it has to wait (eating, moving...): hover it to see why."]
-ConfigUI.UPCOMING_TEXT = L["A small icon of the one that follows the next consumable."]
-ConfigUI.HEADER_TEXT = L["A bar above the button: drag it to move the button, its cross closes it."]
+local OUTLINE_TEXT = L["Pale outline: it has to wait (hover it)."]
+ConfigUI.UPCOMING_TEXT = L["A small icon: the one after the next."]
+ConfigUI.HEADER_TEXT = L["Without it, right-drag the button to move it."]
 function ConfigUI.ShowNextMenu(root, back, stay)
 	for _, c in ipairs(SHOW_NEXT) do
 		local entry = root:CreateRadio(c[2], function() return ns.ShowNext() == c[1] end,
@@ -3025,7 +3025,7 @@ function ConfigUI.ShowNextMenu(root, back, stay)
 				return stay and MenuResponse and MenuResponse.Refresh or nil
 			end)
 		if c[1] ~= "button" then
-			W.ExplainEntry(entry, c[2], OUTLINE_TEXT .. (c[1] == "tracker" and "\n" .. L["Nothing shows while the tracker is hidden."] .. (back and "\n" .. back or "") or ""))
+			W.ExplainEntry(entry, c[2], OUTLINE_TEXT .. (c[1] == "tracker" and back and "\n" .. back or ""))
 		end
 	end
 end
@@ -3062,7 +3062,7 @@ function ConfigUI.AlignMenu(_, root)
 		local entry = root:CreateRadio(c[2], function() return ns.Look().rebuffAlign == c[1] end,
 			function() ns.Look().rebuffAlign = c[1]; LookChanged() end)
 		if c[1] == "auto" then
-			W.ExplainEntry(entry, c[2], L["Above or below the tracker: the side its icons start from. Beside it: its top."])
+			W.ExplainEntry(entry, c[2], L["Where its icons start; beside it, the top."])
 		end
 	end
 end
@@ -3333,7 +3333,7 @@ local function KeyBinder(parent, command, width, title, about)
 		W.TipOpen(self)
 		GameTooltip:SetText(title)
 		if about then GameTooltip:AddLine(about, 1, 1, 1, true) end
-		GameTooltip:AddLine(L["Click, then press a key (with Shift, Ctrl or Alt if you like) or a side mouse button."], 1, 1, 1, true)
+		GameTooltip:AddLine(L["Click, then press a key or a side mouse button."], 1, 1, 1, true)
 		GameTooltip:AddLine(L["Escape: cancel. Right-click: unbind."], 0.7, 0.7, 0.7, true)
 		W.TipShow()
 	end)
@@ -3436,9 +3436,9 @@ function ConfigUI.CreateSettingsPage(f)
 		ns.char.allLevels = checked or nil
 		ConfigUI.RefreshSettings()
 	end))
-	o.generalHelp = s:Help(L["Appearance: the classic one, or EllesmereUI's for its users."],
-		L["Consumables offered: the list behind Add consumable in the Presets tab. It offers what suits your roles (from your talents, or chosen here) and the best ranks for your level; Show all consumables lifts every filter."],
-		L["Minimap button: also in button bags and broker bars (Titan Panel, ChocolateBar...)."])
+	o.generalHelp = s:Help(L["Appearance: the classic one, or EllesmereUI's."],
+		L["Consumables offered: what Add consumable lists, by role and level."],
+		L["Minimap button: also in broker bars (Titan Panel...)."])
 	y = s:Done()
 
 	-- tracker: where, when, and how it looks
@@ -3458,7 +3458,7 @@ function ConfigUI.CreateSettingsPage(f)
 	o.hideInCombat:HookScript("OnEnter", function(self)
 		W.TipOpen(self)
 		GameTooltip:SetText(L["Hide in combat"])
-		GameTooltip:AddLine(L["Consumables used in combat would not appear in the tracker until the fight ends. Still shown while preparing."], 1, 1, 1, true)
+		GameTooltip:AddLine(L["Always shown while preparing."], 1, 1, 1, true)
 		W.TipShow()
 	end)
 	o.hideInCombat:HookScript("OnLeave", function() GameTooltip:Hide() end)
@@ -3501,7 +3501,7 @@ function ConfigUI.CreateSettingsPage(f)
 	o.prepLines = W.DropButton(s.panel, DROP_W, ChoiceMenu("prepLines", LOOK_CHOICES.prepLines))
 	s:Row(L["Lines while preparing"], o.prepLines)
 	o.lightKey = KeyBinder(s.panel, LIGHT_COMMAND, DROP_W, L["Light mode key"],
-		L["Switches the active preset between normal and light mode, once it has consumables marked Light."])
+		L["Normal or light mode, for the active preset."])
 	s:Row(L["Light mode key"], o.lightKey)
 	-- how it looks
 	s:Sep(L["Appearance"])
@@ -3521,7 +3521,7 @@ function ConfigUI.CreateSettingsPage(f)
 	-- compact: its own settings under its box, only when it is ticked (FitCompact)
 	o.sections.compact = { top = s.top + PANEL_TOP + s.y, heading = s:Sep(L["Compact layout"]) }
 	o.compact = s:Check(W.ExplainBox(Look(s.panel, L["Compact layout"], "compact"),
-		L["Compact layout"], L["Icons only, without frame or names. A list while preparing."]))
+		L["Compact layout"], L["Icons only; a list while preparing."]))
 	-- the icons' own lock, beside it (the list keeps its own): unlocked, their
 	-- overlay takes the clicks
 	o.compactLock = W.LockBox(s.panel, L["Lock icons"], function(checked) ns.TrackerUI.SetLocked(checked, "compactLocked") end, ns.TrackerUI.LockGreyed)
@@ -3565,9 +3565,8 @@ function ConfigUI.CreateSettingsPage(f)
 	o.trackerReset = s:Reset(ResetMenu("tracker", L["tracker"],
 		L["Colors, border, scale, width, growth, title, compact layout, position."],
 		L["Its appearance and position, and lock, click through, rebuff threshold, only missing buffs, hiding in combat or without a preset, shopping line. The raid buffs keep their tab's choices."]))
-	o.trackerHelp = s:Help(L["The active preset's consumables with their time left, and the raid buffs in a group."],
-		L["Anywhere on screen: unlock it to drag it. A missing consumable stays greyed with the count in your bags; click a line to use it out of combat."],
-		L["A buff turns orange when it is about to fade (Rebuff threshold)."])
+	o.trackerHelp = s:Help(L["The active preset's consumables and the raid buffs."],
+		L["Unlock it to drag it; click a line to use it."])
 	y = s:Done()
 	o.trackerH = s.y + 6 -- without those of the compact layout
 	o.below = {} -- the sections under it, as placed then
@@ -3580,14 +3579,14 @@ function ConfigUI.CreateSettingsPage(f)
 	local nextLabel = W.Text(s.panel, "GameFontHighlightSmall", L["Show next consumable"])
 	nextLabel:Hide()
 	local nextX = math.max(CONTROL_X, 12 + W.TextWidth(nextLabel) + 8)
-	o.showNext = W.ExplainBox(W.DropButton(s.panel, CONTROL_X + DROP_W - nextX, function(_, root) ConfigUI.ShowNextMenu(root) end),
-		L["Show next consumable"], OUTLINE_TEXT)
+	-- no tooltip of its own: its entries have theirs
+	o.showNext = W.DropButton(s.panel, CONTROL_X + DROP_W - nextX, function(_, root) ConfigUI.ShowNextMenu(root) end)
 	s:Row(L["Show next consumable"], o.showNext, nextX)
 	o.bindKey = KeyBinder(s.panel, REBUFF_COMMAND, DROP_W, L["Rebuff key binding"])
 	s:Row(L["Key"], o.bindKey)
 	o.rebuffConfirm = s:Check(W.ExplainBox(W.Check(s.panel, L["Confirm first use outside instances"], function(checked)
 		ns.settings.rebuffConfirmWorld = checked
-	end), L["Confirm first use outside instances"], L["The button, its key and a click on a line of the tracker: the first press only asks."]))
+	end), L["Confirm first use outside instances"], L["The first press only asks."]))
 	o.flaskAfter = s:Check(W.Check(s.panel, L["Flask after the meal (else while eating)"], function(checked)
 		ns.settings.flaskAfterMeal = checked
 		ns.Rebuff.Refresh()
@@ -3618,9 +3617,8 @@ function ConfigUI.CreateSettingsPage(f)
 	o.rebuffReset = s:Reset(ResetMenu("rebuff", L["rebuff button"],
 		L["Size, side of the tracker, alignment, offsets, header, upcoming consumable icon, floating position."],
 		L["Its appearance and position, and what shows the next consumable, asking outside instances, placement and lock. The key stays bound."]))
-	o.rebuffHelp = s:Help(L["One button, or its key, for all the rebuffs: each press uses the next consumable to rebuff, out of combat."],
-		L["The order of a preset: the arrow at the bottom of the Presets tab."],
-		L["Without the header, a right-drag moves the button, and its settings are only here."])
+	o.rebuffHelp = s:Help(L["One button, or its key: each press puts one buff back up, out of combat."],
+		L["Its order: the arrow at the bottom of the Presets tab."])
 	y = s:Done()
 
 	-- Craft or buy: its size and where it sits (its cog has the same)
@@ -3634,9 +3632,8 @@ function ConfigUI.CreateSettingsPage(f)
 		function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
 	s:Row(L["Scale"], o.craftScale)
 	o.craftReset = s:Reset(ResetMenu("craft", L["Craft or buy"], L["Size and placement (under the tracker)."]))
-	o.craftHelp = s:Help(L["Buy a consumable or craft it: what each costs, what you can make, the reagents to buy."],
-		L["Opened by a click on a line of the tracker while preparing at the auction house, or from a consumable's menu in the Presets tab."],
-		L["Under the tracker, it takes its width; dragged, it stays where you put it."])
+	o.craftHelp = s:Help(L["What each consumable costs, crafted or bought."],
+		L["Opens from a tracker line at the AH, or a consumable's menu."])
 	y = s:Done()
 
 	-- the window beside the bank and the mailbox
@@ -3659,9 +3656,8 @@ function ConfigUI.CreateSettingsPage(f)
 		function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
 	s:Row(L["Scale"], o.transferScale)
 	o.transferReset = s:Reset(ResetMenu("transfer", L["Bank and mail"], L["Size, lines and placement (beside its window)."]))
-	o.transferHelp = s:Help(L["Beside the bank or the mailbox: what a preset lacks to take, what is past its counts to put away."],
-		L["Bank alt: the default recipient of the mails, for this character. Without one, you type it yourself."],
-		L["It shows with the bank or the mailbox, on the preset with something to do here; its dash minimizes it."])
+	o.transferHelp = s:Help(L["Beside the bank or the mailbox: what to take, what to put away."],
+		L["Bank alt: where the mails go by default."])
 	y = s:Done()
 
 	o.content, o.contentH = content, y - 6 -- no empty space under the last section

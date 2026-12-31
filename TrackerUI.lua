@@ -555,7 +555,7 @@ function TrackerUI.SyncMouse()
 	for _, row in ipairs(f.rows) do row:EnableMouse(on) end
 end
 
-TrackerUI.CLICK_THROUGH_TEXT = L["The mouse ignores the tracker: no click, no tooltip, no drag, while preparing too. To turn it off: here, or in the minimap button's menu."]
+TrackerUI.CLICK_THROUGH_TEXT = L["No click, tooltip or drag. Off: the minimap button's menu."]
 -- The settings and the minimap button's menu.
 function TrackerUI.SetClickThrough(on)
 	ns.Look().clickThrough = on
@@ -736,7 +736,7 @@ function TrackerUI.Menu(cog, root)
 			ns.Look().compact = not ns.Look().compact
 			C.LookChanged()
 			return MenuResponse and MenuResponse.CloseAll or nil
-		end), L["Compact layout"], L["Icons only, without frame or names. A list while preparing."])
+		end), L["Compact layout"], L["Icons only; a list while preparing."])
 	-- compact: its icons centered on the screen, as in the Settings tab
 	if ns.Look().compact then
 		local center = root:CreateButton(L["Center on screen"])
@@ -751,7 +751,7 @@ function TrackerUI.Menu(cog, root)
 		end)
 	end)
 	W.HideEntry(root, function() ns.SetHidden(true) end,
-		L["Back with /prep show, or in Settings (Show tracker on this character)."])
+		L["Back with /prep show, or in Settings."])
 end
 
 -- Compact, the ways its grid fills: along the first direction, then the rows or

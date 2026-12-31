@@ -1199,7 +1199,7 @@ function Rebuff.Menu(cog, root)
 			ns.Look().rebuffHeader = not ns.Look().rebuffHeader
 			C.LookChanged()
 		end), L["Show header"], C.HEADER_TEXT .. "\n"
-		.. L["Without it, a right-drag moves the button and this menu is gone: the header comes back in Settings."])
+		.. L["And this menu is then only in Settings."])
 	W.ExplainEntry(root:CreateCheckbox(L["Show upcoming"], function() return ns.Look().rebuffPreview and true or false end,
 		function()
 			ns.Look().rebuffPreview = not ns.Look().rebuffPreview
@@ -1214,7 +1214,7 @@ function Rebuff.Menu(cog, root)
 	root:CreateDivider()
 	-- the tracker's highlight alone: the button is gone, its menu with it
 	W.ValueEntry(root, L["Show next consumable"], function(menu)
-		C.ShowNextMenu(menu, L["This menu goes with the button: both are back with /prep button, or in Settings."])
+		C.ShowNextMenu(menu, L["The button and this menu go: /prep button brings them back."])
 	end, nil, function() if ns.ButtonHidden() then return MenuResponse and MenuResponse.CloseAll or nil end end)
 end
 
