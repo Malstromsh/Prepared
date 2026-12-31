@@ -702,9 +702,10 @@ end
 -- welcome): a few common answers, raids ticked; Escape leaves it Off, the
 -- Activation dropdown then asking (and pulsing).
 local ASK_CHOICES = {
-	{ L["In raids"], { instance = { raid = true } } },
-	{ L["In dungeons"], { instance = { dungeon = true } } },
-	{ L["In raids and dungeons"], { instance = { raid = true, dungeon = true } } },
+	{ L["In raids"], { instance = { raid = true } }, nil, L["The tracker shows in raids. To see it now: Prepare."] },
+	{ L["In dungeons"], { instance = { dungeon = true } }, nil, L["The tracker shows in dungeons. To see it now: Prepare."] },
+	{ L["In raids and dungeons"], { instance = { raid = true, dungeon = true } }, nil,
+		L["The tracker shows in raids and dungeons. To see it now: Prepare."] },
 	{ L["Everywhere"], {}, L["The tracker shows your missing consumables all the time, even while questing."] },
 }
 local ASK_DESC = 12 -- the line under Everywhere
@@ -760,6 +761,8 @@ function ConfigUI.AskActivation(p)
 				for k, v in pairs(set) do cond[field][k] = v end
 			end
 			q.cond, q.auto, q.unset = cond, true, nil
+			-- where it shows, in the window while it does not here (ConfigUI.Refresh)
+			ConfigUI.hereNote = c[4] and { id = q.id, text = c[4] } or nil
 			ns.Presets.Changed()
 			ConfigUI.Refresh()
 			ConfigUI.FirstTips(q)
@@ -773,12 +776,26 @@ function ConfigUI.AskActivation(p)
 		-- closed: the dropdown back to its own text
 		a:SetScript("OnHide", function() ConfigUI.Refresh(); ConfigUI.ManualTipSoon() end)
 		f.ask = a
+		-- the line on where it shows: until the window closes
+		f:HookScript("OnHide", function() ConfigUI.hereNote = nil end)
 	end
 	a.preset, a.choice = p, 1
 	a.title:SetText(L["Where should \"%s\" turn on?"]:format(p.name))
 	for k, o in ipairs(a.checks) do o:SetChecked(k == 1) end
 	a:Show()
 	ConfigUI.Refresh()
+end
+
+-- The line on where a new preset shows, over the list: for that preset while
+-- it is not active here nor prepared (ConfigUI.hereNote, until the window closes).
+local NOTE_H = 16
+function ConfigUI.PlaceHereNote(p, away)
+	local f = ConfigUI.frame
+	local note = ConfigUI.hereNote
+	local shown = away and note ~= nil and note.id == p.id or false
+	if shown then f.hereNote:SetText(note.text) end
+	f.hereNote:SetShown(shown)
+	f.itemsPanel:SetPoint("TOPLEFT", f.itemsPanel:GetParent(), "TOPLEFT", 12, ConfigUI.BODY_TOP - 26 - (shown and NOTE_H or 0))
 end
 
 -- After the first preset's activation: two tips. Auto, Off and Always
@@ -2400,6 +2417,14 @@ function ConfigUI.Create()
 
 	f.itemsPanel = W.Panel(page)
 	f.itemsPanel:SetPoint("TOPLEFT", page, "TOPLEFT", x, BODY_TOP - 26)
+	-- a new preset that does not turn on here: where it does, over the list
+	-- (which goes down by its height while it shows)
+	f.hereNote = W.Text(page, "GameFontNormalSmall")
+	f.hereNote:SetPoint("TOPLEFT", page, "TOPLEFT", labelX, BODY_TOP - 26)
+	f.hereNote:SetPoint("RIGHT", page, "RIGHT", -labelX, 0)
+	f.hereNote:SetJustifyH("LEFT")
+	f.hereNote:SetTextColor(1, 0.6, 0.2)
+	f.hereNote:Hide()
 	f.itemsPanel:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -12, BODY_BOTTOM)
 	-- level with Add consumable (centred on the title, 16 above the list)
 	f.itemAdd:SetPoint("RIGHT", f.itemsPanel, "TOPRIGHT", 0, 16)
@@ -2777,8 +2802,9 @@ function ConfigUI.Refresh()
 	elseif f.prepFor:IsShown() then f.presetBtn:SetPoint("RIGHT", f.prepFor, "LEFT", -6, 0)
 	else f.presetBtn:SetPoint("RIGHT", f.header, "RIGHT", -10, 0) end
 	ns.OrderUI.Refresh(p)
+	local preparingThis = p and ns.char.preparing == p.id and not ns.Presets.PreparingFor()
+	ConfigUI.PlaceHereNote(p, p ~= nil and p ~= active and not preparingThis)
 	if not p then return ConfigUI.RefreshNoPreset() end
-	local preparingThis = ns.char.preparing == p.id and not ns.Presets.PreparingFor()
 	f.shopOpen:SetText(PREPARE_ICON .. (preparingThis and L["Stop preparing"] or L["Prepare"]))
 	f.presetBtn:SetText(p.name)
 	f.presetIcon.icon:SetTexture(ConfigUI.PresetIcon(p))

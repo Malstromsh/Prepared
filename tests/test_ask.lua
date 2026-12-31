@@ -23,6 +23,20 @@ function RUN()
 	check(not f.ask:IsShown(), "closed")
 	check(p.auto and not p.unset and p.cond.instance and p.cond.instance.dungeon and not p.cond.instance.raid, "dungeons, automatic")
 	check(not f.activation.pulse, "set: no more pulsing")
+	-- not on here: where it shows, over the list, which goes down for it
+	local panelY = f.itemsPanel.point[5]
+	check(f.hereNote:IsShown() and f.hereNote.text == "The tracker shows in dungeons. To see it now: Prepare.", "the line: " .. tostring(f.hereNote.text))
+	check(panelY < ns.ConfigUI.BODY_TOP - 26, "the list below it")
+	-- prepared: no line (the tracker shows it); stopped: back
+	ns.Presets.SetPreparing(p.id); ns.ConfigUI.Refresh()
+	check(not f.hereNote:IsShown() and f.itemsPanel.point[5] == ns.ConfigUI.BODY_TOP - 26, "preparing: no line, the list in its place")
+	ns.Presets.SetPreparing(nil); ns.ConfigUI.Refresh()
+	check(f.hereNote:IsShown(), "stopped: the line back")
+	-- on here (Always): no line
+	ns.Presets.Force(p.id); ns.ConfigUI.Refresh()
+	check(not f.hereNote:IsShown(), "active here: no line")
+	ns.Presets.Force(nil); ns.ConfigUI.Refresh()
+	check(f.hereNote:IsShown(), "not active again: the line")
 	-- then two tips: Auto / Never / Always (not here: the tracker hidden), then Prepare
 	local tips = ns.Tips.box
 	check(tips and tips:IsShown() and ns.Tips.current.target == f.mode, "a tip on Auto / Never / Always")
@@ -53,6 +67,25 @@ function RUN()
 	ns.ConfigUI.AskActivation(q)
 	f.ask.ok:Click()
 	check(q.auto and q.cond.instance.raid and not q.cond.instance.dungeon, "raids")
+	ns.ConfigUI.selected = q.id; ns.ConfigUI.Refresh()
+	eq(f.hereNote.text, "The tracker shows in raids. To see it now: Prepare.", "raids: its line")
+	check(f.hereNote:IsShown(), "shown")
+	-- another preset shown: not its line
+	local other
+	for _, o in ipairs(ns.Presets.Mine()) do if o.id ~= q.id then other = o end end
+	ns.ConfigUI.selected = other.id; ns.ConfigUI.Refresh()
+	check(not f.hereNote:IsShown(), "another preset: no line")
+	ns.ConfigUI.selected = q.id; ns.ConfigUI.Refresh()
+	-- the window closed: gone
+	f:Hide(); f:Show(); ns.ConfigUI.Refresh()
+	check(not f.hereNote:IsShown() and ns.ConfigUI.hereNote == nil, "closed: the line gone")
+	-- Everywhere: on here, no line
+	ns.ConfigUI.AskActivation(q)
+	f.ask.checks[4]:Click(); f.ask.ok:Click()
+	ns.ConfigUI.selected = q.id; ns.ConfigUI.Refresh()
+	check(not f.hereNote:IsShown(), "Everywhere: no line")
+	ns.ConfigUI.AskActivation(q)
+	f.ask.ok:Click()
 	-- someone with presets from before the tips: shown once, as the editor opens
 	ns.settings.tipsSeen = nil
 	ns.Tips.Hide()
