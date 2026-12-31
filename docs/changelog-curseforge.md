@@ -1,44 +1,52 @@
 ## 0.6.0-beta.15: fewer settings, a rebuff button you drag into place
 
 **Settings**
-- The Settings tab goes from 42 rows to 29. Defaults are no longer saved: a default improved later reaches whoever never changed it, and what you chose is kept.
-- Without an active preset the tracker hides (its raid buffs alone with "Show without active preset").
-- One lock for the tracker, list and compact icons alike.
-- The flask always waits for the end of the meal.
-- One scale, 80 to 130%, for the /prep, Craft or buy and Bank / Mail windows.
-- Rebuff threshold: one list, "3 / 5 / 10 / 15 min per hour of buff" (5 by default).
-- The tracker's title always shows in a list. The shopping line shows in the capitals and at an open bank, preparing keeps the tracker's background (the default or your own color), and the border hides by its opacity alone.
-- The Bank and Mail windows share one placement (each keeps its own place once dragged). One "Lines while preparing" for the tracker and the Bank / Mail window.
-- Roles, Show all consumables and Show lower ranks move to the Add consumable menu. The Appearance row (Classic / EllesmereUI) shows only with EllesmereUI installed.
-- The bank alt is typed in, with the names of your characters and favorites suggested; favorites are added and removed under it, in their class's color.
+- The Settings tab goes from 42 rows to 29.
+- Defaults are no longer saved: when a default improves, you get it unless you changed that setting.
+- Without an active preset, the tracker hides. "Show without active preset" (Raid buffs tab) still shows the raid buffs.
+- One lock for the tracker, as a list or as icons.
+- The flask always comes after the meal.
+- One scale, from 80 to 130%, for the /prep, Craft or buy and Bank / Mail windows.
+- Rebuff threshold: 3, 5, 10 or 15 min per hour of buff (5 by default).
+- The tracker's title always shows in the list. For a bare look, use the compact layout.
+- The shopping line (what is in the bank, the mail, on alts) shows in capital cities and at an open bank.
+- To hide the tracker's border, set its opacity to 0.
+- Bank and Mail windows: one placement and one "Lines while preparing", shared with the tracker. Once dragged, each window keeps its own place.
+- Roles, Show all consumables and Show lower ranks are now in the Add consumable menu.
+- The Appearance row shows only with EllesmereUI installed.
+- Bank alt: type a name, your characters and favorites are suggested. Favorites show in their class's color.
 
 **Tracker**
-- The list and the compact icons each keep their own place. Never moved, the list starts on the left above the chat and grows upward, the icons centered near the top of the screen.
-- Compact layout: 36 px icons, 10 a row, no spacing by default (an account already using the icons keeps its grid).
-- A right-click opens its menu, locked or not. Its cog gains Center on screen (compact), Growth direction (list) and Grid direction (compact).
-- A stronger buff from outside the preset covers a consumable: Elixir of the Phalanx covers Elixir of Greater Defense, any flask already on covers its elixirs.
-- A missing consumable is greyed only when every line is shown; with "Only show missing buffs" it stays at full opacity.
-- Only consumables that give a buff are tracked: potions, explosives and healthstones show while preparing.
-- The "out of stock" and "not in light mode" lines sit with the consumables, above the raid buffs.
-- Dragging the tracker follows the cursor exactly and keeps it on the screen.
+- The list and the icons each keep their own place. By default, the list starts above the chat and the icons near the top of the screen.
+- Compact layout: 36 px icons, 10 a row, no spacing by default. If you already use icons, your grid is kept.
+- Right-click the tracker to open its menu. Its cog gains Center on screen, Growth direction (list) and Grid direction (icons).
+- A stronger buff from outside the preset counts: Elixir of the Phalanx covers Elixir of Greater Defense, and any active flask covers the preset's elixirs.
+- A missing consumable is greyed only when every line is shown.
+- Outside preparation, only consumables that give a buff are listed. Potions, explosives and healthstones show while preparing.
+- The "out of stock" and "not in light mode" lines sit above the raid buffs.
+- Dragging the tracker follows the cursor and keeps it on screen.
 
 **Rebuff button**
-- Docked by dragging it next to the tracker: 12 places around it light up, the nearest takes the button; dropped away from them, it floats there. Docked without room on its side, it moves to the opposite side and comes back with the room. Floating, "Dock to tracker" in its right-click menu brings it back. Placement, Side, Alignment and the offsets are gone.
-- A right-click opens its menu (no header any more). Locked by default; unlocked, it shows a green veil and an open padlock, and a click moves it instead of using anything (its key still works). Compact, it follows the tracker's lock.
-- A click uses the consumable on release over the button, never after a drag.
-- The upcoming icon sits beside the button without pushing it: the button lines up with the tracker's corner.
-- Hidden in combat, docked or floating. Hidden with the tracker when the tracker is hidden on this character (a floating button stays).
-- Show next consumable: "Key only (tracker outline)" is in Settings only, greyed without a key; the key gone, back to Both, said in the chat.
-- The note before the first use outside instances names the consumable and links to its setting; its bar stays full and turns green when ready, and it shows above the tooltips.
+- Drag it next to the tracker to dock it: 12 spots light up and the nearest one takes it. Drop it anywhere else and it floats there.
+- Docked on a side with no room, it moves to the opposite side, and comes back when there is room.
+- Floating, "Dock to tracker" in its right-click menu brings it back. Placement, Side, Alignment and the offsets are gone.
+- Locked by default. Unlocked, it shows a green veil and an open padlock: a click moves it and uses nothing. Its key still works.
+- In compact layout, it follows the tracker's lock.
+- A click uses the consumable on release, never after a drag.
+- The upcoming icon sits beside the button without pushing it.
+- Hidden in combat, docked or floating. Also hidden when the tracker is hidden on this character, unless it floats.
+- "Key only" (in Settings) needs a bound key. If the key is removed, the button comes back and the chat says so.
+- The note before the first use outside instances names the consumable and links to its setting. Its bar turns green when ready.
 
 **Craft or buy and Bank / Mail**
-- Craft or buy loads every name before drawing and searching: no more "item:xxxx" nor reagents missing from a search or the Auctionator list.
-- Both windows stay on the screen.
-- At the bank or the mailbox, the Bank / Mail window starts minimized when there is nothing to do there, and expands once there is.
+- Craft or buy loads every item name first: no more "item:xxxx", and searches and the Auctionator list are complete.
+- Both windows stay on screen.
+- The Bank / Mail window starts minimized when there is nothing to do, and opens once there is.
 
 **Menus**
 - A cog before Settings in every menu.
-- The menus of the tracker, the rebuff button, Craft or buy and the Bank / Mail window open beside their window: on the right when they and their submenus fit, else on the left.
-- A choice that moves the menu's button (Compact layout, Docked / Floating) closes the menu.
-- The hovered element's tooltip hides while its menu is open.
-- A new preset says where its tracker shows and how to see it now. Setting tooltips are shorter.
+- Menus open beside their window, on the right if there is room, otherwise on the left.
+- A choice that moves the menu's button closes the menu.
+- The tooltip under an open menu hides.
+- A new preset says where its tracker will show and how to see it now.
+- Shorter setting tooltips.
