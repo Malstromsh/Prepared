@@ -1018,7 +1018,9 @@ end
 -- without a list (default: the focus left); o.escape(box): Escape without a list;
 -- o.gained(box), o.left(box): the focus taken, lost (not for the list); o.focusList:
 -- the list as soon as the box is focused (with what it holds). o.list may return
--- a second value, true: none lit (Enter keeps what is typed).
+-- a second value, true: none lit (Enter keeps what is typed). o.scroll: the scroll
+-- frame the box is in: its wheel closes the list and leaves the box (as a click
+-- elsewhere), the list would follow the box out of it.
 -- Returns the list's frame (Hide, Refresh).
 local SUGGEST, SUGGEST_H = 8, 18
 function W.SuggestBox(box, o)
@@ -1125,6 +1127,13 @@ function W.SuggestBox(box, o)
 		s:Hide()
 		if o.left then o.left(self) end
 	end)
+	if o.scroll then
+		o.scroll:HookScript("OnMouseWheel", function()
+			if not (s:IsShown() or box:HasFocus()) then return end
+			s:Hide()
+			box:ClearFocus()
+		end)
+	end
 	return s
 end
 

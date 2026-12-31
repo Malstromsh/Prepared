@@ -3451,6 +3451,7 @@ function ConfigUI.CreateMailNames(s, page, o)
 	s:Row(L["Bank alt"], o.bankAlt, CONTROL_X + 6) -- its border sticks out on the left
 	o.bankAltList = W.SuggestBox(o.bankAlt, {
 		parent = page,
+		scroll = o.scroll,
 		-- as it was: all the account's and the favorites, none lit
 		list = function(text)
 			if text == Current() or not text:match("%S") then return S.Suggest("", 8, { char = true, favorite = true }, true), true end
@@ -3473,6 +3474,7 @@ function ConfigUI.CreateMailNames(s, page, o)
 	s:Row(L["Favorites"], o.favoriteAdd, CONTROL_X + 6)
 	o.favoriteList = W.SuggestBox(o.favoriteAdd, {
 		parent = page,
+		scroll = o.scroll,
 		-- the account's and the favorites are known already
 		list = function(text) return S.Suggest(text, 8, { guild = true }) end,
 		pick = function(name) Add(o.favoriteAdd, name) end,
