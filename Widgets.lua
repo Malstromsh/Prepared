@@ -172,6 +172,8 @@ function W.TipRefill(by) tipFill = by end
 -- Placed once shown: its size is known then.
 function W.TipShow()
 	tipFilling = false
+	-- its element's menu open (a right-click on it): never over it
+	if W.MenuOpenFor and W.MenuOpenFor(tipOwner) then return GameTooltip:Hide() end
 	GameTooltip:Show()
 	PlaceTip()
 	if tipLong then shiftWatch:RegisterEvent("MODIFIER_STATE_CHANGED") end
@@ -467,6 +469,11 @@ local function CanAnchorMenus()
 		and Menu and Menu.GetManager and Menu.PopulateDescription and CreateAnchor
 end
 
+-- A menu of owner's is open (its tooltip kept off it, W.TipShow).
+function W.MenuOpenFor(owner)
+	return owner ~= nil and openOwner == owner and openMenu ~= nil and openMenu.IsShown ~= nil and openMenu:IsShown() and true or false
+end
+
 local function CloseOpenMenu()
 	local manager = Menu and Menu.GetManager and Menu.GetManager()
 	if manager and manager.CloseMenus then manager:CloseMenus()
@@ -738,6 +745,9 @@ function W.OpenMenu(owner, generator, force, inward, beside)
 		closedOwner = nil
 		return
 	end
+	-- the tooltip of what was hovered: never over the menu (the game draws
+	-- tooltips above menus)
+	GameTooltip:Hide()
 	local fill = generator
 	local point, relative, x, y, to = "TOPLEFT", "BOTTOMLEFT", 0, -2, owner
 	local frames = {}
