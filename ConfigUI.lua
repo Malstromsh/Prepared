@@ -12,6 +12,7 @@ ns.ConfigUI = ConfigUI
 
 local WIDTH, HEIGHT = 520, 540
 local DRAWER_W = 240 -- the previews, beside the window on the Settings tab
+local DRAWER_MAX = 400 -- wider for a tracker scaled above 100%, up to this
 ConfigUI.DRAWER_W, ConfigUI.WIDTH = DRAWER_W, WIDTH
 local HEADER_H, FOOTER_H = 58, 34 -- header band under the title bar, footer band
 local PAGE_RAID, PAGE_SETTINGS = 2, 3 -- the tabs: Presets, Raid buffs, Settings
@@ -2094,7 +2095,12 @@ function ConfigUI.Create()
 	f:EnableMouse(true)
 	f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", f.StartMoving)
-	f:SetScript("OnDragStop", f.StopMovingOrSizing)
+	-- the previews' drawer widens as far as the screen lets it: from where it is dropped
+	f:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		ConfigUI.RefreshPreviews()
+		if ConfigUI.DrawRaidPreview then ConfigUI.DrawRaidPreview() end
+	end)
 	if f.SetTitle then f:SetTitle(ns.DISPLAY_NAME) end
 	-- the title bar, on the left: the addon's icon, its name, its version
 	-- (on a frame raised over the classic look's title bar, RaiseSlider)
@@ -2620,7 +2626,8 @@ function ConfigUI.SelectPage(i)
 		if S and S.SetTabSelection and tab.skinned then pcall(S.SetTabSelection, tab, j == i) end
 	end
 	-- kept on screen with the previews' drawer (Settings and Raid buffs tabs)
-	if f.SetClampRectInsets then f:SetClampRectInsets(0, (i == PAGE_SETTINGS or i == PAGE_RAID) and DRAWER_W or 0, 0, 0) end
+	local d = (i == PAGE_SETTINGS and ConfigUI.options or i == PAGE_RAID and ConfigUI.raidOptions or {}).drawer
+	if f.SetClampRectInsets then f:SetClampRectInsets(0, (i == PAGE_SETTINGS or i == PAGE_RAID) and ConfigUI.DrawerWidth(d) or 0, 0, 0) end
 	ConfigUI.Refresh()
 	ConfigUI.FitEscape()
 	ConfigUI.SettingsShownChanged()
@@ -3682,6 +3689,7 @@ function ConfigUI.CreateDrawer(f, page, o)
 	end
 	ns.Skin.Track("frame", d)
 	local room = DRAWER_W - 24
+	d.lines = {}
 	-- an unscaled holder for each preview: the anchor offsets of a scaled
 	-- frame are scaled too
 	local function Holder(anchor, rel, x, y)
@@ -3693,17 +3701,17 @@ function ConfigUI.CreateDrawer(f, page, o)
 	o.trackerCaption = W.Heading(d, L["Tracker"])
 	o.trackerCaption:SetPoint("TOPLEFT", d, "TOPLEFT", 12, -12)
 	o.trackerCaption.line:SetWidth(room)
+	d.lines[#d.lines + 1] = o.trackerCaption.line
 	o.trackerScale = W.Text(d, "GameFontDisableSmall")
 	o.trackerScale:SetPoint("LEFT", o.trackerCaption, "RIGHT", 8, 0)
 	o.trackerPreview = ns.TrackerUI.CreatePreview(d)
 	o.trackerPreview:SetPoint("TOPLEFT", Holder(o.trackerCaption, "BOTTOMLEFT", 0, -10), "TOPLEFT", 0, 0)
-	o.trackerRoom = room
 	o.rebuffCaption = W.Heading(d, L["Rebuff button"])
 	o.rebuffCaption:SetPoint("TOPLEFT", o.trackerPreview, "BOTTOMLEFT", 0, -18)
 	o.rebuffCaption.line:SetWidth(room)
+	d.lines[#d.lines + 1] = o.rebuffCaption.line
 	o.rebuffPreview = ns.Rebuff.CreatePreview(d)
 	o.rebuffPreview:SetPoint("TOPLEFT", Holder(o.rebuffCaption, "BOTTOMLEFT", 0, -10), "TOPLEFT", 0, 0)
-	o.rebuffRoom = room
 	return d
 end
 
@@ -3822,7 +3830,33 @@ function ConfigUI.FitDrawer(d, need)
 	d:SetPoint("TOPLEFT", f, "TOPRIGHT", -2, -24)
 	d:SetHeight(h)
 	-- kept on screen, the part under the window included
-	if d:IsVisible() and f.SetClampRectInsets and not f.isSizing then f:SetClampRectInsets(0, DRAWER_W, 0, -(h - room)) end
+	if d:IsVisible() and f.SetClampRectInsets and not f.isSizing then f:SetClampRectInsets(0, ConfigUI.DrawerWidth(d), 0, -(h - room)) end
+end
+
+function ConfigUI.DrawerWidth(d)
+	return d and tonumber(d:GetWidth()) or DRAWER_W
+end
+
+-- A previews' drawer as wide as the tracker's preview at its scale when that
+-- is above 100% (DRAWER_W else), up to DRAWER_MAX and the screen's right
+-- edge. Its lines and notes (d.lines) follow. Returns the room for the
+-- previews.
+function ConfigUI.WidenDrawer(d, previewW)
+	local f = ConfigUI.frame
+	local scale = ns.Look().scale or 1
+	local w = DRAWER_W
+	if scale > 1 then
+		w = math.min(DRAWER_MAX, (tonumber(previewW) or 0) * scale + 24)
+		local right, screen = f and tonumber(f:GetRight()), tonumber(UIParent:GetRight())
+		if right and screen then w = math.min(w, screen - right + 2) end
+		w = math.floor(math.max(DRAWER_W, w) + 0.5)
+	end
+	if w ~= tonumber(d:GetWidth()) then
+		d:SetWidth(w)
+		for _, line in ipairs(d.lines or {}) do line:SetWidth(w - 24) end
+	end
+	-- the window's clamp insets follow in FitDrawer, called after
+	return w - 24
 end
 
 local HEADING_H = 14
@@ -3830,10 +3864,12 @@ function ConfigUI.RefreshPreviews()
 	local o = ConfigUI.options
 	if not o or not ConfigUI.frame or not ConfigUI.frame:IsShown() or ConfigUI.page ~= PAGE_SETTINGS then return end
 	-- tracker and rebuff button
-	local scale = ns.TrackerUI.DrawPreview(o.trackerPreview, o.trackerRoom)
+	ns.TrackerUI.DrawPreview(o.trackerPreview, DRAWER_W - 24)
+	local room = ConfigUI.WidenDrawer(o.drawer, o.trackerPreview:GetWidth())
+	local scale = ns.TrackerUI.FitPreview(o.trackerPreview, room)
 	local real = ns.Look().scale or 1
 	o.trackerScale:SetText(scale < real - 0.01 and L["(shown at %d%%)"]:format(math.floor(scale * 100 + 0.5)) or "")
-	local rebuffH = ns.Rebuff.DrawPreview(o.rebuffPreview, o.rebuffRoom) or 0
+	local rebuffH = ns.Rebuff.DrawPreview(o.rebuffPreview, room) or 0
 	local trackerH = (tonumber(o.trackerPreview:GetHeight()) or 0) * scale
 	ConfigUI.FitDrawer(o.drawer, 12 + HEADING_H + 10 + trackerH + 18 + HEADING_H + 10 + rebuffH + 16)
 end

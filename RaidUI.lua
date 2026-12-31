@@ -305,9 +305,11 @@ function ConfigUI.CreateRaidPage(f)
 	end
 	ns.Skin.Track("frame", d)
 	o.previewRoom = ConfigUI.DRAWER_W - 24
+	d.lines = {}
 	o.previewCaption = W.Heading(d, L["Tracker"])
 	o.previewCaption:SetPoint("TOPLEFT", d, "TOPLEFT", 12, -12)
 	o.previewCaption.line:SetWidth(o.previewRoom)
+	d.lines[#d.lines + 1] = o.previewCaption.line
 	o.previewNote = W.Text(d, "GameFontDisableSmall", L["in a raid with two paladins"])
 	o.previewNote:SetPoint("LEFT", o.previewCaption, "RIGHT", 8, 0)
 	-- an unscaled holder: the anchor offsets of a scaled frame are scaled too
@@ -319,11 +321,13 @@ function ConfigUI.CreateRaidPage(f)
 	o.hiddenNote = W.Text(d, "GameFontDisableSmall", L["The tracker does not show the raid buffs."])
 	o.hiddenNote:SetPoint("TOPLEFT", o.preview, "BOTTOMLEFT", 0, -10)
 	o.hiddenNote:SetWidth(o.previewRoom)
+	d.lines[#d.lines + 1] = o.hiddenNote
 	o.hiddenNote:SetJustifyH("LEFT")
 	-- how the tracker draws its lines (compact, only what needs a refresh)
 	-- is the Settings tab's: said here, with a way there
 	o.layoutNote = W.Text(d, "GameFontDisableSmall")
 	o.layoutNote:SetWidth(o.previewRoom)
+	d.lines[#d.lines + 1] = o.layoutNote
 	o.layoutNote:SetJustifyH("LEFT")
 	o.layoutLink = W.Button(d, L["Tracker settings"], 130, 22)
 	o.layoutLink:SetPoint("TOPLEFT", o.layoutNote, "BOTTOMLEFT", 0, -6)
@@ -421,6 +425,7 @@ function ConfigUI.DrawRaidPreview()
 		rows = { { id = 13510, state = "active", expires = now + 6120, duration = 7200, bags = 3, entry = { want = 5 } } },
 		raid = ConfigUI.RaidPreviewRows(),
 	})
+	ns.TrackerUI.FitPreview(o.preview, ConfigUI.WidenDrawer(o.drawer, o.preview:GetWidth()))
 	local look = ns.Look()
 	o.hiddenNote:SetShown(not look.showRaid)
 	o.layoutNote:ClearAllPoints()

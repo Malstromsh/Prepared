@@ -324,7 +324,33 @@ function RUN()
 	o.width.slider:SetValue(300)
 	check(pv.scale < 1 and o.trackerScale.text:find("shown at"), "wide tracker scaled down to fit")
 	check(pv.point[1] == "TOPLEFT" and pv.point[4] == 0 and pv.point[5] == 0, "scaled preview: no scaled offset")
+	-- above 100%: the drawer widens for the preview, up to 400
+	eq(o.drawer.width, 240, "scale 100%: the drawer keeps its width")
 	ns.ConfigUI.ResetSection("tracker", false)
+	local insets
+	f.SetClampRectInsets = function(_, l, r) insets = r end
+	look.scale = 1.5
+	ns.ConfigUI.RefreshSettings()
+	local wide = math.floor(pv.width * 1.5 + 24 + 0.5)
+	check(wide > 240 and wide < 400 and o.drawer.width == wide, "scale 150%: the drawer as wide as the preview")
+	check(pv.scale == 1.5 and o.trackerScale.text == "", "shown at its scale")
+	eq(o.trackerCaption.line.width, wide - 24, "the caption's line follows")
+	eq(insets, wide, "kept on screen with the wider drawer")
+	look.scale, look.width = 2, 360
+	ns.ConfigUI.RefreshSettings()
+	check(o.drawer.width == 400 and pv.scale < 2 and o.trackerScale.text:find("shown at"), "scale 200%: 400 at most, then scaled down")
+	-- near the screen's right edge: the room left, 240 at least
+	local fr, ur = f.GetRight, UIParent.GetRight
+	f.GetRight, UIParent.GetRight = function() return 1000 end, function() return 1300 end
+	ns.ConfigUI.RefreshPreviews()
+	eq(o.drawer.width, 302, "screen edge: the room left")
+	f.GetRight = function() return 1200 end
+	ns.ConfigUI.RefreshPreviews()
+	eq(o.drawer.width, 240, "no room: the usual width")
+	f.GetRight, UIParent.GetRight = fr, ur
+	ns.ConfigUI.ResetSection("tracker", false)
+	ns.ConfigUI.RefreshSettings()
+	eq(o.drawer.width, 240, "back to 100%: the usual width")
 	ns.settings.rebuffPlacement = "tracker"
 	look.rebuffAnchor = "left"
 	ns.ConfigUI.RefreshSettings()

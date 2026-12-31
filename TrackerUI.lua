@@ -2331,7 +2331,12 @@ function TrackerUI.DrawPreview(f, room, opts)
 	for _, row in ipairs(f.rows) do
 		MarkRow(row, ns.Highlighted() and not opts and row.data and row.data.id == 20452 and "next", look)
 	end
-	local scale = math.min(look.scale or 1, room / math.max(1, f:GetWidth()))
+	return TrackerUI.FitPreview(f, room)
+end
+
+-- The preview at the tracker's scale, or smaller to fit in room pixels.
+function TrackerUI.FitPreview(f, room)
+	local scale = math.min(ns.Look().scale or 1, room / math.max(1, f:GetWidth()))
 	f:SetScale(scale)
 	return scale
 end

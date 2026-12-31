@@ -171,6 +171,13 @@ function RUN()
 	for _, r in ipairs(prev) do keys[r.key] = r.state end
 	check(not keys.ai and keys.kings == "active" and keys.might == "missing", "preview: Intellect off, Kings then Might")
 	check(o.drawer:IsVisible(), "preview drawer shown with the tab")
+	eq(o.drawer.width, 240, "scale 100%: the usual width")
+	ns.Look().scale = 1.5
+	ns.ConfigUI.DrawRaidPreview()
+	check(o.drawer.width > 240 and o.preview.scale == 1.5 and o.layoutNote.width == o.drawer.width - 24, "scale 150%: wider, its notes follow")
+	ns.Look().scale = 1
+	ns.ConfigUI.DrawRaidPreview()
+	eq(o.drawer.width, 240, "back to 100%")
 	o.blessings[2].remove:Click()
 	eq(#cfg.blessings, 1, "Might removed")
 	local grey
