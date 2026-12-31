@@ -1,6 +1,6 @@
 -- Where the tracker starts (0.6.0-beta.15), for an account that never moved it:
--- the list at the top right, off the edge; the icons centered above the action
--- bars, "Centered Horizontal, then Down". An older account's direction: the old
+-- the list at the top right, off the edge; the icons centered in the upper part
+-- of the screen, "Centered Horizontal, then Down". An older account's direction: the old
 -- default goes for a list (the icons never seen), stays for the icons.
 
 function SETUP()
@@ -26,7 +26,7 @@ function RUN()
 	look.grow = nil
 	-- the icons, never moved: centered above the action bars
 	look.compact = true; T.Place()
-	eq(At(), "TOP BOTTOM 0 280", "the icons: centered, above the bars")
+	eq(At(), "TOP TOP 0 -190", "the icons: centered, in the upper part")
 	check(s.compactPos == nil, "nothing saved")
 	-- moved once: its own place from then on
 	s.listPos = { "TOPLEFT", "BOTTOMLEFT", 12, 600 }

@@ -978,10 +978,11 @@ end
 -- Never moved: where it starts, held by the point its layout keeps (it grows
 -- from there, as once dragged). In its own units, as its anchor offsets are.
 -- The list at the top right, below the minimap and the buffs, left of the
--- game's right action bars; the icons centered, above the bottom action bars
--- (with room for the rebuff button under them).
+-- game's right action bars; the icons centered in the upper part of the
+-- screen, below the game's error messages (the bottom is often the player's:
+-- action bars, cooldown and spell bars).
 TrackerUI.LIST_X, TrackerUI.LIST_Y, TrackerUI.LIST_UP = -110, -240, 300
-TrackerUI.ICONS_Y = 280
+TrackerUI.ICONS_Y = -190
 function TrackerUI.PlaceDefault(f, key)
 	local point, side, height = TrackerUI.Held()
 	if key == "listPos" then
@@ -989,7 +990,7 @@ function TrackerUI.PlaceDefault(f, key)
 		local y = height == "BOTTOM" and TrackerUI.LIST_Y - TrackerUI.LIST_UP or TrackerUI.LIST_Y
 		f:SetPoint(height .. "RIGHT", UIParent, "TOPRIGHT", TrackerUI.LIST_X, y)
 	else
-		f:SetPoint(point, UIParent, "BOTTOM", 0, TrackerUI.ICONS_Y)
+		f:SetPoint(point, UIParent, "TOP", 0, TrackerUI.ICONS_Y)
 	end
 end
 
