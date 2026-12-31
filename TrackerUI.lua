@@ -719,6 +719,13 @@ function TrackerUI.Menu(cog, root)
 			ns.Look().compact = not ns.Look().compact
 			C.LookChanged()
 		end), L["Compact layout"], L["Icons only, without frame or names. A list while preparing."])
+	-- compact: its icons centered on the screen, as in the Settings tab
+	if ns.Look().compact then
+		local center = root:CreateButton(L["Center on screen"])
+		center:CreateButton(L["Horizontal"], function() TrackerUI.Center(false) end)
+		center:CreateButton(L["Vertical"], function() TrackerUI.Center(true) end)
+		W.GreyEntry(center, L["Center on screen"], TrackerUI.CenterGreyed())
+	end
 	W.ValueEntry(root, L["Scale"], function(menu)
 		W.SizeRadios(menu, function() return ns.Look().scale end, function(v)
 			ns.Look().scale = v

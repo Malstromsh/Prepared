@@ -273,6 +273,24 @@ function RUN()
 	local function Stays(why) local was = Pos(); T.Center(false); T.Center(true); eq(Pos(), was, why); eq(T.CenterGreyed(), why, "why") end
 	WOW.state.combat = true; Stays("Not during a fight"); WOW.state.combat = false
 	P.SetPreparing(p.id); WOW.Advance(1); Stays("Not while preparing"); P.SetPreparing(nil); WOW.Advance(1)
+	-- the same from the tracker's cog, just above Scale
+	local function CogMenu() MenuUtil.CreateContextMenu(f.gear, T.Menu); return WOW.lastMenu end
+	local where = {}
+	for i, e in ipairs(CogMenu().entries) do if e.text then where[e.text] = where[e.text] or i end end
+	check(where["Center on screen"] and where["Center on screen"] < where["Horizontal"]
+		and where["Vertical"] < where["Scale"] and where["Compact layout"] < where["Center on screen"], "the cog: after Compact layout, before Scale")
+	s.compactPos = { "TOPLEFT", "BOTTOMLEFT", 100, 500 }; T.Place()
+	WOW.MenuClick("Horizontal"); eq(Pos(), "TOPLEFT BOTTOMLEFT 700 500", "the cog: horizontally")
+	s.compactPos = { "TOPLEFT", "BOTTOMLEFT", 100, 500 }; T.Place()
+	CogMenu(); WOW.MenuClick("Vertical"); eq(Pos(), "TOPLEFT BOTTOMLEFT 100 500", "the cog: vertically (already)")
+	WOW.state.combat = true
+	local e, said = CogMenu() and WOW.MenuEntry("Center on screen"), nil
+	e.tooltip({ SetText = function() end, AddLine = function(_, t) said = t end })
+	check(e.disabled and said == "Not during a fight", "the cog, a fight: greyed, and why")
+	WOW.state.combat = false
+	look.compact = false; T.Refresh()
+	CogMenu(); eq(WOW.MenuEntry("Center on screen"), nil, "a list: none")
+	look.compact = true; T.Refresh()
 	UIParent.width, UIParent.height, f.GetScale = uw, uh, nil
 
 	-- moved by Prepared, not by the game: from where it is seen (left 100, top
