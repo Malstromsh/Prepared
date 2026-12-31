@@ -164,7 +164,30 @@ end
 local function RolesText()
 	local roles, names = ns.Catalog.ActiveRoles(), {}
 	for _, r in ipairs(ns.Catalog.ROLES) do if roles[r.key] then names[#names + 1] = r.label end end
-	return #names > 0 and table.concat(names, ", ") or "none"
+	return #names > 0 and table.concat(names, ", ") or L["nothing"]
+end
+
+-- The roles the item picker offers for: the talents', or chosen by hand (the
+-- submenu of Add consumable's "For: ..."). changed(): the lists rebuilt, its
+-- answer the menu's.
+local function RolesMenu(root, changed)
+	root:CreateRadio(L["My talents (%s)"]:format((function()
+		local names = {}
+		for _, r in ipairs(ns.Catalog.ROLES) do if ns.Catalog.SpecRoles()[r.key] then names[#names + 1] = r.label end end
+		return table.concat(names, ", ")
+	end)()), function() return ns.char.roles == nil end, function() ns.char.roles = nil; return changed() end)
+	root:CreateDivider()
+	root:CreateTitle(L["Or these roles"])
+	for _, r in ipairs(ns.Catalog.ROLES) do
+		root:CreateCheckbox(r.label, function() return ns.char.roles ~= nil and ns.char.roles[r.key] or false end, function()
+			-- from "My talents": a choice by hand starts with the role clicked
+			local set = {}
+			if ns.char.roles then for k, v in pairs(ns.char.roles) do set[k] = v end end
+			set[r.key] = not set[r.key] or nil
+			ns.char.roles = set
+			return changed()
+		end)
+	end
 end
 
 local function InPreset(p, id)
@@ -315,15 +338,17 @@ PickerMenu = function(owner, root)
 	local p = Selected()
 	if not p then return end
 	local showAll, allLevels = ns.char.showAll, ns.char.allLevels
-	root:CreateTitle(showAll and L["All consumables"] or L["For: %s"]:format(RolesText()))
 	-- the filters change the lists: rebuild the menu
+	local function Rebuild() return W.ReopenMenu(owner, PickerMenu) end
+	if showAll then root:CreateTitle(L["All consumables"])
+	else RolesMenu(root:CreateButton(L["For: %s"]:format(RolesText())), Rebuild) end
 	root:CreateCheckbox(L["Show all consumables"], function() return ns.char.showAll or false end, function()
 		ns.char.showAll = not ns.char.showAll or nil
-		return W.ReopenMenu(owner, PickerMenu)
+		return Rebuild()
 	end)
 	local lower = root:CreateCheckbox(L["Show lower ranks"], function() return ns.char.allLevels or false end, function()
 		ns.char.allLevels = not ns.char.allLevels or nil
-		return W.ReopenMenu(owner, PickerMenu)
+		return Rebuild()
 	end)
 	-- "Show all" already includes the lower ranks: greyed, its own state kept
 	if showAll and lower then
@@ -2920,26 +2945,6 @@ end
 -------------------------------------------------------------------------------
 -- Options page (second tab): three sections in panels
 -------------------------------------------------------------------------------
-local function RolesMenu(owner, root)
-	root:CreateRadio(L["My talents (%s)"]:format((function()
-		local names = {}
-		for _, r in ipairs(ns.Catalog.ROLES) do if ns.Catalog.SpecRoles()[r.key] then names[#names + 1] = r.label end end
-		return table.concat(names, ", ")
-	end)()), function() return ns.char.roles == nil end, function() ns.char.roles = nil; ConfigUI.RefreshSettings() end)
-	root:CreateDivider()
-	root:CreateTitle(L["Or these roles"])
-	for _, r in ipairs(ns.Catalog.ROLES) do
-		root:CreateCheckbox(r.label, function() return ns.char.roles ~= nil and ns.char.roles[r.key] or false end, function()
-			-- from "My talents": a choice by hand starts with the role clicked
-			local set = {}
-			if ns.char.roles then for k, v in pairs(ns.char.roles) do set[k] = v end end
-			set[r.key] = not set[r.key] or nil
-			ns.char.roles = set
-			ConfigUI.RefreshSettings()
-		end)
-	end
-end
-
 function ConfigUI.RebuffPlacementMenu(_, root)
 	W.ExplainEntry(W.DockRadios(root, function() return ns.settings.rebuffPlacement == "tracker" end, function(docked)
 		ns.settings.rebuffPlacement = docked and "tracker" or "free"
@@ -3158,7 +3163,7 @@ function ConfigUI.ResetAll(all)
 end
 local function ResetAllMenu(_, root)
 	root:CreateTitle(L["Reset all settings"])
-	local kept = "\n" .. L["Kept: the General section (appearance, minimap button, consumables offered), the bank alt, the rebuff key and the raid buffs."]
+	local kept = "\n" .. L["Kept: the General section (appearance, minimap button), the consumables offered, the bank alt, the rebuff key and the raid buffs."]
 	root:CreateButton(L["Appearance and position"], function()
 		W.Confirm(L["Back to the default appearance and position of the tracker, the rebuff button, the Craft or buy and the Bank / Mail windows?"] .. kept,
 			function() ConfigUI.ResetAll(false) end)
@@ -3423,45 +3428,38 @@ function ConfigUI.CreateSettingsPage(f)
 	local sw = width - 12
 	local y = 4
 
-	-- general: the style (classic, or EllesmereUI's look for its users) and
-	-- what the item picker offers
+	-- general: the style (classic, or EllesmereUI's look for its users: shown
+	-- only when it is installed) and the minimap button. What the item picker
+	-- offers: in its own menu (Add consumable).
 	local s = Section(content, L["General"], y, sw)
-	o.style = W.DropButton(s.panel, DROP_W, function(_, root)
-		root:CreateRadio(L["Classic"], function() return not ns.Skin.Wanted() end, function()
-			o.needReload = ns.Skin.SetStyle("classic") or nil
-			ConfigUI.RefreshSettings()
+	local skinnable = ns.Skin.Installed()
+	if skinnable then
+		o.style = W.DropButton(s.panel, DROP_W, function(_, root)
+			root:CreateRadio(L["Classic"], function() return not ns.Skin.Wanted() end, function()
+				o.needReload = ns.Skin.SetStyle("classic") or nil
+				ConfigUI.RefreshSettings()
+			end)
+			local eui = root:CreateRadio(L["EllesmereUI"], function() return ns.Skin.Wanted() end, function()
+				o.needReload = nil
+				ns.Skin.SetStyle("ellesmere")
+				ConfigUI.RefreshSettings()
+			end)
+			if ns.Skin.Unavailable() and eui and eui.SetEnabled then eui:SetEnabled(false) end
 		end)
-		local eui = root:CreateRadio(L["EllesmereUI"], function() return ns.Skin.Wanted() end, function()
-			o.needReload = nil
-			ns.Skin.SetStyle("ellesmere")
-			ConfigUI.RefreshSettings()
-		end)
-		if ns.Skin.Unavailable() and eui and eui.SetEnabled then eui:SetEnabled(false) end
-	end)
-	s:Row(L["Appearance"], o.style)
-	o.reload = W.Button(s.panel, L["Reload UI"], 100, 22)
-	o.reload:SetPoint("LEFT", o.style, "RIGHT", 6, 0)
-	o.reload:SetScript("OnClick", function() ReloadUI() end)
-	o.styleHint = s:Add(W.Text(s.panel, "GameFontDisableSmall"), 30)
-	o.styleHint:SetWidth(sw - 24) -- no preview in this section: the full width
-	o.styleHint:SetJustifyH("LEFT")
+		s:Row(L["Appearance"], o.style)
+		o.reload = W.Button(s.panel, L["Reload UI"], 100, 22)
+		o.reload:SetPoint("LEFT", o.style, "RIGHT", 6, 0)
+		o.reload:SetScript("OnClick", function() ReloadUI() end)
+		o.styleHint = s:Add(W.Text(s.panel, "GameFontDisableSmall"), 30)
+		o.styleHint:SetWidth(sw - 24) -- no preview in this section: the full width
+		o.styleHint:SetJustifyH("LEFT")
+	end
 	o.minimap = s:Check(W.Check(s.panel, L["Show minimap button"], function(checked)
 		ns.Minimap.SetShown(checked)
 	end))
-	s:Sep(L["Consumables offered"])
-	o.roles = W.DropButton(s.panel, DROP_W, RolesMenu)
-	s:Row(L["Roles"], o.roles)
-	o.showAll = s:Check(W.Check(s.panel, L["Show all consumables (no filter)"], function(checked)
-		ns.char.showAll = checked or nil
-		ConfigUI.RefreshSettings()
-	end))
-	o.lower = s:Check(W.Check(s.panel, L["Show lower ranks"], function(checked)
-		ns.char.allLevels = checked or nil
-		ConfigUI.RefreshSettings()
-	end))
-	o.generalHelp = s:Help(L["Appearance: the classic one, or EllesmereUI's."],
-		L["Consumables offered: what Add consumable lists, by role and level."],
-		L["Minimap button: also in broker bars (Titan Panel...)."])
+	local minimapHelp = L["Minimap button: also in broker bars (Titan Panel...)."]
+	if skinnable then o.generalHelp = s:Help(L["Appearance: the classic one, or EllesmereUI's."], minimapHelp)
+	else o.generalHelp = s:Help(minimapHelp) end
 	y = s:Done()
 
 	-- tracker: where, when, and how it looks
@@ -3716,16 +3714,8 @@ function ConfigUI.RefreshSettings()
 	local o = ConfigUI.options
 	if not o then return end
 	local s, look = ns.settings, ns.Look()
-	-- item picker
-	local names = {}
-	local roles = ns.Catalog.ActiveRoles()
-	for _, r in ipairs(ns.Catalog.ROLES) do if roles[r.key] then names[#names + 1] = r.label end end
-	o.roles:SetText(ns.char.roles == nil and L["My talents"] or (#names > 0 and table.concat(names, ", ") or L["nothing"]))
-	o.showAll:SetChecked(ns.char.showAll)
 	o.minimap:SetChecked(not (ns.settings.minimap and ns.settings.minimap.hide))
 	o.bankAlt:SetText(ConfigUI.BankAltText())
-	o.lower:SetChecked(ns.char.allLevels)
-	o.lower:SetEnabled(not ns.char.showAll) -- "Show all" includes the lower ranks
 	-- tracker
 	o.trackerShown:SetChecked(not ns.TrackerHidden())
 	o.lock:SetChecked(s.trackerLocked)
@@ -3773,7 +3763,12 @@ function ConfigUI.RefreshSettings()
 	-- craft or buy
 	o.craftPlace:SetText(W.DockedText(s.craftPos == nil, true))
 	o.transferPlace:SetText(W.DockedText(ns.TransferUI.Docked(), true))
-	-- style
+	-- style: EllesmereUI installed only
+	if o.style then ConfigUI.RefreshStyle(o) end
+	ConfigUI.RefreshPreviews()
+end
+
+function ConfigUI.RefreshStyle(o)
 	local why = ns.Skin.Unavailable()
 	o.style:SetText(ns.Skin.Wanted() and "EllesmereUI" or L["Classic"])
 	o.style:SetEnabled(why == nil or ns.Skin.Wanted())
@@ -3790,7 +3785,6 @@ function ConfigUI.RefreshSettings()
 	else
 		o.styleHint:SetText(L["EllesmereUI is installed: its look can dress this addon's windows, tracker and rebuff button."])
 	end
-	ConfigUI.RefreshPreviews()
 end
 
 -- The previews beside the settings: the

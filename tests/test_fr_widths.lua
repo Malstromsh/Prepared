@@ -29,7 +29,7 @@ function RUN()
 	eq(o.compact.label.text, "Disposition compacte", "this one's too")
 
 	-- every box: its text inside its section
-	local boxes = { "minimap", "showAll", "lower", "trackerShown", "lock", "clickThrough", "hideInCombat", "onlyDue",
+	local boxes = { "minimap", "trackerShown", "lock", "clickThrough", "hideInCombat", "onlyDue",
 		"compact", "compactSweep", "compactStock", "rebuffConfirm", "rebuffLock", "preview" }
 	for _, k in ipairs(boxes) do
 		local cb = o[k]
@@ -41,7 +41,7 @@ function RUN()
 	local gap = o.rebuffResetPos.points.LEFT[4] - 26 - 4
 	check(Width(o.rebuffLock.label) + 20 <= gap, "Verrouiller la position before its button (" .. Width(o.rebuffLock.label) .. " of " .. gap .. ")")
 	-- a row's name before its control
-	for _, k in ipairs({ "bankAlt", "transferPlace", "roles", "grow", "warn", "prepLines", "lightKey", "scale", "width",
+	for _, k in ipairs({ "bankAlt", "transferPlace", "grow", "warn", "prepLines", "lightKey", "scale", "width",
 		"bg", "border", "showNext", "bindKey", "rebuffPlace", "anchor", "size", "craftPlace", "compactSize", "compactGap", "compactPerLine" }) do
 		local c, label = o[k], o[k] and o[k].rowLabel
 		if c and label then

@@ -345,28 +345,12 @@ function RUN()
 	check(f.settingsPage:IsShown() and not f.presetsPage:IsShown(), "settings tab")
 	local o = ns.ConfigUI.options
 	check(o.placement == nil and o.side == nil, "no placement for the tracker: always floating")
-	eq(o.roles.text, "My talents", "roles from talents")
-	o.roles:Click()
-	WOW.MenuClick("Caster damage")
-	check(ns.char.roles and ns.char.roles.C and not ns.char.roles.P and not ns.char.roles.T, "from my talents: only the role clicked")
-	eq(o.roles.text, "Caster damage", "roles shown")
-	local function ClickRole(label)
-		o.roles:Click()
-		for _, e in ipairs(WOW.lastMenu.entries) do
-			if e.kind == "checkbox" and e.text == label then return e.setSelected(e.data) end
-		end
-	end
-	ClickRole("Tank")
-	check(ns.char.roles.C and ns.char.roles.T, "then roles add up")
-	ClickRole("Tank")
-	check(ns.char.roles.C and not ns.char.roles.T, "and untick")
+	check(o.roles == nil and o.showAll == nil and o.lower == nil, "the consumables offered: in Add consumable, not here")
 	eq(o.warn.text, "5 min per hour of buff", "the rebuff threshold: 5 min by default")
 	o.warn:Click()
 	WOW.MenuClick("10 min per hour of buff")
 	eq(ns.settings.refreshShare, 6, "refresh share")
 	eq(o.warn.text, "10 min per hour of buff", "refresh share shown")
-	o.showAll:SetChecked(true); o.showAll:Click()
-	check(not o.lower.enabled, "lower ranks greyed under show all")
 	check(o.bindKey.text:find("Not bound"), "key binding shown")
 	f.tabs[1]:Click()
 
