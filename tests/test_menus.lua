@@ -128,6 +128,7 @@ function RUN()
 
 	-- Settings: the Settings tab
 	t.gear:Click()
+	eq(WOW.MenuEntry("Settings").text, "Settings", "a cog's Settings: no cog before it")
 	WOW.MenuClick("Settings")
 	check(C.frame:IsShown() and C.page == C.PAGE_SETTINGS, "the Settings tab")
 	local o = C.options
@@ -391,7 +392,9 @@ function RUN()
 	o.scroll.height = o.content.height - 100
 	eq(At(PreparedTransfer.gear), 100, "the end of the page: as far as it goes")
 	o.scroll.height = nil
-	C.frame:Hide(); ns.Minimap.OnClick(nil, "RightButton"); WOW.MenuClick("Settings"); WOW.Advance(0.1)
+	C.frame:Hide(); ns.Minimap.OnClick(nil, "RightButton")
+	check(WOW.MenuEntry("Settings").text:find("UI-OptionsButton", 1, true), "the minimap button's Settings: a cog before it")
+	WOW.MenuClick("Settings"); WOW.Advance(0.1)
 	check(o.scroll.vscroll == 0 and not o.glow:IsShown(), "the minimap button's: the top")
 	ns.Look().compact = false; C.LookChanged()
 

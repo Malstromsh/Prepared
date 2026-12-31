@@ -57,7 +57,7 @@ function Minimap.Menu(_, root)
 	local P = ns.Presets
 	local p = P.Active()
 	root:CreateTitle(ns.DISPLAY_NAME .. " " .. ns.VERSION)
-	W.SettingsEntry(root)
+	W.SettingsEntry(root, nil, true)
 	root:CreateCheckbox(L["Tracker"], function() return not ns.TrackerHidden() end,
 		function() ns.SetHidden(not ns.TrackerHidden()) end)
 	local next = root:CreateButton(L["Show next consumable"])

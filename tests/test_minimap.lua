@@ -24,8 +24,8 @@ function RUN()
 		for _, e in ipairs(WOW.lastMenu.entries) do if not e.parent then out[#out + 1] = e.kind == "divider" and "-" or (e.text:gsub("^|T.-|t ", "")) end end
 		return table.concat(out, ", ")
 	end
-	local function Click(text) -- the whole label: the title holds "Prepare"
-		for _, e in ipairs(WOW.lastMenu.entries) do if e.text == text then return e.setSelected() end end
+	local function Click(text) -- the whole label (its icon aside): the title holds "Prepare"
+		for _, e in ipairs(WOW.lastMenu.entries) do if (e.text or ""):gsub("^|T.-|t ", "") == text then return e.setSelected() end end
 		error("menu entry not found: " .. text)
 	end
 	check(o and o.icon == ns.ICON and icon.registered.ShConsums and icon.shown.ShConsums, "broker and minimap button registered")
@@ -95,7 +95,7 @@ function RUN()
 	end
 	for _, name in ipairs({ "Tracker", "Prepare", "Settings", "Hide minimap button" }) do
 		-- the title holds "Prepare" too: the entries only
-		for _, e in ipairs(WOW.lastMenu.entries) do if e.text == name then check(not e.disabled, "not greyed: " .. name) end end
+		for _, e in ipairs(WOW.lastMenu.entries) do if (e.text or ""):gsub("^|T.-|t ", "") == name then check(not e.disabled, "not greyed: " .. name) end end
 	end
 	WOW.state.combat = false
 	Menu()
