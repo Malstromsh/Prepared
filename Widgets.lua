@@ -177,6 +177,12 @@ function W.TipShow()
 	if tipLong then shiftWatch:RegisterEvent("MODIFIER_STATE_CHANGED") end
 end
 
+-- A window of the addon just shown while one of its tooltips is open (the note
+-- of the rebuff button): the tooltip placed again, off it if there is room.
+function W.TipPlace()
+	if tipOwner and GameTooltip:IsShown() and GameTooltip:IsOwned(tipOwner) then PlaceTip() end
+end
+
 -- How many of a list of n a tooltip shows: most lines at most, the last one for the
 -- rest (W.TipMore); all of them with Shift.
 function W.TipCount(n, most)

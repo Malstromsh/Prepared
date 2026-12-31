@@ -627,16 +627,18 @@ end
 -- The note beside the button while it asks: why it used nothing, and to
 -- press again. One sentence that never changes: the moment to wait (after a
 -- press, a key spammed) is a thin bar under it that fills, then stays full in
--- green (ready). Not a child of the
--- button's frame: with the button hidden, its key asks all the same. Its
--- parent hides it in combat.
+-- green (ready). Not a child of the button's frame: with the button hidden,
+-- its key asks all the same. Its parent hides it in combat. Above the
+-- tooltips (a line's, open as it is clicked, would cover it), and a window of
+-- the addon for them: they take the other side when there is room.
 local CALLOUT_W, BAR_H = 240, 3
 local function Callout()
 	if Rebuff.callout then return Rebuff.callout end
 	local b = Rebuff.button
 	local c = CreateFrame("Frame", "ShConsumsRebuffNote", Rebuff.frame:GetParent(), "BackdropTemplate")
 	Rebuff.callout = c
-	c:SetFrameStrata("DIALOG")
+	W.TipWindow(c)
+	c:SetFrameStrata("TOOLTIP")
 	c:SetWidth(CALLOUT_W)
 	if c.SetBackdrop then
 		c:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
@@ -738,7 +740,9 @@ function Rebuff.UpdateCallout(action)
 	else
 		c:SetPoint("LEFT", beside, "RIGHT", 10, 0)
 	end
+	c:SetFrameLevel((tonumber(GameTooltip:GetFrameLevel()) or 1) + 10)
 	c:Show()
+	W.TipPlace()
 	b.askGlow:SetShown(not line)
 end
 

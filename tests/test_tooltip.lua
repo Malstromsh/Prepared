@@ -52,6 +52,22 @@ function RUN()
 	eq(Tip(), "TOPLEFT 804 600", "no free side: against its window, over the other one")
 	beside:Hide()
 
+	-- a window shown while a tooltip is open (the rebuff button's note): placed again
+	At(window, 500, 800, 700, 300)
+	eq(Tip(), "TOPLEFT 804 600", "alone: on the right")
+	local isShown, isOwned = GameTooltip.IsShown, GameTooltip.IsOwned
+	GameTooltip.IsShown, GameTooltip.IsOwned = function() return true end, function(_, o) return o == b end
+	At(beside, 804, 1000, 700, 300); beside:Show()
+	W.TipPlace()
+	local point = select(2, next(GameTooltip.points))
+	eq(point[1] .. " " .. point[4], "TOPRIGHT 496", "a window appears there: the other side")
+	GameTooltip.IsShown = function() return false end
+	GameTooltip.points = nil
+	W.TipPlace()
+	check(GameTooltip.points == nil, "no tooltip shown: nothing placed")
+	GameTooltip.IsShown, GameTooltip.IsOwned = isShown, isOwned
+	beside:Hide()
+
 	-- the editor: the side nearest to the element
 	window.tipSide = "near"
 	At(window, 500, 1000, 700, 300)

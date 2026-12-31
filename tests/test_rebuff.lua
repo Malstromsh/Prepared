@@ -460,6 +460,8 @@ function RUN()
 	check(AskedBy(MONGOOSE) and not R.Asking(), "its own question")
 	check(note:IsShown() and note.text.text:find(ns.Catalog.Name(MONGOOSE), 1, true), "the note names it")
 	check(note.point[2] == ShConsumsTracker and not b.askGlow:IsShown(), "beside the tracker, the button not lit")
+	check(note.tipWindow and note:GetFrameStrata() == "TOOLTIP" and note:GetFrameLevel() > GameTooltip:GetFrameLevel(),
+		"above the line's tooltip, which takes the other side")
 	local asked = note.text.text
 	eq(Click(one), nil, "a double click: too soon")
 	check(note.text.text == asked and note.bar:IsShown(), "too soon: the same sentence, the bar again")
