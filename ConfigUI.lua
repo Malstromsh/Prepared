@@ -3010,22 +3010,30 @@ local function ChoiceMenu(field, choices)
 end
 
 -- What shows the consumable the rebuff key uses next, on this character
--- (ns.ShowNext): the Settings tab, the rebuff button's cog, the minimap
--- button's menu. back: where the button is gone with its menu, how to get it back.
--- stay: in a submenu, which W.StaysOpen does not reach: the menu stays open.
-local SHOW_NEXT = { { "button", L["Button"] }, { "tracker", L["Tracker highlight"] }, { "both", L["Both"] } }
+-- (ns.ShowNext): in the Settings tab only, set once (in a quick menu, a
+-- curious click took the button away). Key only needs a key; the first time
+-- on the account, a help bubble says how to use it and get the button back.
+local SHOW_NEXT = { { "button", L["Button"] }, { "tracker", L["Key only (tracker outline)"] }, { "both", L["Both"] } }
 local OUTLINE_TEXT = L["Pale outline: it has to wait (hover it)."]
 ConfigUI.UPCOMING_TEXT = L["A small icon: the one after the next."]
-function ConfigUI.ShowNextMenu(root, back, stay)
+local function KeyOnlyTip()
+	local o, f = ConfigUI.options, ConfigUI.frame
+	if ns.settings.keyOnlyTipSeen or not (o and f and f:IsShown()) or ns.InCombat() or not ns.ButtonHidden() then return end
+	ns.Tips.Show(f, { { target = o.showNext, scroll = o.scroll, side = "below", veil = true,
+		text = L["The rebuff button is hidden: press %s to use it. To bring it back, pick Button in this menu."]:format(ns.Rebuff.Key() or "") } },
+		function() ns.settings.keyOnlyTipSeen = true end)
+end
+function ConfigUI.ShowNextMenu(root)
 	for _, c in ipairs(SHOW_NEXT) do
 		local entry = root:CreateRadio(c[2], function() return ns.ShowNext() == c[1] end,
 			function()
-				if not ns.InCombat() then ns.SetShowNext(c[1]) end
-				return stay and MenuResponse and MenuResponse.Refresh or nil
+				if ns.InCombat() then return end
+				ns.SetShowNext(c[1])
+				-- once the menu is closed
+				if c[1] == "tracker" then C_Timer.After(0, KeyOnlyTip) end
 			end)
-		if c[1] ~= "button" then
-			W.ExplainEntry(entry, c[2], OUTLINE_TEXT .. (c[1] == "tracker" and back and "\n" .. back or ""))
-		end
+		if c[1] == "tracker" and not ns.Rebuff.Key() then W.GreyEntry(entry, c[2], L["Bind a key first."])
+		elseif c[1] ~= "button" then W.ExplainEntry(entry, c[2], OUTLINE_TEXT) end
 	end
 end
 
@@ -3256,15 +3264,12 @@ end
 -- its modifiers) or a mouse button 3 to 5; Escape cancels, right-click
 -- unbinds. Saved in the character's or the account's binding set, as the
 -- game's Key Bindings window does. Out of combat only (the game forbids it).
-local REBUFF_COMMAND, LIGHT_COMMAND = "CLICK ShConsumsRebuffButton:LeftButton", "SHCONSUMS_LIGHT"
+local REBUFF_COMMAND, LIGHT_COMMAND = ns.Rebuff.COMMAND, "SHCONSUMS_LIGHT"
 local MODIFIER_KEYS = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true,
 	LMETA = true, RMETA = true, UNKNOWN = true }
 local MOUSE_KEYS = { MiddleButton = "BUTTON3", Button4 = "BUTTON4", Button5 = "BUTTON5" }
 
-local function KeyText(key)
-	if not key then return nil end
-	return (GetBindingText and GetBindingText(key, "KEY_")) or key
-end
+local KeyText = ns.Rebuff.KeyText
 
 local function SaveKeys()
 	if SaveBindings and GetCurrentBindingSet then SaveBindings(GetCurrentBindingSet()) end
@@ -3283,6 +3288,7 @@ function ConfigUI.BindKey(command, key)
 		end
 	end
 	SaveKeys()
+	ns.Rebuff.CheckKey() -- Key only, its key taken away
 	return true
 end
 
@@ -3574,15 +3580,23 @@ function ConfigUI.CreateSettingsPage(f)
 	s = Section(content, L["Rebuff button"], y, sw)
 	o.sections.rebuff = s
 	o.below[#o.below + 1] = s
-	-- a long name in some languages: the list then starts further, as far on the right
+	-- the key first: Key only, under it, needs one
+	o.bindKey = KeyBinder(s.panel, REBUFF_COMMAND, DROP_W, L["Rebuff key binding"])
+	s:Row(L["Key"], o.bindKey)
+	-- a long name in some languages: the list then starts further, as far on
+	-- the right; as wide as its longest choice, inside the panel
 	local nextLabel = W.Text(s.panel, "GameFontHighlightSmall", L["Show next consumable"])
 	nextLabel:Hide()
 	local nextX = math.max(CONTROL_X, 12 + W.TextWidth(nextLabel) + 8)
+	local nextW = CONTROL_X + DROP_W - nextX
+	for _, c in ipairs(SHOW_NEXT) do
+		nextLabel:SetText(c[2])
+		nextW = math.max(nextW, W.TextWidth(nextLabel) + 34)
+	end
+	nextW = math.min(nextW, sw - nextX - 10)
 	-- no tooltip of its own: its entries have theirs
-	o.showNext = W.DropButton(s.panel, CONTROL_X + DROP_W - nextX, function(_, root) ConfigUI.ShowNextMenu(root) end)
+	o.showNext = W.DropButton(s.panel, nextW, function(_, root) ConfigUI.ShowNextMenu(root) end)
 	s:Row(L["Show next consumable"], o.showNext, nextX)
-	o.bindKey = KeyBinder(s.panel, REBUFF_COMMAND, DROP_W, L["Rebuff key binding"])
-	s:Row(L["Key"], o.bindKey)
 	o.rebuffConfirm = s:Check(W.ExplainBox(W.Check(s.panel, L["Confirm first use outside instances"], function(checked)
 		ns.settings.rebuffConfirmWorld = checked
 	end), L["Confirm first use outside instances"], L["The first press only asks."]))
@@ -4101,8 +4115,9 @@ function ConfigUI.OpenSettings(section, option)
 	if o.scroll.UpdateScrollChildRect then o.scroll:UpdateScrollChildRect() end
 	Set()
 	C_Timer.After(0, Set)
+	-- a box and its label; a control and the label of its row
 	local box = option and o[option]
-	if box then Light(o, box, box.label or box)
+	if box then Light(o, box.rowLabel or box, box.rowLabel and box or box.label or box)
 	elseif s then Light(o, s.heading) elseif o.glow then o.glow:Hide() end
 end
 function ConfigUI.Toggle()

@@ -52,8 +52,8 @@ end
 local function NotInCombat(entry, label) W.GreyEntry(entry, label, ns.InCombat() and L["Not during a fight"] or nil) end
 
 -- The right-click's menu, in groups: the tracker (shown, its lock, click
--- through); the active preset's light mode and what shows the next consumable
--- (the Settings tab's choices); Prepare and the Bank or Mail window.
+-- through); the active preset's light mode; Prepare and the Bank or Mail
+-- window. (What shows the next consumable: in Settings only.)
 function Minimap.Menu(_, root)
 	local P = ns.Presets
 	local p = P.Active()
@@ -76,11 +76,8 @@ function Minimap.Menu(_, root)
 		NotInCombat(root:CreateCheckbox(L["Light mode"], function() return P.LightMode(p) end, function()
 			if not ns.InCombat() and P.HasLight(p) then P.ToggleLight(p) end
 		end), L["Light mode"])
+		root:CreateDivider()
 	end
-	local next = root:CreateButton(L["Show next consumable"])
-	ns.ConfigUI.ShowNextMenu(next, nil, true)
-	NotInCombat(next, L["Show next consumable"])
-	root:CreateDivider()
 	-- any preset: none is active in town after a raid
 	local actions = false
 	if P.Preparing() then root:CreateButton(L["Stop preparing"], function() P.SetPreparing(nil) end); actions = true

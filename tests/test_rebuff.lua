@@ -3,6 +3,7 @@ local DENSE, STEW, MONGOOSE, TITANS, RUM, SCROLL = 12643, 250068, 13452, 13510, 
 
 function SETUP()
 	for _, id in ipairs({ DENSE, STEW, MONGOOSE, RUM, SCROLL }) do WOW.state.bags[id] = 5 end
+	SetBinding("F", "CLICK ShConsumsRebuffButton:LeftButton") -- Key only needs a key
 end
 
 local function nextId()
@@ -214,15 +215,15 @@ function RUN()
 	button.scripts.PostClick(button, "RightButton", true)
 	WOW.lastMenu = nil
 	Menu()
-	for _, text in ipairs({ "Docked", "Floating", "Lock rebuff button", "Show upcoming", "Show next consumable", "Tracker highlight", "40 px", "Settings" }) do
+	for _, text in ipairs({ "Docked", "Floating", "Lock rebuff button", "Show upcoming", "40 px", "Settings" }) do
 		check(WOW.MenuEntry(text), "in its menu: " .. text)
 	end
+	check(not WOW.MenuEntry("Show next consumable"), "what shows the next one: in Settings only")
 	WOW.MenuClick("56 px")
 	eq(ns.Look().rebuffSize, 56, "its size from the cog")
 	ns.Look().rebuffSize = 40; ns.Rebuff.ApplyLook()
-	Menu()
-	WOW.MenuClick("Tracker highlight")
-	check(not frame:IsShown() and ns.ButtonHidden(), "turned off from its cog")
+	ns.SetShowNext("tracker")
+	check(not frame:IsShown() and ns.ButtonHidden(), "turned off (Key only)")
 	ns.Commands.Run("button")
 	check(not ns.ButtonHidden() and frame:IsShown(), "/cons button brings it back")
 	-- floating, unlocked: the overlay over it moves it, its right-click the menu

@@ -670,11 +670,11 @@ local function Callout()
 	c.off = CreateFrame("Button", nil, c)
 	c.off.label = W.Text(c.off, "GameFontNormalSmall", L["Turn off in Settings"])
 	c.off.label:SetPoint("LEFT")
-	c.off.label:SetTextColor(0.44, 0.84, 1)
+	c.off.label:SetTextColor(unpack(W.LINK_RGB))
 	c.off:SetSize(W.TextWidth(c.off.label), 14)
 	c.off:SetPoint("TOPLEFT", c.hint, "BOTTOMLEFT", 0, -4)
 	c.off:SetScript("OnEnter", function() c.off.label:SetTextColor(1, 1, 1) end)
-	c.off:SetScript("OnLeave", function() c.off.label:SetTextColor(0.44, 0.84, 1) end)
+	c.off:SetScript("OnLeave", function() c.off.label:SetTextColor(unpack(W.LINK_RGB)) end)
 	c.off:SetScript("OnClick", function()
 		Rebuff.StopAsking()
 		ns.ConfigUI.OpenSettings("rebuff", "rebuffConfirm")
@@ -1228,7 +1228,8 @@ function Rebuff.SetLocked(locked)
 end
 
 -- Its menu (a right-click on it), as the tracker's: the Settings tab's
--- words and values; the tracker's highlight alone takes it away, with how to get it back.
+-- words and values. What shows the next consumable is in Settings only: a
+-- curious click here would take the button away.
 local SIZES = { 32, 40, 48, 56, 64 }
 -- Why its lock is greyed, or nil.
 function Rebuff.LockGreyed()
@@ -1264,11 +1265,6 @@ function Rebuff.Menu(cog, root)
 			C.LookChanged()
 		end, SIZES, function(v) return ("%d px"):format(v) end, SIZE)
 	end)
-	root:CreateDivider()
-	-- the tracker's highlight alone: the button is gone, its menu with it
-	W.ValueEntry(root, L["Show next consumable"], function(menu)
-		C.ShowNextMenu(menu, L["The button and this menu go: /prep button brings them back."])
-	end, nil, function() if ns.ButtonHidden() then return MenuResponse and MenuResponse.CloseAll or nil end end)
 end
 
 -- Its menu beside the button, never over what it changes: past the tracker
@@ -1570,11 +1566,35 @@ function Rebuff.UpdateCooldown()
 end
 
 
+-- Its key: the command bound (Settings, the game's Key Bindings window), the
+-- key's name as the game writes it, or nil.
+Rebuff.COMMAND = "CLICK ShConsumsRebuffButton:LeftButton"
+function Rebuff.KeyText(key)
+	if not key then return nil end
+	return (GetBindingText and GetBindingText(key, "KEY_")) or key
+end
+function Rebuff.Key()
+	return Rebuff.KeyText(GetBindingKey and GetBindingKey(Rebuff.COMMAND))
+end
+-- A failure in the chat, with a link to the key's line in Settings.
+function Rebuff.NoKey(text)
+	ns.Print(text .. " " .. ns.Link.Settings(L["Bind a key"], "rebuff", "bindKey"))
+end
+-- Key only (ns.ShowNext "tracker") without a key: the button back, said in
+-- the chat. Not while /prep hide holds it (showNextBefore): that hides all.
+function Rebuff.CheckKey()
+	if ns.ShowNext() ~= "tracker" or ns.char.showNextBefore or Rebuff.Key() then return end
+	ns.SetShowNext("both")
+	Rebuff.NoKey(L["no rebuff key on this character: the rebuff button is shown again."])
+end
+
 function Rebuff.OnLogin()
 	_G.BINDING_HEADER_SHCONSUMS = ns.DISPLAY_NAME
-	_G["BINDING_NAME_CLICK ShConsumsRebuffButton:LeftButton"] = L["Rebuff (next consumable)"]
+	_G["BINDING_NAME_" .. Rebuff.COMMAND] = L["Rebuff (next consumable)"]
 	_G.BINDING_NAME_SHCONSUMS_LIGHT = L["Toggle light mode"]
 	Rebuff.Create()
+	Rebuff.CheckKey() -- never bound on this character, or unbound since
+	ns.On("UPDATE_BINDINGS", Rebuff.CheckKey)
 	Rebuff.Refresh()
 	local soon = ns.Debounce(0.2, Rebuff.Refresh, "rebuff button")
 	local function refresh() if not ns.InCombat() then soon() end end

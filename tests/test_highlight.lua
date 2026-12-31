@@ -1,4 +1,4 @@
--- The tracker highlight (Show next consumable, the button alone by default): the tracker's line of what the
+-- The tracker highlight (Show next consumable: Key only or Both, the button alone by default): the tracker's line of what the
 -- rebuff button, or its key, uses next; pale while it waits, its tooltip saying why.
 local RUM, STEW, MONGOOSE, TITANS, DENSE, CHILI = 21151, 250068, 13452, 13510, 12643, 12217
 local ALL = { RUM, DENSE, STEW, MONGOOSE, TITANS, CHILI }
@@ -6,6 +6,7 @@ local worn = { [16] = 1, [17] = 1 }
 
 function SETUP()
 	for _, id in ipairs(ALL) do WOW.state.bags[id] = 5 end
+	SetBinding("F", "CLICK ShConsumsRebuffButton:LeftButton") -- Key only needs a key
 	GetInventoryItemID = function(_, slot) return worn[slot] end
 	local instant = C_Item.GetItemInfoInstant
 	C_Item.GetItemInfoInstant = function(id) if id == 1 then return 1, nil, nil, nil, nil, 2, 4 end return instant(id) end -- a mace

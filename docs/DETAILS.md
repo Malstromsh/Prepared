@@ -155,8 +155,10 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   the same line uses it, then a minute without asking, the button's included ("Confirm first use outside instances").
 - **Click through tracker** (Settings, Tracker, and the minimap button's menu; off by default): the mouse ignores the tracker, its
   title and its buttons, preparing too: no click, no tooltip, no drag. The rebuff button keeps its own.
-- **Show next consumable** (Settings, Rebuff button; its cog and the minimap button's menu too), by character: Button (by default),
-  Tracker highlight (the button hidden, its key still works; `/prep button` switches) or Both. Tracker highlight outlines the
+- **Show next consumable** (Settings, Rebuff button, under its key; in no quick menu), by character: Button (by default),
+  Key only (tracker outline: the button hidden, its key still works; `/prep button` switches) or Both. Key only needs a key:
+  greyed without one; the key gone (or never bound on this character), back to Both, said in the chat with a link to the key's
+  line. The first time on the account, a help bubble says how to use it and bring the button back. The outline marks the
   tracker's line, or its icon when compact, of what the
   next press of the button or its key uses, in green (teal in light mode); pale while it has to wait (a meal, moving, a cast...), with
   why in a word instead of its time ("stop", "chili", "eating", "drinking"; compact: when it fits the icon). Its icon shows

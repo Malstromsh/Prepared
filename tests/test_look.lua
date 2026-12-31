@@ -228,13 +228,15 @@ function RUN()
 	ns.ConfigUI.RefreshSettings()
 	check(o.lock.label.color[1] == 1, "back without it")
 
-	-- the tracker's highlight chosen from the button's menu (right-click): at once in the settings
+	-- Key only (with a key), then /prep button: at once in the settings
 	eq(o.showNext.text, "Button", "the button")
-	ShConsumsRebuffButton.scripts.PostClick(ShConsumsRebuffButton, "RightButton", false)
-	WOW.MenuClick("Tracker highlight")
-	check(o.showNext.text == "Tracker highlight" and not ShConsumsRebuff:IsShown(), "the tracker alone: told there, button hidden")
+	SetBinding("G", "CLICK ShConsumsRebuffButton:LeftButton")
+	ns.settings.keyOnlyTipSeen = true
+	o.showNext:Click(); WOW.MenuClick("Key only (tracker outline)")
+	check(o.showNext.text == "Key only (tracker outline)" and not ShConsumsRebuff:IsShown(), "Key only: told there, button hidden")
 	ns.Commands.Run("button")
 	eq(o.showNext.text, "Button", "/cons button: back")
+	SetBinding("G")
 
 	-- the line buttons and a rebuff button with the tracker keep to its layer
 	ns.settings.rebuffPlacement = "tracker"

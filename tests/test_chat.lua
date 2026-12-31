@@ -82,8 +82,12 @@ function RUN()
 	eq(T.footerTip, nil, "gone with the bank")
 
 	-- hidden and shown, by the minimap button or the commands
-	Quiet("the minimap button's menu", function()
-		ns.Minimap.OnClick(nil, "RightButton"); WOW.MenuClick("Show tracker"); WOW.MenuClick("Tracker highlight")
+	-- Key only without a key: refused, said with a link to the key
+	Says("/prep button without a key", "no rebuff key yet.*|Haddon:ShConsums:open:rebuff:bindKey|h", Run("button"))
+	check(not ns.ButtonHidden(), "the button kept")
+	SetBinding("F", ns.Rebuff.COMMAND)
+	Quiet("the minimap button's menu, Key only from Settings", function()
+		ns.Minimap.OnClick(nil, "RightButton"); WOW.MenuClick("Show tracker"); ns.SetShowNext("tracker")
 	end)
 	check(ns.TrackerHidden() and ns.ButtonHidden(), "both hidden")
 	Quiet("/prep show", Run("show"))

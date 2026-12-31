@@ -192,7 +192,7 @@ function RUN()
 	-- the rebuff button's menu: a right-click on it
 	local rb = { Click = function() ShConsumsRebuffButton.scripts.PostClick(ShConsumsRebuffButton, "RightButton", false) end }
 	for _, m in ipairs({
-		{ rb, "Settings, -, Placement, Lock rebuff button, Appearance, -", "To the tracker, shown with it." },
+		{ rb, "Settings, -, Placement, Lock rebuff button, Appearance", "To the tracker, shown with it." },
 		{ f.gear, "Settings, -, Placement, -", "Under the tracker, as wide as it." },
 		{ PreparedTransfer.gear, "Settings, -, Placement, -, -", "Beside the bank's window." },
 	}) do
@@ -348,10 +348,7 @@ function RUN()
 	rb:Click(); eq(WOW.MenuValue("Alignment"), "Bottom", "its value in the entry once reopened")
 	local auto = Under("Alignment", "Auto"); auto.setSelected(auto.data); Pick("Below"); WOW.Advance(0.1)
 	rb:Click()
-	check(WOW.MenuValue("Show next consumable") == "Button" and Tip(Entry("Tracker highlight")):find("/prep button", 1, true), "what shows the next one: a submenu, its tooltips kept")
-	eq(Pick("Both"), "refresh", "stays open")
-	check(Pick("Tracker highlight") == "close" and ns.ButtonHidden(), "the button hidden: its menu closed")
-	ns.SetShowNext("button")
+	check(not Entry("Show next consumable") and not Entry("Key only (tracker outline)"), "what shows the next one: in Settings only")
 	PreparedTransfer.gear:Click()
 	eq(Pick("110%"), "refresh", "the Bank window's")
 	response, again = Pick("Floating")
@@ -367,10 +364,7 @@ function RUN()
 	Pick("Show tracker")
 	Pick("Lock tracker"); eq(Padlock("Lock tracker"), "lock", "its padlock closed")
 	Pick("Lock tracker"); eq(Padlock("Lock tracker"), "unlock", "open")
-	for _, mode in ipairs({ "Tracker highlight", "Both", "Button" }) do
-		eq(Pick(mode), "refresh", "its submenu too: " .. mode)
-		check(Entry(mode).isSelected() and #opened == 0, "chosen, the same menu: " .. mode)
-	end
+	check(not Entry("Show next consumable"), "nor in the minimap button's")
 	-- the Settings tab's lists close, as the game's
 	o.showNext:Click()
 	eq(Pick("Button"), nil, "the same choice there")

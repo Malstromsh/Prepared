@@ -145,9 +145,19 @@ function Link.OnMessage(_, prefix, text, _, sender)
 	end
 end
 
--- A click on this addon's links (the game's addon links).
+-- A link in the chat to a setting, lit in the Settings tab
+-- (ConfigUI.OpenSettings): "[text]", in the color of the addon's links.
+function Link.Settings(text, section, option)
+	return "|Haddon:ShConsums:open:" .. section .. ":" .. option .. "|h"
+		.. ns.Widgets.Color(ns.Widgets.LINK_COLOR, "[" .. text .. "]") .. "|h"
+end
+
+-- A click on this addon's links (the game's addon links): a setting, or a
+-- preset (two fields: its sender, its name).
 function Link.OnClick(_, link)
 	if type(link) ~= "string" then return end
+	local section, option = link:match("^addon:ShConsums:open:(%w+):(%w+)$")
+	if section then return ns.ConfigUI.OpenSettings(section, option) end
 	local sender, name = link:match("^addon:ShConsums:([^:]+):([^:]+)$")
 	if sender then Link.Request(Unescape(sender), Unescape(name)) end
 end

@@ -1,5 +1,5 @@
 -- The cogs' entries with a submenu (lines, scale, size, the rebuff button's
--- side, alignment and next consumable): the label on the left, the value in
+-- side and alignment): the label on the left, the value in
 -- grey on the right, in one column for the menu, never touching; the choices in the
 -- submenu without the entry's context, which stays open and writes the new
 -- value; the cogs' submenus open toward the middle of the screen.
@@ -94,7 +94,6 @@ function RUN()
 	local function Button() ShConsumsRebuffButton.scripts.PostClick(ShConsumsRebuffButton, "RightButton", false) end
 	Check(Button, "Size", "40 px", { "32 px", "40 px", "48 px", "56 px", "64 px" }, "56 px", function() return look.rebuffSize == 56 end)
 	Check(Button, "Alignment", "Auto", { "Auto", "Left", "Center", "Right" }, "Center", function() return look.rebuffAlign == "center" end)
-	Check(Button, "Show next consumable", "Button", { "Button", "Tracker highlight", "Both" }, "Both", function() return ns.ShowNext() == "both" end)
 	-- the side: its words without the tracker, in the submenu and the entry;
 	-- the button moves from under the menu: closed (the alignment's words follow)
 	Button()
@@ -106,8 +105,8 @@ function RUN()
 	check(look.rebuffAnchor == "left" and WOW.MenuValue("Side of the tracker") == "Left", "applied, its value")
 	eq(Radios("Alignment"), "Auto Top Center Bottom", "the alignment in the side's words")
 	look.rebuffAnchor, look.rebuffAlign = "below", "auto"
-	ns.SetShowNext("button")
-	check(Entry("Appearance").kind == "title" and Entry("Placement").kind == "title" and Entry("Show next consumable").kind == "button", "the rebuff button: its titles over several entries kept")
+	check(Entry("Appearance").kind == "title" and Entry("Placement").kind == "title" and not Entry("Show next consumable"),
+		"the rebuff button: its titles over several entries kept, what shows the next one in Settings only")
 
 	local id
 	for k in pairs(ns.RECIPES) do id = k; break end

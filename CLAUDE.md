@@ -100,7 +100,7 @@ reference addons' locales and the game's GlobalStrings).
 | a buff to put back (the button, the threshold) | rebuff, to rebuff (never "due") | rebuff, à rebuff |
 | the same in a setting's label | missing buffs | buffs manquants |
 | the orange limit | rebuff threshold | seuil de rebuff |
-| what the rebuff key uses next; how it shows (by character: the only way to hide the button) | next ("Show next consumable": Button / Tracker highlight / Both) | prochain ("Afficher le prochain consommable" : Bouton / Surlignage du tracker / Les deux) |
+| what the rebuff key uses next; how it shows (by character: the only way to hide the button; Settings only, needs a key) | next ("Show next consumable": Button / Key only (tracker outline) / Both) | prochain ("Afficher le prochain consommable" : Bouton / Touche seule (contour du tracker) / Les deux) |
 | its mark on the tracker's line or icon; while it waits | outline, pale outline | contour, contour pâle |
 | the one that follows the next, small beside the button | upcoming ("Show upcoming", the small icon in its tooltip) | suivant ("Afficher le suivant") |
 | minimap | minimap button | bouton de la minicarte |

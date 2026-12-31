@@ -1,9 +1,7 @@
 -- The minimap button and broker (LibDataBroker / LibDBIcon stand-ins).
-function SETUP() WOW.state.bags[13452] = 5 end -- something to put back: the tracker shows
-
--- a choice of the submenu
-local function Next(text)
-	for _, e in ipairs(WOW.lastMenu.entries) do if e.text == text and e.kind == "radio" then return e end end
+function SETUP()
+	WOW.state.bags[13452] = 5 -- something to put back: the tracker shows
+	SetBinding("F", "CLICK ShConsumsRebuffButton:LeftButton") -- Key only needs a key
 end
 
 function RUN()
@@ -44,15 +42,15 @@ function RUN()
 	-- right-click: the menu, the tracker and the button each on its own
 	ns.TrackerUI.Place(); ns.TrackerUI.Refresh()
 	WOW.chat = {}
-	eq(Menu(), "Prepared " .. ns.VERSION .. ", Settings, -, Show tracker, Lock tracker, Click through tracker, -, Show next consumable, -, Prepare, -, Hide minimap button", "the menu")
+	eq(Menu(), "Prepared " .. ns.VERSION .. ", Settings, -, Show tracker, Lock tracker, Click through tracker, -, Prepare, -, Hide minimap button", "the menu: what shows the next consumable in Settings only")
 	eq(WOW.MenuEntry("Prepared").kind, "title", "its title")
 	check(not ns.TrackerHidden() and not ns.ButtonHidden() and ShConsumsTracker:IsShown(), "opening it hides nothing")
-	check(WOW.MenuEntry("Show tracker").isSelected() and Next("Button").isSelected() and not Grey(), "the tracker checked, the button chosen, the icon in color")
+	check(WOW.MenuEntry("Show tracker").isSelected() and not Grey(), "the tracker checked, the icon in color")
 	WOW.MenuClick("Show tracker")
 	check(ns.TrackerHidden() and not ns.ButtonHidden() and not ShConsumsTracker:IsShown(), "the tracker alone hidden")
-	check(not WOW.MenuEntry("Show tracker").isSelected() and Next("Button").isSelected(), "its box alone unchecked")
+	check(not WOW.MenuEntry("Show tracker").isSelected() and ns.ShowNext() == "button", "its box alone unchecked")
 	check(Grey() and Tip():find("Prepared / Raid / Tracker hidden / Click", 1, true), "the icon greyed, the tooltip says it: " .. Tip())
-	Next("Tracker highlight").setSelected()
+	ns.SetShowNext("tracker")
 	check(ns.TrackerHidden() and ns.ButtonHidden() and not ShConsumsRebuff:IsShown(), "the button too")
 	check(Grey() and Tip():find("/ Tracker hidden /", 1, true), "the tracker alone named")
 	WOW.MenuClick("Show tracker")
@@ -74,19 +72,19 @@ function RUN()
 	-- light mode: only with a consumable marked Light
 	local P = ns.Presets
 	p.items[1].light = true; P.Changed()
-	eq(Menu(), "Prepared " .. ns.VERSION .. ", Settings, -, Show tracker, Lock tracker, Click through tracker, -, Light mode, Show next consumable, -, Prepare, -, Hide minimap button", "with a Light consumable")
+	eq(Menu(), "Prepared " .. ns.VERSION .. ", Settings, -, Show tracker, Lock tracker, Click through tracker, -, Light mode, -, Prepare, -, Hide minimap button", "with a Light consumable")
 	check(not WOW.MenuEntry("Light mode").isSelected(), "off")
 	WOW.MenuClick("Light mode")
 	check(P.LightMode(p) and WOW.MenuEntry("Light mode").isSelected(), "on: the preset's real mode")
 	-- a fight: the button and the mode greyed; started with the menu open too
 	WOW.state.combat = true
-	for _, name in ipairs({ "Show next consumable", "Light mode" }) do
+	for _, name in ipairs({ "Light mode" }) do
 		check(not WOW.MenuEntry(name).disabled, "opened before the fight: " .. name)
 	end
-	Next("Tracker highlight").setSelected(); WOW.MenuClick("Light mode")
-	check(not ns.ButtonHidden() and P.LightMode(p), "a click does nothing")
+	WOW.MenuClick("Light mode")
+	check(P.LightMode(p), "a click does nothing")
 	Menu()
-	for _, name in ipairs({ "Show next consumable", "Light mode" }) do
+	for _, name in ipairs({ "Light mode" }) do
 		local e = WOW.MenuEntry(name)
 		local said
 		check(e.disabled and e.tooltip, "greyed in combat: " .. name)
@@ -99,7 +97,7 @@ function RUN()
 	end
 	WOW.state.combat = false
 	Menu()
-	check(not WOW.MenuEntry("Show next consumable").disabled, "after the fight")
+	check(not WOW.MenuEntry("Light mode").disabled, "after the fight")
 	WOW.MenuClick("Light mode")
 	check(not P.LightMode(p), "light mode off")
 	p.items[1].light = nil; P.Changed()
@@ -125,7 +123,7 @@ function RUN()
 	check(Menu():find("Stop preparing", 1, true), "preparing without an active preset: it can stop")
 	Click("Stop preparing")
 	eq(P.Preparing(), nil, "stopped")
-	eq(Menu(), "Prepared " .. ns.VERSION .. ", Settings, -, Show tracker, Lock tracker, Click through tracker, -, Show next consumable, -, Prepare, -, Hide minimap button", "no active preset: no Light mode, the presets to choose")
+	eq(Menu(), "Prepared " .. ns.VERSION .. ", Settings, -, Show tracker, Lock tracker, Click through tracker, -, Prepare, -, Hide minimap button", "no active preset: no Light mode, the presets to choose")
 	P.Delete(other.id)
 	P.Active = active
 	eq(#WOW.chat, 0, "nothing in the chat")
@@ -141,10 +139,8 @@ function RUN()
 	check(not ShConsumsTracker:IsShown(), "hidden even with the Settings tab open")
 	Menu()
 	check(not WOW.MenuEntry("Show tracker").isSelected() and Grey(), "the menu and the icon follow the settings")
-	WOW.MenuClick("Show tracker"); Next("Tracker highlight").setSelected()
-	check(opt.trackerShown:GetChecked() and opt.showNext.text == "Tracker highlight", "the settings follow the menu")
-	Next("Button").setSelected()
-	check(opt.showNext.text == "Button" and not Grey(), "and both shown again")
+	WOW.MenuClick("Show tracker")
+	check(opt.trackerShown:GetChecked() and not Grey(), "the settings follow the menu, both shown again")
 	opt.minimap:SetChecked(false); opt.minimap:Click()
 	check(ns.settings.minimap.hide and not icon.shown.ShConsums, "hidden from the settings")
 	opt.minimap:SetChecked(true); opt.minimap:Click()

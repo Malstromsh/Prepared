@@ -257,7 +257,8 @@ end
 
 -- The cogs' menus (and the minimap button's), in one order: Settings, the
 -- placement and its lock, the content, the appearance, the scale or the size,
--- Hide on this character (the rebuff button's: what shows the next consumable).
+-- Hide on this character (the rebuff button has none: hidden only by Key only,
+-- in Settings).
 -- section: the one of the Settings tab it opens at (ConfigUI.OpenSettings).
 -- A cog before the label, in every menu: alone above a divider, the entry would
 -- read as a header.
@@ -424,6 +425,8 @@ for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
 end
 
 function W.Color(hex, text) return "|cff" .. hex .. text .. "|r" end
+-- The color of the addon's links to a setting (a note's, the chat's).
+W.LINK_COLOR, W.LINK_RGB = "70d6ff", { 0.44, 0.84, 1 }
 
 -------------------------------------------------------------------------------
 -- Menus (Blizzard Menu API), opened under their button; a second click on

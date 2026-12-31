@@ -388,8 +388,9 @@ end
 
 -- The tracker hidden on this character (Settings, the minimap button's menu,
 -- /prep hide). Hidden means hidden, the Settings tab open or not: its previews
--- show it. What the rebuff key uses next (ShowNext, by character): "button",
--- "tracker" (its line outlined there, the button hidden) or "both".
+-- show it. What the rebuff key uses next (ShowNext, by character, in Settings
+-- only): "button", "tracker" (Key only: its line outlined there, the button
+-- hidden; never without a key, Rebuff.CheckKey) or "both".
 function ns.TrackerHidden() return ns.char and ns.char.trackerHidden or false end
 function ns.ShowNext() return ns.char and ns.char.showNext or "button" end
 function ns.ButtonHidden() return ns.ShowNext() == "tracker" end
@@ -412,6 +413,10 @@ local function ChooseNext(mode)
 	char.showNext = mode ~= "button" and mode or nil
 end
 function ns.SetShowNext(mode)
+	-- the button hidden with no key to press: refused
+	if mode == "tracker" and ns.Rebuff and not ns.Rebuff.Key() then
+		return ns.Rebuff.NoKey(ns.L["the rebuff button stays shown: no rebuff key yet."])
+	end
 	ChooseNext(mode)
 	ns.char.showNextBefore = nil
 	ShownChanged()
@@ -429,6 +434,8 @@ function ns.SetAllHidden(hidden)
 		char.showNextBefore = nil
 	end
 	ShownChanged()
+	-- back to Key only, the key gone since
+	if not hidden and ns.Rebuff then ns.Rebuff.CheckKey() end
 end
 
 -------------------------------------------------------------------------------
