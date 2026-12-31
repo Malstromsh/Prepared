@@ -45,7 +45,8 @@ function RUN()
 
 	-- 3. compact, larger, unlocked: in sight too, its overlay to move it
 	s.placement, s.listPos, s.compactPos, s.trackerLocked, s.compactLocked = "sheet", nil, nil, false, false
-	ns.Look().compact, ns.Look().scale = true, 2
+	-- held by its top left, as the place the sheet gives (no rect here to move it)
+	ns.Look().compact, ns.Look().scale, ns.Look().compactDir = true, 2, "rightdown"
 	ns.InitDB(); ns.ConfigUI.LookChanged(); WOW.Advance(1)
 	eq(Text(s.compactPos), "TOPLEFT BOTTOMLEFT 225 347.5", "in its own units")
 	eq(Text(s.listPos), "none", "the list's not known")

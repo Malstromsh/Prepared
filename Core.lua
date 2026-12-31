@@ -312,9 +312,13 @@ function ns.InitDB()
 	-- a lock by form (0.6.0-beta.15): the icons start with the one they shared
 	if rawget(s, "compactLocked") == nil then s.compactLocked = rawget(s, "trackerLocked") end
 	db.settings.look = db.settings.look or {}
-	-- the compact layout before its own settings (0.6.0-beta.12): the same grid
+	-- the compact layout before its own settings (0.6.0-beta.12): the same grid.
+	-- Once per account, and only for one that never dropped its defaults: since,
+	-- a size at its default is not saved, and is no sign of an old account.
 	local look = db.settings.look
-	if rawget(look, "compact") and rawget(look, "compactSize") == nil then
+	local oldGrid = not db.compactGridMigrated and not db.defaultsDropped and not ns.newInstall
+	db.compactGridMigrated = true
+	if oldGrid and rawget(look, "compact") and rawget(look, "compactSize") == nil then
 		look.compactSize, look.compactGapX, look.compactGapY, look.compactTime = 24, 10, 2, "under"
 		look.compactPerLine = math.max(1, math.min(20, math.floor(((tonumber(rawget(look, "width")) or 214) - 20) / 34)))
 		look.compactDir = rawget(look, "grow") == "up" and "rightup" or "rightdown"

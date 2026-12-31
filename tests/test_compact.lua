@@ -22,6 +22,17 @@ function RUN()
 	check(look.compactTime == "under" and look.compactDir == "rightup" and look.compactSweep and look.compactStock, "the time under it, growing upwards")
 	look.compactSize = 40; ns.InitDB()
 	eq(look.compactSize, 40, "once")
+	-- back at the default (a reset, the defaults no longer saved): it stays there
+	look.compactSize, look.compactGapX, look.compactGapY, look.compactPerLine = nil, nil, nil, nil
+	ns.InitDB(); ns.InitDB()
+	check(rawget(look, "compactSize") == nil and look.compactSize == 34 and look.compactGapX == 2 and look.compactPerLine == 8,
+		"a reload does not bring the old grid back")
+	-- from beta.14: its size saved at 34, then dropped as a default
+	local db = ShConsumsDB
+	ShConsumsDB = { settings = { look = { compact = true, compactSize = 34, width = 214 } } }
+	ns.InitDB(); ns.InitDB()
+	eq(ShConsumsDB.settings.look.compactSize, 34, "an update from beta.14 keeps the defaults")
+	ShConsumsDB = db; ns.InitDB(); look = ns.Look()
 	ShConsumsDB.settings.look = {}; ns.InitDB()
 	look = ns.Look()
 	check(look.compact == false and look.compactSize == 34 and look.compactGapX == 2 and look.compactGapY == 2 and look.compactPerLine == 8 and look.compactTime == "in", "the others: the defaults")
