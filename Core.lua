@@ -58,7 +58,7 @@ ns.DEFAULT_SETTINGS = {
 	trackerLocked = false, -- the list's lock (while preparing compact too)
 	compactLocked = false, -- the compact icons' own
 	rebuffLocked = false,
-	rebuffPlacement = "tracker", -- "tracker" (follows the tracker) or "free" (dragged by its header)
+	rebuffPlacement = "tracker", -- "tracker" (follows the tracker) or "free" (dragged by its overlay, unlocked)
 	rebuffConfirmWorld = true,   -- outside an instance, the first press of the rebuff button asks
 	flaskAfterMeal = true,       -- the flask once the meal is over (false: with the elixirs, while eating)
 	transferLines = 15,          -- the Bank / Mail window: lines shown at most, the rest scrolled (0: all)
@@ -80,7 +80,7 @@ ns.LOOK_DEFAULTS = {
 	grow = "up",            -- floating tracker: the edge that stays when its height changes
 	shopCapitalOnly = true, -- the shopping line only in capital cities
 	prepLines = 15,         -- preparing: lines shown at most, the rest scrolled (0: all)
-	rebuffSize = 40, rebuffAnchor = "below", rebuffHeader = true, rebuffPreview = true,
+	rebuffSize = 40, rebuffAnchor = "below", rebuffPreview = true,
 	rebuffAlign = "auto",   -- along that side of the tracker: "start" (left or top), "center", "end" (Rebuff.Align)
 	rebuffOffsetX = 0, rebuffOffsetY = 0, -- moved from there: to the right, upwards
 }
@@ -342,6 +342,7 @@ function ns.InitDB()
 		db.settings.look.hideInCombat = true
 	end
 	if db.settings.rebuffPlacement == "sheet" then db.settings.rebuffPlacement = "tracker" end -- 0.4 name
+	look.rebuffHeader = nil -- no header (0.6.0-beta.15): a right-click opens its menu, the overlay moves it
 	-- the defaults no longer written: once, the ones written before go
 	if not db.defaultsDropped then
 		db.defaultsDropped = true

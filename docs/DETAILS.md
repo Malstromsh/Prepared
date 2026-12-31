@@ -144,8 +144,10 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   asks to replace a weapon enchant, the next press confirms it, if that hand is still due. A hand a stone or an oil was
   just used on is done from the press on, and nothing is offered during the cast: pressed fast, the button
   never puts a second one on the same hand. The button shows the item's cooldown,
-  is shown only when something is to rebuff, hides in combat, follows the tracker (by default) or is
-  dragged by its header (its cog: its settings). With the tracker hidden, a button set to follow it stands alone in its own place. Its key works with the
+  is shown only when something is to rebuff, hides in combat, follows the tracker (by default) or floats:
+  unlocked, an overlay over it is dragged to move it. A right-click on it opens its menu. By the mouse, it uses an item only
+  when released over it, never after a drag (docked, a drag on it moves the tracker); its key, as the game's "on key down"
+  option says. Its layer is the tracker's: under the game's windows. With the tracker hidden, a button set to follow it stands alone in its own place. Its key works with the
   button hidden: the note of the first use outside instances shows beside the tracker then.
 - **A click on a line of the tracker** (its icon when compact) uses its consumable, out of combat: as the mouse is released
   on it, whatever the game's "on key down" option. Released elsewhere, or dragged (the list moves by its lines too), it uses nothing.
@@ -198,7 +200,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   read again, at its end.
 - **Settings** (third tab, one scrolling page with a section per element: general (style, item picker), tracker,
   rebuff button; live previews of the tracker and the button in a drawer beside the window): refresh threshold, background and border colors, scale, width, growth direction, lock, title, "Only show missing buffs", hidden in combat,
-  compact layout (below), shopping line in capital cities only (and while the bank is open); rebuff button size, side of the tracker it sits on, alignment along it and offsets, header, and a small icon of the
+  compact layout (below), shopping line in capital cities only (and while the bank is open); rebuff button size, side of the tracker it sits on, alignment along it and offsets, and a small icon of the
   consumable after the next one.
 - **The cogs' menus** stay open while settings are changed in them. Their first entry, Settings, opens the Settings tab
   at the section of the window it comes from, its heading lit for a moment.

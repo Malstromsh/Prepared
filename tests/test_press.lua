@@ -20,6 +20,8 @@ function RUN()
 	local plans, Plan = 0, R.Plan
 	R.Plan = function(...) plans = plans + 1 return Plan(...) end
 
+	-- its key: no mouse button held
+	WOW.mouseUp = true
 	for _, keyDown in ipairs({ false, true }) do
 		local label = keyDown and "on key down: " or "on release: "
 		GetCVarBool = function() return keyDown end
@@ -43,6 +45,53 @@ function RUN()
 		WOW.Advance(1)
 		eq(plans, 2, label .. "one more for the button, the one after and the rest")
 	end
+	WOW.mouseUp = nil
+
+	-- by the mouse: used on the release over the button, whatever the game's
+	-- option (told so), never after a drag
+	for _, keyDown in ipairs({ true, false }) do
+		local label = keyDown and "mouse, on key down: " or "mouse, on release: "
+		GetCVarBool = function() return keyDown end
+		R.mealLock, R.lastId = nil, nil
+		WOW.Advance(2)
+		for _, mouseDownFirst in ipairs({ true, false }) do
+			local what = label .. (mouseDownFirst and "" or "its click before OnMouseDown: ")
+			if mouseDownFirst then b.scripts.OnMouseDown(b, "LeftButton") end
+			b.scripts.PreClick(b, "LeftButton", true)
+			if not mouseDownFirst then b.scripts.OnMouseDown(b, "LeftButton") end
+			eq(b:GetAttribute("type1"), nil, what .. "pressed: nothing")
+			eq(b:GetAttribute("useOnKeyDown"), false, what .. "the game told to act on the release")
+			b.scripts.PostClick(b, "LeftButton", true)
+			-- dragged: its release uses nothing
+			b.scripts.OnDragStart(b); b.scripts.OnDragStop(b)
+			WOW.mouseUp = true
+			b.scripts.PreClick(b, "LeftButton", false)
+			eq(b:GetAttribute("type1"), nil, what .. "dragged: nothing used")
+			b.scripts.PostClick(b, "LeftButton", false)
+			b.scripts.OnMouseUp(b, "LeftButton")
+			WOW.Advance(0.1)
+			check(b.mouse == nil and b:GetAttribute("useOnKeyDown") == nil, what .. "the key's again")
+			WOW.mouseUp = nil
+		end
+		-- released over it: used
+		b.scripts.OnMouseDown(b, "LeftButton")
+		b.scripts.PreClick(b, "LeftButton", true); b.scripts.PostClick(b, "LeftButton", true)
+		WOW.mouseUp = true
+		b.scripts.PreClick(b, "LeftButton", false)
+		eq(b:GetAttribute("type1") and b:GetAttribute("macrotext1"), "/use [@player] item:" .. RUM, label .. "released: used")
+		b.scripts.PostClick(b, "LeftButton", false)
+		b.scripts.OnMouseUp(b, "LeftButton"); WOW.Advance(0.1)
+		WOW.mouseUp = nil
+		check(R.lastId == RUM and R.mealLock and R.mealLock.id == RUM, label .. "the press noted")
+		-- released elsewhere: the game sends no up click, nothing used
+		R.lastId = nil
+		b.scripts.OnMouseDown(b, "LeftButton")
+		b.scripts.PreClick(b, "LeftButton", true); b.scripts.PostClick(b, "LeftButton", true)
+		b.scripts.OnMouseUp(b, "LeftButton"); WOW.Advance(0.1)
+		check(R.lastId == nil and b:GetAttribute("type1") == nil, label .. "released elsewhere: nothing")
+	end
+	R.mealLock = nil
+	WOW.mouseUp = true -- the presses below: its key
 
 	-- pressed fast: each press worked out afresh, what is on is never used again
 	R.mealLock = nil

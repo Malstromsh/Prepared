@@ -956,6 +956,7 @@ function TrackerUI.SyncStrata()
 	local craft = ns.CraftUI and ns.CraftUI.frame
 	if craft then SetLayer(craft, high or "MEDIUM") end
 	SyncConfig(dock and f:IsShown() and high or nil)
+	if ns.Rebuff then ns.Rebuff.SyncLayer() end -- the rebuff button, floating too
 end
 
 -- Docked to the character sheet before 0.6.0-beta.14, never floating: beside

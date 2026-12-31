@@ -15,6 +15,7 @@ function RUN()
 	ShConsums.Look().onlyDue = false -- every line (the default shows only what needs a refresh)
 	local ns = ShConsums
 	ns.settings.rebuffPlacement = "free" -- this test starts with the button free
+	ns.settings.rebuffLocked = true -- and locked: shown only with something to press
 	ns.settings.rebuffConfirmWorld = false -- the asking outside instances: tested at the end
 	ns.TrackerUI.Place(); ns.Rebuff.Place()
 	local p = ns.Presets.New("Raid")
@@ -205,21 +206,60 @@ function RUN()
 
 	p.items[1].off = nil -- the elixir is due again
 	ns.Presets.Changed(); WOW.Advance(1)
-	-- the cog on its header: its settings; turning it off there, /cons button brings it back
-	frame.header.gear:Click()
+	-- a right-click on it: its settings; turning it off there, /cons button brings it back
+	local button = ShConsumsRebuffButton
+	local function Menu() button.scripts.PostClick(button, "RightButton", false) end
+	button.scripts.PreClick(button, "RightButton", true)
+	eq(button:GetAttribute("type1"), nil, "a right-click uses nothing")
+	button.scripts.PostClick(button, "RightButton", true)
+	WOW.lastMenu = nil
+	Menu()
 	for _, text in ipairs({ "Docked", "Floating", "Lock rebuff button", "Show upcoming", "Show next consumable", "Tracker highlight", "40 px", "Settings" }) do
 		check(WOW.MenuEntry(text), "in its menu: " .. text)
 	end
 	WOW.MenuClick("56 px")
 	eq(ns.Look().rebuffSize, 56, "its size from the cog")
 	ns.Look().rebuffSize = 40; ns.Rebuff.ApplyLook()
-	frame.header.gear:Click()
+	Menu()
 	WOW.MenuClick("Tracker highlight")
 	check(not frame:IsShown() and ns.ButtonHidden(), "turned off from its cog")
 	ns.Commands.Run("button")
 	check(not ns.ButtonHidden() and frame:IsShown(), "/cons button brings it back")
-	frame.header.scripts.OnDragStart(frame.header); frame.header.scripts.OnDragStop(frame.header)
-	check(ns.settings.rebuffPos ~= nil, "dragged by its header")
+	-- floating, unlocked: the overlay over it moves it, its right-click the menu
+	local mover = frame.mover
+	ns.settings.rebuffLocked = false; ns.Rebuff.Refresh()
+	check(mover:IsShown() and mover:GetFrameLevel() > button:GetFrameLevel(), "unlocked: the overlay over the button")
+	mover.scripts.OnDragStart(mover); mover.scripts.OnDragStop(mover)
+	check(ns.settings.rebuffPos ~= nil, "dragged by its overlay")
+	WOW.lastMenu = nil
+	mover:Click("RightButton")
+	check(WOW.MenuEntry("Lock rebuff button"), "its right-click: the menu")
+	ns.Rebuff.SetLocked(true)
+	check(not mover:IsShown() and ns.settings.rebuffLocked, "locked: no overlay")
+	ns.Rebuff.SetLocked(false)
+	check(mover:IsShown(), "unlocked again")
+	ns.SetShowNext("tracker")
+	check(not mover:IsShown(), "the button hidden: no overlay")
+	ns.SetShowNext("button")
+	-- unlocked, nothing to press: shown all the same, to be moved
+	local next = ns.Rebuff.Next
+	ns.Rebuff.Next = function() return nil end
+	ns.Rebuff.Refresh()
+	check(frame:IsShown(), "unlocked: shown to be moved")
+	ns.Rebuff.SetLocked(true)
+	check(not frame:IsShown(), "locked: hidden with nothing to press")
+	ns.Rebuff.Next = next
+	ns.Rebuff.Refresh()
+	-- locked, floating: a drag on the button moves nothing and uses nothing
+	local pos = ns.settings.rebuffPos
+	button.scripts.OnMouseDown(button, "LeftButton")
+	button.scripts.PreClick(button, "LeftButton", true)
+	button.scripts.OnDragStart(button); button.scripts.OnDragStop(button)
+	button.scripts.PreClick(button, "LeftButton", false)
+	check(button:GetAttribute("type1") == nil and ns.settings.rebuffPos == pos, "locked, dragged: nothing used, nothing moved")
+	button.scripts.PostClick(button, "LeftButton", false)
+	button.scripts.OnMouseUp(button, "LeftButton"); WOW.Advance(0.1)
+	ns.Rebuff.SetLocked(false)
 	ns.Commands.Run("reset")
 	check(ns.settings.rebuffPos == nil, "/cons reset")
 
@@ -245,6 +285,17 @@ function RUN()
 	check(placed >= 2, "placed while dragging")
 	tr.scripts.OnDragStop(tr)
 	ns.Rebuff.Place = place
+	check(not frame.mover:IsShown(), "docked: no overlay")
+	-- docked: a drag on the button moves the tracker, as one on its lines
+	ns.settings.trackerLocked = false
+	button.scripts.OnMouseDown(button, "LeftButton")
+	button.scripts.OnDragStart(button)
+	check(tr.dragging, "docked: the tracker dragged by the button")
+	button.scripts.OnDragStop(button)
+	check(not tr.dragging, "dropped")
+	button.scripts.PreClick(button, "LeftButton", false)
+	eq(button:GetAttribute("type1"), nil, "its release uses nothing")
+	button.scripts.OnMouseUp(button, "LeftButton"); WOW.Advance(0.1)
 	ns.settings.rebuffPlacement = "free"
 
 	-- /sc alias
@@ -337,7 +388,8 @@ function RUN()
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
 	local due = ns.Rebuff.Next()
 	check(due and due.kind == "use", "something to use")
-	-- a press: down then up, the game acting on the up (by default)
+	-- a press of its key: down then up, the game acting on the up (by default)
+	WOW.mouseUp = true
 	b.scripts.PreClick(b, "LeftButton", true)
 	b.scripts.PreClick(b, "LeftButton", false)
 	check(b:GetAttribute("type1") == nil and ns.Rebuff.Asking(), "first press outside: asks, uses nothing")

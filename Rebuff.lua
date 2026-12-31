@@ -32,10 +32,12 @@
 --
 -- Addons may use items only from a click or a key press of the player, and
 -- never in combat: the button is a secure action button whose macro is set
--- right before each press (PreClick). It sits in a small frame with a
--- header (drag to move, a cog for its settings), hidden in combat by a secure state
--- handler and out of combat when there is nothing to do. It can follow the
--- tracker instead of standing free.
+-- right before each press (PreClick). It sits in a small frame hidden in
+-- combat by a secure state handler and out of combat when there is nothing to
+-- do. It can follow the tracker instead of standing free. A right-click opens
+-- its menu; floating and unlocked, an overlay over it is dragged to move it (as
+-- the compact tracker's). By the mouse, it uses an item only when released
+-- over it, never after a drag; by its key, as the game's "on key down" says.
 local _, ns = ...
 local L = ns.L -- the client's language (Locales.lua)
 local W = ns.Widgets
@@ -561,7 +563,8 @@ end
 -------------------------------------------------------------------------------
 -- Button
 -------------------------------------------------------------------------------
-local SIZE, HEADER = 40, 14
+-- MARGIN: around the button, in its frame.
+local SIZE, MARGIN = 40, 4
 -- seconds of eating or drinking before its buff comes (the 30 s meal at 20 s left)
 local WELL_FED_DELAY = 10
 -- Whether the buff of a meal or a drink begun then is still to come. Well Fed already
@@ -807,6 +810,24 @@ function Rebuff.ActingClick(down)
 	return (down and true or false) == (onDown and true or false)
 end
 
+-- A press of the mouse (OnMouseDown: never a key's), or its first click when the
+-- game sends it before that script: the left button held over the button.
+-- Told to the game too (useOnKeyDown): it acts on the release, whatever its
+-- option, as on the tracker's lines (RowClicks).
+local function MousePress(self, down)
+	if self.mouse then return true end
+	if not (down and IsMouseButtonDown and IsMouseButtonDown("LeftButton") and self:IsMouseOver()) then return false end
+	self.mouse = true
+	if not ns.InCombat() then self:SetAttribute("useOnKeyDown", false) end
+	return true
+end
+-- The click a press acts on: the mouse's release over the button (the game sends
+-- no up click released elsewhere), not after a drag; a key's, by the game's option.
+function Rebuff.Acting(self, down)
+	if MousePress(self, down) then return down == false and not self.dragged end
+	return Rebuff.ActingClick(down)
+end
+
 local DoPreClick
 -- a press, timed like everything else (/cons perf: the slow moments)
 local function PreClick(self, button, down)
@@ -820,8 +841,8 @@ end
 
 DoPreClick = function(self, button, down)
 	if ns.InCombat() then return end
-	-- the right button drags it (no header): it never uses nor asks
-	if not Rebuff.ActingClick(down) or (button and button ~= "LeftButton") then
+	-- the right button opens its menu (PostClick): it never uses nor asks
+	if not Rebuff.Acting(self, down) or (button and button ~= "LeftButton") then
 		self.action = nil
 		self:SetAttribute("type1", nil)
 		return
@@ -885,8 +906,12 @@ function Rebuff.Measure(id, pressedAt)
 		table.concat(parts, ", "), #shared > 0 and ("; shared: " .. table.concat(shared, ", ")) or "")
 end
 
-local function PostClick(self, _, down)
-	if not Rebuff.ActingClick(down) then return end -- a press is two clicks: once
+local function PostClick(self, button, down)
+	if button == "RightButton" then
+		if down == false and not self.dragged and not ns.InCombat() then Rebuff.OpenMenu(self) end
+		return
+	end
+	if not Rebuff.Acting(self, down) then return end -- a press is two clicks: once
 	-- the game has acted: no macro left for a press of the key in combat,
 	-- where PreClick can no longer change it
 	if not ns.InCombat() then
@@ -1011,66 +1036,21 @@ end
 
 function Rebuff.Create()
 	if Rebuff.frame then return Rebuff.frame end
-	-- container: header + button. Hidden in combat by the game (its parent's
-	-- visibility driver: a state snippet hiding it did not on Forever),
-	-- shown or hidden by the addon out of combat only.
+	-- container: the button, the next one's icon, the overlay that moves it.
+	-- Hidden in combat by the game (its parent's visibility driver: a state
+	-- snippet hiding it did not on Forever), shown or hidden by the addon out
+	-- of combat only.
 	local f = W.TipWindow(CreateFrame("Frame", "ShConsumsRebuff", W.CombatHider("ShConsumsRebuffHolder")))
 	Rebuff.frame = f
-	f:SetSize(SIZE + 8, SIZE + HEADER + 6)
-	f:SetFrameStrata("HIGH")
+	f:SetSize(SIZE + 2 * MARGIN, SIZE + 2 * MARGIN)
+	f:SetFrameStrata("MEDIUM")
 	f:SetClampedToScreen(true)
 	f:SetMovable(true)
-
-	-- header: drag to move, a cog for its settings (as the tracker's)
-	local h = CreateFrame("Frame", nil, f, "BackdropTemplate")
-	f.header = h
-	h:SetPoint("TOPLEFT")
-	h:SetPoint("TOPRIGHT")
-	h:SetHeight(HEADER)
-	if h.SetBackdrop then
-		h:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
-		h:SetBackdropColor(0, 0, 0, 0.6)
-	end
-	h.text = W.Text(h, "GameFontNormalSmall", L["Buffs"])
-	h.text:SetPoint("LEFT", 3, 0)
-	if h.text.SetFont then
-		local font, _, flags = h.text:GetFont()
-		if font then h.text:SetFont(font, 9, flags) end
-	end
-	h.gear = CreateFrame("Button", nil, h)
-	h.gear:SetSize(HEADER - 2, HEADER - 2)
-	h.gear:SetPoint("RIGHT", -1, 0)
-	h.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
-	h.gear:SetScript("OnClick", function(self) Rebuff.OpenMenu(self) end)
-	-- no tooltip: a cog needs no name, its menu starts with Settings
-	h:EnableMouse(true)
-	h:RegisterForDrag("LeftButton")
-	h:SetScript("OnDragStart", function()
-		if ns.InCombat() or ns.settings.rebuffLocked or ns.settings.rebuffPlacement == "tracker" then return end
-		f:StartMoving()
-	end)
-	h:SetScript("OnDragStop", function()
-		f:StopMovingOrSizing()
-		local point, _, rel, x, y = f:GetPoint(1)
-		ns.settings.rebuffPos = { point, rel, x, y }
-	end)
-	h:SetScript("OnEnter", function(self)
-		-- what it is, how to move it
-		W.TipOpen(self)
-		GameTooltip:SetText(L["Rebuff button"])
-		GameTooltip:AddLine(L["Click it, or press its key, to use the next consumable to rebuff."], 1, 1, 1, true)
-		if ns.settings.rebuffPlacement ~= "tracker" and not ns.settings.rebuffLocked then
-			GameTooltip:AddLine(L["Drag this bar to move it."], 0.7, 0.7, 0.7, true)
-		end
-		W.TipShow()
-	end)
-	h:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	ns.Skin.Track("frame", h)
 
 	local b = CreateFrame("Button", "ShConsumsRebuffButton", f, "SecureActionButtonTemplate")
 	Rebuff.button = b
 	b:SetSize(SIZE, SIZE)
-	b:SetPoint("TOP", h, "BOTTOM", 0, -2)
+	b:SetPoint("TOPLEFT", f, "TOPLEFT", MARGIN, -MARGIN)
 	b:RegisterForClicks("AnyUp", "AnyDown")
 	b.icon = b:CreateTexture(nil, "ARTWORK")
 	b.icon:SetAllPoints()
@@ -1089,16 +1069,31 @@ function Rebuff.Create()
 	ns.Skin.Track("icon", b)
 	b:SetScript("PreClick", PreClick)
 	b:SetScript("PostClick", PostClick)
-	-- without the header, right-drag moves it
-	b:RegisterForDrag("RightButton")
-	b:SetScript("OnDragStart", function()
-		if ns.InCombat() or ns.Look().rebuffHeader or ns.settings.rebuffLocked or ns.settings.rebuffPlacement == "tracker" then return end
-		f:StartMoving()
+	-- a press of the mouse: used on its release (Rebuff.Acting); once the
+	-- release's clicks are done, a press of the key again
+	b:SetScript("OnMouseDown", function(self)
+		self.dragged = nil
+		if not ns.InCombat() then MousePress(self, true) end
+	end)
+	b:SetScript("OnMouseUp", function(self)
+		C_Timer.After(0, function()
+			self.mouse, self.dragged = nil, nil
+			if not ns.InCombat() then self:SetAttribute("useOnKeyDown", nil) end
+		end)
+	end)
+	-- a drag uses nothing; docked, it moves the tracker, as a drag on its lines
+	-- (floating and unlocked, the overlay is dragged instead)
+	b:RegisterForDrag("LeftButton")
+	b:SetScript("OnDragStart", function(self)
+		self.dragged = true
+		local tracker = ns.TrackerUI and ns.TrackerUI.frame
+		if ns.InCombat() or ns.settings.rebuffPlacement ~= "tracker" or not tracker then return end
+		GameTooltip:Hide()
+		tracker:GetScript("OnDragStart")(tracker)
 	end)
 	b:SetScript("OnDragStop", function()
-		f:StopMovingOrSizing()
-		local point, _, rel, x, y = f:GetPoint(1)
-		ns.settings.rebuffPos = { point, rel, x, y }
+		local tracker = ns.TrackerUI and ns.TrackerUI.frame
+		if tracker and tracker.dragging then tracker:GetScript("OnDragStop")(tracker) end
 	end)
 	-- the consumable after this one, smaller, beside it
 	f.preview = f:CreateTexture(nil, "ARTWORK")
@@ -1129,30 +1124,89 @@ function Rebuff.Create()
 			UpcomingLines(p)
 		end
 		if GameTooltip:NumLines() == 0 then return GameTooltip:Hide() end -- nothing due: its label says it
+		GameTooltip:AddLine(L["Right-click: menu"], 0.5, 0.5, 0.5) -- nothing shows it
 		W.TipShow()
 	end)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
+	Rebuff.CreateMover(f)
 	Rebuff.ApplyLook()
 	return f
 end
 
--- Size, header and preview from the Settings tab (out of combat:
--- the frame is protected).
--- MARGIN: around the button, in its frame.
-local MARGIN = 4
+-- Floating and unlocked, a veil over it, exactly as large as its frame, is
+-- dragged to move it, as the compact tracker's (TrackerUI.CreateMover). It
+-- takes its clicks: a right-click, its menu. Out of combat only.
+function Rebuff.CreateMover(f)
+	local m = CreateFrame("Button", nil, f)
+	f.mover = m
+	m:SetAllPoints(f)
+	local veil = m:CreateTexture(nil, "BACKGROUND")
+	veil:SetAllPoints()
+	veil:SetColorTexture(0.1, 0.7, 0.25, 0.5)
+	m.text = W.Text(m, "GameFontHighlightSmall", L["Rebuff"])
+	m.text:SetPoint("CENTER")
+	m:EnableMouse(true)
+	m:RegisterForClicks("RightButtonUp")
+	m:RegisterForDrag("LeftButton")
+	m:SetScript("OnClick", function(self) GameTooltip:Hide(); Rebuff.OpenMenu(self) end)
+	m:SetScript("OnDragStart", function()
+		if ns.InCombat() then return end
+		GameTooltip:Hide()
+		f.moving = true
+		f:StartMoving()
+	end)
+	m:SetScript("OnDragStop", function()
+		if not f.moving then return end
+		f.moving = nil
+		f:StopMovingOrSizing()
+		local point, _, rel, x, y = f:GetPoint(1)
+		ns.settings.rebuffPos = { point, rel, x, y }
+	end)
+	m:SetScript("OnEnter", function(self)
+		W.TipOpen(self)
+		GameTooltip:SetText(L["Rebuff button"])
+		GameTooltip:AddLine(L["Drag: move it"], 1, 1, 1)
+		GameTooltip:AddLine(L["Right-click: menu"], 1, 1, 1)
+		GameTooltip:AddLine(L["Lock rebuff button, in this menu, to hide this overlay and click the button."], 0.7, 0.7, 0.7, true)
+		W.TipShow()
+	end)
+	m:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	m:Hide()
+end
+
+-- Unlocked to be moved: floating, not locked, the button not hidden, not
+-- preparing (nothing to use then), out of combat. As the compact tracker's.
+function Rebuff.ShownToMove()
+	return ns.settings.rebuffPlacement ~= "tracker" and not ns.settings.rebuffLocked and not ns.ButtonHidden()
+		and not ns.Presets.Preparing() and not ns.InCombat() and true or false
+end
+
+function Rebuff.SyncMover()
+	local f = Rebuff.frame
+	if not (f and f.mover) or ns.InCombat() then return end
+	local show = Rebuff.ShownToMove()
+	-- over the button, its texts and its next one's icon
+	if show then
+		f.mover:SetFrameLevel((tonumber(f:GetFrameLevel()) or 1) + 20)
+		-- its name when it fits (the size, the font)
+		f.mover.text:SetShown((tonumber(f.mover.text:GetStringWidth()) or 0) <= (tonumber(f:GetWidth()) or 0) - 4)
+	end
+	if f.mover:IsShown() ~= show then f.mover:SetShown(show) end
+end
+
+-- Size and preview from the Settings tab (out of combat: the frame is
+-- protected).
 -- Sizes and places the parts of a rebuff frame (the real one or the
--- preview): header, button, the next one's icon.
+-- preview): button, the next one's icon.
 local function Arrange(f, b, look)
 	local size = tonumber(look.rebuffSize) or SIZE
 	local small = math.floor(size * 0.5)
 	local preview = look.rebuffPreview
-	f:SetSize(size + 2 * MARGIN + (preview and (small + 4) or 0), size + (look.rebuffHeader and (HEADER + 6) or 2 * MARGIN))
-	f.header:SetShown(look.rebuffHeader)
+	f:SetSize(size + 2 * MARGIN + (preview and (small + 4) or 0), size + 2 * MARGIN)
 	b:SetSize(size, size)
 	b:ClearAllPoints()
-	if look.rebuffHeader then b:SetPoint("TOPLEFT", f.header, "BOTTOMLEFT", MARGIN, -2)
-	else b:SetPoint("TOPLEFT", f, "TOPLEFT", MARGIN, -MARGIN) end
+	b:SetPoint("TOPLEFT", f, "TOPLEFT", MARGIN, -MARGIN)
 	f.preview:SetSize(small, small)
 	f.preview:ClearAllPoints()
 	f.preview:SetPoint("BOTTOMLEFT", b, "BOTTOMRIGHT", 4, 0)
@@ -1166,7 +1220,14 @@ function Rebuff.ApplyLook()
 	Rebuff.Refresh()
 end
 
--- Its menu (the cog on its header), as the tracker's: the Settings tab's
+-- Locked or not: its menu and the Settings tab.
+function Rebuff.SetLocked(locked)
+	ns.settings.rebuffLocked = locked and true or false
+	Rebuff.Refresh() -- the overlay, and shown or not with it
+	ns.ConfigUI.RefreshSettings()
+end
+
+-- Its menu (a right-click on it), as the tracker's: the Settings tab's
 -- words and values; the tracker's highlight alone takes it away, with how to get it back.
 local SIZES = { 32, 40, 48, 56, 64 }
 -- Why its lock is greyed, or nil.
@@ -1183,8 +1244,7 @@ function Rebuff.Menu(cog, root)
 	root:CreateTitle(L["Placement"])
 	C.RebuffPlacementMenu(cog, root)
 	W.LockEntry(root, L["Lock rebuff button"], function() return s.rebuffLocked and true or false end, function()
-		s.rebuffLocked = not s.rebuffLocked
-		C.RefreshSettings()
+		Rebuff.SetLocked(not s.rebuffLocked)
 	end, Rebuff.LockGreyed())
 	-- docked only; a side moves the button from under the menu: closed
 	local floating = s.rebuffPlacement ~= "tracker" and L["Only when docked"] or nil
@@ -1193,13 +1253,6 @@ function Rebuff.Menu(cog, root)
 	end, SIDE_SHORT, function() return MenuResponse and MenuResponse.CloseAll or nil end), L["Side of the tracker"], floating)
 	W.GreyEntry(W.ValueEntry(root, L["Alignment"], function(menu) C.AlignMenu(cog, menu) end), L["Alignment"], floating)
 	root:CreateTitle(L["Appearance"])
-	-- unticked, this menu goes with its cog: how to get it back
-	W.ExplainEntry(root:CreateCheckbox(L["Show header"], function() return ns.Look().rebuffHeader and true or false end,
-		function()
-			ns.Look().rebuffHeader = not ns.Look().rebuffHeader
-			C.LookChanged()
-		end), L["Show header"], C.HEADER_TEXT .. "\n"
-		.. L["And this menu is then only in Settings."])
 	W.ExplainEntry(root:CreateCheckbox(L["Show upcoming"], function() return ns.Look().rebuffPreview and true or false end,
 		function()
 			ns.Look().rebuffPreview = not ns.Look().rebuffPreview
@@ -1246,26 +1299,6 @@ function Rebuff.CreatePreview(parent)
 
 	local f = CreateFrame("Frame", nil, pv)
 	pv.box = f
-	local h = CreateFrame("Frame", nil, f, "BackdropTemplate")
-	f.header = h
-	h:SetPoint("TOPLEFT")
-	h:SetPoint("TOPRIGHT")
-	h:SetHeight(HEADER)
-	if h.SetBackdrop then
-		h:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
-		h:SetBackdropColor(0, 0, 0, 0.6)
-	end
-	h.text = W.Text(h, "GameFontNormalSmall", L["Buffs"])
-	h.text:SetPoint("LEFT", 3, 0)
-	if h.text.SetFont then
-		local font, _, flags = h.text:GetFont()
-		if font then h.text:SetFont(font, 9, flags) end
-	end
-	h.gear = h:CreateTexture(nil, "ARTWORK")
-	h.gear:SetSize(HEADER - 2, HEADER - 2)
-	h.gear:SetPoint("RIGHT", -1, 0)
-	h.gear:SetTexture("Interface\\Buttons\\UI-OptionsButton")
-	ns.Skin.Track("frame", h)
 	local b = CreateFrame("Frame", nil, f)
 	pv.button = b
 	b.icon = b:CreateTexture(nil, "ARTWORK")
@@ -1382,9 +1415,8 @@ function Rebuff.Place()
 			-- line with them, its frame's margin past them (and past the screen's
 			-- edge, where they can be)
 			if tracker.lookCompact then
-				local over = ns.Look().rebuffHeader and 0 or MARGIN -- a header: its top in line
-				f:SetClampRectInsets(MARGIN, -MARGIN, -over, edge == "BOTTOM" and MARGIN or 0)
-				if edge == "TOP" then y = y + over
+				f:SetClampRectInsets(MARGIN, -MARGIN, -MARGIN, edge == "BOTTOM" and MARGIN or 0)
+				if edge == "TOP" then y = y + MARGIN
 				elseif edge == "BOTTOM" then y = y - MARGIN
 				elseif edge == "LEFT" then x = x - MARGIN
 				elseif edge == "RIGHT" then x = x + MARGIN end
@@ -1398,19 +1430,23 @@ function Rebuff.Place()
 			return
 		end
 	end
-	-- free: above the windows, so it is never hidden under the interface
-	f:SetFrameStrata("HIGH")
+	-- free: the tracker's layer (Rebuff.SyncLayer), under the game's windows
+	Rebuff.SyncLayer()
 	local pos = ns.settings.rebuffPos
 	if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else f:SetPoint("CENTER", UIParent, "CENTER", 0, 120) end
 end
 
--- With the tracker: its layer, just above it (a window over the tracker is
--- over the button too). Checked every frame while the tracker shows.
+-- The tracker's layer (TrackerUI.SyncStrata): MEDIUM, under the game's
+-- windows, raised with it while preparing at the auction house. Docked, just
+-- above it too (a window over the tracker is over the button too). Checked
+-- every frame while the tracker shows, out of combat.
 function Rebuff.SyncLayer()
 	local f, tracker = Rebuff.frame, ns.TrackerUI and ns.TrackerUI.frame
-	if not (f and tracker) or ns.InCombat() or ns.settings.rebuffPlacement ~= "tracker" then return end
-	local strata, level = tracker:GetFrameStrata() or "MEDIUM", (tonumber(tracker:GetFrameLevel()) or 1) + 10
+	if not f or ns.InCombat() then return end
+	local strata = tracker and tracker:GetFrameStrata() or "MEDIUM"
 	if f:GetFrameStrata() ~= strata then f:SetFrameStrata(strata) end
+	if not tracker or ns.settings.rebuffPlacement ~= "tracker" then return end
+	local level = (tonumber(tracker:GetFrameLevel()) or 1) + 10
 	if f:GetFrameLevel() ~= level then f:SetFrameLevel(level) end
 end
 
@@ -1426,8 +1462,9 @@ function Rebuff.UpdateVisibility(action, why)
 	if not f or ns.InCombat() or HeldForFight() then return end
 	if action == nil and why == nil then action, why = Rebuff.Next() end
 	-- with the Settings tab open: shown anyway (a placeholder), to see it
+	-- unlocked to be moved: shown anyway (Rebuff.ShownToMove)
 	local show = not ns.ButtonHidden() and (action ~= nil or why == "casting" or why == "eating" or why == "moving" or why == "chili"
-		or ns.ConfigUI.SettingsOpen())
+		or ns.ConfigUI.SettingsOpen() or Rebuff.ShownToMove())
 	-- with the tracker: shown with it; the tracker hidden on purpose, where
 	-- it was beside it
 	if show and ns.settings.rebuffPlacement == "tracker" and not ns.TrackerHidden() then
@@ -1435,6 +1472,7 @@ function Rebuff.UpdateVisibility(action, why)
 		show = tracker and tracker:IsVisible() or false
 	end
 	f:SetShown(show and true or false)
+	Rebuff.SyncMover()
 end
 
 function Rebuff.Refresh()

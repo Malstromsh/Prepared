@@ -2954,7 +2954,7 @@ function ConfigUI.RebuffPlacementMenu(_, root)
 	W.ExplainEntry(W.DockRadios(root, function() return ns.settings.rebuffPlacement == "tracker" end, function(docked)
 		ns.settings.rebuffPlacement = docked and "tracker" or "free"
 		ns.Rebuff.Place(); ns.Rebuff.Refresh(); ConfigUI.RefreshSettings()
-	end, L["To the tracker, shown with it."]), L["Floating"], L["Drag its header, or right-drag the button without it."])
+	end, L["To the tracker, shown with it."]), L["Floating"], L["Unlocked, drag the overlay over it."])
 end
 
 -- Share of a buff's duration under which it is due again.
@@ -3016,7 +3016,6 @@ end
 local SHOW_NEXT = { { "button", L["Button"] }, { "tracker", L["Tracker highlight"] }, { "both", L["Both"] } }
 local OUTLINE_TEXT = L["Pale outline: it has to wait (hover it)."]
 ConfigUI.UPCOMING_TEXT = L["A small icon: the one after the next."]
-ConfigUI.HEADER_TEXT = L["Without it, right-drag the button to move it."]
 function ConfigUI.ShowNextMenu(root, back, stay)
 	for _, c in ipairs(SHOW_NEXT) do
 		local entry = root:CreateRadio(c[2], function() return ns.ShowNext() == c[1] end,
@@ -3093,7 +3092,7 @@ local RESETS = {
 		pos = "compactPos",
 	},
 	rebuff = {
-		look = { "rebuffSize", "rebuffAnchor", "rebuffAlign", "rebuffOffsetX", "rebuffOffsetY", "rebuffHeader", "rebuffPreview" },
+		look = { "rebuffSize", "rebuffAnchor", "rebuffAlign", "rebuffOffsetX", "rebuffOffsetY", "rebuffPreview" },
 		options = { settings = { "rebuffPlacement", "rebuffLocked", "rebuffConfirmWorld", "flaskAfterMeal" } },
 		pos = "rebuffPos",
 	},
@@ -3603,8 +3602,7 @@ function ConfigUI.CreateSettingsPage(f)
 	o.offsetY = LookSlider(s.panel, "rebuffOffsetY", -200, 200, 1, function(v) return string.format("%d px", v) end)
 	s:Row(L["Vertical offset"], o.offsetY)
 	o.rebuffLock = s:Check(W.LockBox(s.panel, L["Lock rebuff button"], function(checked)
-		ns.settings.rebuffLocked = checked
-		ConfigUI.RefreshSettings()
+		ns.Rebuff.SetLocked(checked)
 	end, function() return ns.Rebuff.LockGreyed() or ns.ButtonHidden() and L["Rebuff button hidden"] or nil end))
 	o.rebuffResetPos = W.Button(s.panel, L["Reset position"], 120, 22)
 	o.rebuffResetPos:SetPoint("LEFT", o.rebuffLock, "LEFT", CONTROL_X + DROP_W - 120 - 8, 0)
@@ -3612,10 +3610,9 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Sep(L["Appearance"])
 	o.size = LookSlider(s.panel, "rebuffSize", 24, 80, 2, function(v) return string.format("%d px", math.floor(v + 0.5)) end)
 	s:Row(L["Size"], o.size)
-	o.header = s:Check(W.ExplainBox(Look(s.panel, L["Show header"], "rebuffHeader"), L["Show header"], ConfigUI.HEADER_TEXT))
 	o.preview = s:Check(W.ExplainBox(Look(s.panel, L["Show upcoming"], "rebuffPreview"), L["Show upcoming"], ConfigUI.UPCOMING_TEXT))
 	o.rebuffReset = s:Reset(ResetMenu("rebuff", L["rebuff button"],
-		L["Size, side of the tracker, alignment, offsets, header, upcoming consumable icon, floating position."],
+		L["Size, side of the tracker, alignment, offsets, upcoming consumable icon, floating position."],
 		L["Its appearance and position, and what shows the next consumable, asking outside instances, placement and lock. The key stays bound."]))
 	o.rebuffHelp = s:Help(L["One button, or its key: each press puts one buff back up, out of combat."],
 		L["Its order: the arrow at the bottom of the Presets tab."])
@@ -3804,7 +3801,6 @@ function ConfigUI.RefreshSettings()
 	o.rebuffLock:SetEnabled(not ns.ButtonHidden() and not tracker)
 	o.rebuffResetPos:SetEnabled(not tracker)
 	o.size:Refresh()
-	o.header:SetChecked(look.rebuffHeader)
 	o.preview:SetChecked(look.rebuffPreview)
 	o.bindKey:Refresh()
 	o.lightKey:Refresh()

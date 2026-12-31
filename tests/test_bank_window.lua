@@ -162,6 +162,7 @@ function RUN()
 	Set({ { TITANS, 5 } }); eq(f.point[1], "dragged", "the bags change while it is dragged: left alone")
 	f.scripts.OnDragStop(f)
 	check(f.point[2] == UIParent and f.point[4] == 300 and ns.settings.transferPos.bank, "where it is put")
+	eq(f:GetFrameStrata(), f.host:GetFrameStrata(), "floating: the layer of the bank's window, not over the others")
 	f.gear:Click()
 	local order = {}
 	for _, e in ipairs(WOW.lastMenu.entries) do if e.kind == "title" or e.kind == "divider" or IsSettings(e) then order[#order + 1] = e.text and (e.text:gsub("^|T.-|t ", "")) or "-" end end

@@ -136,9 +136,12 @@ function RUN()
 	-- the layer: both over the bars and the frames, only while preparing at
 	-- the auction house; never changed in combat
 	local level = t:GetFrameLevel()
+	ns.settings.rebuffPlacement = "free"; ns.Rebuff.Place()
 	local function Layers(want, msg)
 		eq(t:GetFrameStrata(), want, msg .. ": the tracker"); eq(f:GetFrameStrata(), want, msg .. ": Craft or buy")
 		check(not t.toplevel and not f.toplevel and t:GetFrameLevel() == level, msg .. ": their level left alone")
+		-- the rebuff button, floating too: the tracker's layer
+		eq(ShConsumsRebuff:GetFrameStrata(), want, msg .. ": the rebuff button")
 		-- the lines' buttons: over the tracker, in its layer
 		if not WOW.state.combat then
 			t.scripts.OnUpdate(t, 0)

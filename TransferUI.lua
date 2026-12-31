@@ -754,7 +754,7 @@ local function PutIn(f, host)
 	if f:GetParent() ~= (host or UIParent) then f:SetParent(host or UIParent) end
 	if f.SetIgnoreParentAlpha then f:SetIgnoreParentAlpha(host ~= nil) end
 	f:SetScale(W.ScaleIn(host, ns.settings.transferScale or 1))
-	f:SetFrameStrata(host and host:GetFrameStrata() or "HIGH")
+	f:SetFrameStrata(host and host:GetFrameStrata() or "MEDIUM") -- alone: under the game's windows
 	f:ClearAllPoints()
 end
 -- Without one: where the player dragged the window, else the middle of the screen.

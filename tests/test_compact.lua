@@ -376,15 +376,14 @@ function RUN()
 	-- the button itself in line with the icons, not its frame
 	look.compactDir, look.rebuffAnchor = "rightdown", "below"; ns.Rebuff.Place()
 	check(at.point[1] == "TOPLEFT" and at.point[4] + ShConsumsRebuffButton.point[4] == 100, "below: its left edge, the icons'")
-	local header = look.rebuffHeader
-	look.rebuffHeader, look.rebuffAnchor = false, "right"; ns.Rebuff.ApplyLook()
+	look.rebuffAnchor = "right"; ns.Rebuff.ApplyLook()
 	check(at.point[5] + ShConsumsRebuffButton.point[5] == 500, "beside: its top, the icons'")
 	look.rebuffAlign = "end"; ns.Rebuff.Place()
 	check(at.point[1] == "BOTTOMLEFT" and at.point[5] + 4 == 400, "its bottom, the icons'")
 	look.rebuffAnchor = "below"; ns.Rebuff.Place()
 	check(at.point[1] == "TOPRIGHT" and at.point[4] == 304, "the alignment chosen, whatever the grid's direction")
 	look.rebuffAlign = "auto"
-	look.rebuffHeader = header; ns.Rebuff.ApplyLook()
+	ns.Rebuff.ApplyLook()
 	look.rebuffAnchor, look.compactDir = "below", "rightdown"
 
 	-- nothing missing (a preset in Auto: forced, those out of stock keep it):

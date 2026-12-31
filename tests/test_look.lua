@@ -99,9 +99,6 @@ function RUN()
 	look.rebuffPreview = false
 	ns.Rebuff.ApplyLook()
 	check(not frame.preview:IsShown(), "preview off")
-	look.rebuffHeader = false
-	ns.Rebuff.ApplyLook()
-	check(not frame.header:IsShown(), "header off")
 
 	-- the side of the tracker
 	ns.settings.rebuffPlacement = "tracker"
@@ -181,7 +178,6 @@ function RUN()
 	asked()
 	check(look.onlyDue == true and ns.settings.refreshShare == 12 and look.showRaid == true, "tracker reset all: options too (only what needs a refresh, the default), raid buffs kept")
 	look.onlyDue = false -- the rest of this test: every line
-	look.rebuffHeader = false
 	-- the docked button's place along the tracker
 	o.align:Click(); WOW.MenuClick("Right")
 	check(look.rebuffAlign == "end" and o.align.text == "Right", "aligned from its list")
@@ -197,7 +193,6 @@ function RUN()
 	o.rebuffReset:Click()
 	WOW.MenuClick("Appearance and position")
 	asked()
-	check(look.rebuffHeader == true, "rebuff look reset")
 	check(look.rebuffAlign == "auto" and look.rebuffOffsetX == 0 and look.rebuffOffsetY == 0, "its place along the tracker too")
 	-- Craft or buy: its size and place, nothing more to reset
 	ns.settings.craftScale, ns.settings.craftPos = 1.2, { 100, 600 }
@@ -233,9 +228,9 @@ function RUN()
 	ns.ConfigUI.RefreshSettings()
 	check(o.lock.label.color[1] == 1, "back without it")
 
-	-- the tracker's highlight chosen from the cog on the button's header: at once in the settings
+	-- the tracker's highlight chosen from the button's menu (right-click): at once in the settings
 	eq(o.showNext.text, "Button", "the button")
-	ShConsumsRebuff.header.gear:Click()
+	ShConsumsRebuffButton.scripts.PostClick(ShConsumsRebuffButton, "RightButton", false)
 	WOW.MenuClick("Tracker highlight")
 	check(o.showNext.text == "Tracker highlight" and not ShConsumsRebuff:IsShown(), "the tracker alone: told there, button hidden")
 	ns.Commands.Run("button")
@@ -249,7 +244,7 @@ function RUN()
 	check(ShConsumsRowClicks.strata == tracker:GetFrameStrata() and ShConsumsRebuff.strata == tracker:GetFrameStrata(), "its strata")
 	ns.settings.rebuffPlacement = "free"
 	ns.Rebuff.Place()
-	eq(ShConsumsRebuff.strata, "HIGH", "free: above the windows")
+	eq(ShConsumsRebuff.strata, tracker:GetFrameStrata(), "free: the tracker's layer, under the windows")
 
 	-- "?" beside the headings instead of grey paragraphs
 	check(o.rebuffHelp and o.rebuffHelp.lines[1]:find("each press") and o.trackerHelp and o.generalHelp, "help buttons")
@@ -372,7 +367,10 @@ function RUN()
 	check(tracker.rows[1]:IsShown() and tracker.rows[1].name.text:find("No active preset here"), "empty tracker says why")
 	f:Hide()
 	ns.TrackerUI.Refresh()
+	check(not tracker:IsShown() and ShConsumsRebuff:IsShown() and ShConsumsRebuff.mover:IsShown(), "no preset: the button floating, unlocked, shown to be moved")
+	ns.Rebuff.SetLocked(true)
 	check(not tracker:IsShown() and not ShConsumsRebuff:IsShown(), "no preset: hidden once the settings close")
+	ns.settings.rebuffLocked = false
 	-- raid buffs without a preset (setting): shown for them, in a group
 	ns.settings.raidNoPreset = true
 	ns.TrackerUI.Refresh()

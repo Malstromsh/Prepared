@@ -189,8 +189,10 @@ function RUN()
 	t.gear:Click()
 	eq(Order(), "Settings, -, Lock tracker, -, Appearance, -, Hide on this character", "the tracker's order: the content, then its Appearance")
 	check(not Entry("Docked") and not Entry("Floating"), "the tracker: no placement")
+	-- the rebuff button's menu: a right-click on it
+	local rb = { Click = function() ShConsumsRebuffButton.scripts.PostClick(ShConsumsRebuffButton, "RightButton", false) end }
 	for _, m in ipairs({
-		{ ShConsumsRebuff.header.gear, "Settings, -, Placement, Lock rebuff button, Appearance, -", "To the tracker, shown with it." },
+		{ rb, "Settings, -, Placement, Lock rebuff button, Appearance, -", "To the tracker, shown with it." },
 		{ f.gear, "Settings, -, Placement, -", "Under the tracker, as wide as it." },
 		{ PreparedTransfer.gear, "Settings, -, Placement, -, -", "Beside the bank's window." },
 	}) do
@@ -201,7 +203,7 @@ function RUN()
 	end
 	-- a lock greyed says why, in the cogs and in the Settings tab
 	s.rebuffPlacement = "tracker"; C.RefreshSettings()
-	for _, m in ipairs({ { ShConsumsRebuff.header.gear, "Lock rebuff button", o.rebuffLock } }) do
+	for _, m in ipairs({ { rb, "Lock rebuff button", o.rebuffLock } }) do
 		m[1]:Click()
 		local e = Entry(m[2])
 		check(e.disabled and Tip(e) == "Only when floating", m[2] .. ": greyed, and why")
@@ -320,21 +322,13 @@ function RUN()
 	response, again = Pick("Lock tracker")
 	check(response == "close" and again == nil, "the overlay gone: closed")
 	ns.Look().compact = false; ns.TrackerUI.SetLocked(false); ns.TrackerUI.ApplyLook()
-	ShConsumsRebuff.header.gear:Click()
+	rb:Click()
 	eq(Pick("48 px"), "refresh", "the rebuff button's size")
 	eq(Padlock("Lock rebuff button"), "unlock", "its padlock open")
 	Pick("Lock rebuff button"); eq(Padlock("Lock rebuff button"), "lock", "closed")
 	Pick("Lock rebuff button")
-	local HEADER = "Show header"
-	check(Entry(HEADER).isSelected() and Tip(Entry(HEADER)):find("right-drag", 1, true) and Tip(Entry(HEADER)):find("Settings", 1, true), "its header's box: how to move without it, where its menu goes")
+	check(not Entry("Show header"), "no header: its menu by a right-click, the overlay moves it")
 	check(Tip(Entry("Show upcoming")):find("small icon", 1, true), "upcoming: the small icon in its tooltip")
-	local header = ShConsumsRebuff.header
-	response, again = Pick(HEADER)
-	check(not ns.Look().rebuffHeader and not header:IsShown() and response == "close" and again == nil, "unticked: the menu goes with the cog")
-	check(not o.header:GetChecked(), "the Settings tab's box follows")
-	o.header:SetChecked(true); o.header:Click()
-	check(header:IsShown(), "back from there")
-	header.gear:Click()
 	local function Under(parent, text) for _, e in ipairs(WOW.lastMenu.entries) do if e.parent == parent and e.text == text then return e end end end
 	local side, align = Entry("Side of the tracker"), Entry("Alignment")
 	check(WOW.MenuValue("Side of the tracker") == "Below" and WOW.MenuValue("Alignment") == "Auto", "their values")
@@ -342,18 +336,18 @@ function RUN()
 	check(align and align.disabled and Tip(align) == "Only when docked", "the alignment too")
 	response, again = Pick("Docked")
 	check(response == "close" and again == nil, "docked: the button moves, its menu closed")
-	header.gear:Click()
+	rb:Click()
 	check(not Entry("Side of the tracker").disabled, "docked: its side offered")
 	check(not Entry("Alignment").disabled and Under("Alignment", "Right") and not Under("Alignment", "Bottom") and Tip(Under("Alignment", "Auto")), "its alignment too, its tooltip kept")
 	response, again = Pick("Left")
 	check(response == "close" and again == nil, "a side: the button moves, its menu closed")
-	header.gear:Click()
+	rb:Click()
 	check(WOW.MenuValue("Side of the tracker") == "Left" and Under("Alignment", "Bottom") and not Under("Alignment", "Right"), "in the words of the side")
 	local bottom = Under("Alignment", "Bottom")
 	eq(bottom.setSelected(bottom.data), "refresh", "stays open"); eq(ns.Look().rebuffAlign, "end", "applied")
-	header.gear:Click(); eq(WOW.MenuValue("Alignment"), "Bottom", "its value in the entry once reopened")
+	rb:Click(); eq(WOW.MenuValue("Alignment"), "Bottom", "its value in the entry once reopened")
 	local auto = Under("Alignment", "Auto"); auto.setSelected(auto.data); Pick("Below"); WOW.Advance(0.1)
-	header.gear:Click()
+	rb:Click()
 	check(WOW.MenuValue("Show next consumable") == "Button" and Tip(Entry("Tracker highlight")):find("/prep button", 1, true), "what shows the next one: a submenu, its tooltips kept")
 	eq(Pick("Both"), "refresh", "stays open")
 	check(Pick("Tracker highlight") == "close" and ns.ButtonHidden(), "the button hidden: its menu closed")
@@ -401,7 +395,7 @@ function RUN()
 		return at
 	end
 	ShConsumsRebuff:Show()
-	local rebuffAt = Section(ShConsumsRebuff.header.gear, "rebuff", "the rebuff button's")
+	local rebuffAt = Section(rb, "rebuff", "the rebuff button's")
 	check(Section(t.gear, "tracker", "the tracker's") < rebuffAt, "higher")
 	check(Section(PreparedTransfer.gear, "transfer", "the Bank window's") > Section(f.gear, "craft", "Craft or buy's"), "the last one")
 	ns.Look().compact = true; C.LookChanged()
@@ -409,7 +403,7 @@ function RUN()
 	local compactTop = o.sections.compact.top
 	check(at == compactTop - CUT and lit == o.sections.compact.heading and lit.text == "Compact layout", "compact: at its settings")
 	check(at > o.sections.tracker.top and at < rebuffAt, "in the tracker's section")
-	check(Section(ShConsumsRebuff.header.gear, "rebuff", "the sections moved along") == rebuffAt + o.compactBox.height, "lower by its settings")
+	check(Section(rb, "rebuff", "the sections moved along") == rebuffAt + o.compactBox.height, "lower by its settings")
 	o.scroll.height = o.content.height - 100
 	eq(At(PreparedTransfer.gear), 100, "the end of the page: as far as it goes")
 	o.scroll.height = nil

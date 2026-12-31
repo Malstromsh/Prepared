@@ -67,7 +67,7 @@ function RUN()
 	for _, b in ipairs({ o.generalHelp, o.trackerHelp, o.rebuffHelp, o.craftHelp, o.transferHelp }) do
 		for _, line in ipairs(b.lines) do check(#line <= 90, "a short line in an (i): " .. line) end
 	end
-	for _, text in ipairs({ C.UPCOMING_TEXT, C.HEADER_TEXT, ns.TrackerUI.CLICK_THROUGH_TEXT }) do
+	for _, text in ipairs({ C.UPCOMING_TEXT, ns.TrackerUI.CLICK_THROUGH_TEXT }) do
 		check(#text <= 90, "a setting's tooltip in one short line: " .. text)
 	end
 	C.SelectPage(2)
@@ -90,7 +90,7 @@ function RUN()
 
 	-- the rebuff button
 	local R = ns.Rebuff.frame
-	Beside(R, ns.Rebuff.button, "the rebuff button"); Beside(R, R.header, "its bar"); None(R.header.gear, "its cog")
+	Beside(R, ns.Rebuff.button, "the rebuff button"); Beside(R, R.mover, "its overlay")
 	GameTooltip.NumLines = function() return 0 end
 	None(ns.Rebuff.button, "nothing to say")
 	GameTooltip.NumLines = nil

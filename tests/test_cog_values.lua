@@ -91,7 +91,7 @@ function RUN()
 	look.scale = 1; ns.ConfigUI.LookChanged()
 
 	ns.settings.rebuffPlacement = "tracker"
-	local function Button() ShConsumsRebuff.header.gear:Click() end
+	local function Button() ShConsumsRebuffButton.scripts.PostClick(ShConsumsRebuffButton, "RightButton", false) end
 	Check(Button, "Size", "40 px", { "32 px", "40 px", "48 px", "56 px", "64 px" }, "56 px", function() return look.rebuffSize == 56 end)
 	Check(Button, "Alignment", "Auto", { "Auto", "Left", "Center", "Right" }, "Center", function() return look.rebuffAlign == "center" end)
 	Check(Button, "Show next consumable", "Button", { "Button", "Tracker highlight", "Both" }, "Both", function() return ns.ShowNext() == "both" end)
@@ -151,7 +151,8 @@ function RUN()
 	-- the tracker's and the rebuff button's beside them (what they change), on
 	-- the left without room on the right; the windows' under their cog
 	UIParent.GetRight = function() return 1920 end
-	for _, m in ipairs({ { t.gear, "Scale", t }, { ShConsumsRebuff.header.gear, "Size", ShConsumsRebuff },
+	local rb = { Click = function() ShConsumsRebuffButton.scripts.PostClick(ShConsumsRebuffButton, "RightButton", false) end }
+	for _, m in ipairs({ { t.gear, "Scale", t }, { rb, "Size", ShConsumsRebuff },
 		{ PreparedCraftOrBuy.gear, "Scale" }, { PreparedTransfer.gear, "Scale" } }) do
 		local cog, at = m[1], m[3] or m[1]
 		at.GetCenter, at.GetEffectiveScale = function() return 1800, 1000 end, function() return 1 end
