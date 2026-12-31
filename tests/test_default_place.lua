@@ -51,13 +51,13 @@ function RUN()
 	eq(rawget(ns.Look(), "compactDir"), "rightdown", "the icons in use: their direction kept")
 	eq(rawget(ns.Look(), "compactPerLine"), 6, "the icons in use: 6 a row kept")
 	eq(rawget(ns.Look(), "compactSize"), 34, "the icons in use: 34 px kept")
-	-- beta.14's defaults written, the icons never used: 40 px, 10 a row, no gap now
+	-- beta.14's defaults written, the icons never used: 36 px, 10 a row, no gap now
 	ShConsumsDB = { settings = { look = { compactSize = 34, compactPerLine = 8, compactGapX = 2, compactGapY = 2 } } }
 	ns.InitDB()
 	local l = ns.Look()
 	check(rawget(l, "compactSize") == nil and rawget(l, "compactPerLine") == nil and rawget(l, "compactGap") == nil,
 		"the icons never used: the old defaults dropped")
-	check(l.compactSize == 40 and l.compactPerLine == 10 and l.compactGap == 0, "the new ones read")
+	check(l.compactSize == 36 and l.compactPerLine == 10 and l.compactGap == 0, "the new ones read")
 	-- the icons in use with the old 2 px gap: kept
 	ShConsumsDB = { settings = { look = { compact = true, compactGapX = 2, compactGapY = 2 } } }
 	ns.InitDB()

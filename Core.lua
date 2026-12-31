@@ -70,7 +70,7 @@ ns.LOOK_DEFAULTS = {
 	clickThrough = false,   -- the mouse ignores the tracker: no click, tooltip nor drag (TrackerUI.SyncMouse)
 	hideInCombat = true,    -- not while preparing (auras unreadable in combat)
 	compact = false,        -- bare icons in a grid (not while preparing), by the settings below
-	compactSize = 40, compactGap = 0, compactPerLine = 10, -- the gap: between the icons, both ways
+	compactSize = 36, compactGap = 0, compactPerLine = 10, -- the gap: between the icons, both ways
 	compactDir = "centerdown", -- the grid's direction, first then second (TrackerUI.DIRECTIONS)
 	compactTime = "in",     -- the time left on the icon, or "under" it
 	compactSweep = true, compactStock = true, -- the time swept over the icon; the count in the bags in its corner
@@ -389,7 +389,7 @@ function ns.InitDB()
 		-- the grid's direction, "rightdown" by default before: kept by whoever
 		-- uses the icons, the new default for the others (never seen it)
 		if not rawget(look, "compact") and rawget(look, "compactDir") == "rightdown" then look.compactDir = nil end
-		-- 6, then 8 icons a row before (10 now), 34 px (40 now): the same
+		-- 6, then 8 icons a row before (10 now), 34 px (36 now): the same
 		local perLine = rawget(look, "compactPerLine")
 		if not rawget(look, "compact") and (perLine == 6 or perLine == 8) then look.compactPerLine = nil end
 		if not rawget(look, "compact") and rawget(look, "compactSize") == 34 then look.compactSize = nil end
