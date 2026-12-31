@@ -207,9 +207,9 @@ function RUN()
 	check(f.mode.value == "forced" and f.statePill.text.text == "Always", "mode and state show it")
 	ns.TrackerUI.Refresh()
 	eq(tracker.title.text, "Raid feral", "tracker title")
-	check(ns.TrackerUI.rows[1].name.text:find("Consumables"), "Consumables header first")
-	local r1 = ns.TrackerUI.rows[2]
-	check(r1:IsShown() and r1.desaturated ~= true, "row shown")
+	local unknown
+	for _, row in ipairs(ns.TrackerUI.rows) do if row:IsShown() and row.data and row.data.id == 777777 then unknown = row end end
+	check(not unknown, "an item without a known buff: not on the tracker")
 	local out
 	for _, row in ipairs(ns.TrackerUI.rows) do if row:IsShown() and row.data and row.data.out then out = row end end
 	check(out and out.data.ids[1] == p.items[1].id and out.name.text:find("out of stock"), "missing, none in the bags: in the out of stock line")
@@ -231,7 +231,9 @@ function RUN()
 
 	WOW.state.auras[ns.Catalog.Get(p.items[1].id).b] = { expirationTime = WOW.now + 600 } -- the first line's own buff
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1.5)
-	check(r1.right.text:find("9:5%d"), "time left shown: " .. tostring(r1.right.text))
+	local r1
+	for _, row in ipairs(ns.TrackerUI.rows) do if row:IsShown() and row.data and row.data.id == p.items[1].id then r1 = row end end
+	check(r1 and r1.right.text:find("9:5%d"), "time left shown: " .. tostring(r1 and r1.right.text))
 
 	-- auto checkbox in the header
 	f.mode.off:Click()

@@ -598,6 +598,7 @@ ns.AddLocale("frFR", {
 	["No preset yet: click to set one up"] = "Pas encore de preset : un clic pour en créer un",
 	["No active preset here"] = "Aucun preset actif ici",
 	["No consumable in this preset"] = "Aucun consommable dans ce preset",
+	["No buff to follow in this preset"] = "Aucun buff à suivre dans ce preset",
 	["All buffs up"] = "Tous les buffs sont actifs",
 	["Nothing to keep: set the counts in the preset"] = "Rien à garder : définir les quantités dans le preset",
 	["Shopping: %s"] = "Achats : %s",

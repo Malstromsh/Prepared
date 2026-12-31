@@ -118,7 +118,7 @@ function RUN()
 	ns.char.forced = nil
 	local rows = { { id = WEIGHTSTONE, state = "unfit", unfit = "weapon", bags = 3, entry = { want = 5 } },
 		{ id = MONGOOSE, state = "missing", bags = 1, entry = { want = 20 } },
-		{ id = MONGOOSE, state = "stock", bags = 0, entry = { want = 20 } },
+		{ id = MONGOOSE, state = "other", bags = 1, entry = { want = 20 } },
 		{ id = MONGOOSE, state = "active", expires = WOW.now + 3000, duration = 3600, bags = 1, entry = { want = 20 } } }
 	local real = ns.Tracker.Rows
 	ns.Tracker.Rows = function() return rows end

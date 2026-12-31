@@ -37,7 +37,7 @@ function RUN()
 
 	-- grouped: the rum and the weightstone, not in the bags
 	T.Refresh()
-	check(Line(MONGOOSE) and Line(STEW) and Line(POTION), "those in the bags keep their line")
+	check(Line(MONGOOSE) and Line(STEW) and not Line(POTION), "those in the bags keep their line (not the potion: no buff)")
 	check(not Line(RUM) and not Line(DENSE), "those out of stock have none")
 	local row, index = Out()
 	check(row and row.name.text:find("2 out of stock") and row.name.text:find("808080"), "one greyed line: " .. tostring(row and row.name.text))
@@ -102,10 +102,9 @@ function RUN()
 	check(not Line(RUM), "off again: grouped")
 
 	-- a fight: the counts hidden, once and in the redraws
-	check(Line(MONGOOSE).right.text:find("x5") and Line(POTION).right.text:find("5/10"), "counts before the fight")
+	check(Line(MONGOOSE).right.text:find("x5"), "counts before the fight")
 	Combat(true)
 	eq(Line(MONGOOSE).right.text, "", "the count goes")
-	eq(Line(POTION).right.text, "", "the carried one's too")
 	-- the last one used in the fight: its line stays until the end of it
 	WOW.state.bags[MONGOOSE] = 0
 	T.Refresh()
@@ -113,7 +112,7 @@ function RUN()
 	eq(Line(MONGOOSE).right.text, "", "no count in a redraw either")
 	Combat(false)
 	check(not Line(MONGOOSE) and Out().name.text:find("3 out of stock"), "after it: grouped")
-	check(Line(STEW).right.text:find("x5") and Line(POTION).right.text:find("5/10"), "the counts back")
+	check(Line(STEW).right.text:find("x5"), "the counts back")
 
 	-- a count changed in a fight: redrawn at its end
 	WOW.state.bags[RUM] = 1

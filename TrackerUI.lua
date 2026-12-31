@@ -1,6 +1,7 @@
 -- ShConsums - TrackerUI
 -- Compact list of the active preset's consumables: icon, name, time left.
--- A missing one stays in the list, greyed, with the count in the bags; those
+-- Only those that leave a buff (what is only carried: the shopping list,
+-- while preparing). A missing one stays in the list, greyed, with the count in the bags; those
 -- with none left in the bags are one line at the bottom, "N out of stock"
 -- (compact: one icon, their number on it).
 -- Floating, anywhere on screen (beside the auction house while preparing there).
@@ -1394,8 +1395,7 @@ end
 
 -- In light mode, the consumables not marked Light: out of the list too, in
 -- one line under it (grey lines passed for those out of stock). Only those
--- the rebuff button could use (ns.Tracker.GivesBuff): a potion, an explosive...
--- keeps its line, as in normal mode. Returns the lines left, and that line's
+-- the rebuff button could use (ns.Tracker.GivesBuff). Returns the lines left, and that line's
 -- data or nil.
 local function GroupOthers(rows, light)
 	if not light then return rows, nil end
@@ -1649,6 +1649,7 @@ local EMPTY = {
 	setup = { L["No preset yet: click to set one up"], GOLD, "Interface\\Icons\\INV_Potion_62" },
 	nopreset = { L["No active preset here"], GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
 	noitems = { L["No consumable in this preset"], GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
+	nobuff = { L["No buff to follow in this preset"], GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
 	allup = { L["All buffs up"], GREEN, "Interface\\RaidFrame\\ReadyCheck-Ready" },
 	prepnone = { L["Nothing to keep: set the counts in the preset"], GREY, "Interface\\Icons\\INV_Misc_QuestionMark" },
 }
@@ -2046,7 +2047,13 @@ function Redraw()
 		TrackerUI.minWidth, TrackerUI.howWidth, TrackerUI.countWidth = nil, nil, nil
 		f:SetWidth(Width())
 	end
-	local rows = ns.Tracker.Rows(p)
+	-- the buffs only: what is only carried (potions, explosives,
+	-- healthstones...) is the shopping list's, while preparing
+	local all = ns.Tracker.Rows(p)
+	local rows = {}
+	for _, d in ipairs(all) do
+		if d.state ~= "stock" and d.state ~= "unknown" then rows[#rows + 1] = d end
+	end
 	-- the raid buffs: none in a fight (auras unreadable there, values from
 	-- before it would look current); the redraw at its end brings them back
 	local fight = TrackerUI.fighting or ns.InCombat()
@@ -2089,7 +2096,7 @@ function Redraw()
 	local shopText = not look.compact and ShopText(p, look) or nil -- compact: no Prepare button
 	-- "all buffs up" only with a preset
 	local icon = ns.ConfigUI and ns.ConfigUI.PresetIcon and ns.ConfigUI.PresetIcon(p) or ns.ICON
-	local empty = (not p and #raid == 0 and (#ns.Presets.Mine() == 0 and "setup" or "nopreset")) or ((#rows == 0 and #raid == 0) and "noitems") or "allup"
+	local empty = (not p and #raid == 0 and (#ns.Presets.Mine() == 0 and "setup" or "nopreset")) or ((#rows == 0 and #raid == 0) and (#all == 0 and "noitems" or "nobuff")) or "allup"
 	TrackerUI.footerAction = (shopText and p) and "prepare" or nil
 	TrackerUI.footerTip = shopText -- what is missing and where, in the button's tooltip
 	local h = Draw(f, title, sub, lines, raid, nil, look, GetTime(), empty, icon, TrackerUI.footerAction)

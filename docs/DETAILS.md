@@ -42,7 +42,8 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   ChocolateBar...) show the active preset (LibDataBroker). Also in the game's addons
   button by the minimap, with the same clicks. Embedded libraries in `Libs/`: LibStub, CallbackHandler-1.0,
   LibDataBroker-1.1, LibDBIcon-1.0.
-- **Tracker**: the active preset's consumables with the time left, floating anywhere on screen
+- **Tracker**: the active preset's consumables that leave a buff with the time left (what is only carried, a potion or
+  an explosive, shows while preparing), floating anywhere on screen
   (moved by a drag once unlocked). A missing consumable stays in the list, greyed, with the count in the bags. Those with none
   left in the bags are one greyed line at the bottom, "N out of stock" (compact: one icon, their number on it), whose tooltip says what is left of each in the
   bank, the mail or on another character; one used up in a fight keeps its line until the end of it. The counts are
@@ -176,7 +177,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   tab or Key Bindings > AddOns, or `/prep light`) where the rebuff button
   uses only those, for the trash or the first tries. A "Light" label in the header says it is on, the others
   that leave a buff are one line at the bottom, "N not in light mode", its tooltip lists them (what leaves
-  none, a potion or an explosive, keeps its own line). Kept per character for each preset;
+  none, a potion or an explosive, is not on the tracker). Kept per character for each preset;
   back to normal when nothing is marked anymore; never switched in combat. The shopping and the bag room count every
   consumable; the costs count those marked Light only (their amounts in teal), and the first of those that do not stack. "Use manually" (the amber "Manual" pill on a line): the rebuff button skips it,
   it stays tracked, with a hand on its line, whose click uses it; a meal so

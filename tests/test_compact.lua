@@ -101,16 +101,16 @@ function RUN()
 	check(not f.title:IsShown() and not f.gear:IsShown() and not f.footer:IsShown() and not f.accent:IsShown(), "no title, no cog, no bottom line")
 	check(f.backdropColor[4] == 0, "no background")
 	eq(mouse, false, "the gaps let the clicks through")
-	check(f:GetWidth() == 4 * 35 - 5 and f:GetHeight() == 30, "as large as its icons")
+	check(f:GetWidth() == 3 * 35 - 5 and f:GetHeight() == 30, "as large as its icons (three: no potion)")
 	local row = Line(MONGOOSE)
 	check(not row.name:IsShown() and not row.right:IsShown() and row.over:IsShown(), "no name")
 	check(row.time.text:find("52m", 1, true) and row.time.point[1] == "CENTER", "its time on it, short: " .. row.time.text)
 	check(row.cd:IsShown() and row.cd.cd[2] == 3600, "swept")
 	check(row.stock.text:find("ffffff5", 1, true), "the count in the corner: " .. row.stock.text)
 	check(Line(STEW).icon.desaturated and Line(STEW).time.text == "" and Line(STEW).icon.alpha == 0.6, "missing: greyed, no text")
-	local last = T.rows[5] -- the header, then four
+	local last = T.rows[4] -- the header, then three (the potion: preparing only)
 	check(not Line(TITANS) and last.data and last.data.out and last.data.ids[1] == TITANS and last.time.text:find("1|r", 1, true), "none left: the icon of those out of stock")
-	check(Line(POTION).stock.text:find("ff40405", 1, true), "carried, under the count to keep: red")
+	check(not Line(POTION), "carried only: not on the tracker")
 	Line(STEW).scripts.OnEnter(Line(STEW))
 	check(GameTooltip:IsShown(), "a tooltip")
 	-- the options
@@ -150,7 +150,7 @@ function RUN()
 	check(row.name:IsShown() and row.right:IsShown() and row.sub:IsShown() and not row.over:IsShown(), "preparing: names, counts, where from")
 	check(f.title:IsShown() and f.prepBtn:IsShown() and f:GetWidth() >= 214 and mouse == true, "its title, Stop preparing, its frame")
 	P.SetPreparing(nil); WOW.Advance(1)
-	check(not Line(STEW).name:IsShown() and not f.title:IsShown() and not f.prepBtn:IsShown() and f:GetWidth() == 135 and mouse == false, "stopped: the icons")
+	check(not Line(STEW).name:IsShown() and not f.title:IsShown() and not f.prepBtn:IsShown() and f:GetWidth() == 100 and mouse == false, "stopped: the icons")
 
 	-- nothing to show: an icon its tooltip names
 	P.Force(nil); p.auto = false
