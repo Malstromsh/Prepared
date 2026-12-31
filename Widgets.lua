@@ -620,8 +620,22 @@ local function SubmenusToLeft(root)
 	end
 end
 
+-- Whether other is level with the menu beside frame: the menu starts level with
+-- frame's top and grows down (bottom: with its bottom, growing up). Unknown: it is.
+-- (A rebuff button under the tracker: its menu beside the button, the tracker above it.)
+local function InTheWay(frame, other)
+	local s, so = tonumber(frame:GetEffectiveScale()) or 1, tonumber(other:GetEffectiveScale()) or 1
+	local _, bottom = ScreenSide(frame)
+	if bottom then
+		local top, from = tonumber(other:GetTop()), tonumber(frame:GetBottom())
+		return not (top and from) or top * so > from * s
+	end
+	local low, from = tonumber(other:GetBottom()), tonumber(frame:GetTop())
+	return not (low and from) or low * so < from * s
+end
+
 -- How far the others stick out of frame on one side (left or right), in
--- UIParent's units: the menu beside frame goes past them too.
+-- UIParent's units: the menu beside frame goes past those level with it too.
 local function Overhang(frame, others, left)
 	local us = tonumber(UIParent:GetEffectiveScale()) or 1
 	local function Edge(f)
@@ -632,7 +646,7 @@ local function Overhang(frame, others, left)
 	local edge, out = Edge(frame), 0
 	if not edge then return 0 end
 	for _, other in ipairs(others) do
-		local x = (not other.IsVisible or other:IsVisible()) and Edge(other)
+		local x = (not other.IsVisible or other:IsVisible()) and InTheWay(frame, other) and Edge(other)
 		if x then out = math.max(out, left and edge - x or x - edge) end
 	end
 	return out

@@ -153,6 +153,12 @@ function RUN()
 	Beside(Box(200, 900, 100, 300), { Box(320, 900, 310, 350) }, "TOPLEFT TOPRIGHT", 52, "docked on the right")
 	Beside(Box(1500, 900, 1400, 1600), { Box(1630, 900, 1610, 1850) }, "TOPRIGHT TOPLEFT", -2, "docked on the right, no room past it")
 	Beside(Box(1700, 900, 1600, 1800), { Box(1570, 900, 1550, 1590) }, "TOPRIGHT TOPLEFT", -52, "docked on the left, no room on the right")
+	-- only those level with the menu: a button under the tracker, its menu
+	-- beside the button, not past the tracker above it
+	local function Tall(box, top, bottom) box.GetTop, box.GetBottom = function() return top end, function() return bottom end; return box end
+	local button = Tall(Box(125, 900, 100, 150), 920, 880)
+	Beside(button, { Tall(Box(200, 1000, 100, 300), 1060, 930) }, "TOPLEFT TOPRIGHT", 2, "under the tracker: beside the button")
+	Beside(button, { Tall(Box(200, 800, 100, 300), 870, 730) }, "TOPLEFT TOPRIGHT", 152, "above the tracker: past it")
 	local hidden = Box(320, 900, 310, 350)
 	hidden.IsVisible = function() return false end
 	Beside(Box(200, 900, 100, 300), { hidden }, "TOPLEFT TOPRIGHT", 2, "a hidden one")
