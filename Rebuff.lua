@@ -1576,7 +1576,10 @@ end
 -- the green of what moves (W.MoveVeil): pale, lit at full
 local function Light(t, on) t:SetAlpha(on and 1 or 0.35) end
 
--- The places offered: those of the form shown that fit the screen.
+-- The places offered: those of the form shown that fit the screen, one where
+-- they would overlap (a tracker with few icons): along a side, its start and
+-- end overlapping, the middle alone (else the first of them); the middle
+-- overlapping one of them, the start and the end.
 function Rebuff.Slots()
 	local f, tracker = Rebuff.frame, ns.TrackerUI and ns.TrackerUI.frame
 	local out = {}
@@ -1584,11 +1587,24 @@ function Rebuff.Slots()
 	local left, top, width, height = Rebuff.ScreenRect(tracker)
 	if not left then return out end
 	local fw, fh = tonumber(f:GetWidth()) or 0, tonumber(f:GetHeight()) or 0
+	local size = tonumber(Rebuff.button and Rebuff.button:GetWidth()) or SIZE
 	for _, side in ipairs(Rebuff.SLOT_ORDER) do
+		local along, fit = side == "left" or side == "right", {}
 		for _, at in ipairs(Rebuff.AT_ORDER) do
 			local x, y = Rebuff.SlotRect(side, at, left, top, width, height, fw, fh, tracker.lookCompact)
-			if Rebuff.OnScreen(x, y, fw, fh, Rebuff.PreviewSide(side, at)) then out[#out + 1] = { side = side, at = at, x = x, y = y } end
+			if Rebuff.OnScreen(x, y, fw, fh, Rebuff.PreviewSide(side, at)) then
+				fit[at] = { side = side, at = at, x = x, y = y, pos = along and y or x }
+			end
 		end
+		local function Near(a, b) return a and b and math.abs(a.pos - b.pos) < size end
+		local first, mid, last = fit.start, fit.middle, fit["end"]
+		if Near(first, last) then
+			if mid then first = nil end
+			last = nil
+		elseif Near(mid, first) or Near(mid, last) then mid = nil end
+		if first then out[#out + 1] = first end
+		if mid then out[#out + 1] = mid end
+		if last then out[#out + 1] = last end
 	end
 	return out
 end

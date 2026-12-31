@@ -1,5 +1,6 @@
 -- The rebuff button docked by a drag: 12 places around the tracker (4 sides,
--- 3 along each), those that keep it on the screen; the nearest lit, dropped
+-- 3 along each), those that keep it on the screen, one where they would
+-- overlap (a tracker with few icons); the nearest lit, dropped
 -- there; far from them, floating where it is dropped. No room on its side: the
 -- opposite one, the choice kept. A place for each form (list, compact). Dock
 -- to tracker, the way back. Locked by default: unlocked, the mouse moves it and
@@ -116,6 +117,7 @@ function RUN()
 		local size = b:GetWidth()
 		WOW.cursorX, WOW.cursorY = slot.x + 4 + size / 2 + 3, slot.y - 4 - size / 2 - 2
 	end
+	Tracker(700, 500, 200, 200) -- tall enough for 3 places beside it, none overlapping
 	b.scripts.OnDragStart(b)
 	check(frame.moving and #R.slots == 12, "the tracker in the middle: 12 places")
 	local shown = 0
@@ -134,7 +136,7 @@ function RUN()
 	check(s.rebuffDockList == "right:middle" and not frame.moving and not R.ghosts:IsShown(), "dropped: docked there")
 	check(R.ghosts.scripts.OnUpdate == nil, "nothing each frame after it")
 	x, y = At()
-	check(x == 904 and y == 450 + fh / 2, "placed there")
+	check(x == 904 and y == 400 + fh / 2, "placed there")
 	-- dropped far: floating where it is
 	b.scripts.OnDragStart(b)
 	WOW.cursorX, WOW.cursorY = 100, 700
@@ -148,7 +150,7 @@ function RUN()
 	x, y = At()
 	check(x == 80 and y == 720, "placed there")
 	-- the tracker in a corner: those off the screen not offered
-	Tracker(0, 800, 200, 100)
+	Tracker(0, 800, 200, 200)
 	b.scripts.OnDragStart(b)
 	local off = false
 	for _, slot in ipairs(R.slots) do
@@ -252,7 +254,7 @@ function RUN()
 	check(R.Locked() and not b.lockMark:IsShown(), "the tracker locked: the button too")
 	T.SetLocked(false)
 	check(not R.Locked() and b.lockMark:IsShown() and tracker.mover:IsShown(), "the tracker unlocked: the button too")
-	Tracker(0, 800, 200, 100)
+	Tracker(0, 800, 200, 200)
 	b.scripts.OnDragStart(b)
 	local found = {}
 	for _, slot in ipairs(R.slots) do found[slot.side .. ":" .. slot.at] = true end
@@ -320,6 +322,43 @@ function RUN()
 	look.rebuffPreview = false; R.ApplyLook()
 	check(R.OnScreen(1600 - frame.width, 400, frame.width, frame.height, "right"), "no icon: the button alone")
 	look.rebuffPreview = true; R.ApplyLook()
+	s.rebuffDockList = nil
+
+	-- 14. a tracker with few icons: one ghost where they would overlap
+	local function Offered(w, h)
+		Tracker(700, 500, w, h)
+		b.scripts.OnDragStart(b)
+		local got = {}
+		for _, slot in ipairs(R.slots) do got[#got + 1] = slot.side .. ":" .. slot.at end
+		local shown = 0
+		for _, t in ipairs(R.ghosts.list) do if t:IsShown() then shown = shown + 1 end end
+		local slots = R.slots
+		WOW.cursorX, WOW.cursorY = 0, 0
+		b.scripts.OnDragStop(b)
+		return table.concat(got, " "), shown, slots
+	end
+	R.SetLocked(false)
+	local got, shown = Offered(44, 44)
+	eq(got, "below:middle above:middle left:middle right:middle", "one icon: the middle of each side")
+	eq(shown, 4, "as many ghosts")
+	got = Offered(110, 44)
+	eq(got, "below:start below:end above:start above:end left:middle right:middle", "a few: the corners across, the middle beside")
+	got = Offered(200, 200)
+	eq(select(2, got:gsub(":", "")), 12, "wide and tall: the 12")
+	-- dropped on a merged ghost: docked at its place
+	Tracker(700, 500, 44, 44)
+	b.scripts.OnDragStart(b)
+	local target
+	for _, slot in ipairs(R.slots) do if slot.side == "right" then target = slot end end
+	Cursor(target)
+	R.ghosts.scripts.OnUpdate(R.ghosts)
+	b.scripts.OnDragStop(b)
+	eq(s.rebuffDockList, "right:middle", "dropped there: docked at its middle")
+	-- a button docked at a place no longer offered stays there
+	s.rebuffDockList = "below:end"
+	Tracker(700, 500, 44, 44)
+	eq(frame.point[4] + frame.width, 744, "docked under its end: still there")
+	R.SetLocked(true)
 	s.rebuffDockList = nil
 	check(not chatContains("error in"), "no error")
 end
