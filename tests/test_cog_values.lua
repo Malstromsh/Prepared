@@ -80,7 +80,7 @@ function RUN()
 	Check(Tracker, "Scale", "100%", { "80%", "90%", "100%", "110%", "120%" }, "110%", function() return look.scale == 1.1 end)
 	check(not Entry("Content") and Entry("Appearance").kind == "title", "the tracker: Appearance over compact and scale, no title over one entry")
 	-- the list's growth, under the lock; compact, its grid direction instead
-	Check(Tracker, "Growth direction", "Up", { "Down", "Up" }, "Down", function() return look.grow == "down" end)
+	Check(Tracker, "Growth direction", "Up", { "Up", "Down" }, "Down", function() return look.grow == "down" end)
 	local function Index(text)
 		-- the lock's label after its padlock
 		for i, e in ipairs(WOW.lastMenu.entries) do if type(e.text) == "string" and e.text:sub(-#text) == text and not e.parent then return i end end

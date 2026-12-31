@@ -3074,7 +3074,8 @@ function ConfigUI.LinesText() return ChoiceText("prepLines") end
 
 -- Growth direction of the list (the Settings tab, the tracker's cog).
 function ConfigUI.GrowMenu(_, root)
-	for _, c in ipairs({ { "down", L["Down"] }, { "up", L["Up"] } }) do
+	-- Up above Down, as on screen
+	for _, c in ipairs({ { "up", L["Up"] }, { "down", L["Down"] } }) do
 		root:CreateRadio(c[2], function() return ns.Look().grow == c[1] end, function()
 			ns.Look().grow = c[1]
 			ns.TrackerUI.SavePosition() -- same place on screen, held by the other edge
