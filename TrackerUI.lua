@@ -36,6 +36,8 @@ local PREPARE_ICON = "|TInterface\\GossipFrame\\VendorGossipIcon:12:12:0:0|t "
 
 local function CreateRow(parent, i)
 	local row = CreateFrame("Button", nil, parent)
+	-- in a fight, the buttons over the lines (RowClicks) hidden: its menu still
+	row:SetScript("OnMouseUp", function(self, button) if button == "RightButton" then TrackerUI.RightClick(self) end end)
 	row:SetSize(Inner(), ROW_HEIGHT)
 	row:SetPoint("TOPLEFT", parent.content, "TOPLEFT", 0, -(i - 1) * ROW_HEIGHT)
 	-- preparing: the line open in Craft or buy, in preparing's color (gold
@@ -179,6 +181,9 @@ local function ShortTooltip(self, d, use)
 	local following = mark and ns.Rebuff.FollowingText(mark)
 	if following then GameTooltip:AddLine(following, 1, 1, 1, true) end
 	if use and not use.why and not use.busy then GameTooltip:AddLine(L["Click: use it"], 0.4, 0.87, 0.4) end
+	-- no cog to show it (compact, title hidden): the gesture
+	local gear = TrackerUI.frame and TrackerUI.frame.gear
+	if not (gear and gear:IsVisible()) then GameTooltip:AddLine(L["Right-click: menu"], 0.5, 0.5, 0.5) end
 	GameTooltip:AddLine(L["Shift: full tooltip"], 0.5, 0.5, 0.5)
 	W.TipLong()
 	W.TipShow()
@@ -376,6 +381,10 @@ function TrackerUI.Create()
 	-- the preset: the editor
 	f.gear:SetScript("OnClick", function(self) TrackerUI.OpenMenu(self) end)
 	TrackerUI.TitleButton(f)
+	-- a right-click anywhere on it too: its menu without the cog (title hidden)
+	for _, part in ipairs({ f, f.titleHit }) do
+		part:SetScript("OnMouseUp", function(self, button) if button == "RightButton" then TrackerUI.RightClick(self) end end)
+	end
 	TrackerUI.LightButton(f)
 	-- the bottom line: a Prepare button (where the shopping shows) that
 	-- becomes Stop preparing, as in the editor; while preparing, what is
@@ -665,6 +674,11 @@ local function Cog()
 	return f.gear:IsVisible() and f.gear or f.mover
 end
 local cogMenu
+-- A right-click on it, a line or an icon: the cog's menu, there.
+function TrackerUI.RightClick(owner)
+	GameTooltip:Hide()
+	TrackerUI.OpenMenu(owner)
+end
 function TrackerUI.OpenMenu(cog)
 	cogMenu = cogMenu or W.StaysOpen(TrackerUI.Menu, function() return tostring(TrackerUI.Locked()) end, Cog, true)
 	W.OpenMenu(cog, cogMenu, nil, true)
@@ -675,7 +689,8 @@ end
 -- floating: its lock alone where the others have their placement.
 function TrackerUI.Menu(cog, root)
 	local C = ns.ConfigUI
-	W.SettingsEntry(root, cog == TrackerUI.frame.mover and "compact" or "tracker")
+	local f = TrackerUI.frame
+	W.SettingsEntry(root, cog ~= f.gear and f.lookCompact and "compact" or "tracker")
 	W.LockEntry(root, L["Lock tracker"], TrackerUI.Locked,
 		function() TrackerUI.SetLocked(not TrackerUI.Locked()) end, TrackerUI.LockGreyed())
 	root:CreateDivider()

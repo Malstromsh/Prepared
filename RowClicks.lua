@@ -41,7 +41,8 @@ local function PreClick(self, button, down)
 	-- pressed: nothing to use yet (the safety of a client that would not know
 	-- useOnKeyDown, see CreateButton). The end of a drag: nothing either.
 	if down then self.dragged = nil end
-	if down or self.dragged then
+	-- right-click: the tracker's menu (PostClick), nothing used nor searched
+	if down or self.dragged or button == "RightButton" then
 		self:SetAttribute("type1", nil)
 		return
 	end
@@ -74,8 +75,12 @@ local function PreClick(self, button, down)
 	end
 end
 
-local function PostClick(self, _, down)
+local function PostClick(self, button, down)
 	if down then return end -- a press is two clicks: once
+	if button == "RightButton" then
+		if not self.dragged then ns.TrackerUI.RightClick(self) end
+		return
+	end
 	if self.used then ns.Rebuff.LockMeal(self.used) end
 	self.used = nil
 	C_Timer.After(0.5, function() ns.Rebuff.Refresh() end)

@@ -467,8 +467,12 @@ function RUN()
 	end
 	local LineKey = T.LineKey
 	local function AskedBy(id) return R.Asking(LineKey({ id = id })) end
-	Click(one, "RightButton")
+	local menus, RightClick = 0, T.RightClick
+	T.RightClick = function(owner) if owner == one then menus = menus + 1 end end
+	eq(Click(one, "RightButton"), nil, "right-click: uses nothing")
 	check(not AskedBy(MONGOOSE), "right-click: nothing asked")
+	eq(menus, 1, "right-click: the tracker's menu, once")
+	T.RightClick = RightClick
 	eq(Click(one), nil, "a line outside: uses nothing")
 	check(AskedBy(MONGOOSE) and not R.Asking(), "its own question")
 	check(note:IsShown() and note.text.text:find(ns.Catalog.Name(MONGOOSE), 1, true), "the note names it")
