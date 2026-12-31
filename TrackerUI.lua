@@ -339,10 +339,7 @@ local function BuildFrame(f)
 	f.gear:SetSize(16, 16)
 	f.gear:SetPoint("TOPRIGHT", -PAD + 2, -PAD + 2)
 	f.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
-	f.gear:SetScript("OnEnter", function(self)
-		W.TipOpen(self); GameTooltip:SetText(L["Settings"]); W.TipShow()
-	end)
-	f.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- no tooltip: a cog needs no name, its menu starts with Settings
 	-- the light mode's switch, with a consumable marked Light only (DrawLight)
 	f.lightBtn = W.LightSwitch(f, 16, function() return (ns.Presets.Active()) end)
 	f.lightBtn:SetPoint("RIGHT", f.gear, "LEFT", -4, 0)
@@ -706,8 +703,14 @@ function TrackerUI.RightClick()
 	TrackerUI.OpenMenu(at)
 end
 function TrackerUI.OpenMenu(cog)
-	cogMenu = cogMenu or W.StaysOpen(TrackerUI.Menu, function() return tostring(TrackerUI.Locked()) end, true)
-	W.OpenMenu(cog, cogMenu, nil, true)
+	cogMenu = cogMenu or W.StaysOpen(TrackerUI.Menu, function() return tostring(TrackerUI.Locked()) end, true, TrackerUI.MenuBeside)
+	W.OpenMenu(cog, cogMenu, nil, true, TrackerUI.MenuBeside)
+end
+-- Its menu beside it, never over what it changes: past the rebuff button
+-- too when docked to it.
+function TrackerUI.MenuBeside()
+	local docked = ns.settings.rebuffPlacement == "tracker" and ns.Rebuff and ns.Rebuff.frame
+	return TrackerUI.frame, docked or nil
 end
 
 -- Its menu (the cog): what one changes while playing, with the Settings

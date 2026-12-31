@@ -115,4 +115,38 @@ function RUN()
 	-- no entry with a submenu: nothing set back
 	ns.Widgets.OpenMenu(At(1800, 1000), function(_, r) r:CreateButton("One") end, nil, true)
 	Aligned(false, "no submenu")
+
+	-- beside what it changes: outside the frame, level with it, toward the middle,
+	-- past those around it that stick out on that side
+	local function Box(x, y, left, right)
+		local b = At(x, y)
+		b.GetLeft, b.GetRight = function() return left end, function() return right end
+		return b
+	end
+	local function Beside(window, others, main, x, label)
+		ns.Widgets.OpenMenu(At(0, 0), ns.Minimap.Menu, true, true, function() return window, unpack(others) end)
+		eq(anchor[1] .. " " .. anchor[3] .. " " .. anchor[4] .. " " .. anchor[5], main .. " " .. x .. " 0", label .. ": the menu")
+		check(anchor[2] == window, label .. ": anchored to the window")
+		eq(Submenu("Prepare"), main:match("^%u+RIGHT ") and LEFT or RIGHT, label .. ": its submenus toward the middle")
+	end
+	local tracker = Box(1700, 900, 1600, 1800)
+	Beside(tracker, {}, "TOPRIGHT TOPLEFT", -2, "top right")
+	Beside(Box(200, 900, 100, 300), {}, "TOPLEFT TOPRIGHT", 2, "top left")
+	Beside(Box(1700, 200, 1600, 1800), {}, "BOTTOMRIGHT BOTTOMLEFT", -2, "bottom right")
+	Beside(Box(200, 200, 100, 300), {}, "BOTTOMLEFT BOTTOMRIGHT", 2, "bottom left")
+	-- a button docked on its inner side: past it; on the other side: as alone
+	Beside(tracker, { Box(1570, 900, 1550, 1590) }, "TOPRIGHT TOPLEFT", -52, "docked inside")
+	Beside(tracker, { Box(1830, 900, 1810, 1850) }, "TOPRIGHT TOPLEFT", -2, "docked outside")
+	local hidden = Box(1570, 900, 1550, 1590)
+	hidden.IsVisible = function() return false end
+	Beside(tracker, { hidden }, "TOPRIGHT TOPLEFT", -2, "a hidden one")
+
+	-- the tracker's: a right-click at the cursor opens it beside the tracker too
+	local t = ns.TrackerUI.frame
+	t.GetCenter, t.GetEffectiveScale = function() return 1700, 900 end, function() return 1 end
+	t.gear.IsVisible = function() return false end
+	t.mover.IsVisible = function() return false end
+	ns.Widgets.OpenMenu(At(0, 0), function() end, true) -- whatever was open, closed
+	ns.TrackerUI.RightClick()
+	check(anchor[2] == t and anchor[1] == "TOPRIGHT" and anchor[3] == "TOPLEFT", "right-click: beside the tracker, not at the cursor")
 end

@@ -143,23 +143,26 @@ function RUN()
 				OpenMenu = function(_, _, _, a) anchor = a; return CreateFrame("Frame") end }
 		end,
 	}
-	for _, m in ipairs({ { t.gear, "Scale" }, { ShConsumsRebuff.header.gear, "Size" },
+	-- the tracker's and the rebuff button's beside them (what they change), the
+	-- windows' under their cog
+	for _, m in ipairs({ { t.gear, "Scale", t }, { ShConsumsRebuff.header.gear, "Size", ShConsumsRebuff },
 		{ PreparedCraftOrBuy.gear, "Scale" }, { PreparedTransfer.gear, "Scale" } }) do
-		local cog = m[1]
-		cog.GetCenter, cog.GetEffectiveScale = function() return 1800, 1000 end, function() return 1 end
+		local cog, at = m[1], m[3] or m[1]
+		at.GetCenter, at.GetEffectiveScale = function() return 1800, 1000 end, function() return 1 end
 		ns.Widgets.OpenMenu(CreateFrame("Button"), function() end, true) -- whatever was open, closed
 		cog:Click()
-		check(anchor[1] == "TOPRIGHT" and anchor[2] == cog, m[2] .. ": the menu to the left of its cog")
+		check(anchor[1] == "TOPRIGHT" and anchor[2] == at, m[2] .. ": the menu to the left")
+		eq(anchor[3], m[3] and "TOPLEFT" or "BOTTOMRIGHT", m[2] .. ": beside its window, or under its cog")
 		local f, desc = WOW.DrawEntry(m[2])
 		check(f.value.point[2] == f.fontString, m[2] .. ": its value moved with the label")
 		local first = desc.children[1]
 		local menu = CreateFrame("Frame")
 		for _, fn in ipairs(first.initializers or {}) do fn(CreateFrame("Button"), first, menu) end
 		check(menu.point and menu.point[1] == "TOPRIGHT" and menu.point[3] == "TOPLEFT", m[2] .. ": its submenu to the left")
-		cog.GetCenter = function() return 100, 1000 end
+		at.GetCenter = function() return 100, 1000 end
 		ns.Widgets.OpenMenu(CreateFrame("Button"), function() end, true)
 		cog:Click()
 		check(anchor[1] == "TOPLEFT", m[2] .. ": on the left, to the right")
-		cog.GetCenter, cog.GetEffectiveScale = nil, nil
+		at.GetCenter, at.GetEffectiveScale = nil, nil
 	end
 end

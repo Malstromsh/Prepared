@@ -620,9 +620,30 @@ local function SubmenusToLeft(root)
 	end
 end
 
+-- How far the others stick out of frame on one side (left or right), in
+-- UIParent's units: the menu beside frame goes past them too.
+local function Overhang(frame, others, left)
+	local us = tonumber(UIParent:GetEffectiveScale()) or 1
+	local function Edge(f)
+		local s = tonumber(f:GetEffectiveScale()) or 1
+		local x = tonumber(left and f:GetLeft() or f:GetRight())
+		return x and x * s / us
+	end
+	local edge, out = Edge(frame), 0
+	if not edge then return 0 end
+	for _, other in ipairs(others) do
+		local x = (not other.IsVisible or other:IsVisible()) and Edge(other)
+		if x then out = math.max(out, left and edge - x or x - edge) end
+	end
+	return out
+end
+
 -- force: open even if this button's menu was just closed (a reopen).
 -- inward: the menu and its submenus open toward the middle of the screen.
-function W.OpenMenu(owner, generator, force, inward)
+-- beside (with inward): a function returning the frame the menu changes, then
+-- those around it: the menu opens outside them, level with the first, on its
+-- side toward the middle of the screen, never over them.
+function W.OpenMenu(owner, generator, force, inward, beside)
 	if not (MenuUtil and MenuUtil.CreateContextMenu) then
 		return ns.Print(L["menus are not available on this client"])
 	end
@@ -641,12 +662,25 @@ function W.OpenMenu(owner, generator, force, inward)
 		closedOwner = nil
 		return
 	end
-	local point, relative, y = "TOPLEFT", "BOTTOMLEFT", -2
-	if inward and owner then
+	local point, relative, x, y, to = "TOPLEFT", "BOTTOMLEFT", 0, -2, owner
+	local frames = {}
+	if beside and inward then frames = { beside() } end
+	local frame = frames[1]
+	if inward and frame then
+		local right, bottom = ScreenSide(frame)
+		local edge = bottom and "BOTTOM" or "TOP"
+		point, relative, to = edge .. (right and "RIGHT" or "LEFT"), edge .. (right and "LEFT" or "RIGHT"), frame
+		local others = {}
+		for i = 2, #frames do others[#others + 1] = frames[i] end
+		x, y = (Overhang(frame, others, right) + 2) * (right and -1 or 1), 0
+	elseif inward and owner then
 		local right, bottom = ScreenSide(owner)
 		local side = right and "RIGHT" or "LEFT"
 		point, relative, y = "TOP" .. side, "BOTTOM" .. side, -2
 		if bottom then point, relative, y = relative, point, 2 end
+	end
+	if inward and (frame or owner) then
+		local right = ScreenSide(frame or owner)
 		if right then
 			local fill = generator
 			generator = function(o, root) fill(o, root); SubmenusToLeft(root) end
@@ -657,7 +691,7 @@ function W.OpenMenu(owner, generator, force, inward)
 			local root = MenuUtil.CreateRootMenuDescription(MenuVariants.GetDefaultContextMenuMixin())
 			if root.AddMenuReleasedCallback then root:AddMenuReleasedCallback(function() MenuClosed(owner) end) end
 			Menu.PopulateDescription(generator, owner, root)
-			return Menu.GetManager():OpenMenu(owner, root, CreateAnchor(point, owner, relative, 0, y)) or false
+			return Menu.GetManager():OpenMenu(owner, root, CreateAnchor(point, to, relative, x, y)) or false
 		end)
 		if ok then
 			openMenu, openOwner = result or nil, owner
@@ -673,8 +707,8 @@ end
 -- Rebuilds an open menu whose content depends on an option just changed
 -- in it (a filter): called from the entry's callback, whose return value
 -- (MenuResponse.CloseAll) closes the menu; it opens again on the next frame.
-function W.ReopenMenu(owner, generator, inward)
-	C_Timer.After(0, function() W.OpenMenu(owner, generator, true, inward) end)
+function W.ReopenMenu(owner, generator, inward, beside)
+	C_Timer.After(0, function() W.OpenMenu(owner, generator, true, inward, beside) end)
 	return MenuResponse and MenuResponse.CloseAll or nil
 end
 
@@ -685,7 +719,8 @@ end
 -- the menu is not opened again elsewhere. Its owner hidden by the change: closed.
 -- shape(): what its entries depend on (a lock greyed when docked): when a click
 -- changes it, the menu is built again.
-function W.StaysOpen(generator, shape, inward)
+-- beside: as W.OpenMenu's, for the menu built again.
+function W.StaysOpen(generator, shape, inward, beside)
 	local function Seen(f) return f == nil or not f.IsVisible or f:IsVisible() end
 	local function Build(owner, root)
 		-- the game's menu, its own methods left as they are
@@ -701,7 +736,7 @@ function W.StaysOpen(generator, shape, inward)
 					local response = set(...)
 					if response ~= nil then return response end
 					if not Seen(owner) then return MenuResponse and MenuResponse.CloseAll or nil end
-					if shape and shape() ~= before then return W.ReopenMenu(owner, Build, inward) end
+					if shape and shape() ~= before then return W.ReopenMenu(owner, Build, inward, beside) end
 					return MenuResponse and MenuResponse.Refresh or nil
 				end, ...)
 			end
@@ -1270,12 +1305,7 @@ function W.SideWindow(name, width, pad, menu, dragged)
 	f.gear:SetPoint("RIGHT", f.close, "LEFT", -2, 0)
 	f.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
 	menu = W.StaysOpen(menu, nil, true)
+	-- no tooltip: a cog needs no name, its menu starts with Settings
 	f.gear:SetScript("OnClick", function(self) W.OpenMenu(self, menu, nil, true) end)
-	f.gear:SetScript("OnEnter", function(self)
-		W.TipOpen(self)
-		GameTooltip:SetText(ns.L["Settings"])
-		W.TipShow()
-	end)
-	f.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	return f
 end

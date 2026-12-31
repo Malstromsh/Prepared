@@ -1042,10 +1042,7 @@ function Rebuff.Create()
 	h.gear:SetPoint("RIGHT", -1, 0)
 	h.gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
 	h.gear:SetScript("OnClick", function(self) Rebuff.OpenMenu(self) end)
-	h.gear:SetScript("OnEnter", function(self)
-		W.TipOpen(self); GameTooltip:SetText(L["Settings"]); W.TipShow()
-	end)
-	h.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- no tooltip: a cog needs no name, its menu starts with Settings
 	h:EnableMouse(true)
 	h:RegisterForDrag("LeftButton")
 	h:SetScript("OnDragStart", function()
@@ -1221,8 +1218,14 @@ function Rebuff.Menu(cog, root)
 	end, nil, function() if ns.ButtonHidden() then return MenuResponse and MenuResponse.CloseAll or nil end end)
 end
 
-cogMenu = W.StaysOpen(Rebuff.Menu, function() return tostring(ns.settings.rebuffLocked) end, true)
-function Rebuff.OpenMenu(cog) W.OpenMenu(cog, cogMenu, nil, true) end
+-- Its menu beside the button, never over what it changes: past the tracker
+-- too when docked to it.
+function Rebuff.MenuBeside()
+	local tracker = ns.settings.rebuffPlacement == "tracker" and ns.TrackerUI and ns.TrackerUI.frame
+	return Rebuff.frame, tracker or nil
+end
+cogMenu = W.StaysOpen(Rebuff.Menu, function() return tostring(ns.settings.rebuffLocked) end, true, Rebuff.MenuBeside)
+function Rebuff.OpenMenu(cog) W.OpenMenu(cog, cogMenu, nil, true, Rebuff.MenuBeside) end
 
 -------------------------------------------------------------------------------
 -- Preview in the Settings tab: a look-alike (not the secure button), with a

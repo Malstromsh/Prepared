@@ -54,7 +54,8 @@ with `check`, `eq`, `login()`, `WOW.*` from `tests/wow_mock.lua`).
   Use: none that repeats what is shown or what a click makes obvious. Kept: why a
   button is greyed, what cannot be undone (a mail, a deposit, a purchase), what is
   hidden elsewhere, what a setting does, a gesture nothing shows (wheel, drag), and
-  one line to name an icon without text.
+  one line to name an icon without text, but a cog (known to all, its menu starts
+  with Settings).
   Length: about 10 lines added by Prepared at most (the game's own lines of an item
   are not counted), one per consumable with its counts added up (`W.SumItems`), then
   "and N more (Shift: all)" (`W.TipList`): Shift held shows the whole list.
@@ -86,7 +87,9 @@ reference addons' locales and the game's GlobalStrings).
   choices in a submenu (`W.ValueEntry`), without the context the entry gives
   ("Below", not "Below the tracker"), the value in the same words. A section title
   over a single entry is a divider. A cog's submenus open toward the middle of
-  the screen, as the minimap button's (`inward` of `W.OpenMenu`).
+  the screen, as the minimap button's (`inward` of `W.OpenMenu`); the menu of the
+  tracker and of the rebuff button opens beside what it changes, never over it
+  (`beside` of `W.OpenMenu`).
 - Chat help: one line per command, "/prep x: does y" (DBM's form).
 
 | Notion | EN | FR |

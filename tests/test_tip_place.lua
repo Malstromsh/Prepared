@@ -72,16 +72,18 @@ function RUN()
 	ns.TrackerUI.footerAction = "prepare"
 	local line
 	for _, r in ipairs(t.rows) do if r:IsShown() and r.data and r.data.id == MONGOOSE then line = r end end
-	for what, b in pairs({ ["Prepare"] = t.prepBtn, ["the Auctionator list"] = t.listBtn, ["the cog"] = t.gear, ["a line"] = line }) do
+	for what, b in pairs({ ["Prepare"] = t.prepBtn, ["the Auctionator list"] = t.listBtn, ["a line"] = line }) do
 		Beside(t, b, "tracker: " .. what)
 	end
 	ns.TrackerUI.footerAction = "stop"
 	None(t.prepBtn, "Stop preparing"); None(t.titleHit, "the tracker's title")
+	-- a cog needs no name: its menu starts with Settings
+	None(t.gear, "the tracker's cog")
 	Beside(t, t.lightBtn, "its light mode")
 
 	-- the rebuff button
 	local R = ns.Rebuff.frame
-	Beside(R, ns.Rebuff.button, "the rebuff button"); Beside(R, R.header, "its bar"); Beside(R, R.header.gear, "its cog")
+	Beside(R, ns.Rebuff.button, "the rebuff button"); Beside(R, R.header, "its bar"); None(R.header.gear, "its cog")
 	GameTooltip.NumLines = function() return 0 end
 	None(ns.Rebuff.button, "nothing to say")
 	GameTooltip.NumLines = nil
@@ -89,9 +91,10 @@ function RUN()
 	-- Craft or buy
 	ns.CraftUI.Open(MONGOOSE)
 	local craft = ns.CraftUI.frame
-	for what, b in pairs({ ["the quantity"] = craft.count, ["a reagent"] = craft.reagents[1].hit, ["the craft price"] = craft.craftPrice,
-		["its cog"] = craft.gear }) do Beside(craft, b, what) end
-	None(craft.searchItem, "Search"); None(craft.searchReagents, "Search reagents"); None(craft.max, "Make all")
+	for what, b in pairs({ ["the quantity"] = craft.count, ["a reagent"] = craft.reagents[1].hit, ["the craft price"] = craft.craftPrice }) do
+		Beside(craft, b, what)
+	end
+	None(craft.gear, "its cog"); None(craft.searchItem, "Search"); None(craft.searchReagents, "Search reagents"); None(craft.max, "Make all")
 
 	-- the Bank / Mail window, the mails' summary
 	WOW.Bank(true); WOW.Advance(1); ns.TransferUI.Open(); WOW.Advance(1)
