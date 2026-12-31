@@ -1,5 +1,8 @@
 -- The Bank / Mail window: which preset, its lines, its three buttons, when it opens
 -- and where it sits (TransferUI.lua).
+
+-- the Settings entry, its cog aside
+local function IsSettings(e) return e.text ~= nil and e.text:gsub("^|T.-|t ", "") == "Settings" end
 local MONGOOSE, TITANS, JUJU = 13452, 13510, 12451
 
 function SETUP()
@@ -157,7 +160,7 @@ function RUN()
 	check(f.point[2] == UIParent and f.point[4] == 300 and ns.settings.transferPos.bank, "where it is put")
 	f.gear:Click()
 	local order = {}
-	for _, e in ipairs(WOW.lastMenu.entries) do if e.kind == "title" or e.kind == "divider" or e.text == "Settings" then order[#order + 1] = e.text or "-" end end
+	for _, e in ipairs(WOW.lastMenu.entries) do if e.kind == "title" or e.kind == "divider" or IsSettings(e) then order[#order + 1] = e.text and (e.text:gsub("^|T.-|t ", "")) or "-" end end
 	eq(table.concat(order, ", "), "Settings, -, Placement, -, -", "the cog: the common order")
 	check(WOW.MenuEntry("Bank alt: None") and WOW.MenuEntry("Floating").isSelected(), "the cog: the bank alt, the place")
 	WOW.MenuClick("Docked"); check(f.point[2] == BankFrame, "beside it again")

@@ -253,10 +253,10 @@ end
 -- placement and its lock, the content, the appearance, the scale or the size,
 -- Hide on this character (the rebuff button's: what shows the next consumable).
 -- section: the one of the Settings tab it opens at (ConfigUI.OpenSettings).
--- cog: a cog before the label (the minimap button's menu, not opened from a cog:
--- alone under the title, the entry would read as a header).
-function W.SettingsEntry(root, section, cog)
-	local label = cog and "|TInterface\\Buttons\\UI-OptionsButton:16:16:0:0|t " .. L["Settings"] or L["Settings"]
+-- A cog before the label, in every menu: alone above a divider, the entry would
+-- read as a header.
+function W.SettingsEntry(root, section)
+	local label = "|TInterface\\Buttons\\UI-OptionsButton:16:16:0:0|t " .. L["Settings"]
 	root:CreateButton(label, function() ns.ConfigUI.OpenSettings(section) end)
 	root:CreateDivider()
 end

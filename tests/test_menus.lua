@@ -1,6 +1,9 @@
 -- The tracker's cog: its own settings (the Settings tab's words and
 -- values), the preset's name: the editor; the Craft or buy window's cog
 -- alike, and its section in the Settings tab.
+
+-- the Settings entry, its cog aside
+local function IsSettings(e) return e.text ~= nil and e.text:gsub("^|T.-|t ", "") == "Settings" end
 function RUN()
 	login()
 	local ns = ShConsums
@@ -21,9 +24,9 @@ function RUN()
 	end
 	-- Settings first, a line under it
 	local entries = WOW.lastMenu.entries
-	check(entries[1].text == "Settings" and entries[2].kind == "divider", "Settings first, then a separator")
+	check(IsSettings(entries[1]) and entries[2].kind == "divider", "Settings first, then a separator")
 	local n = 0
-	for _, e in ipairs(entries) do if e.text == "Settings" then n = n + 1 end end
+	for _, e in ipairs(entries) do if IsSettings(e) then n = n + 1 end end
 	eq(n, 1, "once")
 	check(entries[#entries].kind ~= "divider", "no separator left at the end")
 	-- short labels, their explanation in a tooltip; the Settings tab's boxes
@@ -128,7 +131,7 @@ function RUN()
 
 	-- Settings: the Settings tab
 	t.gear:Click()
-	eq(WOW.MenuEntry("Settings").text, "Settings", "a cog's Settings: no cog before it")
+	check(WOW.MenuEntry("Settings").text:find("UI-OptionsButton", 1, true), "a cog's Settings: a cog before it")
 	WOW.MenuClick("Settings")
 	check(C.frame:IsShown() and C.page == C.PAGE_SETTINGS, "the Settings tab")
 	local o = C.options
@@ -174,7 +177,7 @@ function RUN()
 	local function Order()
 		local out = {}
 		for _, e in ipairs(WOW.lastMenu.entries) do
-			if not e.parent and (e.kind == "title" or e.kind == "divider" or e.text == "Settings" or Plain(e.text):find("^Lock") or e.text:find("^Hide on")) then
+			if not e.parent and (e.kind == "title" or e.kind == "divider" or IsSettings(e) or Plain(e.text):find("^Lock") or e.text:find("^Hide on")) then
 				out[#out + 1] = e.kind == "divider" and "-" or Plain(e.text)
 			end
 		end
@@ -367,7 +370,7 @@ function RUN()
 	local function At(gear)
 		C.frame:Hide()
 		gear:Click()
-		for _, e in ipairs(WOW.lastMenu.entries) do if e.text == "Settings" then e.setSelected() end end
+		for _, e in ipairs(WOW.lastMenu.entries) do if IsSettings(e) then e.setSelected() end end
 		WOW.Advance(0.1)
 		check(C.frame:IsShown() and C.page == C.PAGE_SETTINGS, "the Settings tab")
 		return o.scroll.vscroll, o.glow and o.glow:IsShown() and o.glow.points.TOPLEFT[2]
