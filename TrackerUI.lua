@@ -751,7 +751,7 @@ function TrackerUI.Menu(cog, root)
 		end)
 	end)
 	W.HideEntry(root, function() ns.SetHidden(true) end,
-		L["Back with /prep show, or in Settings."])
+		L["Docked, the rebuff button hides with it."] .. "\n" .. L["Back with /prep show, or in Settings."])
 end
 
 -- Compact, the ways its grid fills: along the first direction, then the rows or

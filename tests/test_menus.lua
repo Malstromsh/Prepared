@@ -279,7 +279,23 @@ function RUN()
 	check(not o.compactLock:IsEnabled() and o.lock.padlock.alpha == 0.5 and o.rebuffLock.padlock.desaturated, "click through, the button docked: greyed")
 	ns.Look().clickThrough = false; C.RefreshSettings()
 
-	-- hidden from the tracker's cog, as the rebuff button from its own
+	-- hidden from the tracker's cog; its tooltip, the minimap button's and the
+	-- Settings box: the docked rebuff button goes with it
+	local DOCKED = "Docked, the rebuff button hides with it."
+	local function AllTip(e)
+		local lines = {}
+		e.tooltip({ SetText = function(_, l) lines[#lines + 1] = l end, AddLine = function(_, l) lines[#lines + 1] = l end })
+		return table.concat(lines, "\n")
+	end
+	t.gear:Click()
+	check(AllTip(WOW.MenuEntry("Hide on this character")):find(DOCKED, 1, true), "the cog's Hide: the docked button too")
+	ns.Minimap.OnClick(nil, "RightButton")
+	check(AllTip(WOW.MenuEntry("Show tracker")):find(DOCKED, 1, true), "the minimap button's Show tracker too")
+	local add, said = GameTooltip.AddLine, {}
+	GameTooltip.AddLine = function(self, l, ...) said[#said + 1] = l; return add(self, l, ...) end
+	o.trackerShown.scripts.OnEnter(o.trackerShown)
+	GameTooltip.AddLine = add
+	check(table.concat(said, "\n"):find(DOCKED, 1, true), "the Settings box too")
 	t.gear:Click(); WOW.MenuClick("Hide on this character")
 	check(ns.TrackerHidden() and not ns.ButtonHidden(), "the tracker hidden")
 	ns.Commands.Run("show")

@@ -3450,9 +3450,9 @@ function ConfigUI.CreateSettingsPage(f)
 	s = Section(content, L["Tracker"], y, sw)
 	o.sections = { tracker = s } -- those OpenSettings goes to
 	-- shown or not (also in the minimap button's menu)
-	o.trackerShown = s:Check(W.Check(s.panel, L["Show tracker on this character"], function(checked)
+	o.trackerShown = s:Check(W.ExplainBox(W.Check(s.panel, L["Show tracker on this character"], function(checked)
 		ns.SetHidden(not checked)
-	end))
+	end), L["Show tracker on this character"], L["Docked, the rebuff button hides with it."]))
 	o.hideNoPreset = s:Check(W.Check(s.panel, L["Hide tracker and rebuff button without an active preset"], function(checked)
 		ns.settings.hideNoPreset = checked -- on by default: off saved as false
 		ns.TrackerUI.Refresh()

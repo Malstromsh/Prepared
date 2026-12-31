@@ -147,7 +147,7 @@ Consumable presets per activity for WoW Forever. Written before the addon took t
   is shown only when something is to rebuff, hides in combat, follows the tracker (by default) or floats:
   unlocked, an overlay over it is dragged to move it. A right-click on it opens its menu. By the mouse, it uses an item only
   when released over it, never after a drag (docked, a drag on it moves the tracker); its key, as the game's "on key down"
-  option says. Its layer is the tracker's: under the game's windows. With the tracker hidden, a button set to follow it stands alone in its own place. Its key works with the
+  option says. Its layer is the tracker's: under the game's windows. With the tracker hidden on this character, a docked button hides with it (a floating one stays) and comes back with it. Its key works with the
   button hidden: the note of the first use outside instances shows beside the tracker then.
 - **A click on a line of the tracker** (its icon when compact) uses its consumable, out of combat: as the mouse is released
   on it, whatever the game's "on key down" option. Released elsewhere, or dragged (the list moves by its lines too), it uses nothing.

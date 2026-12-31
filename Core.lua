@@ -384,6 +384,8 @@ function ns.InitDB()
 	for _, c in pairs(db.chars) do c.puttingAway = nil end
 	if db.settings.dockOffsets then db.settings.dockOffsets.bank, db.settings.dockOffsets.mail = nil, nil end
 	db.probe = nil -- older versions: whether auras could be read in combat
+	-- the docked button kept at the hidden tracker's place, before it hid with it
+	db.settings.rebuffTrackerRect = nil
 end
 
 -- The tracker hidden on this character (Settings, the minimap button's menu,

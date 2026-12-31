@@ -897,6 +897,7 @@ ns.AddLocale("frFR", {
 	["prices %d days old"] = "prix vieux de %d jours",
 	["Opens from a tracker line at the AH, or a consumable's menu."] = "S'ouvre d'une ligne du tracker à l'HV, ou du menu d'un consommable.",
 	["Hide on this character"] = "Masquer sur ce personnage",
+	["Docked, the rebuff button hides with it."] = "Ancré, le bouton de rebuff est masqué avec lui.",
 	["Open this window any time with /prep, or a click on the tracker's title."] = "Cette fenêtre s'ouvre à tout moment avec /prep, ou d'un clic sur le titre du tracker.",
 	["General, tracker, rebuff button, Craft or buy, bank and mail"] = "Général, tracker, bouton de rebuff, Fabriquer ou acheter, banque et courrier",
 	["Reset all"] = "Tout réinitialiser",

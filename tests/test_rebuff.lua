@@ -330,15 +330,30 @@ function RUN()
 	-- option: hide the button
 	ns.SetShowNext("tracker")
 	check(not frame:IsShown(), "hidden by the option")
-	-- the tracker hidden, the button shown: where it was beside the tracker
+	-- the tracker hidden on this character: docked, the button hides with it
+	-- and comes back with it; floating, it stays
 	ns.TrackerUI.Place()
-	ns.settings.rebuffTrackerRect = { 300, 500, 214, 120 }
-	ns.SetHidden(true); ns.SetShowNext("button")
+	ns.SetShowNext("button")
 	ns.settings.rebuffPlacement = "tracker"
 	ns.Rebuff.Place(); ns.Rebuff.Refresh()
-	check(frame:IsShown() and not ShConsumsTracker:IsShown(), "button without the tracker")
+	check(frame:IsShown() and ShConsumsTracker:IsShown(), "docked, shown with the tracker")
+	ns.SetHidden(true)
+	check(not frame:IsShown() and not ShConsumsTracker:IsShown(), "the tracker hidden: the docked button too")
+	ns.ConfigUI.Show(); ns.ConfigUI.SelectPage(ns.ConfigUI.PAGE_SETTINGS); ns.Rebuff.Refresh()
+	check(not frame:IsShown(), "the Settings tab open: still hidden")
+	check(ns.ConfigUI.options.rebuffPreview.box.alpha == 0.35, "its preview dimmed")
+	ns.ConfigUI.frame:Hide()
+	ns.SetHidden(false)
 	local pt = frame.point
-	check(pt and pt[1] == "TOPLEFT" and pt[4] == 300 and pt[5] == 500 - 120 - 4, "under the tracker's last place")
+	check(frame:IsShown() and pt and pt[2] == UIParent, "the tracker back: the button back, placed beside it")
+	ns.settings.rebuffPlacement = "free"
+	ns.SetHidden(true)
+	check(frame:IsShown() and not ShConsumsTracker:IsShown(), "floating: shown without the tracker")
+	ns.SetHidden(false)
+	ns.settings.rebuffPlacement = "tracker"
+	ns.settings.rebuffTrackerRect = { 300, 500, 214, 120 }
+	ns.InitDB()
+	eq(ns.settings.rebuffTrackerRect, nil, "the hidden tracker's old place forgotten")
 	-- older versions: hidden for every character
 	ns.char.showNext = nil
 	ns.settings.rebuffShown = false

@@ -1321,7 +1321,8 @@ function Rebuff.DrawPreview(pv, room)
 	Arrange(f, pv.button, look)
 	f.preview:SetShown(look.rebuffPreview and true or false)
 	f.previewBorder:SetShown(look.rebuffPreview and true or false)
-	f:SetAlpha(ns.ButtonHidden() and 0.35 or 1)
+	local docked = ns.settings.rebuffPlacement == "tracker"
+	f:SetAlpha((ns.ButtonHidden() or docked and ns.TrackerHidden()) and 0.35 or 1)
 	f:ClearAllPoints()
 	t:ClearAllPoints()
 	local w, h = f:GetWidth(), f:GetHeight()
@@ -1385,15 +1386,10 @@ function Rebuff.Place()
 	f:SetClampRectInsets(0, 0, 0, 0)
 	local tracker = ns.TrackerUI and ns.TrackerUI.frame
 	if ns.settings.rebuffPlacement == "tracker" and tracker then
-		-- the tracker's place, kept: the tracker hidden on this character,
-		-- the button stays where it was beside it
+		-- the tracker hidden: so is the button (UpdateVisibility), placed
+		-- again as the tracker shows
 		local left, top, width, height
-		if tracker:IsVisible() then
-			left, top, width, height = Rebuff.ScreenRect(tracker)
-			if left then ns.settings.rebuffTrackerRect = { left, top, width, height } end
-		elseif ns.TrackerHidden() and ns.settings.rebuffTrackerRect then
-			left, top, width, height = unpack(ns.settings.rebuffTrackerRect)
-		end
+		if tracker:IsVisible() then left, top, width, height = Rebuff.ScreenRect(tracker) end
 		if left then
 			Rebuff.SyncLayer()
 			-- the side of the tracker it sits on, and where along it
@@ -1452,7 +1448,9 @@ function Rebuff.ResetPosition()
 end
 
 -- Shown out of combat when enabled, when there is something to press (or
--- a meal to wait for) and, docked, while the tracker shows.
+-- a meal to wait for) and, docked, while the tracker shows: the tracker
+-- hidden on this character, docked to nothing, hidden with it (its key still
+-- works, as with Key only).
 function Rebuff.UpdateVisibility(action, why)
 	local f = Rebuff.frame
 	if not f or ns.InCombat() or HeldForFight() then return end
@@ -1461,11 +1459,10 @@ function Rebuff.UpdateVisibility(action, why)
 	-- unlocked to be moved: shown anyway (Rebuff.ShownToMove)
 	local show = not ns.ButtonHidden() and (action ~= nil or why == "casting" or why == "eating" or why == "moving" or why == "chili"
 		or ns.ConfigUI.SettingsOpen() or Rebuff.ShownToMove())
-	-- with the tracker: shown with it; the tracker hidden on purpose, where
-	-- it was beside it
-	if show and ns.settings.rebuffPlacement == "tracker" and not ns.TrackerHidden() then
+	-- with the tracker: shown with it, hidden with it
+	if show and ns.settings.rebuffPlacement == "tracker" then
 		local tracker = ns.TrackerUI and ns.TrackerUI.frame
-		show = tracker and tracker:IsVisible() or false
+		show = not ns.TrackerHidden() and tracker and tracker:IsVisible() or false
 	end
 	f:SetShown(show and true or false)
 	Rebuff.SyncMover()
