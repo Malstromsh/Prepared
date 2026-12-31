@@ -1036,9 +1036,10 @@ end
 function Rebuff.Create()
 	if Rebuff.frame then return Rebuff.frame end
 	-- container: the button, the next one's icon, the overlay that moves it.
-	-- Hidden in combat by the game (its parent's visibility driver: a state
-	-- snippet hiding it did not on Forever), shown or hidden by the addon out
-	-- of combat only.
+	-- Hidden in combat by the game, docked or floating, whatever Hide in combat
+	-- says (its parent's visibility driver: a state snippet hiding it did not
+	-- on Forever): it would use nothing there (DoPreClick). Shown or hidden by
+	-- the addon out of combat only.
 	local f = W.TipWindow(CreateFrame("Frame", "ShConsumsRebuff", W.CombatHider("ShConsumsRebuffHolder")))
 	Rebuff.frame = f
 	f:SetSize(SIZE + 2 * MARGIN, SIZE + 2 * MARGIN)

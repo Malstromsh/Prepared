@@ -1,6 +1,7 @@
 -- The tracker hidden in combat (on by default): docked or floating, the rebuff
--- button untouched, back once the auras are read again, not while preparing;
--- the migration of the accounts that had it off.
+-- button left where it is (hidden in combat by its container, whatever the
+-- option), back once the auras are read again, not while preparing; the
+-- migration of the accounts that had it off.
 local MONGOOSE, STEW = 13452, 250068
 
 function SETUP()
@@ -181,5 +182,24 @@ function RUN()
 	check(not ShConsumsTracker:IsShown() and T.fighting, "reloaded in a fight: hidden")
 	End(); WOW.Advance(1)
 	check(ShConsumsTracker:IsShown(), "its end: shown")
+
+	-- 8. the rebuff button in combat: hidden by its container, docked or
+	-- floating, the option on or off; a press there sets nothing
+	local holder = ShConsumsRebuffHolder
+	for _, placement in ipairs({ "tracker", "free" }) do
+		for _, hide in ipairs({ true, false }) do
+			ns.settings.rebuffPlacement, look.hideInCombat = placement, hide
+			ns.Rebuff.Place(); T.Refresh(); WOW.Advance(1)
+			local what = placement .. (hide and ", Hide in combat" or ", shown in combat")
+			check(frame:GetParent() == holder and holder.stateDriver == "[combat] hide; show", what .. ": in the container the game hides in combat")
+		end
+	end
+	ns.settings.rebuffPlacement, look.hideInCombat = "tracker", true
+	local button = ShConsumsRebuffButton
+	button:SetAttribute("type1", nil)
+	S.combat = true
+	button.scripts.PreClick(button, "LeftButton", false)
+	eq(button:GetAttribute("type1"), nil, "a press in combat: nothing set")
+	S.combat = false
 	check(not chatContains("error in"), "no error")
 end
