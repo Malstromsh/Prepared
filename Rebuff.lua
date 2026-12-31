@@ -626,7 +626,8 @@ end
 
 -- The note beside the button while it asks: why it used nothing, and to
 -- press again. One sentence that never changes: the moment to wait (after a
--- press, a key spammed) is a thin bar under it that fills. Not a child of the
+-- press, a key spammed) is a thin bar under it that fills, then stays full in
+-- green (ready). Not a child of the
 -- button's frame: with the button hidden, its key asks all the same. Its
 -- parent hides it in combat.
 local CALLOUT_W, BAR_H = 240, 3
@@ -676,13 +677,27 @@ local function Callout()
 	return c
 end
 
--- The bar of the wait: filled as far as the wait has gone, from Rebuff.readyAt
--- (a press too soon puts it back to the start). Its OnUpdate only while it
--- fills: an animation of WAIT seconds.
+-- The button's light: grey while it waits, orange when a press would answer.
+local function PaintGlow(waiting)
+	local g = Rebuff.button and Rebuff.button.askGlow
+	if not g then return end
+	if waiting then g:SetVertexColor(0.5, 0.5, 0.5) else g:SetVertexColor(1, 0.55, 0.1) end
+end
+
+-- The bar of the wait: orange, filled as far as the wait has gone, from
+-- Rebuff.readyAt (a press too soon puts it back to the start); the wait over,
+-- it stays full and turns green: ready. Its OnUpdate only while it fills: an
+-- animation of WAIT seconds. Colours set only when the state changes.
 local function FillBar(c)
-	local line = Rebuff.askLine
-	if not Rebuff.Waiting(line) then
-		c.bar:Hide()
+	local waiting = Rebuff.Waiting(Rebuff.askLine)
+	if c.ready ~= not waiting then
+		c.ready = not waiting
+		if waiting then c.bar:SetColorTexture(1, 0.6, 0.2, 0.9) else c.bar:SetColorTexture(0.2, 0.85, 0.2, 0.9) end
+		PaintGlow(waiting)
+	end
+	if not waiting then
+		c.bar:SetWidth(CALLOUT_W - 20)
+		c.bar:Show()
 		c:SetScript("OnUpdate", nil)
 		return
 	end

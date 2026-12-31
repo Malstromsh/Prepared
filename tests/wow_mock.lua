@@ -231,7 +231,8 @@ local function NewObject(kind, name, parent)
 		while p do a, p = a * (p.alpha or 1), p.parent end
 		return a
 	end
-	function f:SetColorTexture() end
+	function f:SetColorTexture(r, g, b, a) self.colorTexture = { r, g, b, a } end
+	function f:SetVertexColor(r, g, b, a) self.vertexColor = { r, g, b, a } end
 	function f:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
 	function f:SetFrameStrata(v) self.strata = v end
 	function f:GetFrameStrata() return self.strata or "MEDIUM" end
