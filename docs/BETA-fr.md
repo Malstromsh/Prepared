@@ -32,10 +32,16 @@ Cochez ce que vous avez essayé, notez ce qui vous a surpris. Pas besoin de tout
 - [ ] Clic sur une ligne (hors combat) : utilise le consommable, au relâchement du clic. Hors instance, le
       premier clic demande une confirmation.
 - [ ] Réglages : position (flottant, déplaçable une fois déverrouillé), échelle, couleurs.
+- [ ] L'onglet Réglages, allégé : un seul verrou, un seuil de rebuff en « min par heure de buff », une
+      échelle commune aux fenêtres. Rôles, « Afficher tous les consommables » et rangs inférieurs sont
+      dans le menu « Ajouter un consommable ». Rien ne manque ?
+- [ ] Clic droit sur le tracker (verrouillé ou non) : son menu s'ouvre à côté, pas par-dessus.
+- [ ] Mettre le tracker dans un coin de l'écran, puis en mode compact (« Centrer à l'écran » dans son
+      rouage) : chaque forme garde sa propre place.
 - [ ] En combat : le tracker se masque, puis revient à jour à la fin du combat (Réglages > Masquer en
       combat). En préparation, il reste affiché.
-- [ ] Clic droit sur le bouton de la minicarte : un menu (Réglages, tracker, Afficher le prochain
-      consommable, Verrouiller le tracker, Cliquer à travers le tracker, mode light, Préparer). L'icône est
+- [ ] Clic droit sur le bouton de la minicarte : un menu (Réglages, Afficher le tracker, Verrouiller le
+      tracker, Cliquer à travers le tracker, mode light, Préparer). L'icône est
       grisée quand le tracker est masqué.
 - [ ] `/prep minimap` affiche ou masque le bouton de la minicarte, `/prep help` liste les commandes.
 
@@ -55,7 +61,16 @@ Cochez ce que vous avez essayé, notez ce qui vous a surpris. Pas besoin de tout
 - [ ] En marchant : la nourriture et les pierres / huiles attendent (icône grisée « à l'arrêt »).
 - [ ] Hors instance : le premier appui demande une confirmation (protection contre les clics par
       erreur).
-- [ ] Lui associer une touche (Réglages > Bouton de rebuff > Raccourci).
+- [ ] Lui associer une touche (Réglages > Bouton de rebuff > Raccourci). Puis « Afficher le prochain
+      consommable » > « Touche seule (contour du tracker) » : le bouton disparaît, la touche marche
+      toujours. Grisé sans touche.
+- [ ] Le déverrouiller (clic droit dessus > « Verrouiller le bouton de rebuff ») : voile vert et
+      cadenas ouvert, un clic ne lance rien. Le faire glisser près du tracker : des emplacements
+      s'allument, il s'ancre au plus proche. Lâché loin, il reste flottant ; clic droit > « Ancrer au
+      tracker » le ramène. Le reverrouiller : il relance les consommables.
+- [ ] Tracker dans un coin de l'écran : le bouton ancré passe du côté où il a la place, et revient
+      quand le tracker s'éloigne du bord.
+- [ ] En combat : le bouton se masque, ancré ou flottant.
 
 **4. Les buffs de raid** (en groupe)
 - [ ] Onglet « Buffs de raid » : les buffs que le groupe peut donner, et ce qui manque.
