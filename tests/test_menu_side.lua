@@ -11,6 +11,7 @@ function RUN()
 
 	-- the game's anchored menus: the description built, the place recorded
 	local create, root, anchor = MenuUtil.CreateContextMenu
+	local opened, menuWidth, lastOpened = 0, nil, nil
 	MenuVariants = { GetDefaultContextMenuMixin = function() return {} end }
 	MenuUtil.CreateRootMenuDescription = function() return {} end
 	CreateAnchor = function(...) return { ... } end
@@ -18,7 +19,14 @@ function RUN()
 		PopulateDescription = function(generator, owner) create(owner, generator); root = WOW.lastMenu end,
 		GetManager = function()
 			return { CloseMenus = function() end, IsAnyMenuOpen = function() return false end,
-				OpenMenu = function(_, _, _, a) anchor = a; return CreateFrame("Frame") end }
+				OpenMenu = function(_, _, _, a)
+					anchor, opened = a, opened + 1
+					local m = CreateFrame("Frame")
+					m.width = menuWidth
+					m.GetEffectiveScale = function() return 1 end
+					lastOpened = m
+					return m
+				end }
 		end,
 	}
 
@@ -116,30 +124,52 @@ function RUN()
 	ns.Widgets.OpenMenu(At(1800, 1000), function(_, r) r:CreateButton("One") end, nil, true)
 	Aligned(false, "no submenu")
 
-	-- beside what it changes: outside the frame, level with it, toward the middle,
-	-- past those around it that stick out on that side
+	-- beside what it changes: outside the frame, level with it, on the right
+	-- when it fits there (its submenus too), else on the left; past those
+	-- around it that stick out on that side
+	UIParent.GetRight = function() return 1920 end
 	local function Box(x, y, left, right)
 		local b = At(x, y)
 		b.GetLeft, b.GetRight = function() return left end, function() return right end
 		return b
 	end
-	local function Beside(window, others, main, x, label)
-		ns.Widgets.OpenMenu(At(0, 0), ns.Minimap.Menu, true, true, function() return window, unpack(others) end)
+	local function Beside(window, others, main, x, label, width)
+		local cog = At(0, 0) -- a width of its own
+		menuWidth = width or 200
+		ns.Widgets.OpenMenu(cog, ns.Minimap.Menu, true, true, function() return window, unpack(others) end)
 		eq(anchor[1] .. " " .. anchor[3] .. " " .. anchor[4] .. " " .. anchor[5], main .. " " .. x .. " 0", label .. ": the menu")
 		check(anchor[2] == window, label .. ": anchored to the window")
-		eq(Submenu("Prepare"), main:match("^%u+RIGHT ") and LEFT or RIGHT, label .. ": its submenus toward the middle")
+		eq(Submenu("Prepare"), main:match("^%u+RIGHT ") and LEFT or RIGHT, label .. ": its submenus on its side")
 	end
-	local tracker = Box(1700, 900, 1600, 1800)
-	Beside(tracker, {}, "TOPRIGHT TOPLEFT", -2, "top right")
-	Beside(Box(200, 900, 100, 300), {}, "TOPLEFT TOPRIGHT", 2, "top left")
-	Beside(Box(1700, 200, 1600, 1800), {}, "BOTTOMRIGHT BOTTOMLEFT", -2, "bottom right")
-	Beside(Box(200, 200, 100, 300), {}, "BOTTOMLEFT BOTTOMRIGHT", 2, "bottom left")
-	-- a button docked on its inner side: past it; on the other side: as alone
-	Beside(tracker, { Box(1570, 900, 1550, 1590) }, "TOPRIGHT TOPLEFT", -52, "docked inside")
-	Beside(tracker, { Box(1830, 900, 1810, 1850) }, "TOPRIGHT TOPLEFT", -2, "docked outside")
-	local hidden = Box(1570, 900, 1550, 1590)
+	Beside(Box(200, 900, 100, 300), {}, "TOPLEFT TOPRIGHT", 2, "room on the right")
+	Beside(Box(1600, 900, 1500, 1700), {}, "TOPLEFT TOPRIGHT", 2, "on the right half, room enough")
+	Beside(Box(1700, 900, 1600, 1800), {}, "TOPRIGHT TOPLEFT", -2, "no room on the right")
+	Beside(Box(1700, 900, 1600, 1800), {}, "TOPLEFT TOPRIGHT", 2, "a narrower menu fits", 100)
+	Beside(Box(200, 200, 100, 300), {}, "BOTTOMLEFT BOTTOMRIGHT", 2, "bottom: level with its bottom")
+	Beside(Box(1700, 200, 1600, 1800), {}, "BOTTOMRIGHT BOTTOMLEFT", -2, "bottom, no room")
+	-- a docked button sticking out: the menu past it, or on the other side
+	Beside(Box(200, 900, 100, 300), { Box(320, 900, 310, 350) }, "TOPLEFT TOPRIGHT", 52, "docked on the right")
+	Beside(Box(1500, 900, 1400, 1600), { Box(1630, 900, 1610, 1850) }, "TOPRIGHT TOPLEFT", -2, "docked on the right, no room past it")
+	Beside(Box(1700, 900, 1600, 1800), { Box(1570, 900, 1550, 1590) }, "TOPRIGHT TOPLEFT", -52, "docked on the left, no room on the right")
+	local hidden = Box(320, 900, 310, 350)
 	hidden.IsVisible = function() return false end
-	Beside(tracker, { hidden }, "TOPRIGHT TOPLEFT", -2, "a hidden one")
+	Beside(Box(200, 900, 100, 300), { hidden }, "TOPLEFT TOPRIGHT", 2, "a hidden one")
+	-- its width known: opened once, on the left at once
+	local window, cog = Box(1700, 900, 1600, 1800), At(0, 0)
+	menuWidth = 200
+	ns.Widgets.OpenMenu(cog, ns.Minimap.Menu, true, true, function() return window end)
+	opened = 0
+	ns.Widgets.OpenMenu(cog, ns.Minimap.Menu, true, true, function() return window end)
+	eq(opened, 1, "its width known: opened once")
+	eq(anchor[1], "TOPRIGHT", "its width known: on the left")
+	-- not measured yet when opened: placed again on the next frame
+	local fresh = At(0, 0)
+	menuWidth = 0
+	ns.Widgets.OpenMenu(fresh, ns.Minimap.Menu, true, true, function() return window end)
+	eq(anchor[1], "TOPLEFT", "not measured: on the right first")
+	lastOpened.width = 200
+	WOW.Advance(0.1)
+	eq(anchor[1], "TOPRIGHT", "measured on the next frame: on the left")
 
 	-- the tracker's: a right-click at the cursor opens it beside the tracker too
 	local t = ns.TrackerUI.frame
@@ -148,5 +178,5 @@ function RUN()
 	t.mover.IsVisible = function() return false end
 	ns.Widgets.OpenMenu(At(0, 0), function() end, true) -- whatever was open, closed
 	ns.TrackerUI.RightClick()
-	check(anchor[2] == t and anchor[1] == "TOPRIGHT" and anchor[3] == "TOPLEFT", "right-click: beside the tracker, not at the cursor")
+	check(anchor[2] == t and anchor[1] == "TOPLEFT" and anchor[3] == "TOPRIGHT", "right-click: beside the tracker, not at the cursor")
 end

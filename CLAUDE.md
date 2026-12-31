@@ -89,7 +89,8 @@ reference addons' locales and the game's GlobalStrings).
   over a single entry is a divider. A cog's submenus open toward the middle of
   the screen, as the minimap button's (`inward` of `W.OpenMenu`); the menu of the
   tracker and of the rebuff button opens beside what it changes, never over it
-  (`beside` of `W.OpenMenu`).
+  (`beside` of `W.OpenMenu`): on the right when it fits, its submenus too, else
+  on the left, its submenus to the left.
 - Chat help: one line per command, "/prep x: does y" (DBM's form).
 
 | Notion | EN | FR |

@@ -638,11 +638,24 @@ local function Overhang(frame, others, left)
 	return out
 end
 
+-- The width of the last menu opened by an owner beside its frame, in screen
+-- pixels: where the next one fits is known before it opens.
+local besideWidth = setmetatable({}, { __mode = "k" })
+
+-- A menu w wide (screen pixels) fits to the right of frame, past the others.
+local function FitsRight(frame, others, w)
+	local s, us = tonumber(frame:GetEffectiveScale()) or 1, tonumber(UIParent:GetEffectiveScale()) or 1
+	local right, screen = tonumber(frame:GetRight()), tonumber(UIParent:GetRight())
+	if not (right and screen and w) then return true end
+	return right * s + (Overhang(frame, others, false) + 2) * us + w <= screen * us
+end
+
 -- force: open even if this button's menu was just closed (a reopen).
 -- inward: the menu and its submenus open toward the middle of the screen.
 -- beside (with inward): a function returning the frame the menu changes, then
--- those around it: the menu opens outside them, level with the first, on its
--- side toward the middle of the screen, never over them.
+-- those around it: the menu opens outside them, level with the first, never
+-- over them: on the right when it fits there, its submenus too (the game's
+-- way), else on the left, its submenus to the left.
 function W.OpenMenu(owner, generator, force, inward, beside)
 	if not (MenuUtil and MenuUtil.CreateContextMenu) then
 		return ns.Print(L["menus are not available on this client"])
@@ -662,29 +675,44 @@ function W.OpenMenu(owner, generator, force, inward, beside)
 		closedOwner = nil
 		return
 	end
+	local fill = generator
 	local point, relative, x, y, to = "TOPLEFT", "BOTTOMLEFT", 0, -2, owner
 	local frames = {}
 	if beside and inward then frames = { beside() } end
-	local frame = frames[1]
+	local frame, others, toLeft = frames[1], {}, false
 	if inward and frame then
-		local right, bottom = ScreenSide(frame)
-		local edge = bottom and "BOTTOM" or "TOP"
-		point, relative, to = edge .. (right and "RIGHT" or "LEFT"), edge .. (right and "LEFT" or "RIGHT"), frame
-		local others = {}
 		for i = 2, #frames do others[#others + 1] = frames[i] end
-		x, y = (Overhang(frame, others, right) + 2) * (right and -1 or 1), 0
+		local w = owner and besideWidth[owner]
+		toLeft = w ~= nil and not FitsRight(frame, others, w)
+		local _, bottom = ScreenSide(frame)
+		local edge = bottom and "BOTTOM" or "TOP"
+		point, relative, to = edge .. (toLeft and "RIGHT" or "LEFT"), edge .. (toLeft and "LEFT" or "RIGHT"), frame
+		x, y = (Overhang(frame, others, toLeft) + 2) * (toLeft and -1 or 1), 0
 	elseif inward and owner then
 		local right, bottom = ScreenSide(owner)
+		toLeft = right
 		local side = right and "RIGHT" or "LEFT"
 		point, relative, y = "TOP" .. side, "BOTTOM" .. side, -2
 		if bottom then point, relative, y = relative, point, 2 end
 	end
-	if inward and (frame or owner) then
-		local right = ScreenSide(frame or owner)
-		if right then
-			local fill = generator
-			generator = function(o, root) fill(o, root); SubmenusToLeft(root) end
+	if toLeft then
+		generator = function(o, root) fill(o, root); SubmenusToLeft(root) end
+	end
+	-- beside, opened on the right: its width kept; past the screen's edge,
+	-- opened again on the left (at once when measured now, else next frame)
+	local function Check(menu)
+		local w = menu and menu.GetWidth and tonumber(menu:GetWidth())
+		if not (w and w > 0) then return false end
+		besideWidth[owner] = w * (tonumber(menu:GetEffectiveScale()) or 1)
+		if not FitsRight(frame, others, besideWidth[owner]) then W.OpenMenu(owner, fill, true, inward, beside) end
+		return true
+	end
+	local function Opened(menu)
+		if not (frame and owner) or toLeft or not menu then return menu end
+		if not Check(menu) and C_Timer then
+			C_Timer.After(0, function() if openMenu == menu and menu:IsShown() then Check(menu) end end)
 		end
+		return openMenu
 	end
 	if CanAnchorMenus() then
 		local ok, result = pcall(function()
@@ -695,7 +723,7 @@ function W.OpenMenu(owner, generator, force, inward, beside)
 		end)
 		if ok then
 			openMenu, openOwner = result or nil, owner
-			return result
+			return Opened(result or nil)
 		end
 	end
 	local menu = MenuUtil.CreateContextMenu(owner, generator)

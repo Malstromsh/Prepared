@@ -140,15 +140,22 @@ function RUN()
 		PopulateDescription = function(generator, owner) create(owner, generator) end,
 		GetManager = function()
 			return { CloseMenus = function() end, IsAnyMenuOpen = function() return false end,
-				OpenMenu = function(_, _, _, a) anchor = a; return CreateFrame("Frame") end }
+				OpenMenu = function(_, _, _, a)
+					anchor = a
+					local m = CreateFrame("Frame")
+					m.width, m.GetEffectiveScale = 200, function() return 1 end
+					return m
+				end }
 		end,
 	}
-	-- the tracker's and the rebuff button's beside them (what they change), the
-	-- windows' under their cog
+	-- the tracker's and the rebuff button's beside them (what they change), on
+	-- the left without room on the right; the windows' under their cog
+	UIParent.GetRight = function() return 1920 end
 	for _, m in ipairs({ { t.gear, "Scale", t }, { ShConsumsRebuff.header.gear, "Size", ShConsumsRebuff },
 		{ PreparedCraftOrBuy.gear, "Scale" }, { PreparedTransfer.gear, "Scale" } }) do
 		local cog, at = m[1], m[3] or m[1]
 		at.GetCenter, at.GetEffectiveScale = function() return 1800, 1000 end, function() return 1 end
+		at.GetRight = function() return 1900 end
 		ns.Widgets.OpenMenu(CreateFrame("Button"), function() end, true) -- whatever was open, closed
 		cog:Click()
 		check(anchor[1] == "TOPRIGHT" and anchor[2] == at, m[2] .. ": the menu to the left")
@@ -159,10 +166,11 @@ function RUN()
 		local menu = CreateFrame("Frame")
 		for _, fn in ipairs(first.initializers or {}) do fn(CreateFrame("Button"), first, menu) end
 		check(menu.point and menu.point[1] == "TOPRIGHT" and menu.point[3] == "TOPLEFT", m[2] .. ": its submenu to the left")
-		at.GetCenter = function() return 100, 1000 end
+		at.GetCenter, at.GetRight = function() return 100, 1000 end, function() return 200 end
 		ns.Widgets.OpenMenu(CreateFrame("Button"), function() end, true)
 		cog:Click()
 		check(anchor[1] == "TOPLEFT", m[2] .. ": on the left, to the right")
-		at.GetCenter, at.GetEffectiveScale = nil, nil
+		at.GetCenter, at.GetEffectiveScale, at.GetRight = nil, nil, nil
 	end
+	UIParent.GetRight = nil
 end
