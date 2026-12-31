@@ -377,7 +377,7 @@ function RUN()
 		T.SetLocked(false)
 		check(mover:IsShown() and f.width == w and f.height == h, "unlocked: the same size"); There("unlocked: the same place")
 	end
-	eq(insets, nil, "no margin asked for around the icons")
+	check(insets == nil or (insets[1] == 0 and insets[2] == 0 and insets[3] == 0 and insets[4] == 0), "no margin asked for around the icons")
 	look.compactDir = "centerdown"
 
 	-- the rebuff button docked to the icons (its compact place, its own)

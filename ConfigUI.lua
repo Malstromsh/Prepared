@@ -3707,7 +3707,7 @@ function ConfigUI.RefreshSettings()
 	-- rebuff button
 	for _, c in ipairs(SHOW_NEXT) do if c[1] == ns.ShowNext() then o.showNext:SetText(c[2]) end end
 	o.rebuffConfirm:SetChecked(s.rebuffConfirmWorld ~= false)
-	o.rebuffLock:SetChecked(s.rebuffLocked)
+	o.rebuffLock:SetChecked(ns.Rebuff.Locked())
 	o.rebuffLock:SetEnabled(not ns.ButtonHidden())
 	o.size:Refresh()
 	o.preview:SetChecked(look.rebuffPreview)

@@ -843,7 +843,7 @@ DoPreClick = function(self, button, down)
 	-- the right button opens its menu (PostClick): it never uses nor asks.
 	-- Unlocked, the mouse moves it and uses nothing (its key still uses).
 	if not Rebuff.Acting(self, down) or (button and button ~= "LeftButton")
-		or (self.mouse and not ns.settings.rebuffLocked) then
+		or (self.mouse and not Rebuff.Locked()) then
 		self.action = nil
 		self:SetAttribute("type1", nil)
 		return
@@ -1088,7 +1088,7 @@ function Rebuff.Create()
 	b:RegisterForDrag("LeftButton")
 	b:SetScript("OnDragStart", function(self)
 		self.dragged = true
-		if ns.InCombat() or ns.settings.rebuffLocked then return end
+		if ns.InCombat() or Rebuff.Locked() then return end
 		GameTooltip:Hide()
 		Rebuff.StartDrag()
 	end)
@@ -1122,7 +1122,7 @@ function Rebuff.Create()
 			UpcomingLines(p)
 		end
 		-- unlocked: what a drag does, and why a click uses nothing (nothing shows it)
-		if not ns.settings.rebuffLocked then
+		if not Rebuff.Locked() then
 			if GameTooltip:NumLines() == 0 then GameTooltip:SetText(L["Rebuff button"]) end
 			GameTooltip:AddLine(L["Unlocked: drag it to dock or place it. Lock it to use it."], 1, 0.82, 0, true)
 		end
@@ -1151,17 +1151,18 @@ end
 function Rebuff.SyncLockMark()
 	local b = Rebuff.button
 	if not (b and b.lockMark) then return end
-	local unlocked = not ns.settings.rebuffLocked
+	local unlocked = not Rebuff.Locked()
 	b.lockMark:SetShown(unlocked)
 	if unlocked and b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
 end
 
 -- Unlocked to be moved: shown even with nothing to press, from the moment it
 -- is unlocked (Rebuff.unlocked) to the next lock or reload, as the tracker's
--- list; never while preparing (nothing to use then) nor in combat. Docked, with
--- the tracker only (UpdateVisibility).
+-- list; with the compact tracker, as long as both are unlocked (its icons'
+-- overlay shows too). Never while preparing (nothing to use then) nor in
+-- combat. Docked, with the tracker only (UpdateVisibility).
 function Rebuff.ShownToMove()
-	return not ns.settings.rebuffLocked and Rebuff.unlocked and not ns.ButtonHidden()
+	return not Rebuff.Locked() and (Rebuff.unlocked or Rebuff.FormKey() == "Compact") and not ns.ButtonHidden()
 		and not ns.Presets.Preparing() and not ns.InCombat() and true or false
 end
 
@@ -1191,22 +1192,44 @@ function Rebuff.ApplyLook()
 	Rebuff.SyncLockMark()
 end
 
--- Locked or not: its menu and the Settings tab. Unlocked, a drag moves it and
--- a click uses nothing (its key still does); locked by default.
-function Rebuff.SetLocked(locked)
-	ns.settings.rebuffLocked = locked and true or false
+-- Its lock. With the compact tracker, the tracker's: both moved or both used,
+-- one lock (TrackerUI.SetLocked tells it, LockChanged). The list's, its own.
+function Rebuff.Locked()
+	if Rebuff.FormKey() == "Compact" then return ns.TrackerUI.Locked() end
+	return ns.settings.rebuffLocked and true or false
+end
+
+-- The tracker changed form (compact or list): the lock read changes with it.
+function Rebuff.SyncLock()
+	if ns.InCombat() then return end
+	Rebuff.Refresh()
+	Rebuff.SyncLockMark()
+end
+
+-- Its lock just changed (its own, or the tracker's with the compact tracker).
+function Rebuff.LockChanged()
+	local locked = Rebuff.Locked()
 	Rebuff.unlocked = not locked or nil
 	Rebuff.Refresh() -- shown or not to be moved
 	Rebuff.SyncLockMark()
-	ns.ConfigUI.RefreshSettings()
 	if not locked then C_Timer.After(0, Rebuff.DockTip) end -- once its menu is closed
+end
+
+-- Locked or not: its menu and the Settings tab. Unlocked, a drag moves it and
+-- a click uses nothing (its key still does); locked by default. With the
+-- compact tracker: the tracker's lock, which locks both.
+function Rebuff.SetLocked(locked)
+	if Rebuff.FormKey() == "Compact" then return ns.TrackerUI.SetLocked(locked and true or false) end
+	ns.settings.rebuffLocked = locked and true or false
+	Rebuff.LockChanged()
+	ns.ConfigUI.RefreshSettings()
 end
 
 -- The first time it is unlocked, or hovered unlocked: how to move it. Once per
 -- account, out of combat.
 function Rebuff.DockTip()
 	local b, s = Rebuff.button, ns.settings
-	if s.dockTipSeen or s.rebuffLocked or ns.InCombat() or not (b and b:IsVisible()) or not ns.Tips then return end
+	if s.dockTipSeen or Rebuff.Locked() or ns.InCombat() or not (b and b:IsVisible()) or not ns.Tips then return end
 	ns.Tips.Show(UIParent, { { target = b, side = "above",
 		text = L["Drag it next to the tracker to dock it, or anywhere to place it."] } },
 		function() s.dockTipSeen = true end)
@@ -1221,8 +1244,8 @@ local cogMenu
 function Rebuff.Menu(cog, root)
 	local C, s = ns.ConfigUI, ns.settings
 	W.SettingsEntry(root, "rebuff")
-	W.LockEntry(root, L["Lock rebuff button"], function() return s.rebuffLocked and true or false end, function()
-		Rebuff.SetLocked(not s.rebuffLocked)
+	W.LockEntry(root, L["Lock rebuff button"], Rebuff.Locked, function()
+		Rebuff.SetLocked(not Rebuff.Locked())
 	end)
 	-- floating: the way back to the tracker; the button moves from under the menu: closed
 	if not Rebuff.Docked() then
@@ -1251,7 +1274,7 @@ function Rebuff.MenuBeside()
 	local tracker = Rebuff.Docked() and ns.TrackerUI and ns.TrackerUI.frame
 	return Rebuff.frame, tracker or nil
 end
-cogMenu = W.StaysOpen(Rebuff.Menu, function() return tostring(ns.settings.rebuffLocked) .. tostring(Rebuff.Docked()) end, true, Rebuff.MenuBeside)
+cogMenu = W.StaysOpen(Rebuff.Menu, function() return tostring(Rebuff.Locked()) .. tostring(Rebuff.Docked()) end, true, Rebuff.MenuBeside)
 function Rebuff.OpenMenu(cog) W.OpenMenu(cog, cogMenu, nil, true, Rebuff.MenuBeside) end
 
 -------------------------------------------------------------------------------
@@ -1389,11 +1412,13 @@ Rebuff.EdgeOf = EdgeOf
 function Rebuff.SlotRect(side, at, left, top, width, height, fw, fh, compact)
 	return DockedRect(side, EdgeOf(side, at), left, top, width, height, fw, fh, compact)
 end
--- Inside the screen (its size unknown: yes).
+-- What is seen of the frame (fw x fh at x, y) inside the screen (its size
+-- unknown: yes): the button and the upcoming icon, not its margin around them
+-- (compact, in line with icons against the edge, the margin is past it).
 function Rebuff.OnScreen(x, y, fw, fh)
 	local w, h = tonumber(UIParent:GetWidth()), tonumber(UIParent:GetHeight())
 	if not (w and h) then return true end
-	return x >= 0 and y - fh >= 0 and x + fw <= w and y <= h
+	return x + MARGIN >= 0 and y - fh + MARGIN >= 0 and x + fw - MARGIN <= w and y - MARGIN <= h
 end
 
 -- Before 0.6.0-beta.15: a docked button moved along its side or by an offset
@@ -1424,7 +1449,8 @@ function Rebuff.Place()
 	local f = Rebuff.frame
 	if not f or ns.InCombat() or HeldForFight() or f.moving then return end
 	f:ClearAllPoints()
-	f:SetClampRectInsets(0, 0, 0, 0)
+	-- kept on the screen by what is seen, its margin past the edge if need be
+	f:SetClampRectInsets(MARGIN, -MARGIN, -MARGIN, MARGIN)
 	Rebuff.shownSide = nil
 	local tracker = ns.TrackerUI and ns.TrackerUI.frame
 	if Rebuff.Docked() and tracker then
@@ -1444,7 +1470,6 @@ function Rebuff.Place()
 				if Rebuff.OnScreen(ox, oy, fw, fh) then side, x, y = OPPOSITE[side], ox, oy end
 			end
 			Rebuff.shownSide = side
-			if compact then f:SetClampRectInsets(MARGIN, -MARGIN, -MARGIN, EdgeOf(side, at) == "BOTTOM" and MARGIN or 0) end
 			f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
 			return
 		end
@@ -1542,7 +1567,7 @@ end
 
 function Rebuff.StartDrag()
 	local f, b = Rebuff.frame, Rebuff.button
-	if not f or f.moving or ns.InCombat() or ns.settings.rebuffLocked then return end
+	if not f or f.moving or ns.InCombat() or Rebuff.Locked() then return end
 	if ns.Tips and Rebuff.tipShown then ns.Tips.Hide() end
 	local g = Ghosts()
 	local slots = Rebuff.Slots()
@@ -1686,7 +1711,7 @@ function Rebuff.Refresh()
 		b.label:SetText(W.Color("999999", why == "preparing" and L["preparing"] or L["nothing to rebuff"]))
 	end
 	-- unlocked: greyed whatever it shows (its mark, Rebuff.SyncLockMark)
-	if not ns.settings.rebuffLocked and b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
+	if not Rebuff.Locked() and b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
 	-- the one after; the chili greyed while it waits for a meal
 	local greyed = not action and late and late ~= held
 	local afterId = ns.Look().rebuffPreview and (greyed and late.id or Rebuff.AfterNext(action, plan, ownMeal))

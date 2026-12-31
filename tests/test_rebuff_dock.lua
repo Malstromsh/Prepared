@@ -217,5 +217,60 @@ function RUN()
 	ShConsumsDB = { settings = {} }; ns.InitDB()
 	eq(ns.settings.rebuffLocked, true, "nothing saved: locked")
 	ShConsumsDB = db; ns.InitDB()
+	s = ns.settings
+
+	-- 10. kept on the screen by what is seen: the button, its margin past the edge
+	local insets
+	frame.SetClampRectInsets = function(_, ...) insets = { ... } end
+	R.Place()
+	check(insets and insets[1] == 4 and insets[2] == -4 and insets[3] == -4 and insets[4] == 4, "a list: its margin may go past the edge")
+	look.compact = true; ns.ConfigUI.LookChanged(); WOW.Advance(0.1)
+	T.SetLocked(true)
+	-- compact against the top left corner: the places in line with its icons
+	-- offered (the frame's margin past the edge), the button not moved away
+	s.rebuffDockCompact = "below:start"
+	Tracker(0, 800, 200, 100)
+	x, y = At()
+	check(x == -4 and y == 696 and R.shownSide == "below", "compact at the left edge: under its start, in line, not flipped")
+	check(insets[1] == 4 and insets[2] == -4 and insets[3] == -4 and insets[4] == 4, "compact: the same")
+	s.rebuffDockCompact = "right:start"
+	Tracker(1400, 800, 200, 100)
+	check(R.shownSide == "left", "compact at the right edge: no room on the right, the left")
+	s.rebuffDockCompact = "left:start"
+	Tracker(300, 800, 200, 100)
+	x, y = At()
+	check(y == 804 and R.shownSide == "left", "compact at the top: beside its top, in line, not flipped")
+
+	-- 11. compact: one lock for the tracker and the button
+	check(R.Locked() and not b.lockMark:IsShown(), "the tracker locked: the button too")
+	T.SetLocked(false)
+	check(not R.Locked() and b.lockMark:IsShown() and tracker.mover:IsShown(), "the tracker unlocked: the button too")
+	Tracker(0, 800, 200, 100)
+	b.scripts.OnDragStart(b)
+	local found = {}
+	for _, slot in ipairs(R.slots) do found[slot.side .. ":" .. slot.at] = true end
+	check(#R.slots == 6 and found["below:start"] and found["right:start"], "the drag: those in line with its icons offered too")
+	b.scripts.OnDragStop(b)
+	R.SetLocked(true)
+	check(s.trackerLocked and R.Locked() and not tracker.mover:IsShown() and not b.lockMark:IsShown(), "locked from the button: both")
+	check(s.rebuffLocked == true, "the list's own lock untouched")
+	R.SetLocked(false)
+	check(not s.trackerLocked and not R.Locked(), "unlocked from the button: both")
+	-- a list: the button's own lock again
+	look.compact = false; ns.ConfigUI.LookChanged(); WOW.Advance(0.1)
+	check(R.Locked() and not b.lockMark:IsShown() and not s.trackerLocked, "a list: its own lock, locked")
+	check(tracker.rim == T.RIM, "a list: its border's rim may go past the edge")
+	look.compact = true; ns.ConfigUI.LookChanged(); WOW.Advance(0.1)
+	check(not R.Locked() and b.lockMark:IsShown() and tracker.rim == 0, "compact again: the tracker's lock, no rim")
+	T.SetLocked(true)
+	look.compact = false; ns.ConfigUI.LookChanged(); WOW.Advance(0.1)
+
+	-- 12. the list dragged against the edge: its rim past it, the border against it
+	tracker.GetLeft, tracker.GetTop, tracker.GetWidth, tracker.GetHeight = nil, nil, nil, nil
+	tracker.grabX, tracker.grabY, tracker.dragX, tracker.dragY = 0, 0, nil, nil
+	WOW.mouseUp = nil; WOW.cursorX, WOW.cursorY = -50, 900
+	T.DragMove(tracker)
+	check(tracker.point[4] == -T.RIM and tracker.point[5] == 800 + T.RIM, "top left: the rim past both edges")
+	tracker.grabX = nil; WOW.mouseUp = true
 	check(not chatContains("error in"), "no error")
 end

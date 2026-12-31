@@ -562,11 +562,14 @@ function TrackerUI.SetClickThrough(on)
 end
 
 -- Locked or not, the list and the icons alike: the settings, its cog (the
--- right-click's menu) and the minimap button's menu.
+-- right-click's menu) and the minimap button's menu. With the icons, the
+-- rebuff button's lock too.
 function TrackerUI.SetLocked(locked)
 	ns.settings.trackerLocked = locked
 	TrackerUI.unlocked = not locked
 	TrackerUI.Refresh()
+	-- with the compact tracker, the rebuff button's lock too (Rebuff.Locked)
+	if TrackerUI.Form() == "compact" and ns.Rebuff and ns.Rebuff.LockChanged then ns.Rebuff.LockChanged() end
 	ns.ConfigUI.RefreshSettings()
 end
 
@@ -853,9 +856,9 @@ function TrackerUI.DragMove(f)
 	if not (tonumber(x) and tonumber(y) and scale > 0 and own > 0) then return end
 	local left, top = x / scale - f.grabX, y / scale - f.grabY
 	local screenW, screenH = (tonumber(UIParent:GetWidth()) or 0) / own, (tonumber(UIParent:GetHeight()) or 0) / own
-	local w, h = tonumber(f:GetWidth()) or 0, tonumber(f:GetHeight()) or 0
-	if screenW > 0 then left = math.max(0, math.min(left, screenW - w)) end
-	if screenH > 0 then top = math.min(screenH, math.max(top, h)) end
+	local w, h, rim = tonumber(f:GetWidth()) or 0, tonumber(f:GetHeight()) or 0, f.rim or 0
+	if screenW > 0 then left = math.max(0 - rim, math.min(left, screenW - w + rim)) end
+	if screenH > 0 then top = math.min(screenH + rim, math.max(top, h - rim)) end
 	if left == f.dragX and top == f.dragY then return end
 	f.dragX, f.dragY = left, top
 	f:ClearAllPoints()
@@ -1099,10 +1102,22 @@ local function Background(look, prep)
 	return ns.PREP_BG
 end
 TrackerUI.Background = Background
+-- The transparent rim of the list's border (UI-Tooltip-Border, edgeSize 12):
+-- allowed past the screen's edge, the border itself against it.
+TrackerUI.RIM = 2
 local function ApplyFrameLook(f, look, prep)
 	prep = prep and true or false
 	local compact = Compact(look, prep)
 	f.lookPrep, f.lookLight, f.lookCompact = prep, f.light == "on", compact
+	-- the tracker (not its preview): compact or EllesmereUI's panel, no rim
+	if f == TrackerUI.frame then
+		local rim = (compact or f.skinBg) and 0 or TrackerUI.RIM
+		if rim ~= (f.rim or 0) and f.SetClampRectInsets then f:SetClampRectInsets(rim, -rim, -rim, rim) end
+		f.rim = rim
+		-- the rebuff button's lock follows the form (Rebuff.Locked): its mark, once drawn
+		if f.lockForm ~= nil and f.lockForm ~= compact and ns.Rebuff and ns.Rebuff.SyncLock then C_Timer.After(0, ns.Rebuff.SyncLock) end
+		f.lockForm = compact
+	end
 	if f.skinBg then f.skinBg:SetShown(not compact) end
 	if f.SetBackdrop and (f.skinBg or compact) then
 		-- EllesmereUI look: its panel behind, this backdrop transparent
