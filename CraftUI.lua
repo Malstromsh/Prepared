@@ -718,8 +718,9 @@ local function Create()
 
 	-- your reagents change as you buy, take your mail, craft; left open in
 	-- a fight (a potion drunk changes the bags), it waits for the end of it
-	f:SetScript("OnEvent", function(self, event)
+	f:SetScript("OnEvent", function(self, event, ...)
 		if not self:IsShown() then return end
+		if event == "GET_ITEM_INFO_RECEIVED" then return self:OnItemInfo(...) end
 		-- opened by a click at the auction house: closed with it
 		if event == "AUCTION_HOUSE_CLOSED" and self.fromAuction then return self:Hide() end
 		if event ~= "PLAYER_REGEN_ENABLED" and ns.InCombat() then self.stale = true return end
@@ -727,21 +728,40 @@ local function Create()
 		self.stale = nil
 		CraftUI.Refresh()
 	end)
+	-- a name of the window come: one redraw for all that come together; not
+	-- for another addon's item, nor one the game cannot load (asked for
+	-- again at each drawing, it would draw without end)
+	f.OnItemInfo = function(self, id, success)
+		id = tonumber(id)
+		if not (id and self.missing and self.missing[id]) then return end
+		self.missing[id] = nil
+		if success == false then return end
+		if ns.InCombat() then self.stale = true return end
+		CraftUI.RequestRefresh()
+	end
 	f:SetScript("OnShow", function(self)
 		for _, e in ipairs({ "BAG_UPDATE_DELAYED", "MAIL_INBOX_UPDATE", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED",
-			"PLAYER_REGEN_ENABLED" }) do
+			"PLAYER_REGEN_ENABLED", "GET_ITEM_INFO_RECEIVED" }) do
 			pcall(self.RegisterEvent, self, e)
 		end
 	end)
 	f:SetScript("OnHide", function(self)
 		self:UnregisterAllEvents()
-		self.drawnHeight = nil
+		self.drawnHeight, self.namedFor, self.missing = nil, nil, nil
 		-- the tracker gets its room back
 		if self.underTracker then ns.TrackerUI.Refresh() end
 	end)
 	f:Hide()
 	return f
 end
+
+-- A redraw soon, one for several calls (names come in bursts; the wait for
+-- a search's names ends with them).
+local refreshSoon = ns.Debounce(0.2, function()
+	local f = CraftUI.frame
+	if f and f:IsShown() and f.id then CraftUI.Refresh() end
+end, "craft or buy (item data)")
+function CraftUI.RequestRefresh() refreshSoon() end
 
 -- Fills the window for its consumable and the count typed, laid out from
 -- the top.
@@ -860,7 +880,30 @@ local function TotalColumns(f, width)
 	return true, first, first + COL_GAP + w[2] + free, width - PAD
 end
 
+-- Every item the window may name for a consumable: it, the foods giving the
+-- same buff, its reagents at every level (the vendors' too).
+function CraftUI.Items(id)
+	local out, seen = {}, {}
+	local function Add(item)
+		if seen[item] then return end
+		seen[item] = true
+		out[#out + 1] = item
+		local r = ns.RECIPES and ns.RECIPES[item]
+		for i = 1, r and #r[2] or 0, 2 do Add(r[2][i]) end
+	end
+	Add(id)
+	for _, o in ipairs(ns.Catalog.SameBuff(id)) do Add(o) end
+	return out
+end
+
 function CraftUI.Draw(f)
+	-- another consumable: the names the game lacks, asked for
+	if f.namedFor ~= f.id then
+		f.namedFor, f.missing = f.id, {}
+		for _, item in ipairs(CraftUI.Items(f.id)) do
+			if not ns.Catalog.GameName(item) then f.missing[item] = true end
+		end
+	end
 	local n = tonumber(f.count:GetText()) or 0
 	local plan = CraftUI.Plan(f.id, n)
 	if not plan then return end
@@ -981,8 +1024,12 @@ function CraftUI.Draw(f)
 	local open = ns.Auction.IsOpen()
 	f.searchItem:SetShown(open)
 	f.searchReagents:SetShown(open and not buying)
-	f.searchItem:SetEnabled(open)
-	f.searchReagents:SetEnabled(open)
+	-- the names being loaded: no search yet
+	local loading = ns.Auction.Loading()
+	f.searchItem:SetText(loading and L["Loading..."] or L["Search"])
+	f.searchReagents:SetText(loading and L["Loading..."] or L["Search reagents"])
+	f.searchItem:SetEnabled(open and not loading)
+	f.searchReagents:SetEnabled(open and not loading)
 	if open then
 		y = y - 4
 		-- half each, unless a text needs more: the other one gets the rest
@@ -1148,6 +1195,12 @@ function CraftUI.Menu(_, root)
 	root:CreateDivider()
 	W.ValueEntry(root, L["Scale"], function(menu) W.SizeRadios(menu, CraftUI.GetScale, CraftUI.SetScale) end)
 end
+
+function CraftUI.OnLogin()
+	-- the searches' buttons while their names load
+	ns.Auction.OnLoading(CraftUI.RequestRefresh)
+end
+ns.RegisterModule(CraftUI)
 
 function CraftUI.Has(id) return ns.RECIPES ~= nil and ns.RECIPES[id] ~= nil end
 

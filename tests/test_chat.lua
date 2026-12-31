@@ -117,7 +117,7 @@ function RUN()
 	Quiet("/prep light", Run("light"))
 	check(not P.LightMode(raid), "normal")
 
-	-- the Auctionator list: silent, unless some are left out of it
+	-- the Auctionator list: silent, unless a name never loads
 	local made
 	Auctionator = { API = { v1 = {
 		ConvertToSearchString = function(_, term) return term.searchString end,
@@ -130,8 +130,9 @@ function RUN()
 	local all = made and #made or 0
 	check(all >= 2, "the list made")
 	ns.Catalog.GameName = function(id) return id ~= STEW and "Item " .. id or nil end
-	Says("one left out of the list", "1 left out of the Auctionator list", function() ns.Auction.ShoppingList(raid) end)
-	eq(#made, all - 1, "the others in it")
+	made = nil
+	Says("a name that never loads", "Names not loaded %(item:" .. STEW .. "%): no Auctionator list made", function() ns.Auction.ShoppingList(raid) end)
+	eq(made, nil, "no list without it")
 	ns.Catalog.GameName = name
 	Auctionator = nil
 

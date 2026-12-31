@@ -58,10 +58,73 @@ function Auction.PriceAge(id)
 	return ok and tonumber(days) or nil
 end
 
+-- Runs fn once the game knows every name of ids: at once when it does,
+-- else when the last one comes (GET_ITEM_INFO_RECEIVED), each asked for
+-- (Catalog.GameName). One wait at a time: a new one replaces it. Not there
+-- after 2 seconds: nothing done, said in the chat (what: "search", "list").
+-- Never a search or a list without some of them.
+local waiting -- { ids = { [id] = true }, fn, what }
+local loadingListeners = {}
+local WAIT = 2
+
+function Auction.Loading() return waiting ~= nil end
+function Auction.OnLoading(fn) loadingListeners[#loadingListeners + 1] = fn end
+local function LoadingChanged()
+	for _, fn in ipairs(loadingListeners) do ns.SafeCall("auction names loading", fn) end
+end
+
+-- The ids the game has no name for yet (asked for).
+local function Unnamed(ids)
+	local out = {}
+	for id in pairs(ids) do
+		if not ns.Catalog.GameName(id) then out[#out + 1] = id end
+	end
+	table.sort(out)
+	return out
+end
+
+function Auction.WhenNamed(ids, fn, what)
+	local set = {}
+	for _, id in ipairs(ids) do set[id] = true end
+	if #Unnamed(set) == 0 then
+		if waiting then waiting = nil; LoadingChanged() end
+		return fn()
+	end
+	local wait = { ids = set, fn = fn, what = what }
+	waiting = wait
+	LoadingChanged()
+	C_Timer.After(WAIT, function()
+		if waiting ~= wait then return end
+		waiting = nil
+		LoadingChanged()
+		local names = {}
+		for _, id in ipairs(Unnamed(set)) do names[#names + 1] = "item:" .. id end
+		ns.Print(what == "list" and L["Names not loaded (%s): no Auctionator list made."]
+			or L["Names not loaded (%s): no search made."], table.concat(names, ", "))
+	end)
+	return nil
+end
+
+function Auction.OnItemInfo(_, id)
+	id = tonumber(id)
+	local wait = waiting
+	if not (wait and id and wait.ids[id]) then return end
+	if #Unnamed(wait.ids) > 0 then return end
+	waiting = nil
+	LoadingChanged()
+	wait.fn()
+end
+
+local function Ids(list)
+	local ids = {}
+	for _, it in ipairs(list) do ids[#ids + 1] = it.id end
+	return ids
+end
+
 -- Searches several items at once (Auctionator's Shopping tab, exact names,
--- the counts given): { { id, quantity }, ... }. Without Auctionator, the
--- game's search for the first one.
-function Auction.SearchMany(list)
+-- the counts given): { { id, quantity }, ... }, once all their names are
+-- known. Without Auctionator, the game's search for the first one.
+local function SearchNow(list)
 	local terms, names = {}, {}
 	for _, it in ipairs(list) do
 		local name = ns.Catalog.GameName(it.id)
@@ -70,14 +133,16 @@ function Auction.SearchMany(list)
 			names[#names + 1] = name
 		end
 	end
-	if #terms == 0 then
-		if #list > 0 then ns.Print(L["the item's name is not loaded yet: try again in a moment."]) end
-		return false
-	end
+	if #terms == 0 then return false end
 	local api = API()
 	if api and api.MultiSearchAdvanced and pcall(api.MultiSearchAdvanced, CALLER, terms) then return true end
 	if api and api.MultiSearchExact and pcall(api.MultiSearchExact, CALLER, names) then return true end
-	return Auction.Search(list[1].id)
+	return Auction.SearchNamed(list[1].id)
+end
+
+function Auction.SearchMany(list)
+	if #list == 0 then return false end
+	return Auction.WhenNamed(Ids(list), function() return SearchNow(list) end, "search")
 end
 
 -- The preset's lines left to get as the Auctionator shopping list
@@ -103,8 +168,12 @@ function Auction.Search(id)
 		return ns.Print(L["%s is not sold at the auction house (%s)."], ns.Catalog.Name(id),
 			why == "conjured" and L["conjured"] or (why == "quest" and L["a quest item"] or L["binds when picked up"]))
 	end
+	return Auction.WhenNamed({ id }, function() return Auction.SearchNamed(id) end, "search")
+end
+
+function Auction.SearchNamed(id)
 	local name = ns.Catalog.GameName(id)
-	if not name then return ns.Print(L["the item's name is not loaded yet: try again in a moment."]) end
+	if not name then return false end
 	local api = API()
 	if api and api.MultiSearchAdvanced
 		and pcall(api.MultiSearchAdvanced, CALLER, { { searchString = name, isExact = true, quantity = ToBuy(id) } }) then
@@ -167,27 +236,22 @@ function Auction.ShoppingList(p, forKey)
 	if not (api and api.CreateShoppingList and api.ConvertToSearchString) then
 		return ns.Print(L["Auctionator is not installed."])
 	end
-	local terms, skipped = {}, 0
+	local rows = {}
 	for _, r in ipairs(ns.Presets.Shopping(p, forKey)) do
-		if r.toGet > 0 and not r.untradable then
-			local name = ns.Catalog.GameName(r.id)
-			if name then
-				terms[#terms + 1] = api.ConvertToSearchString(CALLER, { searchString = name, isExact = true, quantity = r.toGet })
-			else
-				skipped = skipped + 1 -- not known to the game yet
-			end
+		if r.toGet > 0 and not r.untradable then rows[#rows + 1] = r end
+	end
+	if #rows == 0 then return ns.Print(L["nothing to buy for %s."], p.name) end
+	return Auction.WhenNamed(Ids(rows), function()
+		local terms = {}
+		for _, r in ipairs(rows) do
+			terms[#terms + 1] = api.ConvertToSearchString(CALLER, { searchString = ns.Catalog.GameName(r.id), isExact = true, quantity = r.toGet })
 		end
-	end
-	if #terms == 0 then
-		if skipped > 0 then return ns.Print(L["the items' names are not loaded yet: try again in a moment."]) end
-		return ns.Print(L["nothing to buy for %s."], p.name)
-	end
-	local list = ns.DISPLAY_NAME .. ": " .. p.name
-	if forKey then list = list .. " (" .. (ns.db.chars[forKey].name or forKey) .. ")" end
-	local ok, err = MakeList(api, list, terms)
-	if not ok then return ns.Print(L["Auctionator refused the list: %s"], tostring(err)) end
-	ns.char.auctionList = list
-	if skipped > 0 then ns.Print(L["%d left out of the Auctionator list, names not loaded yet: try again in a moment."], skipped) end
+		local list = ns.DISPLAY_NAME .. ": " .. p.name
+		if forKey then list = list .. " (" .. (ns.db.chars[forKey].name or forKey) .. ")" end
+		local ok, err = MakeList(api, list, terms)
+		if not ok then return ns.Print(L["Auctionator refused the list: %s"], tostring(err)) end
+		ns.char.auctionList = list
+	end, "list")
 end
 
 -------------------------------------------------------------------------------
@@ -250,6 +314,7 @@ function Auction.OnLogin()
 	end
 	ns.On("MERCHANT_SHOW", function() ns.SafeCall("vendor prices", NoteVendorPrices) end)
 	ns.On("MERCHANT_UPDATE", function() ns.SafeCall("vendor prices", NoteVendorPrices) end)
+	ns.On("GET_ITEM_INFO_RECEIVED", Auction.OnItemInfo)
 end
 ns.RegisterModule(Auction)
 

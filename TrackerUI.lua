@@ -1941,6 +1941,8 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 				f.listBtn:ClearAllPoints()
 				f.listBtn:SetPoint("TOPRIGHT", f.footer, "TOPRIGHT", 0, -lineH - 1)
 				f.listBtn:Show()
+				-- its names being loaded: the list comes then
+				f.listBtn:SetEnabled(not ns.Auction.Loading())
 			end
 		else
 			f.footer.text:SetText("")
@@ -2362,6 +2364,7 @@ function TrackerUI.OnLogin()
 	ns.Tracker.Listen(TrackerUI.RequestRefresh)
 	ns.Presets.Listen(TrackerUI.RequestRefresh)
 	ns.Stock.Listen(TrackerUI.RequestRefresh)
+	ns.Auction.OnLoading(TrackerUI.RequestRefresh)
 	-- the game loads items for every addon (a link in the chat, a scan)
 	local itemData = ns.Debounce(0.3, TrackerUI.Refresh, "tracker redraw (item data)")
 	ns.On("GET_ITEM_INFO_RECEIVED", function(_, id) if Concerns(tonumber(id)) then itemData() end end)
