@@ -167,7 +167,7 @@ function RUN()
 	P.Force(nil); p.auto = false
 	local Active = P.Active
 	P.Active = function() return nil end
-	ns.settings.hideNoPreset = nil; T.Refresh()
+	T.Refresh()
 	check(T.rows[1]:IsShown() and T.rows[1].icon.texture:find("QuestionMark"), "no preset: an icon")
 	T.rows[1].scripts.OnEnter(T.rows[1])
 	eq(GameTooltip:GetText(), "No active preset here", "named")

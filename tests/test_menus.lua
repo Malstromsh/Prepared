@@ -114,10 +114,10 @@ function RUN()
 	check(not C.frame:IsShown(), "a second click closes it")
 	P.SetPreparing(nil)
 	ns.TrackerUI.Refresh(); WOW.Advance(1)
-	-- no title: no button either
-	ns.Look().showTitle = false; ns.TrackerUI.ApplyLook()
+	-- compact: no title, no button either
+	ns.Look().compact = true; ns.TrackerUI.ApplyLook()
 	check(not hit:IsShown(), "hidden with the title")
-	ns.Look().showTitle = true; ns.TrackerUI.ApplyLook()
+	ns.Look().compact = false; ns.TrackerUI.ApplyLook()
 
 	-- the title opens the Presets tab, whatever tab was last shown
 	C.SelectPage(C.PAGE_SETTINGS)

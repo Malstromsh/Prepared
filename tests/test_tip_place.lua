@@ -61,7 +61,7 @@ function RUN()
 	-- its Settings and Raid buffs tabs
 	local o, r = C.options, C.raidOptions
 	for what, b in pairs({ ["an (i)"] = o.rebuffHelp, ["a box"] = o.compact, ["Hide in combat"] = o.hideInCombat,
-		["Show title"] = o.showTitle, ["a key"] = o.bindKey, ["Show when solo"] = r.solo }) do Beside(f, b, what) end
+		["Only show missing buffs"] = o.onlyDue, ["a key"] = o.bindKey, ["Show when solo"] = r.solo }) do Beside(f, b, what) end
 	check(#o.rebuffHelp.lines <= 3 and #o.craftHelp.lines <= 3 and #o.transferHelp.lines <= 3, "three sentences at most")
 	-- short enough to be read: a line each, two for a setting
 	for _, b in ipairs({ o.generalHelp, o.trackerHelp, o.rebuffHelp, o.craftHelp, o.transferHelp }) do

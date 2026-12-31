@@ -674,7 +674,7 @@ function TrackerUI.LightKey()
 		return ns.Print(mode .. " (" .. p.name .. ")")
 	end
 	local f = TrackerUI.frame
-	if f and ns.Look().showTitle and f.lightBtn:IsVisible() then return end
+	if f and f.lightBtn:IsVisible() then return end
 	ns.Print(mode)
 end
 
@@ -1050,8 +1050,9 @@ function TrackerUI.HiddenForFight()
 	return (ns.Look().hideInCombat and (TrackerUI.fighting or ns.InCombat()) and not ns.Presets.Preparing()) and true or false
 end
 
--- Hidden without an active preset (option), and in combat (option); shown
--- otherwise. Returns whether it is shown.
+-- Hidden without an active preset (but its raid buffs: Show without active
+-- preset, Raid buffs tab), and in combat (option); shown otherwise. Returns
+-- whether it is shown.
 function TrackerUI.UpdateShown(p)
 	local f = TrackerUI.frame
 	if not f then return false end
@@ -1059,7 +1060,7 @@ function TrackerUI.UpdateShown(p)
 	if p == nil then p = ns.Presets.Preparing() or ns.Presets.Active() end
 	local want = true
 	local anyway = ns.ConfigUI.SettingsOpen() or TrackerUI.ShownToMove()
-	if ns.settings.hideNoPreset and not p and not TrackerUI.raidOnly and not anyway then want = false end
+	if not p and not TrackerUI.raidOnly and not anyway then want = false end
 	if TrackerUI.allUp and not anyway then want = false end
 	if ns.TrackerHidden() then want = false end -- hidden on this character
 	if TrackerUI.HiddenForFight() then want = false end
@@ -1074,19 +1075,14 @@ end
 -- Colors, border, width and title from the Settings tab.
 local ConfigPreview = function() if ns.ConfigUI and ns.ConfigUI.RefreshPreviews then ns.ConfigUI.RefreshPreviews() end end
 -- prep: the tracker while preparing (its own background color, see
--- Background; its title always shown, the Stop preparing way out). Light
--- mode keeps the title as set: its accent along the top says the mode.
--- Compact: the icons alone.
+-- Background; its title, the Stop preparing way out). Light mode: its accent
+-- along the top says the mode. Compact: the icons alone, else the title.
 local function Compact(look, prep) return look.compact and not prep and true or false end
-local function ShowTitle(f, look, prep)
-	if Compact(look, prep) then return false end
-	return look.showTitle or prep
-end
--- Preparing: the color chosen for it, else the usual one when the player
--- changed it, else a darker default (ns.PREP_BG).
+local function ShowTitle(f, look, prep) return not Compact(look, prep) end
+-- Preparing: the usual color when the player changed it, else a darker
+-- default (ns.PREP_BG).
 local function Background(look, prep)
 	if not prep then return look.bg end
-	if look.prepBg then return look.prepBg end
 	for i, v in ipairs(ns.LOOK_DEFAULTS.bg) do
 		if look.bg[i] ~= v then return look.bg end
 	end
@@ -1104,8 +1100,7 @@ local function ApplyFrameLook(f, look, prep)
 		f:SetBackdropBorderColor(0, 0, 0, 0)
 	elseif f.SetBackdrop then
 		f:SetBackdropColor(unpack(Background(look, prep)))
-		local b = look.border
-		f:SetBackdropBorderColor(b[1], b[2], b[3], look.borderShown and b[4] or 0)
+		f:SetBackdropBorderColor(unpack(look.border))
 	end
 	f:SetWidth(Width())
 	f.content:SetWidth(Inner())
@@ -1152,8 +1147,7 @@ function TrackerUI.PaintLike(f)
 	end
 	local look = ns.Look()
 	f:SetBackdropColor(unpack(Background(look, ns.Presets.Preparing() ~= nil)))
-	local b = look.border
-	f:SetBackdropBorderColor(b[1], b[2], b[3], look.borderShown and b[4] or 0)
+	f:SetBackdropBorderColor(unpack(look.border))
 end
 
 function TrackerUI.ApplyLook()
@@ -1986,8 +1980,8 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 	return h
 end
 
--- The shopping line: in the capitals (setting), and at any open bank.
-local function ShopShown(look) return not look.shopCapitalOnly or ns.Stock.bankOpen or TrackerUI.InCapital() end
+-- The shopping line: in the capitals, and at any open bank.
+local function ShopShown() return ns.Stock.bankOpen or TrackerUI.InCapital() end
 
 -- What the tracker shows changes with events (auras, bags, presets: a
 -- full redraw then) and with time. Time only moves the timers, until a buff
@@ -2048,7 +2042,7 @@ local function ShopText(p, look)
 	if ns.InCombat() and p and shopFor == p.id then return shopLast end
 	local c = ns.Presets.ShoppingCounts(p)
 	local text
-	if c.bank + c.mail + c.alt + c.get + c.farm > 0 and ShopShown(look) then
+	if c.bank + c.mail + c.alt + c.get + c.farm > 0 and ShopShown() then
 		local parts = {}
 		if c.bank > 0 then parts[#parts + 1] = L["%d in bank"]:format(c.bank) end
 		if c.mail > 0 then parts[#parts + 1] = L["%d in mail"]:format(c.mail) end
@@ -2345,10 +2339,8 @@ function TrackerUI.DrawPreview(f, room, opts)
 		rows[#rows + 1] = { id = 8412, state = "active", expires = now + 1700, duration = 3600, bags = 2, entry = { want = 5 } }
 	end
 	rows, f.outOfStock = GroupOut(rows, OutKeys(rows))
-	-- the shopping line as outside a capital city: there it shows only with
-	-- its option, so the preview tells what the option changes
-	Draw(f, L["Raid night"], "", rows, raid, nil, look, now, "allup", ns.ICON,
-		not look.compact and not look.shopCapitalOnly and "prepare" or nil)
+	-- outside a capital city: no shopping line
+	Draw(f, L["Raid night"], "", rows, raid, nil, look, now, "allup", ns.ICON)
 	-- the missing one with some left, as the next
 	for _, row in ipairs(f.rows) do
 		MarkRow(row, ns.Highlighted() and not opts and row.data and row.data.id == 20452 and "next", look)

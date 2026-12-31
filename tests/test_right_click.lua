@@ -1,5 +1,5 @@
 -- A right-click on the tracker opens its cog's menu: on a compact icon, locked
--- or not; on a line, the list's frame or its title, the title hidden too; in a
+-- or not; on a line, the list's frame or its title; in a
 -- fight, on the line itself. Nothing used. The gesture in the line's tooltip
 -- when no cog shows it.
 local MONGOOSE, STEW = 13452, 250068
@@ -88,19 +88,13 @@ function RUN()
 	WOW.lastMenu = nil
 	f.scripts.OnMouseUp(f, "LeftButton")
 	eq(WOW.lastMenu, nil, "a left click: no menu")
-	look.showTitle = false; ns.ConfigUI.LookChanged(); WOW.Advance(1)
-	check(not f.gear:IsVisible(), "no title: no cog")
-	row, b = Line(MONGOOSE)
-	Menu(function() RightClick(b) end, "tracker", "cursor")
 
 	-- its tooltip: the gesture, without a cog only
 	local said, Add = {}, GameTooltip.AddLine
 	GameTooltip.AddLine = function(self, t, ...) said[#said + 1] = t; return Add(self, t, ...) end
 	local function Says() said = {}; T.RowTooltip(row); for _, t in ipairs(said) do if t == "Right-click: menu" then return true end end return false end
-	check(Says(), "no cog: the gesture told")
-	look.showTitle = true; ns.ConfigUI.LookChanged(); WOW.Advance(1)
 	row = Line(MONGOOSE)
-	check(not Says(), "its cog shown: not told")
+	check(f.gear:IsVisible() and not Says(), "its cog shown: not told")
 	look.compact = true; ns.ConfigUI.LookChanged(); WOW.Advance(1)
 	row = Line(MONGOOSE)
 	check(Says(), "compact: told")

@@ -78,14 +78,13 @@ function Rebuff.MealWouldRemove()
 end
 
 function Rebuff.PhaseText(phase)
-	if phase == PHASE_FLASK and ns.settings.flaskAfterMeal ~= false then return L["flask, last (after the meal)"] end
+	if phase == PHASE_FLASK then return L["flask, last (after the meal)"] end
 	return Rebuff.PHASE_TEXT[phase]
 end
 
--- The flask waits for the end of the meal (Settings), else it goes with
--- the elixirs while eating.
+-- The flask waits for the end of the meal, as what eating would remove.
 local function WaitsForMeal(phase)
-	return phase < PHASE_DRINK or phase == PHASE_AFTER_MEAL or (phase == PHASE_FLASK and ns.settings.flaskAfterMeal ~= false)
+	return phase < PHASE_DRINK or phase == PHASE_AFTER_MEAL or phase == PHASE_FLASK
 end
 
 local function Phase(row)

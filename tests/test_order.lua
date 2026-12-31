@@ -98,9 +98,7 @@ function RUN()
 		check(Tooltip(Icon(id)):find("|" .. step .. ": ", 1, true) == #ns.Catalog.Name(id) + 1, step .. ": right under the name")
 	end
 	check(Tooltip(Icon(DENSE)):find("Main hand", 1, true), "a stone: its hand")
-	ns.settings.flaskAfterMeal = false
-	check(Tooltip(Icon(TITANS)):find("fine while eating", 1, true), "the flask, as the setting has it")
-	ns.settings.flaskAfterMeal = true
+	check(Tooltip(Icon(TITANS)):find("once the meal is over", 1, true), "the flask, after the meal")
 
 	-- the button presses in that order
 	for _, id in ipairs({ TITANS, CHILI, MONGOOSE, STR, DENSE, SAGES, STEW, STAM }) do WOW.state.bags[id] = 5 end

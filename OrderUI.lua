@@ -25,14 +25,13 @@ local PALE, MUTED = 0.35, 0.45
 local TAB_W, TAB_H = 28, 16 -- the button that opens it
 -- The steps of the button, for the tooltips: the food and the elixirs taken
 -- with it are one.
-local FOOD_PHASE, ELIXIR_PHASE, FLASK_PHASE = 3, 4, 6
+local FOOD_PHASE, ELIXIR_PHASE = 3, 4
 local STAGES = { L["Instant: used first, it would interrupt a meal"], L["Standing still: a cast that moving interrupts"],
 	L["Seated: used while eating and drinking"], L["Seated: used while eating and drinking"],
 	L["After the meal: eating would remove its buff"], L["Flask: the last one, once the meal is over"] }
 -- sits: the preset has a food or a drink, else nobody sits
 local function StageText(phase, sits)
 	if phase == ELIXIR_PHASE and not sits then return L["Elixirs: used standing or on the move"] end
-	if phase == FLASK_PHASE and ns.settings.flaskAfterMeal == false then return L["Flask: the last one, fine while eating"] end
 	return STAGES[phase]
 end
 

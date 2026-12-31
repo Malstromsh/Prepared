@@ -70,11 +70,8 @@ function RUN()
 	tracker.GetLeft, tracker.GetTop, tracker.GetBottom = nil, nil, nil
 	ns.TrackerUI.Place()
 
-	-- no title
-	look.showTitle = false
-	ns.TrackerUI.ApplyLook()
-	check(not tracker.title:IsShown(), "title hidden")
-	look.showTitle = true; ns.TrackerUI.ApplyLook()
+	-- a list: its title, always
+	check(tracker.title:IsShown(), "a list: its title")
 
 	-- compact: icons in a grid, no names
 	look.compact = true
@@ -302,7 +299,7 @@ function RUN()
 	local function Top(s) return -s.heading.point[5] end
 	local rebuffTop, high, all = Top(o.below[1]), o.trackerPanel.height, o.content.height
 	check(#o.below == 3 and o.compactBox:IsShown(), "compact: its settings shown")
-	check(not o.grow:IsEnabled() and not o.showTitle:IsEnabled() and not o.shopCapital:IsEnabled(), "those without effect greyed")
+	check(not o.grow:IsEnabled(), "the one without effect greyed")
 	o.compactSize.slider:SetValue(44); o.compactPerLine.slider:SetValue(3)
 	check(look.compactSize == 44 and pv.rows[2].width == 44 and pv.rows[5].point[5] == -46 and ns.TrackerUI.rows[2].width == 44, "applied at once, the preview too")
 	o.compactDir:Click(); eq(o.compactPerLine.rowLabel.text, "Icons per row", "rows")
@@ -316,7 +313,7 @@ function RUN()
 	check(not look.compactSweep and not look.compactStock, "the boxes")
 	ns.ConfigUI.ResetSection("tracker", false)
 	for k, v in pairs(ns.LOOK_DEFAULTS) do if k:find("^compact") then eq(look[k], v, "reset: " .. k) end end
-	check(not o.compactBox:IsShown() and o.grow:IsEnabled() and o.showTitle:IsEnabled(), "a list again: hidden")
+	check(not o.compactBox:IsShown() and o.grow:IsEnabled(), "a list again: hidden")
 	local more = o.compactBox.height
 	check(more > 200 and rebuffTop - Top(o.below[1]) == more and high - o.trackerPanel.height == more and all - o.content.height == more, "the sections under them back up")
 	o.width.slider:SetValue(300)
@@ -358,13 +355,11 @@ function RUN()
 	ns.ConfigUI.RefreshSettings()
 	check(not rp.tracker:IsShown(), "free: no stand-in tracker")
 
-	-- hidden without an active preset (option)
+	-- hidden without an active preset
 	local Active = ns.Presets.Active
 	ns.Presets.Active = function() return nil end
-	ns.TrackerUI.Refresh()
-	check(tracker:IsShown(), "no preset: still shown by default")
-	o.hideNoPreset:SetChecked(true); o.hideNoPreset:Click()
-	check(ns.settings.hideNoPreset and tracker:IsShown(), "no preset, Settings tab open: still shown to see it")
+	ns.TrackerUI.Refresh(); ns.Rebuff.Refresh()
+	check(tracker:IsShown(), "no preset, Settings tab open: still shown to see it")
 	check(ShConsumsRebuff:IsShown() and ShConsumsRebuffButton.label.text:find("nothing to rebuff"), "rebuff button: placeholder")
 	check(tracker.rows[1]:IsShown() and tracker.rows[1].name.text:find("No active preset here"), "empty tracker says why")
 	f:Hide()
@@ -383,8 +378,6 @@ function RUN()
 	ns.Presets.Active = Active
 	ns.TrackerUI.Refresh()
 	check(tracker:IsShown(), "a preset again: shown")
-	o.hideNoPreset:SetChecked(false); o.hideNoPreset:Click()
-	check(ns.settings.hideNoPreset == false, "option off")
 
 	-- vertical resize, right-click on the grip: default height
 	-- at 110%: no jump at the press, then the height follows the pointer

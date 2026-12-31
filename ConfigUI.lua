@@ -145,9 +145,6 @@ local function ActivationMenu(owner, root)
 	root:CreateTitle(matches and W.Color("66dd66", L["This preset's conditions match here"])
 		or W.Color(GREY, L["This preset's conditions do not match here"]))
 	root:CreateDivider()
-	root:CreateCheckbox(L["Activate automatically"], function() return p.auto end,
-		function() p.auto = not p.auto; p.unset = nil; ns.Presets.Changed() end)
-	root:CreateDivider()
 	root:CreateTitle(L["Where (every condition must match)"])
 	local group = root:CreateButton(L["Group"])
 	CondMenu("group", ns.Context.GROUPS, L["Group"])(owner, group)
@@ -3092,16 +3089,16 @@ end
 -- it. The key binding and the raid buffs (their tab) are left alone.
 local RESETS = {
 	tracker = {
-		look = { "bg", "prepBg", "border", "borderShown", "scale", "width", "grow", "showTitle", "compact", "prepLines",
+		look = { "bg", "border", "scale", "width", "grow", "compact", "prepLines",
 			"compactSize", "compactGapX", "compactGapY", "compactPerLine", "compactDir",
 			"compactTime", "compactSweep", "compactStock" },
-		options = { look = { "onlyDue", "clickThrough", "hideInCombat", "shopCapitalOnly" },
-			settings = { "refreshShare", "refreshMin", "trackerLocked", "compactLocked", "hideNoPreset" } },
+		options = { look = { "onlyDue", "clickThrough", "hideInCombat" },
+			settings = { "refreshShare", "refreshMin", "trackerLocked", "compactLocked" } },
 		pos = "compactPos",
 	},
 	rebuff = {
 		look = { "rebuffSize", "rebuffAnchor", "rebuffAlign", "rebuffOffsetX", "rebuffOffsetY", "rebuffPreview" },
-		options = { settings = { "rebuffPlacement", "rebuffLocked", "rebuffConfirmWorld", "flaskAfterMeal" } },
+		options = { settings = { "rebuffPlacement", "rebuffLocked", "rebuffConfirmWorld" } },
 		pos = "rebuffPos",
 	},
 	-- its size and place only: nothing else to reset
@@ -3453,12 +3450,6 @@ function ConfigUI.CreateSettingsPage(f)
 	o.trackerShown = s:Check(W.ExplainBox(W.Check(s.panel, L["Show tracker on this character"], function(checked)
 		ns.SetHidden(not checked)
 	end), L["Show tracker on this character"], L["Docked, the rebuff button hides with it."]))
-	o.hideNoPreset = s:Check(W.Check(s.panel, L["Hide tracker and rebuff button without an active preset"], function(checked)
-		ns.settings.hideNoPreset = checked -- on by default: off saved as false
-		ns.TrackerUI.Refresh()
-		ns.Rebuff.Refresh()
-		ConfigUI.RefreshSettings()
-	end))
 	o.hideInCombat = s:Check(Look(s.panel, L["Hide in combat"], "hideInCombat"))
 	o.hideInCombat:HookScript("OnEnter", function(self)
 		W.TipOpen(self)
@@ -3488,20 +3479,6 @@ function ConfigUI.CreateSettingsPage(f)
 		L["Only show missing buffs"], L["Also those about to fade. Hidden when everything is up."]))
 	o.warn = W.DropButton(s.panel, DROP_W, WarnMenu)
 	s:Row(L["Rebuff threshold"], o.warn)
-	o.showTitle = s:Check(Look(s.panel, L["Show title (preset name, settings button)"], "showTitle"))
-	o.showTitle:HookScript("OnEnter", function(self)
-		W.TipOpen(self)
-		GameTooltip:SetText(L["Show title (preset name, settings button)"])
-		GameTooltip:AddLine(L["Always shown while preparing."], 1, 1, 1, true)
-		W.TipShow()
-	end)
-	o.showTitle:HookScript("OnLeave", function() GameTooltip:Hide() end)
-	-- the setting stays "in capital cities only" (on by default); the box
-	-- says what ticking it adds, the line outside them
-	o.shopCapital = s:Check(W.Check(s.panel, L["Show Prepare button outside capitals"], function(checked)
-		ns.Look().shopCapitalOnly = not checked
-		LookChanged()
-	end))
 	-- preparing: lines shown at most, the rest scrolled
 	o.prepLines = W.DropButton(s.panel, DROP_W, ChoiceMenu("prepLines", LOOK_CHOICES.prepLines))
 	s:Row(L["Lines while preparing"], o.prepLines)
@@ -3516,12 +3493,7 @@ function ConfigUI.CreateSettingsPage(f)
 	s:Row(L["Width"], o.width)
 	o.bg = W.Swatch(s.panel, function() return ns.Look().bg end, function(c) ns.Look().bg = c; ns.TrackerUI.ApplyLook() end)
 	s:Row(L["Background color"], o.bg)
-	-- while preparing: its own; until set, TrackerUI.Background
-	o.prepBg = W.Swatch(s.panel, function() return ns.TrackerUI.Background(ns.Look(), true) end, function(c) ns.Look().prepBg = c; ns.TrackerUI.ApplyLook() end)
-	s:Row(L["Background while preparing"], o.prepBg)
 	o.border = W.Swatch(s.panel, function() return ns.Look().border end, function(c) ns.Look().border = c; ns.TrackerUI.ApplyLook() end)
-	o.borderShown = Look(s.panel, L["Show"], "borderShown")
-	o.borderShown:SetPoint("LEFT", o.border, "RIGHT", 10, 0)
 	s:Row(L["Border color"], o.border)
 	-- compact: its own settings under its box, only when it is ticked (FitCompact)
 	o.sections.compact = { top = s.top + PANEL_TOP + s.y, heading = s:Sep(L["Compact layout"]) }
@@ -3568,8 +3540,8 @@ function ConfigUI.CreateSettingsPage(f)
 	sub.panel:SetHeight(sub.y)
 	o.compactBox, o.trackerPanel = sub.panel, s.panel
 	o.trackerReset = s:Reset(ResetMenu("tracker", L["tracker"],
-		L["Colors, border, scale, width, growth, title, compact layout, position."],
-		L["Its appearance and position, and lock, click through, rebuff threshold, only missing buffs, hiding in combat or without a preset, shopping line. The raid buffs keep their tab's choices."]))
+		L["Colors, border, scale, width, growth, compact layout, position."],
+		L["Its appearance and position, and lock, click through, rebuff threshold, only missing buffs, hiding in combat. The raid buffs keep their tab's choices."]))
 	o.trackerHelp = s:Help(L["The active preset's consumables and the raid buffs."],
 		L["Unlock it to drag it; click a line to use it."])
 	y = s:Done()
@@ -3600,10 +3572,6 @@ function ConfigUI.CreateSettingsPage(f)
 	o.rebuffConfirm = s:Check(W.ExplainBox(W.Check(s.panel, L["Confirm first use outside instances"], function(checked)
 		ns.settings.rebuffConfirmWorld = checked
 	end), L["Confirm first use outside instances"], L["The first press only asks."]))
-	o.flaskAfter = s:Check(W.Check(s.panel, L["Flask after the meal (else while eating)"], function(checked)
-		ns.settings.flaskAfterMeal = checked
-		ns.Rebuff.Refresh()
-	end))
 	s:Sep(L["Position"])
 	o.rebuffPlace = W.DropButton(s.panel, DROP_W, ConfigUI.RebuffPlacementMenu)
 	s:Row(L["Placement"], o.rebuffPlace)
@@ -3769,27 +3737,19 @@ function ConfigUI.RefreshSettings()
 	o.compactLock:SetShown(look.compact and true or false)
 	o.hideInCombat:SetChecked(look.hideInCombat)
 	o.grow:SetText(look.grow == "up" and L["Up"] or L["Down"])
-	-- compact: its own direction, no title, no bottom line
+	-- compact: its own direction
 	o.grow:SetEnabled(not look.compact)
-	o.showTitle:SetEnabled(not look.compact)
-	o.shopCapital:SetEnabled(not look.compact)
-	o.hideNoPreset:SetChecked(s.hideNoPreset)
 	local minimum = s.refreshMin or 120
 	o.warn:SetText((SHARE_LABEL[s.refreshShare or 12] or ("1/" .. (s.refreshShare or 12)))
 		.. (minimum > 0 and L[", min %d min"]:format(math.floor(minimum / 60)) or ""))
 	o.bg:Refresh()
-	o.prepBg:Refresh()
 	o.border:Refresh()
-	o.borderShown:SetChecked(look.borderShown)
 	-- EllesmereUI look: the tracker's panel comes from its theme
 	local skinned = ns.Skin.On()
 	o.bg:SetEnabled(not skinned)
-	o.prepBg:SetEnabled(not skinned)
 	o.border:SetEnabled(not skinned)
-	o.borderShown:SetEnabled(not skinned)
 	o.scale:Refresh()
 	o.width:Refresh()
-	o.showTitle:SetChecked(look.showTitle)
 	o.onlyDue:SetChecked(look.onlyDue)
 	o.compact:SetChecked(look.compact)
 	ConfigUI.FitCompact()
@@ -3799,7 +3759,6 @@ function ConfigUI.RefreshSettings()
 	for _, k in ipairs({ "compactDir", "compactTime" }) do o[k]:SetText(ChoiceText(k)) end
 	for _, k in ipairs({ "compactSweep", "compactStock" }) do o[k]:SetChecked(look[k]) end
 	o.prepLines:SetText(ChoiceText("prepLines"))
-	o.shopCapital:SetChecked(not look.shopCapitalOnly)
 	-- rebuff button
 	local tracker = s.rebuffPlacement == "tracker"
 	for _, c in ipairs(SHOW_NEXT) do if c[1] == ns.ShowNext() then o.showNext:SetText(c[2]) end end
@@ -3810,7 +3769,6 @@ function ConfigUI.RefreshSettings()
 	o.offsetY:Refresh()
 	for _, k in ipairs({ "anchor", "align", "offsetX", "offsetY" }) do o[k]:SetEnabled(tracker) end
 	o.rebuffConfirm:SetChecked(s.rebuffConfirmWorld ~= false)
-	o.flaskAfter:SetChecked(s.flaskAfterMeal ~= false)
 	o.rebuffLock:SetChecked(s.rebuffLocked)
 	o.rebuffLock:SetEnabled(not ns.ButtonHidden() and not tracker)
 	o.rebuffResetPos:SetEnabled(not tracker)

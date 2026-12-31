@@ -61,8 +61,7 @@ function RUN()
 	check(t.sub.text:find("preparing for Garrosh"), "title: " .. tostring(t.sub.text))
 
 	-- hidden then shown again from the minimap button while preparing,
-	-- with no active preset here (hidden without one: the default)
-	ns.settings.hideNoPreset = true
+	-- with no active preset here (hidden without one)
 	ns.SetAllHidden(true)
 	check(not t:IsShown(), "hidden")
 	ns.SetHidden(false); ns.SetShowNext("button")

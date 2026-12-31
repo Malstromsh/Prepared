@@ -30,7 +30,6 @@ function RUN()
 	look = ns.Look(); look.hideInCombat = true
 
 	-- a preset with two rebuffs due, the button under the tracker
-	look.shopCapitalOnly = true
 	local p = P.New("Raid")
 	P.AddItem(p, MONGOOSE).want = 5
 	P.AddItem(p, STEW).want = 5

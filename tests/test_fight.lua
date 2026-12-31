@@ -15,7 +15,8 @@ function RUN()
 	ShConsums.Look().hideInCombat = false -- the tracker kept in fights: what it redraws there
 	local ns = ShConsums
 	local T, P = ns.TrackerUI, ns.Presets
-	ns.Look().onlyDue, ns.Look().shopCapitalOnly = false, false
+	ns.Look().onlyDue = false
+	T.InCapital = function() return true end -- the shopping line shown
 	T.Place()
 	local p = P.New("Raid")
 	P.AddItem(p, MONGOOSE).want = 10

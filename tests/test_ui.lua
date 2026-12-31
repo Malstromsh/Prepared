@@ -20,7 +20,8 @@ function RUN()
 	ns.TrackerUI.Refresh()
 	check(not tracker:IsShown(), "new install: no tracker without a preset")
 	-- the tracker's line still opens the window when shown without a preset
-	ns.settings.hideNoPreset = false
+	-- (unlocked to be moved)
+	ns.TrackerUI.SetLocked(false)
 	ns.TrackerUI.Refresh()
 	local first = tracker.rows[1]
 	check(first.empty == "setup" and first.name.text:find("click to set one up"), "new install: the tracker says to set up")

@@ -29,8 +29,8 @@ function RUN()
 	eq(o.compact.label.text, "Disposition compacte", "this one's too")
 
 	-- every box: its text inside its section
-	local boxes = { "minimap", "showAll", "lower", "trackerShown", "hideNoPreset", "lock", "clickThrough", "hideInCombat", "onlyDue",
-		"showTitle", "shopCapital", "compact", "compactSweep", "compactStock", "rebuffConfirm", "flaskAfter", "rebuffLock", "preview" }
+	local boxes = { "minimap", "showAll", "lower", "trackerShown", "lock", "clickThrough", "hideInCombat", "onlyDue",
+		"compact", "compactSweep", "compactStock", "rebuffConfirm", "rebuffLock", "preview" }
 	for _, k in ipairs(boxes) do
 		local cb = o[k]
 		local panel = cb.points.TOPLEFT[2]
@@ -44,7 +44,7 @@ function RUN()
 	check(190 + 46 + Width(o.compactLock.label) <= o.trackerPanel:GetWidth(), "the lock inside the panel")
 	-- a row's name before its control
 	for _, k in ipairs({ "bankAlt", "bankPlace", "mailPlace", "roles", "grow", "warn", "prepLines", "lightKey", "scale", "width",
-		"bg", "prepBg", "border", "showNext", "bindKey", "rebuffPlace", "anchor", "size", "craftPlace", "craftScale", "transferLines", "transferScale" }) do
+		"bg", "border", "showNext", "bindKey", "rebuffPlace", "anchor", "size", "craftPlace", "craftScale", "transferLines", "transferScale" }) do
 		local c, label = o[k], o[k] and o[k].rowLabel
 		if c and label then
 			check(12 + Width(label) + 4 <= c.points.TOPLEFT[4], k .. ": " .. label.text .. " before its control")

@@ -6,12 +6,12 @@
 function SETUP()
 	ShConsumsDB = { settings = {
 		-- as an older version wrote them: the defaults...
-		refreshShare = 12, hideNoPreset = true, transferLines = 15, rebuffPlacement = "tracker",
+		refreshShare = 12, rebuffConfirmWorld = true, transferLines = 15, rebuffPlacement = "tracker",
 		-- ...and choices
-		refreshMin = 300, flaskAfterMeal = false,
+		refreshMin = 300, rebuffLocked = true,
 		look = {
 			bg = { 0, 0, 0, 0.75 }, border = { 0.4, 0.4, 0.4, 0.9 }, scale = 1, onlyDue = true, compactSize = 34,
-			width = 260, showTitle = false, compactDir = "leftup",
+			width = 260, compactSweep = false, compactDir = "leftup",
 		},
 	} }
 end
@@ -22,22 +22,22 @@ function RUN()
 	local s, look = ns.settings, ns.Look()
 
 	-- 1. the old defaults gone, the choices kept
-	for _, k in ipairs({ "refreshShare", "hideNoPreset", "transferLines", "rebuffPlacement" }) do
+	for _, k in ipairs({ "refreshShare", "rebuffConfirmWorld", "transferLines", "rebuffPlacement" }) do
 		eq(rawget(s, k), nil, "setting equal to the default, dropped: " .. k)
 	end
 	for _, k in ipairs({ "bg", "border", "scale", "onlyDue", "compactSize" }) do
 		eq(rawget(look, k), nil, "look equal to the default, dropped: " .. k)
 	end
 	eq(rawget(s, "refreshMin"), 300, "a chosen setting kept")
-	eq(rawget(s, "flaskAfterMeal"), false, "a chosen false kept")
+	eq(rawget(s, "rebuffLocked"), true, "a chosen true kept")
 	eq(rawget(look, "width"), 260, "a chosen look kept")
-	eq(rawget(look, "showTitle"), false, "a chosen box off kept")
+	eq(rawget(look, "compactSweep"), false, "a chosen box off kept")
 	eq(rawget(look, "compactDir"), "leftup", "a chosen direction kept")
 	check(ShConsumsDB.defaultsDropped, "once per account")
 
 	-- 2. read through: the defaults as before
 	eq(s.refreshShare, 12, "read: the default setting")
-	eq(s.hideNoPreset, true, "read: a box on by default")
+	eq(s.rebuffConfirmWorld, true, "read: a box on by default")
 	eq(look.scale, 1, "read: the default scale")
 	eq(look.bg[4], 0.75, "read: the default color")
 	eq(look.hideInCombat, true, "read: hide in combat")
@@ -80,6 +80,6 @@ function RUN()
 	local n = 0
 	for k in pairs(ShConsumsDB.settings.look) do n = n + 1 end
 	eq(n, 0, "a new install: no look saved")
-	eq(rawget(ShConsumsDB.settings, "hideNoPreset"), nil, "a new install: no default setting saved")
-	eq(ns.settings.hideNoPreset, true, "a new install: read")
+	eq(rawget(ShConsumsDB.settings, "rebuffConfirmWorld"), nil, "a new install: no default setting saved")
+	eq(ns.settings.rebuffConfirmWorld, true, "a new install: read")
 end

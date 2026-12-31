@@ -1,5 +1,5 @@
--- The tracker while preparing: its own background color (a darker
--- default until one is chosen), and its title shown even when the title is hidden.
+-- The tracker while preparing: a darker background by default, the player's
+-- own kept (no color of its own since 0.6.0-beta.15), its title shown, compact too.
 local MONGOOSE = 13452
 
 function RUN()
@@ -11,11 +11,11 @@ function RUN()
 	P.Changed()
 	ns.TrackerUI.Place()
 	local look = ns.Look()
-	look.showTitle = false
+	look.compact = true
 	look.bg = { 0, 0, 0, 0.75 }
 	ns.TrackerUI.ApplyLook(); WOW.Advance(1)
 	local t = ns.TrackerUI.frame
-	check(not t.title:IsShown(), "title hidden")
+	check(not t.title:IsShown(), "compact: no title")
 	-- preparing, no color chosen: a darker default, the title shown
 	P.SetPreparing(p.id)
 	ns.TrackerUI.Refresh(); WOW.Advance(1)
@@ -26,17 +26,17 @@ function RUN()
 	ns.TrackerUI.ApplyLook(); WOW.Advance(1)
 	eq(t.backdropColor[4], 0.5, "the player's own background kept")
 	look.bg = { 0, 0, 0, 0.75 }
-	-- a color of its own
+	-- an old color of its own, left in the saved variables: ignored
 	look.prepBg = { 0.1, 0.2, 0.4, 0.9 }
 	ns.TrackerUI.ApplyLook(); WOW.Advance(1)
-	eq(t.backdropColor[3], 0.4, "its own background while preparing")
-	-- stopped: the usual one, the title hidden again
+	eq(t.backdropColor[3], 0, "no background of its own while preparing")
+	look.prepBg = nil
+	-- stopped: compact again; a list, the usual background and its title
 	P.SetPreparing(nil)
 	ns.TrackerUI.Refresh(); WOW.Advance(1)
-	eq(t.backdropColor[3], 0, "the usual background again")
-	eq(t.backdropColor[4], 0.75, "at its usual opacity")
-	check(not t.title:IsShown(), "title hidden again")
-	-- reset: its own color goes
-	ns.ConfigUI.ResetSection("tracker")
-	check(look.prepBg == nil, "reset")
+	check(not t.title:IsShown(), "compact again: no title")
+	look.compact = false
+	ns.TrackerUI.ApplyLook(); WOW.Advance(1)
+	eq(t.backdropColor[4], 0.75, "a list: its usual opacity")
+	check(t.title:IsShown(), "a list: its title")
 end

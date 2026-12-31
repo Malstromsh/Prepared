@@ -60,16 +60,14 @@ ns.DEFAULT_SETTINGS = {
 	rebuffLocked = false,
 	rebuffPlacement = "tracker", -- "tracker" (follows the tracker) or "free" (dragged by its overlay, unlocked)
 	rebuffConfirmWorld = true,   -- outside an instance, the first press of the rebuff button asks
-	flaskAfterMeal = true,       -- the flask once the meal is over (false: with the elixirs, while eating)
 	transferLines = 15,          -- the Bank / Mail window: lines shown at most, the rest scrolled (0: all)
-	hideNoPreset = true,         -- no active preset: no tracker, no rebuff button
 }
 
 -- Appearance of the tracker and the rebuff button (Appearance tab).
 ns.LOOK_DEFAULTS = {
-	bg = { 0, 0, 0, 0.75 }, border = { 0.4, 0.4, 0.4, 0.9 }, borderShown = true,
+	bg = { 0, 0, 0, 0.75 }, border = { 0.4, 0.4, 0.4, 0.9 }, -- its opacity 0: no border
 	scale = 1, width = 214,
-	showTitle = true, showRaid = true, onlyDue = true,
+	showRaid = true, onlyDue = true,
 	clickThrough = false,   -- the mouse ignores the tracker: no click, tooltip nor drag (TrackerUI.SyncMouse)
 	hideInCombat = true,    -- not while preparing (auras unreadable in combat)
 	compact = false,        -- bare icons in a grid (not while preparing), by the settings below
@@ -78,7 +76,6 @@ ns.LOOK_DEFAULTS = {
 	compactTime = "in",     -- the time left on the icon, or "under" it
 	compactSweep = true, compactStock = true, -- the time swept over the icon; the count in the bags in its corner
 	grow = "up",            -- floating tracker: the edge that stays when its height changes
-	shopCapitalOnly = true, -- the shopping line only in capital cities
 	prepLines = 15,         -- preparing: lines shown at most, the rest scrolled (0: all)
 	rebuffSize = 40, rebuffAnchor = "below", rebuffPreview = true,
 	rebuffAlign = "auto",   -- along that side of the tracker: "start" (left or top), "center", "end" (Rebuff.Align)
@@ -360,6 +357,17 @@ function ns.InitDB()
 		if rawget(look, "grow") == "down" and not (rawget(s, "listPos") or ns.fromSheet) then look.grow = nil end
 		DropDefaults(s, ns.DEFAULT_SETTINGS)
 		DropDefaults(look, ns.LOOK_DEFAULTS)
+	end
+	-- fewer settings (0.6.0-beta.15): those whose default is now fixed go,
+	-- once. A border hidden by its box: the same color, of opacity 0.
+	if not db.trimA then
+		db.trimA = true
+		if rawget(look, "borderShown") == false then
+			local b = rawget(look, "border") or ns.LOOK_DEFAULTS.border
+			look.border = { b[1], b[2], b[3], 0 }
+		end
+		look.borderShown, look.showTitle, look.shopCapitalOnly, look.prepBg = nil, nil, nil, nil
+		s.hideNoPreset, s.flaskAfterMeal = nil, nil
 	end
 	Defaults(s, ns.DEFAULT_SETTINGS)
 	Defaults(look, ns.LOOK_DEFAULTS)

@@ -1,5 +1,5 @@
 -- The flask last, after the food and the elixirs, whatever the preset's order.
--- By default it waits for the end of the meal (Settings: with the elixirs).
+-- It waits for the end of the meal (no setting since 0.6.0-beta.15).
 -- Several scrolls: all of them first, step by step, as the presses go.
 local TITANS, MONGOOSE, STEW, SCROLL = 13510, 13452, 250068, 10310
 local STAM, SAGES = 10307, 13447
@@ -18,7 +18,6 @@ function RUN()
 	login()
 	local ns = ShConsums
 	ns.settings.rebuffConfirmWorld = false
-	check(ns.settings.flaskAfterMeal == true, "the flask after the meal by default")
 	local p = ns.Presets.New("Raid")
 	-- the flask listed first
 	for _, id in ipairs({ TITANS, MONGOOSE, STEW, SCROLL }) do ns.Presets.AddItem(p, id).manual = nil end -- the flask left to the button
@@ -43,12 +42,12 @@ function RUN()
 	ns.Tracker.snapshot.eating = false
 	a = ns.Rebuff.Next()
 	eq(a and a.id, TITANS, "meal over: the flask")
-	-- the setting off: the flask while eating, after the elixirs
+	-- the old setting off, left in the saved variables: ignored, it still waits
 	ns.settings.flaskAfterMeal = false
 	ns.Tracker.snapshot.eating = true
-	a = ns.Rebuff.Next()
-	eq(a and a.id, TITANS, "setting off: the flask while eating")
-	ns.settings.flaskAfterMeal = true
+	a, why = ns.Rebuff.Next()
+	check(a == nil and why == "eating", "the old setting off: the flask still after the meal")
+	ns.settings.flaskAfterMeal = nil
 	for _, id in ipairs({ SCROLL, STEW, MONGOOSE }) do WOW.state.auras[ns.Catalog.Get(id).b] = nil end
 	ns.Tracker.snapshot.eating = false
 	WOW.Fire("UNIT_AURA", "player"); WOW.Advance(1)
