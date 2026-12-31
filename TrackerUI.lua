@@ -1755,7 +1755,11 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 			-- preparing: what is left to get in full color, what is complete
 			-- faded (its icon keeps its colors)
 			local done = PrepDone(d)
-			local grey = d.state == "other" or d.state == "unfit" or (d.state == "missing" and not d.prep)
+			-- a missing one greyed only when every line is shown: with "Only
+			-- show missing buffs" all that is shown is to rebuff, grey would
+			-- tell nothing apart
+			local grey = d.state == "other" or d.state == "unfit"
+				or (d.state == "missing" and not d.prep and not look.onlyDue)
 			local dim = grey or done
 			if row.icon.SetDesaturated then row.icon:SetDesaturated(grey) end
 			-- compact: paler with none left to put it back (the last one used in this fight)
