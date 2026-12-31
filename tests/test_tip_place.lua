@@ -62,9 +62,9 @@ function RUN()
 	local o, r = C.options, C.raidOptions
 	for what, b in pairs({ ["an (i)"] = o.rebuffHelp, ["a box"] = o.compact, ["Hide in combat"] = o.hideInCombat,
 		["Only show missing buffs"] = o.onlyDue, ["a key"] = o.bindKey, ["Show when solo"] = r.solo }) do Beside(f, b, what) end
-	check(#o.rebuffHelp.lines <= 3 and #o.craftHelp.lines <= 3 and #o.transferHelp.lines <= 3, "three sentences at most")
+	check(#o.rebuffHelp.lines <= 3 and #o.windowsHelp.lines <= 3, "three sentences at most")
 	-- short enough to be read: a line each, two for a setting
-	for _, b in ipairs({ o.generalHelp, o.trackerHelp, o.rebuffHelp, o.craftHelp, o.transferHelp }) do
+	for _, b in ipairs({ o.generalHelp, o.trackerHelp, o.rebuffHelp, o.windowsHelp }) do
 		for _, line in ipairs(b.lines) do check(#line <= 90, "a short line in an (i): " .. line) end
 	end
 	for _, text in ipairs({ C.UPCOMING_TEXT, ns.TrackerUI.CLICK_THROUGH_TEXT }) do

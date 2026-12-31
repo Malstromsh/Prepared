@@ -360,10 +360,11 @@ function RUN()
 	check(ns.char.roles.C and ns.char.roles.T, "then roles add up")
 	ClickRole("Tank")
 	check(ns.char.roles.C and not ns.char.roles.T, "and untick")
+	eq(o.warn.text, "5 min per hour of buff", "the rebuff threshold: 5 min by default")
 	o.warn:Click()
-	WOW.MenuClick("1/6 of its duration")
+	WOW.MenuClick("10 min per hour of buff")
 	eq(ns.settings.refreshShare, 6, "refresh share")
-	eq(o.warn.text, "1/6 of its duration, min 2 min", "refresh share shown")
+	eq(o.warn.text, "10 min per hour of buff", "refresh share shown")
 	o.showAll:SetChecked(true); o.showAll:Click()
 	check(not o.lower.enabled, "lower ranks greyed under show all")
 	check(o.bindKey.text:find("Not bound"), "key binding shown")
@@ -413,18 +414,18 @@ function RUN()
 	local f = ShConsumsConfig
 	check(f.sizeSlider ~= nil, "a size slider in the title bar")
 	f.sizeSlider.plus:Click()
-	check(math.abs((ns.settings.configScale or 0) - 1.05) < 0.001 and math.abs(f:GetScale() - 1.05) < 0.001, "bigger by a step")
+	check(math.abs((ns.settings.windowScale or 0) - 1.05) < 0.001 and math.abs(f:GetScale() - 1.05) < 0.001, "bigger by a step")
 	for _ = 1, 20 do f.sizeSlider.plus:Click() end
-	check(math.abs(ns.settings.configScale - 1.3) < 0.001, "no bigger than 130%")
+	check(math.abs(ns.settings.windowScale - 1.3) < 0.001, "no bigger than 130%")
 	for _ = 1, 30 do f.sizeSlider.minus:Click() end
-	check(math.abs(ns.settings.configScale - 0.8) < 0.001, "no smaller than 80%")
+	check(math.abs(ns.settings.windowScale - 0.8) < 0.001, "no smaller than 80%")
 	for _ = 1, 4 do f.sizeSlider.plus:Click() end
-	check(ns.settings.configScale == nil and math.abs(f:GetScale() - 1) < 0.001, "back to 100%: the default")
+	check(ns.settings.windowScale == nil and math.abs(f:GetScale() - 1) < 0.001, "back to 100%: the default")
 	-- dragged: the window keeps its size until the release
 	local slider = f.sizeSlider.slider
 	slider.scripts.OnMouseDown(slider)
 	slider:SetValue(1.2)
 	check(math.abs(f:GetScale() - 1) < 0.001 and f.sizeSlider.value.text == "120%", "while dragging: only the value moves")
 	slider.scripts.OnMouseUp(slider)
-	check(math.abs(f:GetScale() - 1.2) < 0.001 and math.abs(ns.settings.configScale - 1.2) < 0.001, "resized on release")
+	check(math.abs(f:GetScale() - 1.2) < 0.001 and math.abs(ns.settings.windowScale - 1.2) < 0.001, "resized on release")
 end

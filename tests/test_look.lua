@@ -191,21 +191,22 @@ function RUN()
 	WOW.MenuClick("Appearance and position")
 	asked()
 	check(look.rebuffAlign == "auto" and look.rebuffOffsetX == 0 and look.rebuffOffsetY == 0, "its place along the tracker too")
-	-- Craft or buy: its size and place, nothing more to reset
-	ns.settings.craftScale, ns.settings.craftPos = 1.2, { 100, 600 }
-	o.craftReset:Click()
-	check(WOW.MenuEntry("Appearance and position") and not WOW.MenuEntry("Everything in this section"), "Craft or buy: look and position only")
+	-- Craft or buy, bank and mail: the windows' scale and places, nothing more to reset
+	ns.settings.windowScale, ns.settings.craftPos, ns.settings.transferPos = 1.2, { 100, 600 }, {}
+	o.windowsReset:Click()
+	check(WOW.MenuEntry("Appearance and position") and not WOW.MenuEntry("Everything in this section"), "the windows: look and position only")
 	WOW.MenuClick("Appearance and position")
 	asked()
-	check(ns.settings.craftScale == nil and ns.settings.craftPos == nil, "Craft or buy reset: its size, under the tracker")
+	check(ns.settings.windowScale == nil and ns.settings.craftPos == nil and ns.settings.transferPos == nil, "the windows reset: their scale, docked")
+	check(math.abs(f:GetScale() - 1) < 0.001, "this window at 100% again")
 	-- all at once: look and position, or everything (the General section kept)
-	look.width, look.rebuffSize, ns.settings.craftScale = 250, 56, 1.1
+	look.width, look.rebuffSize, ns.settings.windowScale = 250, 56, 1.1
 	ns.settings.refreshShare, ns.settings.rebuffConfirmWorld = 6, false
 	local minimap = ns.settings.minimap and ns.settings.minimap.hide
 	o.resetAll:Click()
 	WOW.MenuClick("Appearance and position")
 	asked()
-	check(look.width == 214 and look.rebuffSize == 40 and ns.settings.craftScale == nil, "reset all: every look")
+	check(look.width == 214 and look.rebuffSize == 40 and ns.settings.windowScale == nil, "reset all: every look")
 	check(ns.settings.refreshShare == 6 and ns.settings.rebuffConfirmWorld == false, "reset all, look: options kept")
 	o.resetAll:Click()
 	WOW.MenuClick("Everything")
@@ -298,7 +299,7 @@ function RUN()
 	-- its settings, under its box: shown with it, the sections under them moved
 	local function Top(s) return -s.heading.point[5] end
 	local rebuffTop, high, all = Top(o.below[1]), o.trackerPanel.height, o.content.height
-	check(#o.below == 3 and o.compactBox:IsShown(), "compact: its settings shown")
+	check(#o.below == 2 and o.compactBox:IsShown(), "compact: its settings shown (two sections under it)")
 	check(not o.grow:IsEnabled(), "the one without effect greyed")
 	o.compactSize.slider:SetValue(44); o.compactPerLine.slider:SetValue(3)
 	check(look.compactSize == 44 and pv.rows[2].width == 44 and pv.rows[5].point[5] == -46 and ns.TrackerUI.rows[2].width == 44, "applied at once, the preview too")

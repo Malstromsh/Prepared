@@ -61,7 +61,7 @@ function Minimap.Menu(_, root)
 	W.SettingsEntry(root)
 	W.ExplainEntry(root:CreateCheckbox(L["Show tracker"], function() return not ns.TrackerHidden() end,
 		function() ns.SetHidden(not ns.TrackerHidden()) end), L["Show tracker"], L["Docked, the rebuff button hides with it."])
-	-- to move it without the settings: the form shown
+	-- to move it without the settings (the list and the icons alike)
 	W.LockEntry(root, L["Lock tracker"], ns.TrackerUI.Locked, function()
 		if not ns.InCombat() then ns.TrackerUI.SetLocked(not ns.TrackerUI.Locked()) end
 	end, ns.InCombat() and L["Not during a fight"] or ns.TrackerUI.LockGreyed()

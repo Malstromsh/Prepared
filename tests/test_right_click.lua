@@ -57,7 +57,7 @@ function RUN()
 	end
 
 	-- compact, locked: an icon
-	look.compact = true; s.compactLocked = true; ns.ConfigUI.LookChanged(); WOW.Advance(1)
+	look.compact = true; s.trackerLocked = true; ns.ConfigUI.LookChanged(); WOW.Advance(1)
 	check(not f.mover:IsShown(), "locked: no overlay")
 	local row, b = Line(MONGOOSE)
 	check(b and b:IsShown(), "a button over the icon")
@@ -73,7 +73,7 @@ function RUN()
 	look.onlyDue = false; ns.ConfigUI.LookChanged(); WOW.Advance(1)
 	eq(ns.Rebuff.lastId, was, "nothing used: no last use")
 	-- unlocked: the overlay, as before
-	s.compactLocked = false; T.Refresh()
+	s.trackerLocked = false; T.Refresh()
 	check(f.mover:IsShown(), "unlocked: the overlay")
 	Menu(function() f.mover:Click("RightButton") end, "compact", f.mover)
 	row, b = Line(MONGOOSE)

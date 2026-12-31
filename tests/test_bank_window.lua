@@ -286,16 +286,18 @@ function RUN()
 	f.bar.scripts.OnMouseUp(f.bar); eq(f.bar.scripts.OnUpdate, nil, "dropped")
 	eq(worked, 0, "nothing worked out again")
 	P.Shopping, f.SetPoint = shopping, place
-	-- as many as set, from the cog or the Settings tab; no more than the screen holds
+	-- as many as set (the tracker's Lines while preparing), from the cog or the
+	-- Settings tab; no more than the screen holds
 	local function Count() local c = 0; for _, r in ipairs(f.rows) do if r:IsShown() then c = c + 1 end end return c end
 	f.gear:Click(); WOW.MenuClick("10"); eq(Count(), 10, "10")
 	ns.ConfigUI.OpenSettings()
 	local o = ns.ConfigUI.options
-	eq(o.transferLines.text, "10", "in the Settings tab too")
-	o.transferLines:Click(); WOW.MenuClick("20"); check(Count() == 20 and not f.bar:IsShown(), "20: all of them, no bar")
+	eq(o.prepLines.text, "10", "in the Settings tab too: Lines while preparing")
+	o.prepLines:Click(); WOW.MenuClick("20"); check(Count() == 20 and not f.bar:IsShown(), "20: all of them, no bar")
 	UIParent.GetHeight = function() return 400 end; U.Update(); eq(Count(), 11, "a short screen: what it holds")
 	UIParent.GetHeight = nil
-	ns.ConfigUI.ResetSection("transfer"); check(Count() == 15 and ns.settings.transferLines == 15 and o.transferLines.text == "15", "reset: 15")
+	ns.ConfigUI.ResetSection("tracker"); U.Update()
+	check(Count() == 15 and ns.Look().prepLines == 15 and o.prepLines.text == "15", "the tracker's reset: 15")
 	ShConsumsConfig:Hide()
 	-- an item the game cannot load: no drawing without end
 	local drawn, lines = 0, U.Lines

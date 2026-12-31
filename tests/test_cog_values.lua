@@ -112,12 +112,13 @@ function RUN()
 	for k in pairs(ns.RECIPES) do id = k; break end
 	ns.CraftUI.Open(id)
 	local function Craft() PreparedCraftOrBuy.gear:Click() end
-	Check(Craft, "Scale", "100%", { "80%", "90%", "100%", "110%", "120%" }, "90%", function() return ns.settings.craftScale == 0.9 end)
+	Check(Craft, "Window scale", "100%", { "80%", "90%", "100%", "110%", "120%" }, "90%", function() return ns.settings.windowScale == 0.9 end)
 
+	-- the Bank window: the tracker's lines (All, set above) and the windows' scale (90%, set by Craft or buy)
 	WOW.bankOpen = true; WOW.Fire("BANKFRAME_OPENED"); WOW.Advance(1); ns.TransferUI.Open(); WOW.Advance(1)
 	local function Bank() PreparedTransfer.gear:Click() end
-	Check(Bank, "Lines", "15", { "10", "15", "20", "All" }, "20", function() return ns.settings.transferLines == 20 end)
-	Check(Bank, "Scale", "100%", { "80%", "90%", "100%", "110%", "120%" }, "120%", function() return ns.settings.transferScale == 1.2 end)
+	Check(Bank, "Lines while preparing", "All", { "10", "15", "20", "All" }, "20", function() return look.prepLines == 20 end)
+	Check(Bank, "Window scale", "90%", { "80%", "90%", "100%", "110%", "120%" }, "120%", function() return ns.settings.windowScale == 1.2 end)
 	check(not Entry("Mail"), "the Bank window: no title over the bank alt alone")
 
 	-- the game without room of its own for the value: after the label, grey
@@ -152,7 +153,7 @@ function RUN()
 	UIParent.GetRight = function() return 1920 end
 	local rb = { Click = function() ShConsumsRebuffButton.scripts.PostClick(ShConsumsRebuffButton, "RightButton", false) end }
 	for _, m in ipairs({ { t.gear, "Scale", t }, { rb, "Size", ShConsumsRebuff },
-		{ PreparedCraftOrBuy.gear, "Scale" }, { PreparedTransfer.gear, "Scale" } }) do
+		{ PreparedCraftOrBuy.gear, "Window scale" }, { PreparedTransfer.gear, "Window scale" } }) do
 		local cog, at = m[1], m[3] or m[1]
 		at.GetCenter, at.GetEffectiveScale = function() return 1800, 1000 end, function() return 1 end
 		at.GetRight = function() return 1900 end

@@ -18,14 +18,14 @@ function RUN()
 	local T, P, look = ns.TrackerUI, ns.Presets, ns.Look()
 
 	-- the old compact layout: the same grid, with the new settings
-	check(look.compactSize == 24 and look.compactGapX == 10 and look.compactGapY == 2 and look.compactPerLine == 5, "migrated: the same cells, 5 in a line")
+	check(look.compactSize == 24 and look.compactGap == 10 and look.compactPerLine == 5, "migrated: the same cells (the wider gap), 5 in a line")
 	check(look.compactTime == "under" and look.compactDir == "rightup" and look.compactSweep and look.compactStock, "the time under it, growing upwards")
 	look.compactSize = 40; ns.InitDB()
 	eq(look.compactSize, 40, "once")
 	-- back at the default (a reset, the defaults no longer saved): it stays there
-	look.compactSize, look.compactGapX, look.compactGapY, look.compactPerLine = nil, nil, nil, nil
+	look.compactSize, look.compactGap, look.compactPerLine = nil, nil, nil
 	ns.InitDB(); ns.InitDB()
-	check(rawget(look, "compactSize") == nil and look.compactSize == 34 and look.compactGapX == 2 and look.compactPerLine == 8,
+	check(rawget(look, "compactSize") == nil and look.compactSize == 34 and look.compactGap == 2 and look.compactPerLine == 8,
 		"a reload does not bring the old grid back")
 	-- from beta.14: its size saved at 34, then dropped as a default
 	local db = ShConsumsDB
@@ -35,7 +35,7 @@ function RUN()
 	ShConsumsDB = db; ns.InitDB(); look = ns.Look()
 	ShConsumsDB.settings.look = {}; ns.InitDB()
 	look = ns.Look()
-	check(look.compact == false and look.compactSize == 34 and look.compactGapX == 2 and look.compactGapY == 2 and look.compactPerLine == 8 and look.compactTime == "in", "the others: the defaults")
+	check(look.compact == false and look.compactSize == 34 and look.compactGap == 2 and look.compactPerLine == 8 and look.compactTime == "in", "the others: the defaults")
 
 	-- the centering once apart: in the direction
 	local function Migrated(dir, x, y)
@@ -55,8 +55,9 @@ function RUN()
 	ShConsumsDB.settings.look = {}; ns.InitDB()
 	look = ns.Look()
 
-	-- the grid: each direction, 3 in a row or a column, 5 icons then 2 raid buffs
-	look.compactSize, look.compactGapX, look.compactGapY, look.compactPerLine = 30, 5, 10, 3
+	-- the grid: each direction, 3 in a row or a column, 5 icons then 2 raid buffs;
+	-- one gap both ways
+	look.compactSize, look.compactGap, look.compactPerLine = 30, 5, 3
 	local function Grid(groups)
 		local spots, w, h = T.Grid(groups, look)
 		local out = {}
@@ -65,34 +66,34 @@ function RUN()
 	end
 	local n = 0
 	for dir, want in pairs({
-		rightdown = "0,0 35,0 70,0 0,40 35,40 0,80 35,80", rightup = "0,80 35,80 70,80 0,40 35,40 0,0 35,0",
-		leftdown = "70,0 35,0 0,0 70,40 35,40 70,80 35,80", leftup = "70,80 35,80 0,80 70,40 35,40 70,0 35,0",
-		centerdown = "0,0 35,0 70,0 17,40 52,40 17,80 52,80", centerup = "0,80 35,80 70,80 17,40 52,40 17,0 52,0",
-		downright = "0,0 0,40 0,80 35,0 35,40 70,0 70,40", downleft = "70,0 70,40 70,80 35,0 35,40 0,0 0,40",
-		upright = "0,80 0,40 0,0 35,80 35,40 70,80 70,40", upleft = "70,80 70,40 70,0 35,80 35,40 0,80 0,40",
+		rightdown = "0,0 35,0 70,0 0,35 35,35 0,70 35,70", rightup = "0,70 35,70 70,70 0,35 35,35 0,0 35,0",
+		leftdown = "70,0 35,0 0,0 70,35 35,35 70,70 35,70", leftup = "70,70 35,70 0,70 70,35 35,35 70,0 35,0",
+		centerdown = "0,0 35,0 70,0 17,35 52,35 17,70 52,70", centerup = "0,70 35,70 70,70 17,35 52,35 17,0 52,0",
+		downright = "0,0 0,35 0,70 35,0 35,35 70,0 70,35", downleft = "70,0 70,35 70,70 35,0 35,35 0,0 0,35",
+		upright = "0,70 0,35 0,0 35,70 35,35 70,70 70,35", upleft = "70,70 70,35 70,0 35,70 35,35 0,70 0,35",
 	}) do
 		n = n + 1
 		look.compactDir = dir
 		local got, w, h = Grid({ 5, 2 })
 		eq(got, want, dir)
-		check(w == 100 and h == 110, dir .. ", its size: " .. w .. " x " .. h)
+		check(w == 100 and h == 100, dir .. ", its size: " .. w .. " x " .. h)
 		check(T.DIRECTIONS[dir], dir .. ": known")
 	end
 	eq(n, 10, "ten directions")
 	look.compactDir, look.compactPerLine, look.compactTime = "downright", 20, "under"
 	local _, cw, ch = Grid({ 7, 2 })
-	check(cw == 65 and ch == 7 * 54 - 10, "columns: the raid buffs' own, the time under each icon")
+	check(cw == 65 and ch == 7 * 49 - 5, "columns: the raid buffs' own, the time under each icon")
 	look.compactDir, look.compactTime = "rightdown", "in"
 	look.compactPerLine = 1
-	eq(Grid({ 3 }), "0,0 0,40 0,80", "one in a line")
+	eq(Grid({ 3 }), "0,0 0,35 0,70", "one in a line")
 	look.compactPerLine = 20
 	local _, w, h = Grid({ 7, 2 })
-	check(w == 7 * 35 - 5 and h == 70, "twenty in a line: the raid buffs on their own")
+	check(w == 7 * 35 - 5 and h == 65, "twenty in a line: the raid buffs on their own")
 	_, w, h = Grid({ 0, 2 })
 	check(w == 65 and h == 30, "the raid buffs alone: the first line")
 	look.compactTime = "under"
 	_, w, h = Grid({ 7, 2 })
-	eq(h, 2 * (30 + 14) + 10, "the time under the icons: room for it")
+	eq(h, 2 * (30 + 14) + 5, "the time under the icons: room for it")
 	look.compactTime, look.compactPerLine = "in", 6
 
 	-- the tracker: the icons alone
@@ -208,7 +209,7 @@ function RUN()
 	mover:Click("RightButton")
 	check(WOW.MenuEntry("Lock tracker"), "right-click: the tracker's menu")
 	T.SetLocked(true)
-	check(s.compactLocked and not s.trackerLocked and not mover:IsShown() and ShConsumsRowClicks:IsShown(), "locked: none, the icons clicked")
+	check(s.trackerLocked and not mover:IsShown() and ShConsumsRowClicks:IsShown(), "locked: none, the icons clicked")
 	T.SetLocked(false)
 	P.SetPreparing(p.id); WOW.Advance(1)
 	check(not mover:IsShown(), "preparing: none")
@@ -413,12 +414,11 @@ function RUN()
 	check(not f:IsShown(), "locked: hidden")
 	-- from the minimap button's menu, a list too: until locked again
 	local function Menu() ns.Minimap.OnClick(nil, "RightButton"); return WOW.MenuEntry("Lock tracker") end
-	check(s.compactLocked and not s.trackerLocked, "the icons' lock alone")
-	s.trackerLocked = true
+	check(s.trackerLocked, "one lock: the tracker's")
 	look.compact = false; T.Refresh()
-	check(Menu().isSelected() and not f:IsShown(), "a list, locked")
+	check(Menu().isSelected() and not f:IsShown(), "a list, the same lock")
 	WOW.MenuClick("Lock tracker")
-	check(not s.trackerLocked and s.compactLocked and f:IsShown() and not mover:IsShown(), "unlocked: shown to be moved, the list alone")
+	check(not s.trackerLocked and f:IsShown() and not mover:IsShown(), "unlocked: shown to be moved, a list")
 	Menu(); WOW.MenuClick("Lock tracker")
 	check(s.trackerLocked and not f:IsShown(), "locked: hidden")
 	s.trackerLocked = false; T.unlocked = nil; T.Refresh()

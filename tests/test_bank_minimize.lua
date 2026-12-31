@@ -127,7 +127,7 @@ function RUN()
 	MailFrame:Show(); WOW.Advance(0.1)
 
 	-- reset: the window again
-	ns.ConfigUI.ResetSection("transfer"); check(Window() and not Icon() and ns.settings.transferMin == nil, "reset")
+	ns.ConfigUI.ResetSection("windows"); check(Window() and not Icon() and ns.settings.transferMin == nil, "reset")
 
 	-- the buttons' own words
 	P.Force(nil); p.cond = { instance = { raid = true } }; P.Changed()

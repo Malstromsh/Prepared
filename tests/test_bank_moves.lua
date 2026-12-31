@@ -151,7 +151,7 @@ function RUN()
 	ns.ConfigUI.OpenSettings()
 	local o = ns.ConfigUI.options
 	eq(o.bankAlt.text, "None", "none chosen")
-	check(o.bankAlt:GetParent() == o.transferLines:GetParent() and o.bankAlt:GetParent() ~= o.style:GetParent(), "in the Bank and mail section")
+	check(o.bankAlt:GetParent() == o.transferPlace:GetParent() and o.bankAlt:GetParent() ~= o.minimap:GetParent(), "in the Craft or buy, bank and mail section")
 	U.frame.gear:Click()
 	eq(WOW.MenuEntry("Mule").parent, "Bank alt: None", "the cog: a menu of its own, the choice in its name")
 	WOW.MenuClick("Mule"); WOW.Advance(0.1)

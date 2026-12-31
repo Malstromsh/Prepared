@@ -524,58 +524,35 @@ local function CreateLine(f, i)
 	return row
 end
 
--- Its settings, here and in the Settings tab (same values, same words).
-function TransferUI.GetScale() return ns.settings.transferScale or 1 end
-function TransferUI.SetScale(v)
-	ns.settings.transferScale = math.abs(v - 1) > 0.001 and v or nil
-	TransferUI.Update()
-	ns.ConfigUI.RefreshSettings()
-end
--- The tracker's choices (Lines while preparing).
-function TransferUI.LinesText()
-	local n = tonumber(ns.settings.transferLines) or 15
-	return n > 0 and tostring(n) or L["All"]
-end
-function TransferUI.LinesMenu(_, root)
-	for _, c in ipairs(ns.ConfigUI.LOOK_CHOICES.prepLines) do
-		root:CreateRadio(c[2], function() return ns.settings.transferLines == c[1] end, function()
-			ns.settings.transferLines = c[1]
-			TransferUI.Update()
-			ns.ConfigUI.RefreshSettings()
-		end)
-	end
-end
-
--- Its place, for the bank and for the mailbox apart.
-function TransferUI.Docked(kind) return (ns.settings.transferPos or {})[kind] == nil end
-function TransferUI.SetDocked(kind, docked)
-	local pos = ns.settings.transferPos or {}
+-- Its place, one for the Bank and the Mail windows: docked, beside the
+-- game's window (settings.transferPos nil), or floating (a table, even
+-- empty), each at its own place once dragged, beside its game window until.
+function TransferUI.Docked() return ns.settings.transferPos == nil end
+function TransferUI.SetDocked(docked)
 	if docked then
-		pos[kind] = nil
-	elseif pos[kind] == nil then
-		-- where it is now; not shown: centered until dragged
-		local f = TransferUI.frame
-		local shown = f and f:IsShown() and Kind() == kind
-		local left, top = shown and tonumber(f:GetLeft()), shown and tonumber(f:GetTop())
-		pos[kind] = left and top and { left, top } or {}
+		ns.settings.transferPos = nil
+	elseif ns.settings.transferPos == nil then
+		-- the one shown: where it is now
+		local pos, f, kind = {}, TransferUI.frame, Kind()
+		local left, top = f and f:IsShown() and tonumber(f:GetLeft()), f and f:IsShown() and tonumber(f:GetTop())
+		if kind and left and top then pos[kind] = { left, top } end
+		ns.settings.transferPos = pos
 	end
-	ns.settings.transferPos = next(pos) and pos or nil
 	TransferUI.Update()
 	ns.ConfigUI.RefreshSettings()
 end
-function TransferUI.PlacementMenu(root, kind)
-	W.DockRadios(root, function() return TransferUI.Docked(kind) end, function(docked) TransferUI.SetDocked(kind, docked) end,
-		kind == "bank" and L["Beside the bank's window."] or L["Beside the mailbox's window."], true)
+function TransferUI.PlacementMenu(root)
+	W.DockRadios(root, TransferUI.Docked, function(docked) TransferUI.SetDocked(docked) end,
+		L["Beside the bank's or the mailbox's window."], true)
 end
 
 -- The cog: all the settings, the place, the mails' default recipient, the
 -- lines, the size.
 local function CogMenu(_, root)
-	W.SettingsEntry(root, "transfer")
-	local kind = Kind()
-	if kind then
+	W.SettingsEntry(root, "windows")
+	if Kind() then
 		root:CreateTitle(L["Placement"])
-		TransferUI.PlacementMenu(root, kind)
+		TransferUI.PlacementMenu(root)
 	end
 	root:CreateDivider()
 	-- in a menu of its own: an account may have twenty characters
@@ -583,9 +560,9 @@ local function CogMenu(_, root)
 	local entry = root:CreateButton(alt and L["Bank alt: %s"]:format(ns.ConfigUI.BankAltText()) or L["Bank alt: None"])
 	if not alt then W.ExplainEntry(entry, L["Bank alt: None"], L["You type the recipient yourself."]) end
 	ns.ConfigUI.BankAltMenu(entry)
-	W.ValueEntry(root, L["Lines"], function(menu) TransferUI.LinesMenu(_, menu) end)
+	W.ValueEntry(root, L["Lines while preparing"], function(menu) ns.ConfigUI.LinesMenu(_, menu) end)
 	root:CreateDivider()
-	W.ValueEntry(root, L["Scale"], function(menu) W.SizeRadios(menu, TransferUI.GetScale, TransferUI.SetScale) end)
+	ns.ConfigUI.WindowScaleEntry(root)
 end
 
 -- Every preset of the character; first, the one prepared for another one.
@@ -753,7 +730,7 @@ local function PutIn(f, host)
 	f.host = host
 	if f:GetParent() ~= (host or UIParent) then f:SetParent(host or UIParent) end
 	if f.SetIgnoreParentAlpha then f:SetIgnoreParentAlpha(host ~= nil) end
-	f:SetScale(W.ScaleIn(host, ns.settings.transferScale or 1))
+	f:SetScale(W.ScaleIn(host, ns.WindowScale()))
 	f:SetFrameStrata(host and host:GetFrameStrata() or "MEDIUM") -- alone: under the game's windows
 	f:ClearAllPoints()
 end
@@ -851,7 +828,8 @@ local function Place(f, kind)
 	local host = TransferUI.Window(kind) or nil
 	PutIn(f, host)
 	local pos = (ns.settings.transferPos or {})[kind]
-	if host and not pos then
+	-- floating, not dragged yet: where it is docked, until it is
+	if host and not (pos and pos[1]) then
 		-- past the tabs of the game's bank
 		local tabs = 0
 		if host == rawget(_G, "BankFrame") then
@@ -901,7 +879,7 @@ end
 
 -- How many lines show before it scrolls: the setting (0: all), on this screen.
 local function Rows(f)
-	local set = tonumber(ns.settings.transferLines) or 15
+	local set = tonumber(ns.Look().prepLines) or 15
 	local height = (tonumber(UIParent:GetHeight()) or 0) * (tonumber(UIParent:GetEffectiveScale()) or 1) / (tonumber(f:GetEffectiveScale()) or 1)
 	local room = height > 0 and math.max(LEAST_ROWS, math.floor((height - AROUND) / ROW_H)) or math.huge
 	return math.min(set > 0 and set or math.huge, room)

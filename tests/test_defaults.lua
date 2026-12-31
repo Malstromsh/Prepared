@@ -6,9 +6,9 @@
 function SETUP()
 	ShConsumsDB = { settings = {
 		-- as an older version wrote them: the defaults...
-		refreshShare = 12, rebuffConfirmWorld = true, transferLines = 15, rebuffPlacement = "tracker",
+		trackerLocked = false, rebuffConfirmWorld = true, rebuffPlacement = "tracker",
 		-- ...and choices
-		refreshMin = 300, rebuffLocked = true,
+		refreshShare = 6, rebuffLocked = true,
 		look = {
 			bg = { 0, 0, 0, 0.75 }, border = { 0.4, 0.4, 0.4, 0.9 }, scale = 1, onlyDue = true, compactSize = 34,
 			width = 260, compactSweep = false, compactDir = "leftup",
@@ -22,13 +22,13 @@ function RUN()
 	local s, look = ns.settings, ns.Look()
 
 	-- 1. the old defaults gone, the choices kept
-	for _, k in ipairs({ "refreshShare", "rebuffConfirmWorld", "transferLines", "rebuffPlacement" }) do
+	for _, k in ipairs({ "trackerLocked", "rebuffConfirmWorld", "rebuffPlacement" }) do
 		eq(rawget(s, k), nil, "setting equal to the default, dropped: " .. k)
 	end
 	for _, k in ipairs({ "bg", "border", "scale", "onlyDue", "compactSize" }) do
 		eq(rawget(look, k), nil, "look equal to the default, dropped: " .. k)
 	end
-	eq(rawget(s, "refreshMin"), 300, "a chosen setting kept")
+	eq(rawget(s, "refreshShare"), 6, "a chosen setting kept")
 	eq(rawget(s, "rebuffLocked"), true, "a chosen true kept")
 	eq(rawget(look, "width"), 260, "a chosen look kept")
 	eq(rawget(look, "compactSweep"), false, "a chosen box off kept")
@@ -36,7 +36,7 @@ function RUN()
 	check(ShConsumsDB.defaultsDropped, "once per account")
 
 	-- 2. read through: the defaults as before
-	eq(s.refreshShare, 12, "read: the default setting")
+	eq(s.trackerLocked, false, "read: the default setting")
 	eq(s.rebuffConfirmWorld, true, "read: a box on by default")
 	eq(look.scale, 1, "read: the default scale")
 	eq(look.bg[4], 0.75, "read: the default color")
@@ -48,16 +48,16 @@ function RUN()
 	ns.LOOK_DEFAULTS.compactSize = 40
 	eq(look.compactSize, 40, "untouched: the new default")
 	ns.LOOK_DEFAULTS.compactSize = old
-	ns.DEFAULT_SETTINGS.refreshMin = 60
-	eq(s.refreshMin, 300, "chosen: kept over a new default")
-	ns.DEFAULT_SETTINGS.refreshMin = 120
+	ns.DEFAULT_SETTINGS.refreshShare = 20
+	eq(s.refreshShare, 6, "chosen: kept over a new default")
+	ns.DEFAULT_SETTINGS.refreshShare = 12
 
 	-- 4. a reload: nothing dropped again (a value set to the default since is a choice)
-	s.transferLines = 15
+	s.rebuffConfirmWorld = true
 	ns.InitDB()
 	s, look = ns.settings, ns.Look()
-	eq(rawget(s, "transferLines"), 15, "a reload: no second drop")
-	eq(s.refreshShare, 12, "a reload: the defaults still read")
+	eq(rawget(s, "rebuffConfirmWorld"), true, "a reload: no second drop")
+	eq(s.trackerLocked, false, "a reload: the defaults still read")
 	eq(rawget(look, "width"), 260, "a reload: the choices still there")
 
 	-- 5. the defaults never changed by a write (a color is a new table)

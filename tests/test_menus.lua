@@ -136,11 +136,11 @@ function RUN()
 	check(C.frame:IsShown() and C.page == C.PAGE_SETTINGS, "the Settings tab")
 	local o = C.options
 	eq(o.craftPlace:GetText(), "Docked", "Craft or buy in the Settings tab")
-	-- its size from the Settings tab and from its cog: one value
-	ns.CraftUI.SetScale(1.1)
-	eq(ns.settings.craftScale, 1.1, "set")
-	ns.CraftUI.SetScale(1)
-	eq(ns.settings.craftScale, nil, "100%: nothing saved")
+	-- its scale: the windows' one (the /prep window's title bar, the cogs)
+	C.SetWindowScale(1.1)
+	eq(ns.settings.windowScale, 1.1, "set")
+	C.SetWindowScale(1)
+	eq(ns.settings.windowScale, nil, "100%: nothing saved")
 	-- where I drag it, the window never shown: centered until dragged
 	ns.CraftUI.SetFree(true)
 	check(type(ns.settings.craftPos) == "table", "free")
@@ -161,8 +161,10 @@ function RUN()
 	check(ns.settings.craftPos ~= nil, "free from its cog")
 	f.gear:Click()
 	WOW.MenuClick("110%")
-	eq(ns.settings.craftScale, 1.1, "its size from its cog")
-	eq(o.craftScale.slider and o.craftScale.slider:GetValue() or 1.1, 1.1, "the slider follows")
+	eq(ns.settings.windowScale, 1.1, "the windows' scale from its cog")
+	eq(C.frame.sizeSlider.slider:GetValue(), 1.1, "the /prep window's slider follows")
+	check(math.abs(C.frame:GetScale() - 1.1) < 0.001 and math.abs(f:GetScale() - 1.1) < 0.001, "both windows at it")
+	C.SetWindowScale(nil)
 
 	-- the cogs' menus: one order, the placement in the same two words
 	local s, U, W = ns.settings, ns.TransferUI, ns.Widgets
@@ -194,7 +196,7 @@ function RUN()
 	for _, m in ipairs({
 		{ rb, "Settings, -, Placement, Lock rebuff button, Appearance", "To the tracker, shown with it." },
 		{ f.gear, "Settings, -, Placement, -", "Under the tracker, as wide as it." },
-		{ PreparedTransfer.gear, "Settings, -, Placement, -, -", "Beside the bank's window." },
+		{ PreparedTransfer.gear, "Settings, -, Placement, -, -", "Beside the bank's or the mailbox's window." },
 	}) do
 		m[1]:Click()
 		eq(Order(), m[2], "the common order")
@@ -228,17 +230,12 @@ function RUN()
 	end
 	check(not s.trackerLocked and not s.rebuffLocked, "both unlocked")
 	s.rebuffPlacement = "tracker"; C.RefreshSettings()
-	check(not o.compactLock:IsShown(), "a list: no second lock")
 	ns.Look().compact = true; C.LookChanged()
-	check(o.compactLock:IsShown() and o.compactLock.point[2] == o.compact and o.compactLock.label.text == "Lock icons", "compact: the icons' lock beside its box")
-	o.compactLock:SetChecked(true); o.compactLock:Click()
-	check(s.compactLocked and not s.trackerLocked and o.compactLock.padlock.texture:find("\\lock$") and not t.mover:IsShown(), "the icons locked")
-	check(not o.lock:GetChecked() and o.lock.padlock.texture:find("unlock$"), "the list's lock apart")
+	check(o.compactLock == nil, "compact: no second lock")
 	o.lock:SetChecked(true); o.lock:Click()
-	check(s.trackerLocked and s.compactLocked and not t.mover:IsShown(), "the list locked: the icons as they were")
+	check(s.trackerLocked and o.lock.padlock.texture:find("\\lock$") and not t.mover:IsShown(), "the icons locked by the tracker's lock")
 	o.lock:SetChecked(false); o.lock:Click()
-	o.compactLock:SetChecked(false); o.compactLock:Click()
-	check(not s.trackerLocked and not s.compactLocked and t.mover:IsShown(), "both unlocked, each from its box")
+	check(not s.trackerLocked and t.mover:IsShown(), "unlocked: their overlay")
 	-- the buttons that center it: greyed, and why
 	local called, Center = {}, ns.TrackerUI.Center
 	ns.TrackerUI.Center = function(vertical) called[#called + 1] = tostring(vertical) end
@@ -266,7 +263,7 @@ function RUN()
 
 	-- click through: its box, and the minimap button's menu
 	o.clickThrough:SetChecked(true); o.clickThrough:Click()
-	check(ns.Look().clickThrough and not o.lock:IsEnabled() and not o.compactLock:IsEnabled(), "click through: the locks greyed")
+	check(ns.Look().clickThrough and not o.lock:IsEnabled(), "click through: the lock greyed")
 	ns.Minimap.OnClick(nil, "RightButton")
 	check(WOW.MenuEntry("Click through tracker").isSelected() and WOW.MenuEntry("Lock tracker").disabled, "in the minimap button's menu too")
 	WOW.MenuClick("Click through tracker")
@@ -276,7 +273,7 @@ function RUN()
 	check(WOW.MenuEntry("Click through tracker").disabled, "tracker hidden: greyed")
 	ns.SetHidden(false)
 	ns.Look().compact, ns.Look().clickThrough = false, true; C.LookChanged()
-	check(not o.compactLock:IsEnabled() and o.lock.padlock.alpha == 0.5 and o.rebuffLock.padlock.desaturated, "click through, the button docked: greyed")
+	check(not o.lock:IsEnabled() and o.lock.padlock.alpha == 0.5 and o.rebuffLock.padlock.desaturated, "click through, the button docked: greyed")
 	ns.Look().clickThrough = false; C.RefreshSettings()
 
 	-- hidden from the tracker's cog; its tooltip, the minimap button's and the
@@ -407,7 +404,7 @@ function RUN()
 	ShConsumsRebuff:Show()
 	local rebuffAt = Section(rb, "rebuff", "the rebuff button's")
 	check(Section(t.gear, "tracker", "the tracker's") < rebuffAt, "higher")
-	check(Section(PreparedTransfer.gear, "transfer", "the Bank window's") > Section(f.gear, "craft", "Craft or buy's"), "the last one")
+	check(Section(PreparedTransfer.gear, "windows", "the Bank window's") == Section(f.gear, "windows", "Craft or buy's"), "one section, the last one")
 	ns.Look().compact = true; C.LookChanged()
 	local at, lit = At(t.mover)
 	local compactTop = o.sections.compact.top
@@ -423,18 +420,16 @@ function RUN()
 	check(o.scroll.vscroll == 0 and not o.glow:IsShown(), "the minimap button's: the top")
 	ns.Look().compact = false; C.LookChanged()
 
-	-- the Bank and the Mail windows' places in the Settings tab, each its own
-	eq(o.bankPlace.text .. ", " .. o.mailPlace.text, "Docked, Docked", "docked")
+	-- the Bank and the Mail windows' place in the Settings tab: one for both,
+	-- each at its own place once floating
+	eq(o.transferPlace.text, "Docked", "docked")
 	local w = PreparedTransfer
 	w.GetLeft, w.GetTop = function() return 300 end, function() return 600 end
-	o.bankPlace:Click(); WOW.MenuClick("Floating")
+	o.transferPlace:Click(); WOW.MenuClick("Floating")
 	check(s.transferPos.bank[1] == 300 and w.point[2] == UIParent and w.point[4] == 300, "the one shown: where it is")
-	eq(o.bankPlace.text .. ", " .. o.mailPlace.text, "Floating, Docked", "the bank's alone")
-	o.mailPlace:Click(); WOW.MenuClick("Floating")
-	check(s.transferPos.mail and s.transferPos.mail[1] == nil, "the other: no place yet")
-	WOW.bankOpen = false; WOW.Fire("BANKFRAME_CLOSED"); WOW.Fire("MAIL_SHOW"); WOW.Advance(1); U.Open(); WOW.Advance(1)
-	check(w:IsShown() and w.point[1] == "CENTER", "centered until dragged")
+	check(o.transferPlace.text == "Floating" and s.transferPos.mail == nil, "both floating, the other with no place yet")
+	WOW.bankOpen = false; WOW.Fire("BANKFRAME_CLOSED"); MailFrame = MailFrame or CreateFrame("Frame", "MailFrame"); MailFrame:Show(); WOW.Fire("MAIL_SHOW"); WOW.Advance(1); U.Open(); WOW.Advance(1)
+	check(w:IsShown() and w.point[2] == MailFrame and w.point[3] == "TOPRIGHT", "beside its window until dragged")
 	w.gear:Click(); WOW.MenuClick("Docked")
-	o.bankPlace:Click(); WOW.MenuClick("Docked")
-	check(s.transferPos == nil and o.mailPlace.text == "Docked", "docked again: nothing saved")
+	check(s.transferPos == nil and o.transferPlace.text == "Docked", "docked again from its cog: nothing saved")
 end

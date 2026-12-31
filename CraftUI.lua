@@ -1131,7 +1131,7 @@ end
 function CraftUI.Place()
 	local f = CraftUI.frame
 	if not f then return end
-	f:SetScale(ns.settings.craftScale or 1)
+	f:SetScale(ns.WindowScale())
 	f:ClearAllPoints()
 	local pos, tracker = ns.settings.craftPos, ns.TrackerUI.frame
 	f.underTracker = false
@@ -1160,14 +1160,6 @@ function CraftUI.Docked()
 	return f and f:IsShown() and f.underTracker and f or nil
 end
 
--- Its menu (the cog in its title bar).
--- Its settings, here and in the Settings tab (same values, same words).
-function CraftUI.GetScale() return ns.settings.craftScale or 1 end
-function CraftUI.SetScale(v)
-	ns.settings.craftScale = math.abs(v - 1) > 0.001 and v or nil
-	CraftUI.Place()
-	if ns.ConfigUI.RefreshSettings then ns.ConfigUI.RefreshSettings() end
-end
 -- Under the tracker, or free: where it is now (centered until dragged when
 -- it is not shown).
 function CraftUI.SetFree(free)
@@ -1189,11 +1181,11 @@ end
 -- Its menu (the cog in its title bar), as the tracker's: placement, size,
 -- then all the settings.
 function CraftUI.Menu(_, root)
-	W.SettingsEntry(root, "craft")
+	W.SettingsEntry(root, "windows")
 	root:CreateTitle(L["Placement"])
 	CraftUI.PlacementMenu(_, root)
 	root:CreateDivider()
-	W.ValueEntry(root, L["Scale"], function(menu) W.SizeRadios(menu, CraftUI.GetScale, CraftUI.SetScale) end)
+	ns.ConfigUI.WindowScaleEntry(root)
 end
 
 function CraftUI.OnLogin()

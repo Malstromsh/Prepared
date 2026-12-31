@@ -564,12 +564,11 @@ function TrackerUI.SetClickThrough(on)
 	TrackerUI.SyncMouse() -- hidden, it was not drawn
 end
 
--- Locked or not: the settings (key: the list's or the icons' box), its cog and
--- the minimap button's menu (the form shown).
-function TrackerUI.SetLocked(locked, key)
-	key = key or TrackerUI.LockKey()
-	ns.settings[key] = locked
-	if key == "trackerLocked" then TrackerUI.unlocked = not locked end
+-- Locked or not, the list and the icons alike: the settings, its cog (the
+-- right-click's menu) and the minimap button's menu.
+function TrackerUI.SetLocked(locked)
+	ns.settings.trackerLocked = locked
+	TrackerUI.unlocked = not locked
 	TrackerUI.Refresh()
 	ns.ConfigUI.RefreshSettings()
 end
@@ -728,7 +727,7 @@ function TrackerUI.Menu(cog, root)
 			ns.Look().onlyDue = not ns.Look().onlyDue
 			C.LookChanged()
 		end), L["Only show missing buffs"], L["Also those about to fade. Hidden when everything is up."])
-	W.ValueEntry(root, L["Lines while preparing"], function(menu) C.ChoiceMenu("prepLines", C.LOOK_CHOICES.prepLines)(cog, menu) end)
+	W.ValueEntry(root, L["Lines while preparing"], function(menu) C.LinesMenu(cog, menu) end)
 	root:CreateTitle(L["Appearance"])
 	-- the other form moves what the menu hangs from: closed, never opened elsewhere
 	W.ExplainEntry(root:CreateCheckbox(L["Compact layout"], function() return ns.Look().compact and true or false end,
@@ -777,9 +776,8 @@ end
 local function PosKey()
 	return ns.Look().compact and not ns.Presets.Preparing() and "compactPos" or "listPos"
 end
--- Its lock, one by form as its place: the icons' or the list's.
-function TrackerUI.LockKey() return PosKey() == "compactPos" and "compactLocked" or "trackerLocked" end
-function TrackerUI.Locked() return ns.settings[TrackerUI.LockKey()] and true or false end
+-- Its lock: one for both forms (each keeps its own place).
+function TrackerUI.Locked() return ns.settings.trackerLocked and true or false end
 
 -- The floating tracker's place, by the point that stays when its size
 -- changes: a list that grows downward, its top; upward, its bottom; compact, the
@@ -1239,7 +1237,7 @@ end
 -- the icons start from, or to the middle when centered.
 function TrackerUI.Grid(groups, look)
 	local size, per = look.compactSize, math.max(1, look.compactPerLine)
-	local gapX, gapY = look.compactGapX, look.compactGapY
+	local gapX, gapY = look.compactGap, look.compactGap
 	local stepX = size + gapX
 	local stepY = size + (look.compactTime == "under" and TimeFont(size) + 2 or 0) + gapY
 	local first, second = TrackerUI.Direction(look)

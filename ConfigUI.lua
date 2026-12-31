@@ -2170,28 +2170,21 @@ function ConfigUI.Create()
 		self:Light()
 	end)
 	vb:SetScript("OnClick", function() ConfigUI.ToggleAbout() end)
-	-- the window's size, for tired eyes: in the title bar, left of the close
-	-- button, within narrow bounds (the window must still fit the screen)
-	f:SetScale(ns.settings.configScale or 1)
-	local function ApplyScale(v)
-		if math.abs(v - 1) < 0.001 then ns.settings.configScale = nil else ns.settings.configScale = v end
-		f:SetScale(v)
-		-- measured at once, and again once drawn at that scale
-		local function Fit() W.FitBorders(); ConfigUI.FitFooter(f); ns.OrderUI.Layout() end
-		Fit()
-		if C_Timer and C_Timer.After then C_Timer.After(0, Fit) end
-	end
+	-- the windows' scale (ns.WindowScale: this one, Craft or buy, Bank / Mail),
+	-- for tired eyes: in the title bar, left of the close button, within
+	-- narrow bounds (this window must still fit the screen)
+	f:SetScale(ns.WindowScale())
 	-- dragged: the window resized on release only (resized under the cursor,
 	-- it would move the slider, which would move the window...); the
 	-- buttons at once
 	local dragging, pending
-	f.sizeSlider = W.Slider(f, 180, 0.8, 1.3, 0.05, function() return ns.settings.configScale or 1 end, function(v)
-		if dragging then pending = v else ApplyScale(v) end
+	f.sizeSlider = W.Slider(f, 180, ns.WINDOW_SCALE_MIN, ns.WINDOW_SCALE_MAX, 0.05, ns.WindowScale, function(v)
+		if dragging then pending = v else ConfigUI.SetWindowScale(v) end
 	end, function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
 	f.sizeSlider.slider:HookScript("OnMouseDown", function() dragging, pending = true, nil end)
 	f.sizeSlider.slider:HookScript("OnMouseUp", function()
 		dragging = false
-		if pending then ApplyScale(pending); pending = nil end
+		if pending then ConfigUI.SetWindowScale(pending); pending = nil end
 	end)
 	if f.CloseButton then f.sizeSlider:SetPoint("RIGHT", f.CloseButton, "LEFT", -8, 0)
 	else f.sizeSlider:SetPoint("TOPRIGHT", f, "TOPRIGHT", -28, -2) end
@@ -2199,7 +2192,7 @@ function ConfigUI.Create()
 	f.sizeSlider.slider:SetScript("OnEnter", function(self)
 		W.TipOpen(self)
 		GameTooltip:SetText(L["Window scale"])
-		GameTooltip:AddLine(L["This window only; the tracker has its own scale (Settings)."], 1, 1, 1, true)
+		GameTooltip:AddLine(L["This window, Craft or buy and Bank / Mail; the tracker has its own scale (Settings)."], 1, 1, 1, true)
 		W.TipShow()
 	end)
 	f.sizeSlider.slider:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -2954,32 +2947,49 @@ function ConfigUI.RebuffPlacementMenu(_, root)
 	end, L["To the tracker, shown with it."]), L["Floating"], L["Unlocked, drag the overlay over it."])
 end
 
--- Share of a buff's duration under which it is due again.
+-- The rebuff threshold: a share of a buff's duration (settings.refreshShare,
+-- 12: 1/12), said per hour of buff; never under 2 min (Tracker.RefreshAt).
 local SHARES = {
-	{ 20, L["1/20 of its duration (3 min of 1 h)"] },
-	{ 12, L["1/12 of its duration (5 min of 1 h)"] },
-	{ 6, L["1/6 of its duration (10 min of 1 h)"] },
-	{ 4, L["1/4 of its duration (15 min of 1 h)"] },
+	{ 20, L["3 min per hour of buff"] }, { 12, L["5 min per hour of buff"] },
+	{ 6, L["10 min per hour of buff"] }, { 4, L["15 min per hour of buff"] },
 }
-local SHARE_LABEL = { [20] = L["1/20 of its duration"], [12] = L["1/12 of its duration"], [6] = L["1/6 of its duration"],
-	[4] = L["1/4 of its duration"] }
-
-local MINIMUMS = { { 0, L["no minimum"] }, { 60, L["1 min"] }, { 120, L["2 min"] }, { 180, L["3 min"] }, { 300, L["5 min"] } }
+ConfigUI.SHARES = SHARES
+function ConfigUI.ThresholdText()
+	local share = ns.settings.refreshShare or 12
+	for _, m in ipairs(SHARES) do if m[1] == share then return m[2] end end
+	return L["%d min per hour of buff"]:format(math.floor(60 / share + 0.5))
+end
 
 local function WarnMenu(_, root)
-	root:CreateTitle(L["Rebuff when under (orange, rebuff button)"])
 	for _, m in ipairs(SHARES) do
 		root:CreateRadio(m[2], function() return (ns.settings.refreshShare or 12) == m[1] end, function()
 			ns.settings.refreshShare = m[1]; ns.TrackerUI.Refresh(); ns.Rebuff.Refresh(); ConfigUI.RefreshSettings()
 		end)
 	end
-	root:CreateDivider()
-	root:CreateTitle(L["and at least"])
-	for _, m in ipairs(MINIMUMS) do
-		root:CreateRadio(m[2], function() return (ns.settings.refreshMin or 120) == m[1] end, function()
-			ns.settings.refreshMin = m[1]; ns.TrackerUI.Refresh(); ns.Rebuff.Refresh(); ConfigUI.RefreshSettings()
-		end)
+end
+
+-- The windows' one scale (ns.WindowScale): the /prep window at once, measured
+-- again once drawn at it; Craft or buy and the Bank / Mail window placed again.
+function ConfigUI.SetWindowScale(v)
+	ns.settings.windowScale = ns.ClampWindowScale(v)
+	local f = ConfigUI.frame
+	if f then
+		f:SetScale(ns.WindowScale())
+		local function Fit() W.FitBorders(); ConfigUI.FitFooter(f); ns.OrderUI.Layout() end
+		Fit()
+		if C_Timer and C_Timer.After then C_Timer.After(0, Fit) end
+		if f.sizeSlider then f.sizeSlider:Refresh() end
 	end
+	if ns.CraftUI and ns.CraftUI.frame then ns.CraftUI.Place() end
+	if ns.TransferUI then ns.TransferUI.Update() end
+	ConfigUI.RefreshSettings()
+end
+-- Its entry in the cogs of Craft or buy and the Bank / Mail window: where else
+-- it applies, in its tooltip.
+function ConfigUI.WindowScaleEntry(root)
+	return W.ExplainEntry(W.ValueEntry(root, L["Window scale"], function(menu)
+		W.SizeRadios(menu, ns.WindowScale, ConfigUI.SetWindowScale)
+	end), L["Window scale"], L["One scale for the /prep window, Craft or buy and the Bank and Mail windows."])
 end
 
 -------------------------------------------------------------------------------
@@ -3053,6 +3063,19 @@ local function ChoiceText(field)
 	return tostring(ns.Look()[field])
 end
 
+-- Lines while preparing: the tracker's list and the Bank / Mail window's, one
+-- value (the Settings tab, the cogs of both).
+function ConfigUI.LinesMenu(_, root)
+	for _, c in ipairs(LOOK_CHOICES.prepLines) do
+		root:CreateRadio(c[2], function() return ns.Look().prepLines == c[1] end, function()
+			ns.Look().prepLines = c[1]
+			LookChanged()
+			if ns.TransferUI then ns.TransferUI.Update() end
+		end)
+	end
+end
+function ConfigUI.LinesText() return ChoiceText("prepLines") end
+
 -- Where the docked rebuff button sits along its side of the tracker, in the
 -- words of that side (Rebuff.Align): the Settings tab, the button's cog.
 local ALIGN_ACROSS = { { "auto", L["Auto"] }, { "start", L["Left"] }, { "center", L["Center"] }, { "end", L["Right"] } }
@@ -3090,29 +3113,28 @@ end
 local RESETS = {
 	tracker = {
 		look = { "bg", "border", "scale", "width", "grow", "compact", "prepLines",
-			"compactSize", "compactGapX", "compactGapY", "compactPerLine", "compactDir",
+			"compactSize", "compactGap", "compactPerLine", "compactDir",
 			"compactTime", "compactSweep", "compactStock" },
 		options = { look = { "onlyDue", "clickThrough", "hideInCombat" },
-			settings = { "refreshShare", "refreshMin", "trackerLocked", "compactLocked" } },
-		pos = "compactPos",
+			settings = { "refreshShare", "trackerLocked" } },
+		pos = { "compactPos" },
 	},
 	rebuff = {
 		look = { "rebuffSize", "rebuffAnchor", "rebuffAlign", "rebuffOffsetX", "rebuffOffsetY", "rebuffPreview" },
 		options = { settings = { "rebuffPlacement", "rebuffLocked", "rebuffConfirmWorld" } },
-		pos = "rebuffPos",
+		pos = { "rebuffPos" },
 	},
-	-- its size and place only: nothing else to reset
-	craft = { look = {}, settings = { "craftScale" }, options = {}, pos = "craftPos" },
-	transfer = { look = {}, settings = { "transferScale", "transferLines", "transferMin" }, options = {}, pos = "transferPos" },
+	-- Craft or buy and the Bank / Mail window: their scale and places only
+	windows = { look = {}, settings = { "windowScale", "transferMin" }, options = {}, pos = { "craftPos", "transferPos" } },
 }
-local RESET_ORDER = { "tracker", "rebuff", "craft", "transfer" }
+local RESET_ORDER = { "tracker", "rebuff", "windows" }
 -- nil: back to the default (Core: read, never written)
 function ConfigUI.ResetSection(which, all)
 	local r = RESETS[which]
 	local look, settings = ns.Look(), ns.settings
 	for _, k in ipairs(r.look) do look[k] = nil end
 	for _, k in ipairs(r.settings or {}) do settings[k] = nil end
-	settings[r.pos] = nil
+	for _, k in ipairs(r.pos) do settings[k] = nil end
 	-- the tracker's other places: the list's and beside the auction house
 	if which == "tracker" then settings.dockOffsets, settings.listPos = nil, nil end
 	if all then
@@ -3122,8 +3144,7 @@ function ConfigUI.ResetSection(which, all)
 		if which == "tracker" then ns.char.trackerHidden = nil
 		elseif which == "rebuff" then ns.char.showNext, ns.char.showNextLast, ns.char.showNextBefore = nil, nil, nil end
 	end
-	if which == "craft" and ns.CraftUI then ns.CraftUI.Place() end
-	if which == "transfer" then ns.TransferUI.Update() end
+	if which == "windows" then ConfigUI.SetWindowScale(nil) end -- Craft or buy and Bank / Mail placed again
 	LookChanged()
 	ns.TrackerUI.Refresh()
 	ns.Rebuff.Place()
@@ -3470,7 +3491,7 @@ function ConfigUI.CreateSettingsPage(f)
 		end
 	end)
 	s:Row(L["Growth direction"], o.grow)
-	o.lock = s:Check(W.LockBox(s.panel, L["Lock tracker"], function(checked) ns.TrackerUI.SetLocked(checked, "trackerLocked") end, ns.TrackerUI.LockGreyed))
+	o.lock = s:Check(W.LockBox(s.panel, L["Lock tracker"], function(checked) ns.TrackerUI.SetLocked(checked) end, ns.TrackerUI.LockGreyed))
 	o.clickThrough = s:Check(W.ExplainBox(W.Check(s.panel, L["Click through tracker"], function(checked) ns.TrackerUI.SetClickThrough(checked) end),
 		L["Click through tracker"], ns.TrackerUI.CLICK_THROUGH_TEXT))
 	-- what it lists
@@ -3480,7 +3501,7 @@ function ConfigUI.CreateSettingsPage(f)
 	o.warn = W.DropButton(s.panel, DROP_W, WarnMenu)
 	s:Row(L["Rebuff threshold"], o.warn)
 	-- preparing: lines shown at most, the rest scrolled
-	o.prepLines = W.DropButton(s.panel, DROP_W, ChoiceMenu("prepLines", LOOK_CHOICES.prepLines))
+	o.prepLines = W.DropButton(s.panel, DROP_W, ConfigUI.LinesMenu)
 	s:Row(L["Lines while preparing"], o.prepLines)
 	o.lightKey = KeyBinder(s.panel, LIGHT_COMMAND, DROP_W, L["Light mode key"],
 		L["Normal or light mode, for the active preset."])
@@ -3499,15 +3520,11 @@ function ConfigUI.CreateSettingsPage(f)
 	o.sections.compact = { top = s.top + PANEL_TOP + s.y, heading = s:Sep(L["Compact layout"]) }
 	o.compact = s:Check(W.ExplainBox(Look(s.panel, L["Compact layout"], "compact"),
 		L["Compact layout"], L["Icons only; a list while preparing."]))
-	-- the icons' own lock, beside it (the list keeps its own): unlocked, their
-	-- overlay takes the clicks
-	o.compactLock = W.LockBox(s.panel, L["Lock icons"], function(checked) ns.TrackerUI.SetLocked(checked, "compactLocked") end, ns.TrackerUI.LockGreyed)
-	o.compactLock:SetPoint("LEFT", o.compact, "LEFT", CONTROL_X - 8, 0)
 	local sub = s:Sub()
 	local function Pixels(v) return string.format("%d px", v) end
 	local function Number(v) return string.format("%d", v) end
-	for _, e in ipairs({ { "compactSize", L["Icon size"], 16, 64, Pixels }, { "compactGapX", L["Horizontal spacing"], 0, 30, Pixels },
-		{ "compactGapY", L["Vertical spacing"], 0, 30, Pixels }, { "compactPerLine", L["Icons per row"], 1, 20, Number } }) do
+	for _, e in ipairs({ { "compactSize", L["Icon size"], 16, 64, Pixels }, { "compactGap", L["Spacing"], 0, 30, Pixels },
+		{ "compactPerLine", L["Icons per row"], 1, 20, Number } }) do
 		o[e[1]] = LookSlider(sub.panel, e[1], e[3], e[4], 1, e[5])
 		sub:Row(e[2], o[e[1]])
 	end
@@ -3600,42 +3617,24 @@ function ConfigUI.CreateSettingsPage(f)
 		L["Its order: the arrow at the bottom of the Presets tab."])
 	y = s:Done()
 
-	-- Craft or buy: its size and where it sits (its cog has the same)
-	s = Section(content, L["Craft or buy"], y, sw)
-	o.sections.craft = s
-	o.below[#o.below + 1] = s
-	o.craftPlace = W.DropButton(s.panel, DROP_W, function(_, root) ns.CraftUI.PlacementMenu(_, root) end)
-	s:Row(L["Placement"], o.craftPlace)
-	o.craftScale = W.Slider(s.panel, DROP_W, 0.5, 2, 0.05, function() return ns.CraftUI.GetScale() end,
-		function(v) ns.CraftUI.SetScale(v) end,
-		function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
-	s:Row(L["Scale"], o.craftScale)
-	o.craftReset = s:Reset(ResetMenu("craft", L["Craft or buy"], L["Size and placement (under the tracker)."]))
-	o.craftHelp = s:Help(L["What each consumable costs, crafted or bought."],
-		L["Opens from a tracker line at the AH, or a consumable's menu."])
-	y = s:Done()
-
-	-- the window beside the bank and the mailbox
-	s = Section(content, L["Bank and mail"], y, sw)
-	o.sections.transfer = s
+	-- the windows beside the game's: Craft or buy (the auction house), Bank /
+	-- Mail (the bank, the mailbox). Their scale: the /prep window's (its title
+	-- bar, their cogs); their lines: the tracker's (Lines while preparing).
+	s = Section(content, L["Craft or buy, bank and mail"], y, sw)
+	o.sections.windows = s
 	o.below[#o.below + 1] = s
 	s:Sep(L["Placement"])
-	o.bankPlace = W.DropButton(s.panel, DROP_W, function(_, root) ns.TransferUI.PlacementMenu(root, "bank") end)
-	s:Row(L["Bank window"], o.bankPlace)
-	o.mailPlace = W.DropButton(s.panel, DROP_W, function(_, root) ns.TransferUI.PlacementMenu(root, "mail") end)
-	s:Row(L["Mail window"], o.mailPlace)
+	o.craftPlace = W.DropButton(s.panel, DROP_W, function(_, root) ns.CraftUI.PlacementMenu(_, root) end)
+	s:Row(L["Craft or buy"], o.craftPlace)
+	o.transferPlace = W.DropButton(s.panel, DROP_W, function(_, root) ns.TransferUI.PlacementMenu(root) end)
+	s:Row(L["Bank and mail"], o.transferPlace)
 	s:Sep(L["Mail"])
 	o.bankAlt = W.DropButton(s.panel, DROP_W, function(_, root) ConfigUI.BankAltMenu(root) end)
 	s:Row(L["Bank alt"], o.bankAlt)
-	s:Sep(L["Appearance"])
-	o.transferLines = W.DropButton(s.panel, DROP_W, function(_, root) ns.TransferUI.LinesMenu(_, root) end)
-	s:Row(L["Lines"], o.transferLines)
-	o.transferScale = W.Slider(s.panel, DROP_W, 0.5, 2, 0.05, function() return ns.TransferUI.GetScale() end,
-		function(v) ns.TransferUI.SetScale(v) end,
-		function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
-	s:Row(L["Scale"], o.transferScale)
-	o.transferReset = s:Reset(ResetMenu("transfer", L["Bank and mail"], L["Size, lines and placement (beside its window)."]))
-	o.transferHelp = s:Help(L["Beside the bank or the mailbox: what to take, what to put away."],
+	o.windowsReset = s:Reset(ResetMenu("windows", L["Craft or buy, bank and mail"],
+		L["Window scale and placement (under the tracker, beside the bank and the mailbox)."]))
+	o.windowsHelp = s:Help(L["Craft or buy: what each consumable costs, from a tracker line at the AH."],
+		L["Bank and mail: beside the bank or the mailbox, what to take or put away."],
 		L["Bank alt: where the mails go by default."])
 	y = s:Done()
 
@@ -3729,19 +3728,14 @@ function ConfigUI.RefreshSettings()
 	o.lower:SetEnabled(not ns.char.showAll) -- "Show all" includes the lower ranks
 	-- tracker
 	o.trackerShown:SetChecked(not ns.TrackerHidden())
-	for lock, key in pairs({ [o.lock] = "trackerLocked", [o.compactLock] = "compactLocked" }) do
-		lock:SetChecked(s[key])
-		lock:SetEnabled(not ns.TrackerUI.LockGreyed())
-	end
+	o.lock:SetChecked(s.trackerLocked)
+	o.lock:SetEnabled(not ns.TrackerUI.LockGreyed())
 	o.clickThrough:SetChecked(look.clickThrough)
-	o.compactLock:SetShown(look.compact and true or false)
 	o.hideInCombat:SetChecked(look.hideInCombat)
 	o.grow:SetText(look.grow == "up" and L["Up"] or L["Down"])
 	-- compact: its own direction
 	o.grow:SetEnabled(not look.compact)
-	local minimum = s.refreshMin or 120
-	o.warn:SetText((SHARE_LABEL[s.refreshShare or 12] or ("1/" .. (s.refreshShare or 12)))
-		.. (minimum > 0 and L[", min %d min"]:format(math.floor(minimum / 60)) or ""))
+	o.warn:SetText(ConfigUI.ThresholdText())
 	o.bg:Refresh()
 	o.border:Refresh()
 	-- EllesmereUI look: the tracker's panel comes from its theme
@@ -3754,11 +3748,11 @@ function ConfigUI.RefreshSettings()
 	o.compact:SetChecked(look.compact)
 	ConfigUI.FitCompact()
 	ConfigUI.SyncCenter()
-	for _, k in ipairs({ "compactSize", "compactGapX", "compactGapY", "compactPerLine" }) do o[k]:Refresh() end
+	for _, k in ipairs({ "compactSize", "compactGap", "compactPerLine" }) do o[k]:Refresh() end
 	o.compactPerLine.rowLabel:SetText(ns.TrackerUI.ByColumn(look) and L["Icons per column"] or L["Icons per row"])
 	for _, k in ipairs({ "compactDir", "compactTime" }) do o[k]:SetText(ChoiceText(k)) end
 	for _, k in ipairs({ "compactSweep", "compactStock" }) do o[k]:SetChecked(look[k]) end
-	o.prepLines:SetText(ChoiceText("prepLines"))
+	o.prepLines:SetText(ConfigUI.LinesText())
 	-- rebuff button
 	local tracker = s.rebuffPlacement == "tracker"
 	for _, c in ipairs(SHOW_NEXT) do if c[1] == ns.ShowNext() then o.showNext:SetText(c[2]) end end
@@ -3778,11 +3772,7 @@ function ConfigUI.RefreshSettings()
 	o.lightKey:Refresh()
 	-- craft or buy
 	o.craftPlace:SetText(W.DockedText(s.craftPos == nil, true))
-	o.bankPlace:SetText(W.DockedText(ns.TransferUI.Docked("bank"), true))
-	o.mailPlace:SetText(W.DockedText(ns.TransferUI.Docked("mail"), true))
-	o.craftScale:Refresh()
-	o.transferLines:SetText(ns.TransferUI.LinesText())
-	o.transferScale:Refresh()
+	o.transferPlace:SetText(W.DockedText(ns.TransferUI.Docked(), true))
 	-- style
 	local why = ns.Skin.Unavailable()
 	o.style:SetText(ns.Skin.Wanted() and "EllesmereUI" or L["Classic"])
@@ -4053,7 +4043,7 @@ local function Light(o, heading, right)
 end
 
 -- The Settings tab, scrolled to a section ("tracker", "compact", "rebuff",
--- "craft", "transfer"), or to its top. option: a box of that section (a key of
+-- "windows"), or to its top. option: a box of that section (a key of
 -- ConfigUI.options), lit with its label instead of the heading.
 function ConfigUI.OpenSettings(section, option)
 	ConfigUI.Create():Show()

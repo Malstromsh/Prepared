@@ -1,12 +1,12 @@
--- A lock by form, as its place: the list's (trackerLocked, preparing compact
--- too) and the icons' (compactLocked). The cog's and the minimap button's entry
--- lock the form shown; the migration, the reset.
+-- One lock for the tracker, the list and the compact icons alike (0.6.0-beta.15:
+-- the icons' own lock merged into it). The migration; the cog's (the
+-- right-click's) and the minimap button's entry lock both forms; the reset.
 local MONGOOSE, STEW = 13452, 250068
 
 function SETUP()
 	for _, id in ipairs({ MONGOOSE, STEW }) do WOW.state.bags[id] = 5 end
-	-- an older version's lock, shared
-	ShConsumsDB = { settings = { trackerLocked = true } }
+	-- the icons in use, their own lock on, the list's off
+	ShConsumsDB = { settings = { trackerLocked = false, compactLocked = true, look = { compact = true } } }
 end
 
 function RUN()
@@ -20,19 +20,21 @@ function RUN()
 	for _, id in ipairs({ MONGOOSE, STEW }) do P.AddItem(p, id).want = 10 end
 	P.Force(p.id); WOW.Advance(1)
 
-	-- migration: the icons start with the shared lock, once
-	check(s.trackerLocked == true and s.compactLocked == true, "both locked, as before")
+	-- migration: the icons in use, theirs becomes the tracker's
+	check(s.trackerLocked == true and rawget(s, "compactLocked") == nil, "compact in use: its lock kept, the key gone")
 	local function Migrated(settings)
 		local db = ShConsumsDB
 		ShConsumsDB = { settings = settings }; ns.InitDB()
-		local got = tostring(ns.settings.trackerLocked) .. " " .. tostring(ns.settings.compactLocked)
+		local got = tostring(ns.settings.trackerLocked) .. " " .. tostring(rawget(ns.settings, "compactLocked"))
 		ShConsumsDB = db; ns.InitDB()
 		return got
 	end
-	eq(Migrated({}), "false false", "a new install: unlocked")
-	eq(Migrated({ trackerLocked = false }), "false false", "unlocked before")
-	eq(Migrated({ trackerLocked = false, compactLocked = true }), "false true", "migrated: as they are")
+	eq(Migrated({}), "false nil", "a new install: unlocked")
+	eq(Migrated({ trackerLocked = true, compactLocked = false }), "true nil", "a list in use: the list's lock")
+	eq(Migrated({ trackerLocked = true, compactLocked = false, look = { compact = true } }), "false nil", "the icons in use: theirs")
+	eq(Migrated({ trackerLocked = true, look = { compact = true } }), "true nil", "no lock of their own: the tracker's")
 	s, look = ns.settings, ns.Look()
+	s.trackerLocked = false
 
 	local function Dragged()
 		f.scripts.OnDragStart(f)
@@ -42,35 +44,44 @@ function RUN()
 	end
 	local function Compact(on) look.compact = on; ns.ConfigUI.LookChanged(); WOW.Advance(0.01) end
 
-	-- the list always moved, the icons never
-	s.trackerLocked, s.compactLocked = false, true
+	-- one lock: both forms follow it, preparing compact too
+	s.trackerLocked = true
 	Compact(false)
-	check(not T.Locked() and Dragged(), "a list: dragged")
+	check(T.Locked() and not Dragged(), "a list: locked")
 	Compact(true)
 	check(T.Locked() and not Dragged() and not f.mover:IsShown(), "compact: locked, no overlay")
-	-- preparing compact: the list, its lock
 	P.SetPreparing(p.id); WOW.Advance(0.01)
-	check(not T.Locked() and Dragged(), "preparing compact: the list's lock")
+	check(T.Locked() and not Dragged(), "preparing compact: locked too")
 	P.SetPreparing(nil); WOW.Advance(0.01)
-	check(T.Locked() and not Dragged(), "stopped: the icons' again")
 
-	-- the cog's menu: the form shown
-	T.OpenMenu(f.gear); WOW.MenuClick("Lock tracker")
-	check(not s.compactLocked and not s.trackerLocked and f.mover:IsShown(), "the cog, compact: the icons unlocked")
-	Compact(false)
-	T.OpenMenu(f.gear); WOW.MenuClick("Lock tracker")
-	check(s.trackerLocked and not s.compactLocked, "the cog, a list: the list locked")
-	-- the minimap button's
-	ns.Minimap.OnClick(nil, "RightButton")
-	check(WOW.MenuEntry("Lock tracker").isSelected(), "the minimap button: the list's, locked")
+	-- the cog's (the right-click's) menu, compact and a list: the same lock
+	T.OpenMenu(f.mover:IsShown() and f.mover or f)
+	check(WOW.MenuEntry("Lock tracker").isSelected(), "compact: its menu, locked")
 	WOW.MenuClick("Lock tracker")
-	check(not s.trackerLocked and not s.compactLocked, "unlocked from there")
-	Compact(true)
+	check(not s.trackerLocked and f.mover:IsShown(), "compact: unlocked from its menu, the overlay")
+	T.OpenMenu(f.mover); WOW.MenuClick("Lock tracker")
+	check(s.trackerLocked and not f.mover:IsShown(), "compact: locked from its menu")
+	Compact(false)
+	T.OpenMenu(f.gear)
+	check(WOW.MenuEntry("Lock tracker").isSelected(), "a list: the same lock, locked")
+	WOW.MenuClick("Lock tracker")
+	check(not s.trackerLocked and Dragged(), "a list: unlocked, dragged")
+	-- the minimap button's
 	ns.Minimap.OnClick(nil, "RightButton"); WOW.MenuClick("Lock tracker")
-	check(s.compactLocked and not s.trackerLocked, "compact: the icons locked from there")
+	check(s.trackerLocked, "the minimap button: locked")
+	Compact(true)
+	ns.Minimap.OnClick(nil, "RightButton")
+	check(WOW.MenuEntry("Lock tracker").isSelected(), "compact: the same lock there")
+	WOW.MenuClick("Lock tracker")
+	check(not s.trackerLocked and f.mover:IsShown(), "compact: unlocked from there")
 
-	-- reset with the options: both unlocked
-	s.trackerLocked, s.compactLocked = true, true
+	-- the Settings tab: one box
+	ns.ConfigUI.OpenSettings()
+	local o = ns.ConfigUI.options
+	check(o.lock and o.compactLock == nil, "one Lock tracker box, no Lock icons")
+
+	-- reset with the options: unlocked
+	s.trackerLocked = true
 	ns.ConfigUI.ResetSection("tracker", true)
-	check(s.trackerLocked == false and s.compactLocked == false, "reset: both")
+	check(s.trackerLocked == false, "reset: unlocked")
 end

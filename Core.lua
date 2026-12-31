@@ -53,14 +53,11 @@ ns.DISCORD = "malstrm" -- a user name, not a server
 ns.SCHEMA = 1
 
 ns.DEFAULT_SETTINGS = {
-	refreshShare = 12,   -- a buff is due again under 1/12 of its duration (orange, rebuff button)
-	refreshMin = 120,    -- ... and never with less than this many seconds left
-	trackerLocked = false, -- the list's lock (while preparing compact too)
-	compactLocked = false, -- the compact icons' own
+	refreshShare = 12,   -- a buff is due again under 1/12 of its duration (orange, rebuff button), 2 min at least
+	trackerLocked = false, -- the list's and the compact icons'
 	rebuffLocked = false,
 	rebuffPlacement = "tracker", -- "tracker" (follows the tracker) or "free" (dragged by its overlay, unlocked)
 	rebuffConfirmWorld = true,   -- outside an instance, the first press of the rebuff button asks
-	transferLines = 15,          -- the Bank / Mail window: lines shown at most, the rest scrolled (0: all)
 }
 
 -- Appearance of the tracker and the rebuff button (Appearance tab).
@@ -71,12 +68,12 @@ ns.LOOK_DEFAULTS = {
 	clickThrough = false,   -- the mouse ignores the tracker: no click, tooltip nor drag (TrackerUI.SyncMouse)
 	hideInCombat = true,    -- not while preparing (auras unreadable in combat)
 	compact = false,        -- bare icons in a grid (not while preparing), by the settings below
-	compactSize = 34, compactGapX = 2, compactGapY = 2, compactPerLine = 8,
+	compactSize = 34, compactGap = 2, compactPerLine = 8, -- the gap: between the icons, both ways
 	compactDir = "centerdown", -- the grid's direction, first then second (TrackerUI.DIRECTIONS)
 	compactTime = "in",     -- the time left on the icon, or "under" it
 	compactSweep = true, compactStock = true, -- the time swept over the icon; the count in the bags in its corner
 	grow = "up",            -- floating tracker: the edge that stays when its height changes
-	prepLines = 15,         -- preparing: lines shown at most, the rest scrolled (0: all)
+	prepLines = 15,         -- preparing (the tracker, the Bank / Mail window): lines shown at most, the rest scrolled (0: all)
 	rebuffSize = 40, rebuffAnchor = "below", rebuffPreview = true,
 	rebuffAlign = "auto",   -- along that side of the tracker: "start" (left or top), "center", "end" (Rebuff.Align)
 	rebuffOffsetX = 0, rebuffOffsetY = 0, -- moved from there: to the right, upwards
@@ -85,6 +82,19 @@ ns.LOOK_DEFAULTS = {
 -- beside the auction house.
 ns.PREP_BG = { 0, 0, 0, 0.9 }
 function ns.Look() return ns.settings.look end
+
+-- One scale for the windows (/prep, Craft or buy, Bank / Mail): the /prep
+-- window's title bar and their cogs. Within bounds where the /prep window
+-- still fits the screen. Clamp: nil for 100% (the default, not saved).
+ns.WINDOW_SCALE_MIN, ns.WINDOW_SCALE_MAX = 0.8, 1.3
+function ns.ClampWindowScale(v)
+	v = tonumber(v)
+	if not v then return nil end
+	v = math.max(ns.WINDOW_SCALE_MIN, math.min(ns.WINDOW_SCALE_MAX, v))
+	if math.abs(v - 1) < 0.001 then return nil end
+	return v
+end
+function ns.WindowScale() return ns.ClampWindowScale(ns.settings and ns.settings.windowScale) or 1 end
 
 -------------------------------------------------------------------------------
 -- Secret values (Forever / modern client): never compare or do math on them.
@@ -306,8 +316,6 @@ function ns.InitDB()
 	db.custom = db.custom or {}
 	db.settings = db.settings or {}
 	local s = db.settings
-	-- a lock by form (0.6.0-beta.15): the icons start with the one they shared
-	if rawget(s, "compactLocked") == nil then s.compactLocked = rawget(s, "trackerLocked") end
 	db.settings.look = db.settings.look or {}
 	-- the compact layout before its own settings (0.6.0-beta.12): the same grid.
 	-- Once per account, and only for one that never dropped its defaults: since,
@@ -316,7 +324,7 @@ function ns.InitDB()
 	local oldGrid = not db.compactGridMigrated and not db.defaultsDropped and not ns.newInstall
 	db.compactGridMigrated = true
 	if oldGrid and rawget(look, "compact") and rawget(look, "compactSize") == nil then
-		look.compactSize, look.compactGapX, look.compactGapY, look.compactTime = 24, 10, 2, "under"
+		look.compactSize, look.compactGap, look.compactTime = 24, 10, "under"
 		look.compactPerLine = math.max(1, math.min(20, math.floor(((tonumber(rawget(look, "width")) or 214) - 20) / 34)))
 		look.compactDir = rawget(look, "grow") == "up" and "rightup" or "rightdown"
 	end
@@ -368,6 +376,28 @@ function ns.InitDB()
 		end
 		look.borderShown, look.showTitle, look.shopCapitalOnly, look.prepBg = nil, nil, nil, nil
 		s.hideNoPreset, s.flaskAfterMeal = nil, nil
+	end
+	-- fewer settings (0.6.0-beta.15), merged: once, the old keys into the new.
+	-- The rebuff threshold's minimum: 2 min, fixed. The icons' two gaps: the
+	-- wider. The three windows' scales: the /prep window's, else Craft or
+	-- buy's, else Bank / Mail's. The lines: the tracker's, else Bank / Mail's.
+	-- The icons' lock: the tracker's when they are in use. An old default
+	-- written as such (2 px, 15 lines) is no choice: not carried.
+	if not db.trimB then
+		db.trimB = true
+		s.refreshMin = nil
+		local gapX, gapY = rawget(look, "compactGapX"), rawget(look, "compactGapY")
+		local gap = (gapX or gapY) and math.max(tonumber(gapX) or 2, tonumber(gapY) or 2)
+		if gap and gap ~= 2 then look.compactGap = gap end
+		look.compactGapX, look.compactGapY = nil, nil
+		local scale = rawget(s, "configScale") or rawget(s, "craftScale") or rawget(s, "transferScale")
+		if scale then s.windowScale = ns.ClampWindowScale(scale) end
+		s.configScale, s.craftScale, s.transferScale = nil, nil, nil
+		local lines = rawget(s, "transferLines")
+		if rawget(look, "prepLines") == nil and lines ~= nil and lines ~= 15 then look.prepLines = lines end
+		s.transferLines = nil
+		if rawget(look, "compact") and rawget(s, "compactLocked") ~= nil then s.trackerLocked = s.compactLocked end
+		s.compactLocked = nil
 	end
 	Defaults(s, ns.DEFAULT_SETTINGS)
 	Defaults(look, ns.LOOK_DEFAULTS)
