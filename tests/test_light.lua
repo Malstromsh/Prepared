@@ -192,11 +192,12 @@ function RUN()
 	eq(f.lightBtn:GetWidth(), 5 * 12 + 1 + 12, "the label as wide as written")
 	eq(f.title.points.RIGHT[4], -40 - f.lightBtn:GetWidth() - 4, "the title stops before it")
 	WOW.charWidth = nil
-	-- the title hidden in the settings: back in light mode only
+	-- the title hidden in the settings: hidden in light mode too, its accent alone
 	ns.Look().showTitle = false; T.ApplyLook()
-	check(f.title:IsShown() and f.lightBtn:IsShown(), "title hidden: shown in light mode, with its label")
+	check(not f.title:IsShown() and not f.lightBtn:IsShown() and not f.gear:IsShown(), "title hidden: hidden in light mode too")
+	check(f.accent:IsShown(), "light mode: its accent along the top")
 	P.ToggleLight(); WOW.Advance(1)
-	check(not f.title:IsShown() and not f.lightBtn:IsShown(), "hidden again in normal mode")
+	check(not f.title:IsShown() and not f.accent:IsShown(), "normal mode: still hidden, no accent")
 	ns.Look().showTitle = true; T.ApplyLook()
 	-- compact
 	ns.Look().compact = true; P.ToggleLight(); T.ApplyLook(); WOW.Advance(1)

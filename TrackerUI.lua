@@ -1037,12 +1037,13 @@ end
 -- Colors, border, width and title from the Settings tab.
 local ConfigPreview = function() if ns.ConfigUI and ns.ConfigUI.RefreshPreviews then ns.ConfigUI.RefreshPreviews() end end
 -- prep: the tracker while preparing (its own background color, see
--- Background; its title always shown, the Stop preparing way out). In light
--- mode the title always shows too, with its label. Compact: the icons alone.
+-- Background; its title always shown, the Stop preparing way out). Light
+-- mode keeps the title as set: its accent along the top says the mode.
+-- Compact: the icons alone.
 local function Compact(look, prep) return look.compact and not prep and true or false end
 local function ShowTitle(f, look, prep)
 	if Compact(look, prep) then return false end
-	return look.showTitle or prep or f.light == "on"
+	return look.showTitle or prep
 end
 -- Preparing: the color chosen for it, else the usual one when the player
 -- changed it, else a darker default (ns.PREP_BG).
