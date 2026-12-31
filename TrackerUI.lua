@@ -1664,9 +1664,9 @@ local function EndFight(retried)
 end
 
 -- Fills a tracker frame (the real one or the preview): title, the lines
--- (consumables, the raid buffs under a header, then f.outOfStock: the line of
--- those with none left, and f.notInMode: in light mode, the line of those not
--- marked Light), the shopping line;
+-- (consumables, then f.outOfStock: the line of those with none left, and
+-- f.notInMode: in light mode, the line of those not marked Light, then the
+-- raid buffs under a header), the shopping line;
 -- sets and returns its height.
 -- An empty tracker still says why: no preset, no consumable in it, or (only
 -- what needs a refresh) all buffs up.
@@ -1789,18 +1789,22 @@ local function Draw(f, title, sub, rows, raid, shopText, look, now, empty, icon,
 	for _, d in ipairs(raid) do
 		if not look.onlyDue or DUE_STATES[d.state] then raidShown[#raidShown + 1] = d end
 	end
-	-- compact: with the consumables, the raid buffs have their own line
-	-- (those out of stock and those not in light mode: one icon, the bag, for both)
+	-- those out of stock and those not in light mode: at the end of the
+	-- consumables, under their header, before the raid buffs (compact: one
+	-- icon, the bag, for both, the raid buffs on their own line); alone above
+	-- the raid buffs, they get the consumables' header
+	if (f.outOfStock or f.notInMode) and #slots == 0 and #raidShown > 0 then slots[1] = "consheader" end
 	if look.compact and (f.outOfStock or f.notInMode) then
 		if f.outOfStock then f.outOfStock.light = f.notInMode end
 		slots[#slots + 1] = f.outOfStock or f.notInMode
+	elseif not look.compact then
+		if f.outOfStock then slots[#slots + 1] = f.outOfStock end
+		if f.notInMode then slots[#slots + 1] = f.notInMode end
 	end
 	if #raidShown > 0 then
 		slots[#slots + 1] = "header"
 		for _, d in ipairs(raidShown) do slots[#slots + 1] = d end
 	end
-	if f.outOfStock and not look.compact then slots[#slots + 1] = f.outOfStock end
-	if f.notInMode and not look.compact then slots[#slots + 1] = f.notInMode end
 	if #slots == 0 then slots[1] = EMPTY[empty] and empty or "allup" end
 	-- preparing: so many lines at most (the setting), and at the auction
 	-- house with the Craft or buy window under it, the lines that fit; the

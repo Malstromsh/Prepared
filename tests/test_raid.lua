@@ -131,6 +131,19 @@ function RUN()
 	check(header and header == 3, "Raid buffs header after the consumables' header and line")
 	check(wis and ns.TrackerUI.rows[wis].right.text:find("not wanted"), "Wisdom line: not wanted")
 
+	-- those out of stock: with the consumables, above the raid buffs' header
+	ns.Presets.AddItem(p, 21151)
+	ns.TrackerUI.Refresh()
+	local out
+	header = nil
+	for i, row in ipairs(ns.TrackerUI.rows) do
+		if row:IsShown() and row.name.text and row.name.text:find("Raid buffs") then header = i end
+		if row:IsShown() and row.data and row.data.out then out = i end
+	end
+	check(out and header and out < header, "out of stock line above the Raid buffs header: " .. tostring(out) .. " " .. tostring(header))
+	ns.Presets.RemoveItem(p, #p.items)
+	ns.TrackerUI.Refresh()
+
 	-- the Raid buffs tab
 	ns.ConfigUI.Show()
 	local f = ShConsumsConfig
