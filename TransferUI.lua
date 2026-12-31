@@ -616,12 +616,21 @@ function TransferUI.KeepPlace()
 	ns.ConfigUI.RefreshSettings()
 end
 
--- Minimized: an icon in its place, kept for the bank and for the mail.
+-- Minimized: an icon in its place, kept for the bank and for the mail when
+-- the player minimizes it. Else minimized while there is nothing to do there;
+-- once expanded in a visit (something to do, the player's click), it stays so
+-- until the bank or the mailbox closes: never minimized under the mouse.
 local function Minimized(kind) return (ns.settings.transferMin or {})[kind] == true end
+local function Idle(kind)
+	if Minimized(kind) then return true end
+	if visit.expanded or not visit.choice then return false end
+	return not HasWork(kind, visit.choice, not ns.Presets.Preparing())
+end
 function TransferUI.SetMinimized(kind, on)
 	local min = ns.settings.transferMin or {}
 	min[kind] = on or nil
 	ns.settings.transferMin = next(min) and min or nil
+	if visit then visit.expanded = not on or nil end
 	TransferUI.Update()
 end
 
@@ -1052,11 +1061,12 @@ function TransferUI.Update()
 	end
 	-- shown as long as the bank or the mailbox is: minimized by the player
 	if not visit.choice then return HideAll() end
-	if Minimized(kind) then
+	if Idle(kind) then
 		if f then f:Hide() end
 		return ShowTab(kind)
 	end
 	if TransferUI.tab then TransferUI.tab:Hide() end
+	visit.expanded = true
 	f = f or Create()
 	if f.dragging and f:IsShown() then return end -- drawn once dropped
 	f.dragging = nil

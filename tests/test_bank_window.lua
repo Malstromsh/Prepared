@@ -44,13 +44,15 @@ function RUN()
 	end
 	local function Visit(open) WOW.Bank(open) end
 
-	-- nothing to do with any preset: shown all the same, with no cross
+	-- nothing to do with any preset: minimized, an icon; /prep bank expands it
 	Set(); Visit(true)
-	check(Shown(), "nothing to do: shown with the bank")
-	local f = U.frame
-	check(not f.close:IsShown() and f.min.point[1] == "TOPRIGHT" and f.gear.point[2] == f.min, "no cross: the dash in its place, the cog beside")
+	check(not Shown() and U.tab and U.tab:IsVisible(), "nothing to do: minimized with the bank")
+	check(ns.settings.transferMin == nil, "nothing saved")
 	ns.Commands.Run("bank"); WOW.Advance(0.1)
 	check(Shown(), "/prep bank")
+	check(ns.settings.transferMin == nil, "for this visit only")
+	local f = U.frame
+	check(not f.close:IsShown() and f.min.point[1] == "TOPRIGHT" and f.gear.point[2] == f.min, "no cross: the dash in its place, the cog beside")
 	local function Buttons()
 		local out = {}
 		for _, x in ipairs({ f.take, f.extra, f.all }) do if x:IsShown() then out[#out + 1] = x.text end end
@@ -89,6 +91,8 @@ function RUN()
 	check(Shown() and f.preset.text == "Week 1", "the next visit: Raid has nothing to do here, Week 1 has")
 	eq(ns.char.transferPick.id, a.id, "Raid still the one chosen last")
 	Set(); Visit(false); Visit(true)
+	check(not Shown() and U.tab:IsVisible(), "none has anything: minimized")
+	U.SetMinimized("bank", false); WOW.Advance(0.1)
 	check(Shown() and f.preset.text == "Raid", "none has anything: the one chosen last")
 	Set({ { MONGOOSE, 1 } }); Visit(false); WOW.Mail(true)
 	check(Shown() and f.preset.text == "Raid", "at the mailbox too, opened for it")

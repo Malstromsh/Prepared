@@ -87,7 +87,8 @@ function RUN()
 	Set({ { MONGOOSE, 15 } }, { { MONGOOSE, 5 } })
 	P.SetPreparing(a.id); WOW.Advance(1)
 	local none = Seen()
-	eq(none, ALL, "preparing: shown, at the mailbox too")
+	-- nothing to take from the mailbox: its icon
+	eq(none, "bank window: true, bank icon: true, mail window: false, mail icon: true", "preparing: shown, the mailbox minimized")
 	P.Force(a.id); P.Changed(); WOW.Advance(1)
 	eq(Seen(), none, "preparing, Raid active: the same")
 	P.Force(nil); P.SetPreparing(nil); P.Changed(); WOW.Advance(1)
@@ -119,6 +120,8 @@ function RUN()
 	-- none with anything: the one chosen, shown all the same
 	Set()
 	WOW.Bank(true); WOW.Advance(1)
+	check(Icon() and not Window(), "nothing anywhere: minimized")
+	U.SetMinimized("bank", false); WOW.Advance(1)
 	check(Window() and U.frame.preset.text == "Week 1", "nothing anywhere: Week 1 all the same")
 	WOW.Bank(false); WOW.Advance(1)
 
